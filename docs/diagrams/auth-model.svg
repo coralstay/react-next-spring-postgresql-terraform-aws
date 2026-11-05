@@ -1,0 +1,200 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg data-generated-by="scripts/build-diagrams.py" role="img" aria-label="인증 모델 — users 1:N user_identities(provider, subject), local_credentials·refresh_tokens, 요청은 Bearer JWT 와 SESSION 쿠키(+CSRF) 중 하나로 인증된 뒤 공통 인가 필터를 지난다" width="1142" height="557"
+ viewBox="0.00 0.00 1142.00 557.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<style>svg { --d-ink: #1f2328; --d-muted: #59636e; --d-line: #8c959f; --d-surface: #ffffff; --d-surface-2: #f6f8fa; --d-accent: #0969da; --d-accent-bg: #ddf4ff; --d-aws: #bc4c00; --d-aws-bg: #fff1e5; --d-ext: #8250df; --d-ext-bg: #fbefff; --d-data: #1a7f37; --d-data-bg: #dafbe1; --d-warn: #cf222e; --d-bg: #ffffff; }
+@media (prefers-color-scheme: dark) { svg { --d-ink: #e6edf3; --d-muted: #9198a1; --d-line: #656c76; --d-surface: #151b23; --d-surface-2: #1c2128; --d-accent: #4493f8; --d-accent-bg: #0c2d6b; --d-aws: #f0883e; --d-aws-bg: #3d1e0b; --d-ext: #ab7df8; --d-ext-bg: #2b1b4a; --d-data: #3fb950; --d-data-bg: #0f2d19; --d-warn: #f85149; --d-bg: #0d1117; } }
+text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", Helvetica, Arial, sans-serif; }</style>
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(21.6 535.6)">
+<title>auth_model</title>
+<polygon stroke="none" points="-21.6,21.6 -21.6,-535.6 1120.5,-535.6 1120.5,21.6 -21.6,21.6" style="fill:var(--d-bg)"/>
+<g id="clust1" class="cluster">
+<title>cluster_model</title>
+<path d="M742.15,-8C742.15,-8 1078.9,-8 1078.9,-8 1084.9,-8 1090.9,-14 1090.9,-20 1090.9,-20 1090.9,-240 1090.9,-240 1090.9,-246 1084.9,-252 1078.9,-252 1078.9,-252 742.15,-252 742.15,-252 736.15,-252 730.15,-246 730.15,-240 730.15,-240 730.15,-20 730.15,-20 730.15,-14 736.15,-8 742.15,-8" style="fill:var(--d-surface-2);stroke:var(--d-data)"/>
+<text xml:space="preserve" text-anchor="middle" x="910.53" y="-237.55" font-size="11.00" style="fill:var(--d-data)">계정 모델 (decision&#45;4, 8)</text>
+</g>
+<g id="clust2" class="cluster">
+<title>cluster_providers</title>
+<path d="M762.89,-260C762.89,-260 861.42,-260 861.42,-260 867.42,-260 873.42,-266 873.42,-272 873.42,-272 873.42,-494 873.42,-494 873.42,-500 867.42,-506 861.42,-506 861.42,-506 762.89,-506 762.89,-506 756.89,-506 750.89,-500 750.89,-494 750.89,-494 750.89,-272 750.89,-272 750.89,-266 756.89,-260 762.89,-260" style="fill:var(--d-ext-bg);stroke:var(--d-ext)"/>
+<text xml:space="preserve" text-anchor="middle" x="812.15" y="-491.55" font-size="11.00" style="fill:var(--d-ext)">provider</text>
+</g>
+<g id="clust3" class="cluster">
+<title>cluster_chain</title>
+<path d="M20,-27C20,-27 650.9,-27 650.9,-27 656.9,-27 662.9,-33 662.9,-39 662.9,-39 662.9,-213 662.9,-213 662.9,-219 656.9,-225 650.9,-225 650.9,-225 20,-225 20,-225 14,-225 8,-219 8,-213 8,-213 8,-39 8,-39 8,-33 14,-27 20,-27" style="fill:var(--d-surface-2);stroke:var(--d-accent)"/>
+<text xml:space="preserve" text-anchor="middle" x="335.45" y="-210.55" font-size="11.00" style="fill:var(--d-accent)">요청 하나 = 보안 체인 하나 (decision&#45;5)</text>
+</g>
+<g id="node1" class="node">
+<title>users</title>
+<path stroke="none" stroke-width="1.2" d="M874.15,-168.12C874.15,-168.12 750.15,-168.12 750.15,-168.12 744.15,-168.12 738.15,-162.12 738.15,-156.12 738.15,-156.12 738.15,-61.88 738.15,-61.88 738.15,-55.88 744.15,-49.88 750.15,-49.88 750.15,-49.88 874.15,-49.88 874.15,-49.88 880.15,-49.88 886.15,-55.88 886.15,-61.88 886.15,-61.88 886.15,-156.12 886.15,-156.12 886.15,-162.12 880.15,-168.12 874.15,-168.12" style="fill:var(--d-surface)"/>
+<polygon stroke="none" points="738.15,-49.88 738.15,-168.12 886.15,-168.12 886.15,-49.88 738.15,-49.88" style="fill:var(--d-data-bg)"/>
+<polygon fill="none" points="738.15,-49.88 738.15,-168.12 886.15,-168.12 886.15,-49.88 738.15,-49.88" style="stroke:var(--d-data)"/>
+<text xml:space="preserve" text-anchor="start" x="799.4" y="-154.62" font-weight="bold" font-size="10.00" style="fill:var(--d-ink)">users</text>
+<text xml:space="preserve" text-anchor="start" x="743.15" y="-135.62" font-size="10.00" style="fill:var(--d-ink)">id · nickname</text>
+<text xml:space="preserve" text-anchor="start" x="743.15" y="-115.62" font-size="10.00" style="fill:var(--d-ink)">email (표시·연락용)</text>
+<text xml:space="preserve" text-anchor="start" x="743.15" y="-96.38" font-size="10.00" style="fill:var(--d-ink)">phone</text>
+<text xml:space="preserve" text-anchor="start" x="743.15" y="-77.12" font-size="10.00" style="fill:var(--d-ink)">role USER | ADMIN</text>
+<text xml:space="preserve" text-anchor="start" x="743.15" y="-57.88" font-size="10.00" style="fill:var(--d-ink)">status ACTIVE | SUSPENDED</text>
+</g>
+<g id="node2" class="node">
+<title>identities</title>
+<path stroke="none" stroke-width="1.2" d="M1070.9,-221.88C1070.9,-221.88 961.15,-221.88 961.15,-221.88 955.15,-221.88 949.15,-215.88 949.15,-209.88 949.15,-209.88 949.15,-174.12 949.15,-174.12 949.15,-168.12 955.15,-162.12 961.15,-162.12 961.15,-162.12 1070.9,-162.12 1070.9,-162.12 1076.9,-162.12 1082.9,-168.12 1082.9,-174.12 1082.9,-174.12 1082.9,-209.88 1082.9,-209.88 1082.9,-215.88 1076.9,-221.88 1070.9,-221.88" style="fill:var(--d-surface)"/>
+<polygon stroke="none" points="949.15,-162.12 949.15,-221.88 1082.9,-221.88 1082.9,-162.12 949.15,-162.12" style="fill:var(--d-data-bg)"/>
+<polygon fill="none" points="949.15,-162.12 949.15,-221.88 1082.9,-221.88 1082.9,-162.12 949.15,-162.12" style="stroke:var(--d-data)"/>
+<text xml:space="preserve" text-anchor="start" x="981.9" y="-208.38" font-weight="bold" font-size="10.00" style="fill:var(--d-ink)">user_identities</text>
+<text xml:space="preserve" text-anchor="start" x="954.15" y="-189.38" font-size="10.00" style="fill:var(--d-ink)">provider · subject (UNIQUE)</text>
+<text xml:space="preserve" text-anchor="start" x="954.15" y="-170.12" font-size="10.00" style="fill:var(--d-ink)">email · linked_at</text>
+</g>
+<g id="edge1" class="edge">
+<title>users&#45;&gt;identities</title>
+<path fill="none" d="M886.03,-138.96C904.44,-146.53 924.2,-154.66 942.58,-162.22" style="stroke:var(--d-line)"/>
+<polygon points="942.51,-162.18 947.78,-167.76 946.05,-163.64 948.67,-164.72 948.67,-164.72 948.67,-164.72 946.05,-163.64 950.18,-161.93 942.51,-162.18" style="fill:var(--d-line);stroke:var(--d-line)"/>
+<text xml:space="preserve" text-anchor="middle" x="917.65" y="-156.67" font-size="9.00" style="fill:var(--d-muted)">1 : N</text>
+</g>
+<g id="node3" class="node">
+<title>creds</title>
+<path stroke="none" stroke-width="1.2" d="M1063.03,-56.25C1063.03,-56.25 969.03,-56.25 969.03,-56.25 963.03,-56.25 957.03,-50.25 957.03,-44.25 957.03,-44.25 957.03,-27.75 957.03,-27.75 957.03,-21.75 963.03,-15.75 969.03,-15.75 969.03,-15.75 1063.03,-15.75 1063.03,-15.75 1069.03,-15.75 1075.03,-21.75 1075.03,-27.75 1075.03,-27.75 1075.03,-44.25 1075.03,-44.25 1075.03,-50.25 1069.03,-56.25 1063.03,-56.25" style="fill:var(--d-surface)"/>
+<polygon stroke="none" points="957.03,-15.75 957.03,-56.25 1075.03,-56.25 1075.03,-15.75 957.03,-15.75" style="fill:var(--d-data-bg)"/>
+<polygon fill="none" points="957.03,-15.75 957.03,-56.25 1075.03,-56.25 1075.03,-15.75 957.03,-15.75" style="stroke:var(--d-data)"/>
+<text xml:space="preserve" text-anchor="start" x="976.65" y="-42.75" font-weight="bold" font-size="10.00" style="fill:var(--d-ink)">local_credentials</text>
+<text xml:space="preserve" text-anchor="start" x="962.03" y="-23.75" font-size="10.00" style="fill:var(--d-ink)">password_hash (BCrypt)</text>
+</g>
+<g id="edge2" class="edge">
+<title>users&#45;&gt;creds</title>
+<path fill="none" d="M886.03,-82.65C906.8,-75.14 929.29,-67 949.58,-59.67" style="stroke:var(--d-line)"/>
+<polygon points="957.19,-53.19 959.57,-59.77 958.26,-60.25 955.88,-53.67 957.19,-53.19" style="fill:var(--d-line);stroke:var(--d-line)"/>
+<polyline fill="none" points="959.04,-56.24 955.75,-57.43" style="stroke:var(--d-line)"/>
+<ellipse fill="none" cx="952.65" cy="-58.56" rx="2.8" ry="2.8" style="stroke:var(--d-line)"/>
+<text xml:space="preserve" text-anchor="middle" x="917.65" y="-75.89" font-size="9.00" style="fill:var(--d-muted)">1 : 0..1</text>
+</g>
+<g id="node4" class="node">
+<title>refresh</title>
+<path stroke="none" stroke-width="1.2" d="M1067.15,-139.72C1067.15,-139.72 964.9,-139.72 964.9,-139.72 958.9,-139.72 952.9,-133.72 952.9,-127.72 952.9,-127.72 952.9,-90.28 952.9,-90.28 952.9,-84.28 958.9,-78.28 964.9,-78.28 964.9,-78.28 1067.15,-78.28 1067.15,-78.28 1073.15,-78.28 1079.15,-84.28 1079.15,-90.28 1079.15,-90.28 1079.15,-127.72 1079.15,-127.72 1079.15,-133.72 1073.15,-139.72 1067.15,-139.72" style="fill:var(--d-surface)"/>
+<polygon stroke="none" points="952.9,-78.28 952.9,-139.72 1079.15,-139.72 1079.15,-78.28 952.9,-78.28" style="fill:var(--d-data-bg)"/>
+<polygon fill="none" points="952.9,-78.28 952.9,-139.72 1079.15,-139.72 1079.15,-78.28 952.9,-78.28" style="stroke:var(--d-data)"/>
+<text xml:space="preserve" text-anchor="start" x="981.9" y="-126.22" font-weight="bold" font-size="10.00" style="fill:var(--d-ink)">refresh_tokens</text>
+<text xml:space="preserve" text-anchor="start" x="957.9" y="-106.47" font-size="10.00" style="fill:var(--d-ink)">SHA&#45;256 해시 · family</text>
+<text xml:space="preserve" text-anchor="start" x="957.9" y="-86.47" font-size="10.00" style="fill:var(--d-ink)">회전 · 재사용 시 family 폐기</text>
+</g>
+<g id="edge3" class="edge">
+<title>users&#45;&gt;refresh</title>
+<path fill="none" d="M886.03,-109C905.46,-109 926.39,-109 945.63,-109" style="stroke:var(--d-line)"/>
+<polygon points="945.58,-109 952.58,-112.15 949.41,-109 952.24,-109 952.24,-109 952.24,-109 949.41,-109 952.58,-105.85 945.58,-109" style="fill:var(--d-line);stroke:var(--d-line)"/>
+<text xml:space="preserve" text-anchor="middle" x="917.65" y="-110.2" font-size="9.00" style="fill:var(--d-muted)">1 : N</text>
+</g>
+<g id="node5" class="node">
+<title>p_local</title>
+<path stroke-width="1.2" d="M841.79,-478C841.79,-478 782.51,-478 782.51,-478 776.51,-478 770.51,-472 770.51,-466 770.51,-466 770.51,-454 770.51,-454 770.51,-448 776.51,-442 782.51,-442 782.51,-442 841.79,-442 841.79,-442 847.79,-442 853.79,-448 853.79,-454 853.79,-454 853.79,-466 853.79,-466 853.79,-472 847.79,-478 841.79,-478" style="fill:var(--d-surface);stroke:var(--d-line)"/>
+<text xml:space="preserve" text-anchor="middle" x="812.15" y="-462.22" font-size="10.00" style="fill:var(--d-ink)">LOCAL</text>
+<text xml:space="preserve" text-anchor="middle" x="812.15" y="-450.97" font-size="10.00" style="fill:var(--d-ink)">이메일·비밀번호</text>
+</g>
+<g id="edge4" class="edge">
+<title>p_local&#45;&gt;identities</title>
+<path fill="none" d="M854.23,-448.78C865.36,-444.44 876.89,-438.63 886.15,-431 951.09,-377.53 988.12,-282.47 1004.59,-229.79" style="stroke:var(--d-ext)"/>
+<polygon points="1006.91,-230.56 1006.62,-223.15 1002.23,-229.13 1006.91,-230.56" style="fill:var(--d-ext);stroke:var(--d-ext)"/>
+</g>
+<g id="node6" class="node">
+<title>p_phone</title>
+<path stroke-width="1.2" d="M836.17,-420C836.17,-420 788.14,-420 788.14,-420 782.14,-420 776.14,-414 776.14,-408 776.14,-408 776.14,-396 776.14,-396 776.14,-390 782.14,-384 788.14,-384 788.14,-384 836.17,-384 836.17,-384 842.17,-384 848.17,-390 848.17,-396 848.17,-396 848.17,-408 848.17,-408 848.17,-414 842.17,-420 836.17,-420" style="fill:var(--d-surface);stroke:var(--d-line)"/>
+<text xml:space="preserve" text-anchor="middle" x="812.15" y="-403.75" font-size="10.00" style="fill:var(--d-ink)">PHONE</text>
+<text xml:space="preserve" text-anchor="middle" x="812.15" y="-392.5" font-size="10.00" style="fill:var(--d-ink)">E.164 · OTP</text>
+</g>
+<g id="edge5" class="edge">
+<title>p_phone&#45;&gt;identities</title>
+<path fill="none" d="M848.74,-392.46C861.39,-387.93 875.2,-381.58 886.15,-373 936.34,-333.64 975.46,-269.62 996.87,-229.21" style="stroke:var(--d-ext)"/>
+<polygon points="999.02,-230.39 1000.09,-223.05 994.67,-228.12 999.02,-230.39" style="fill:var(--d-ext);stroke:var(--d-ext)"/>
+</g>
+<g id="node7" class="node">
+<title>p_social</title>
+<path stroke-width="1.2" d="M853.42,-362C853.42,-362 770.89,-362 770.89,-362 764.89,-362 758.89,-356 758.89,-350 758.89,-350 758.89,-338 758.89,-338 758.89,-332 764.89,-326 770.89,-326 770.89,-326 853.42,-326 853.42,-326 859.42,-326 865.42,-332 865.42,-338 865.42,-338 865.42,-350 865.42,-350 865.42,-356 859.42,-362 853.42,-362" style="fill:var(--d-surface);stroke:var(--d-line)"/>
+<text xml:space="preserve" text-anchor="middle" x="812.15" y="-345.75" font-size="10.00" style="fill:var(--d-ink)">GOOGLE · GITHUB</text>
+<text xml:space="preserve" text-anchor="middle" x="812.15" y="-334.5" font-size="10.00" style="fill:var(--d-ink)">NAVER · KAKAO</text>
+</g>
+<g id="edge6" class="edge">
+<title>p_social&#45;&gt;identities</title>
+<path fill="none" d="M865.81,-325.93C872.87,-322.7 879.84,-319.05 886.15,-315 923.75,-290.89 959.95,-254.84 984.35,-227.99" style="stroke:var(--d-ext)"/>
+<polygon points="986.12,-229.69 988.98,-222.85 982.47,-226.41 986.12,-229.69" style="fill:var(--d-ext);stroke:var(--d-ext)"/>
+</g>
+<g id="node8" class="node">
+<title>p_cognito</title>
+<path stroke-width="1.2" d="M832.04,-304C832.04,-304 792.26,-304 792.26,-304 786.26,-304 780.26,-298 780.26,-292 780.26,-292 780.26,-280 780.26,-280 780.26,-274 786.26,-268 792.26,-268 792.26,-268 832.04,-268 832.04,-268 838.04,-268 844.04,-274 844.04,-280 844.04,-280 844.04,-292 844.04,-292 844.04,-298 838.04,-304 832.04,-304" style="fill:var(--d-surface);stroke:var(--d-line)"/>
+<text xml:space="preserve" text-anchor="middle" x="812.15" y="-287.75" font-size="10.00" style="fill:var(--d-ink)">COGNITO</text>
+<text xml:space="preserve" text-anchor="middle" x="812.15" y="-276.5" font-size="10.00" style="fill:var(--d-ink)">OIDC</text>
+</g>
+<g id="edge7" class="edge">
+<title>p_cognito&#45;&gt;identities</title>
+<path fill="none" d="M844.31,-274.33C857.35,-269.26 872.59,-263.1 886.15,-257 907.62,-247.34 930.7,-236.02 951.3,-225.55" style="stroke:var(--d-ext)"/>
+<polygon points="952.3,-227.79 957.42,-222.43 950.07,-223.43 952.3,-227.79" style="fill:var(--d-ext);stroke:var(--d-ext)"/>
+</g>
+<g id="node9" class="node">
+<title>req</title>
+<path stroke-width="1.2" d="M68.53,-126C68.53,-126 28,-126 28,-126 22,-126 16,-120 16,-114 16,-114 16,-102 16,-102 16,-96 22,-90 28,-90 28,-90 68.53,-90 68.53,-90 74.53,-90 80.53,-96 80.53,-102 80.53,-102 80.53,-114 80.53,-114 80.53,-120 74.53,-126 68.53,-126" style="fill:var(--d-accent-bg);stroke:var(--d-accent)"/>
+<text xml:space="preserve" text-anchor="middle" x="48.27" y="-104.6" font-size="10.00" style="fill:var(--d-ink)">요청 /api/**</text>
+</g>
+<g id="node10" class="node">
+<title>has_bearer</title>
+<polygon stroke-width="1.2" points="194.81,-139.14 117.53,-108 194.81,-76.86 272.09,-108 194.81,-139.14" style="fill:var(--d-surface);stroke:var(--d-line)"/>
+<text xml:space="preserve" text-anchor="middle" x="194.81" y="-109.75" font-size="10.00" style="fill:var(--d-ink)">Authorization:</text>
+<text xml:space="preserve" text-anchor="middle" x="194.81" y="-98.5" font-size="10.00" style="fill:var(--d-ink)">Bearer ?</text>
+</g>
+<g id="edge8" class="edge">
+<title>req&#45;&gt;has_bearer</title>
+<path fill="none" d="M80.99,-108C89.08,-108 98.19,-108 107.62,-108" style="stroke:var(--d-line)"/>
+<polygon points="107.46,-110.45 114.46,-108 107.46,-105.55 107.46,-110.45" style="fill:var(--d-line);stroke:var(--d-line)"/>
+</g>
+<g id="node11" class="node">
+<title>jwt</title>
+<path stroke-width="1.2" d="M464.87,-116.62C464.87,-116.62 346.34,-116.62 346.34,-116.62 340.34,-116.62 334.34,-110.62 334.34,-104.62 334.34,-104.62 334.34,-47.38 334.34,-47.38 334.34,-41.38 340.34,-35.38 346.34,-35.38 346.34,-35.38 464.87,-35.38 464.87,-35.38 470.87,-35.38 476.87,-41.38 476.87,-47.38 476.87,-47.38 476.87,-104.62 476.87,-104.62 476.87,-110.62 470.87,-116.62 464.87,-116.62" style="fill:var(--d-surface);stroke:var(--d-line)"/>
+<text xml:space="preserve" text-anchor="middle" x="405.61" y="-102.8" font-size="10.00" style="fill:var(--d-ink)">JWT 검증 (HS256, 15분)</text>
+<text xml:space="preserve" text-anchor="middle" x="405.61" y="-90.8" font-size="10.00" style="fill:var(--d-ink)">세션 읽지도 쓰지도 않음</text>
+<text xml:space="preserve" text-anchor="middle" x="405.61" y="-78.8" font-size="10.00" style="fill:var(--d-ink)">CSRF 면제</text>
+<text xml:space="preserve" text-anchor="middle" x="405.61" y="-66.8" font-size="10.00" style="fill:var(--d-ink)">틀리면 401</text>
+<text xml:space="preserve" text-anchor="middle" x="405.61" y="-54.6" font-size="10.00" style="fill:var(--d-ink)">(만료만 됐으면 refresh·logout·</text>
+<text xml:space="preserve" text-anchor="middle" x="405.61" y="-42.4" font-size="10.00" style="fill:var(--d-ink)">공개 GET 은 익명으로)</text>
+</g>
+<g id="edge9" class="edge">
+<title>has_bearer&#45;&gt;jwt</title>
+<path fill="none" d="M252.04,-99.38C274.72,-95.91 301.28,-91.84 325.83,-88.07" style="stroke:var(--d-line)"/>
+<polygon points="326.03,-90.52 332.58,-87.04 325.29,-85.68 326.03,-90.52" style="fill:var(--d-line);stroke:var(--d-line)"/>
+<text xml:space="preserve" text-anchor="middle" x="301.34" y="-95.66" font-size="9.00" style="fill:var(--d-muted)">예</text>
+</g>
+<g id="node12" class="node">
+<title>session</title>
+<path stroke-width="1.2" d="M468.62,-195.24C468.62,-195.24 342.59,-195.24 342.59,-195.24 336.59,-195.24 330.59,-189.24 330.59,-183.24 330.59,-183.24 330.59,-150.76 330.59,-150.76 330.59,-144.76 336.59,-138.76 342.59,-138.76 342.59,-138.76 468.62,-138.76 468.62,-138.76 474.62,-138.76 480.62,-144.76 480.62,-150.76 480.62,-150.76 480.62,-183.24 480.62,-183.24 480.62,-189.24 474.62,-195.24 468.62,-195.24" style="fill:var(--d-surface);stroke:var(--d-line)"/>
+<text xml:space="preserve" text-anchor="middle" x="405.61" y="-181.42" font-size="10.00" style="fill:var(--d-ink)">SESSION 쿠키</text>
+<text xml:space="preserve" text-anchor="middle" x="405.61" y="-169.42" font-size="10.00" style="fill:var(--d-ink)">Spring Session JDBC</text>
+<text xml:space="preserve" text-anchor="middle" x="405.61" y="-158.17" font-size="10.00" style="fill:var(--d-ink)">쓰기는 X&#45;XSRF&#45;TOKEN 필요</text>
+<text xml:space="preserve" text-anchor="middle" x="405.61" y="-145.97" font-size="10.00" style="fill:var(--d-ink)">역직렬화 실패 → 세션 삭제·익명</text>
+</g>
+<g id="edge10" class="edge">
+<title>has_bearer&#45;&gt;session</title>
+<path fill="none" d="M241.37,-120.87C264.96,-127.54 294.5,-135.89 321.95,-143.64" style="stroke:var(--d-line)"/>
+<polygon points="321.14,-145.96 328.55,-145.51 322.48,-141.25 321.14,-145.96" style="fill:var(--d-line);stroke:var(--d-line)"/>
+<text xml:space="preserve" text-anchor="middle" x="301.34" y="-141.97" font-size="9.00" style="fill:var(--d-muted)">아니오</text>
+</g>
+<g id="node13" class="node">
+<title>authz</title>
+<path stroke-width="1.2" d="M642.9,-149.89C642.9,-149.89 529.62,-149.89 529.62,-149.89 523.62,-149.89 517.62,-143.89 517.62,-137.89 517.62,-137.89 517.62,-80.11 517.62,-80.11 517.62,-74.11 523.62,-68.11 529.62,-68.11 529.62,-68.11 642.9,-68.11 642.9,-68.11 648.9,-68.11 654.9,-74.11 654.9,-80.11 654.9,-80.11 654.9,-137.89 654.9,-137.89 654.9,-143.89 648.9,-149.89 642.9,-149.89" style="fill:var(--d-accent-bg);stroke:var(--d-accent)"/>
+<text xml:space="preserve" text-anchor="middle" x="586.26" y="-136.07" font-size="10.00" style="fill:var(--d-ink)">공통 인가</text>
+<text xml:space="preserve" text-anchor="middle" x="586.26" y="-124.07" font-size="10.00" style="fill:var(--d-ink)">역할·상태는 요청마다 DB 값</text>
+<text xml:space="preserve" text-anchor="middle" x="586.26" y="-111.88" font-size="10.00" style="fill:var(--d-ink)">SUSPENDED → 쓰기 403</text>
+<text xml:space="preserve" text-anchor="middle" x="586.26" y="-99.12" font-size="10.00" style="fill:var(--d-ink)">step&#45;up 제한 → 쓰기 403</text>
+<text xml:space="preserve" text-anchor="middle" x="586.26" y="-86.38" font-size="10.00" style="fill:var(--d-ink)">(로그아웃·로그인 계열 제외)</text>
+<text xml:space="preserve" text-anchor="middle" x="586.26" y="-74.18" font-size="10.00" style="fill:var(--d-ink)">@PreAuthorize · ownership</text>
+</g>
+<g id="edge11" class="edge">
+<title>jwt&#45;&gt;authz</title>
+<path fill="none" d="M477.21,-89.04C487.6,-90.96 498.35,-92.95 508.85,-94.89" style="stroke:var(--d-line)"/>
+<polygon points="508.39,-97.29 515.72,-96.15 509.28,-92.47 508.39,-97.29" style="fill:var(--d-line);stroke:var(--d-line)"/>
+</g>
+<g id="edge12" class="edge">
+<title>session&#45;&gt;authz</title>
+<path fill="none" d="M481.08,-142.82C490.33,-139.82 499.81,-136.74 509.09,-133.73" style="stroke:var(--d-line)"/>
+<polygon points="509.85,-136.06 515.75,-131.57 508.33,-131.4 509.85,-136.06" style="fill:var(--d-line);stroke:var(--d-line)"/>
+</g>
+<g id="edge13" class="edge">
+<title>authz&#45;&gt;users</title>
+<path fill="none" stroke-dasharray="5,2" d="M655.35,-109C678.93,-109 705.59,-109 730.11,-109" style="stroke:var(--d-line)"/>
+<polygon points="721.64,-111.47 728.64,-109 721.63,-106.57 721.64,-111.47" style="fill:var(--d-line);stroke:var(--d-line)"/>
+<text xml:space="preserve" text-anchor="middle" x="696.53" y="-111.7" font-size="9.00" style="fill:var(--d-muted)">DB 최신 상태</text>
+</g>
+</g>
+</svg>
