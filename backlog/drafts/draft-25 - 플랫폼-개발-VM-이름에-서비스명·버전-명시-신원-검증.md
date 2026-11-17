@@ -1,0 +1,85 @@
+---
+id: DRAFT-25
+title: '[플랫폼] 개발 VM 이름에 서비스명·버전 명시 + 신원 검증'
+status: Draft
+assignee: []
+created_date: '2026-11-17T14:30:00Z'
+updated_date: '2026-11-17T14:30:00Z'
+labels:
+  - vm
+  - platform
+  - ssh
+dependencies: []
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+## 배경
+유저 요청(2026-11-17): "vm 버전 명시해. 그리고 서비스 이름도 같이 적어서 헷갈리지 않게". 유저 선택: 짧은 서비스명+버전.
+
+## 문제 (2026-11-17 확인)
+- UTM 에 `rocky-dev`(우리)와 `ebpf-wire-to-code-tracer-v2.0.0-rocky9.8-5.14.0-687.10.1`(다른 프로젝트)이 함께 켜져 있다.
+- /var/db/dhcpd_leases 에 둘 다 `name=rocky-dev`(.13 MAC 4a:8b:97:99:1c:3, .14 MAC 4a:8b:97:99:1c:20).
+- `vm_ip()` 는 이름이 같은 최신 임대를 고른다 → `ssh rocky-dev` 는 .14 로 간다. .14 는 이 저장소를 /repo 로 마운트하고 키도 받지만 게스트 hostname 이 `ebpf-wire-to-code-tracer-v2-0-0-rocky9-8` 이다. DRAFT-24(11-05)는 .14(…1c:20)를 우리 VM 으로 기록했고, 세션 인계 메모(10-30)는 .13(…1c:3)을 우리 VM 으로 기록했다 — 이름만으로는 어느 쪽이 우리 VM 인지 확정할 수 없다. .13 은 우리 키를 거절한다.
+
+## 이름 규칙 (`scripts/_vm.sh` 한 곳에서 조합)
+- VM_SERVICE=board, VM_OS_VERSION=9.8(고정 이미지), VM_KERNEL_VERSION=5.14.0-687.10.1
+- UTM VM 이름: board-rocky9.8-5.14.0-687.10.1
+- 게스트 hostname·DHCP 이름: board-rocky9-8-5-14-0-687-10-1 (점→하이픈, 63자 이내)
+- ssh 별칭·~/.ssh/config.d/<별칭>·known_hosts: board-rocky9.8, 키 ~/.ssh/board-rocky9.8_ed25519
+- 캐시: ~/.cache/board-rocky9.8
+
+## 범위
+- vm_ip 는 임대를 게스트 hostname 으로 찾는다. vm_verify_identity: ssh 뒤 hostname 이 기대값과 다르면 실패(프록시·start 경로).
+- make vm-status 가 게스트 /etc/rocky-release·uname -r 와 이름의 버전이 다르면 경고.
+- DRAFT-24 흡수: 생성 ssh 블록에 IgnoreUnknown UseKeychain + UseKeychain yes, 새 키는 암호 있게(-N "" 금지), 키체인 등록 안내.
+- 이전: 옛 rocky-dev 를 끄고(맥 여유 메모리 ~1GB) make vm-create 로 새 VM 을 고정 이미지에서 새로 만든다. 옛 VM 삭제·옛 키/known_hosts/config.d 정리는 유저 확인 후. ebpf VM 은 건드리지 않는다.
+- README(18곳)·Makefile 도움말·deploy/k8s/budgets.txt 문구 갱신. backlog 카드 본문의 rocky-dev 언급은 기록이라 그대로.
+
+## 비즈니스 규칙
+- B1 (AC #3) 신원이 확인되지 않은 VM 에서는 테스트·명령을 돌리지 않는다(fail-closed).
+- B2 (AC #5) VM 접속 키를 암호 없이 만들지 않는다.
+
+## 계획 문서
+~/.claude/plans/silly-questing-puffin.md
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 VM 이름·게스트 hostname·ssh 별칭·키·known_hosts·캐시 이름이 VM_SERVICE·VM_OS_VERSION·VM_KERNEL_VERSION 에서 scripts/_vm.sh 한 곳으로 조합된다(규칙은 설명 참고)
+- [ ] #2 vm_ip 가 DHCP 임대를 게스트 hostname 으로 찾는다 — 같은 DHCP 이름이 둘인 임대 픽스처에서 올바른 IP 를 고른다
+- [ ] #3 ssh 대상의 hostname 이 기대값과 다르면 VM 프록시(make test 등)·vm-start 가 명령을 돌리지 않고 실패한다
+- [ ] #4 make vm-status 가 게스트 OS·커널 버전이 이름의 버전과 다르면 경고한다
+- [ ] #5 생성 ssh 설정에 IgnoreUnknown UseKeychain·UseKeychain yes 가 들어가고, 새 VM 키는 암호 없이 만들지 않는다(DRAFT-24 흡수)
+- [ ] #6 새 이름의 VM 을 make vm-create 로 만들어 make test 가 녹색이고, README·Makefile·deploy/k8s/budgets.txt 문구가 새 이름을 쓴다
+<!-- AC:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 scripts/test/vm_test.sh 의 AC 표식(<ID>#1~#6, #B1·#B2) 테스트가 통과하고 shellcheck 경고 0
+- [ ] #2 ebpf VM 을 켠 채 make vm-start·make vm-status 가 우리 VM 을 고른다는 출력을 Implementation Notes 에 첨부
+- [ ] #3 make test 녹색 로그 요약을 Implementation Notes 에 첨부
+- [ ] #4 독립 리뷰 서브에이전트 지적을 반영했다
+<!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Subjective
+유저가 VM 이름에 서비스명·버전을 넣어 혼동을 없애라고 했다(짧은 서비스명+버전 선택).
+
+### Objective
+두 VM 이 같은 DHCP 이름 rocky-dev 로 임대를 받아 vm_ip 가 잘못된 VM 을 고를 수 있다. 이름 규칙·근본 원인은 설명 참고.
+
+### Assessment
+이름만 바꾸면 다음에 같은 사고가 또 난다 → 임대 조회 키를 유일한 hostname 으로 바꾸고 ssh 뒤 신원 검증(fail-closed)을 더한다. 키 생성 경로를 건드리므로 DRAFT-24 를 흡수한다.
+
+### Plan
+1. vm_test.sh 에 AC 테스트 먼저(임대 픽스처, 이름 조합, 신원 불일치)
+2. _vm.sh 이름 변수·vm_ip·vm_verify_identity·ssh 블록·seed·키 생성
+3. vm.sh status 버전 경고
+4. 문서·Makefile·budgets 문구
+5. 옛 VM 끄고 새 VM 생성 → make test 녹색
+6. 독립 리뷰 → 반영 → Done. 옛 VM·옛 키 정리는 유저 확인 후
+<!-- SECTION:PLAN:END -->
