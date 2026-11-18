@@ -1,15 +1,17 @@
 ---
-id: DRAFT-25
+id: TASK-69
 title: '[플랫폼] 개발 VM 이름에 서비스명·버전 명시 + 신원 검증'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-11-17T14:30:00Z'
-updated_date: '2026-11-17T14:30:00Z'
+updated_date: '2026-11-17T16:31:00Z'
 labels:
   - vm
   - platform
   - ssh
 dependencies: []
+documentation:
+  - /Users/flynn_macpro/.claude/plans/silly-questing-puffin.md
 ---
 
 ## Description
@@ -83,3 +85,9 @@ dependencies: []
 5. 옛 VM 끄고 새 VM 생성 → make test 녹색
 6. 독립 리뷰 → 반영 → Done. 옛 VM·옛 키 정리는 유저 확인 후
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-11-17 유저 확인: ebpf VM 에서는 ebpf 테스트 프로젝트가 진행 중이고, ebpf 가 아닌 UTM `rocky-dev` 가 우리 VM 이다. 따라서 지금 `ssh rocky-dev`(→ .14, hostname ebpf-wire-to-code-tracer…)는 **남의 VM** 이고, 그 VM 이 이 저장소를 /repo 로 마운트하고 있어 커밋 훅 make test 가 ebpf VM 에서 돌 수 있는 상태였다. 우리 VM(.13, MAC 4a:8b:97:99:1c:3)은 현재 키를 거절한다. 착수 전까지 이 저장소의 VM 명령(make test 등)을 .14 로 보내지 않는다.
+<!-- SECTION:NOTES:END -->
