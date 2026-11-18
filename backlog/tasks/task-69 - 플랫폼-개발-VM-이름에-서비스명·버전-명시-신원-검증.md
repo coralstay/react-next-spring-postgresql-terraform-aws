@@ -1,10 +1,10 @@
 ---
 id: TASK-69
 title: '[플랫폼] 개발 VM 이름에 서비스명·버전 명시 + 신원 검증'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-17T14:30:00Z'
-updated_date: '2026-11-17T16:31:00Z'
+updated_date: '2026-11-18T07:02:00Z'
 labels:
   - vm
   - platform
@@ -90,4 +90,18 @@ documentation:
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-11-17 유저 확인: ebpf VM 에서는 ebpf 테스트 프로젝트가 진행 중이고, ebpf 가 아닌 UTM `rocky-dev` 가 우리 VM 이다. 따라서 지금 `ssh rocky-dev`(→ .14, hostname ebpf-wire-to-code-tracer…)는 **남의 VM** 이고, 그 VM 이 이 저장소를 /repo 로 마운트하고 있어 커밋 훅 make test 가 ebpf VM 에서 돌 수 있는 상태였다. 우리 VM(.13, MAC 4a:8b:97:99:1c:3)은 현재 키를 거절한다. 착수 전까지 이 저장소의 VM 명령(make test 등)을 .14 로 보내지 않는다.
+
+2026-11-18 검증 (커밋 ec407a6):
+- make vm-create(유저, 별도 터미널) → UTM `board-rocky9.8-5.14.0-687.10.1` 생성, cloud-init status: done, IP 192.168.64.15.
+- [D2] ebpf VM(`ebpf-wire-to-code-tracer-v2.0.0-rocky9.8-5.14.0-687.10.1`)이 켜진 채로 `make vm-status` exit 0:
+  `IP: 192.168.64.15 (게스트 hostname board-rocky9-8-5-14-0-687-10-1)` / `게스트: Rocky 9.8 · 커널 5.14.0-687.10.1.el9_8.0.1.aarch64 (이름: Rocky 9.8 · 커널 5.14.0-687.10.1)` — 버전 경고 없음. vm-create 의 vm_connect(=vm-start 경로)도 같은 신원 확인을 통과해 ssh 설정을 192.168.64.15 로 썼다.
+- [D3] make test(VM) all tests passed: repo 236 · deploy 150 · tools 42 · k8s 67 · vm 96 · platform 107 · cost 68 · sonar 92 · backend BUILD SUCCESSFUL · frontend vitest 577/577. 커밋 훅 make test 도 통과(ec407a6).
+- [D1] 맥 단독: vm_test.sh 93/93, shellcheck 경고 0 (_vm.sh·vm.sh·_sonar.sh·test.sh·vm_test.sh·sonar_test.sh·cost_test.sh).
+- [D4] 독립 리뷰 서브에이전트 지적 7건 중 5건 반영(AddKeysToAgent·ssh-add 실패 치명·기존 평문 키 거부·HostKeyAlias·status 죽은 분기·sonar_refuse_if_running 신원 확인). 2건은 문제 없음(임대 시각 비교)/범위 밖(bash 3.2).
+- 부모 검증 중 발견: 가짜 ssh-keygen 이 -f 없이 불리면 저장소 루트에 .pub 를 남김 → -f 없으면 쓰지 않도록 수정.
+- 공유 디렉터리(VirtioFS)는 설계대로 안 붙음(README: UTM 샌드박스 제약) — make test 는 rsync 경로로 동작.
+
+범위 밖(손대지 않음): vm_proxy_if_mac 의 `ssh "${tty[@]}"` 가 /bin/bash 3.2 + set -u 에서 빈 배열로 실패(Homebrew bash 5.3 에선 무관). 맥에서 cost_test.sh 124행 `CFG…: unbound variable`, sonar_test.sh 19건 실패 — VM 에서는 통과, 이번 변경 전부터.
+
+유저 몫: 옛 UTM VM `rocky-dev`(꺼 둠) 삭제, ~/.ssh/rocky-dev_ed25519*, known_hosts.rocky-dev, config.d/rocky-dev, ~/.ssh/config 의 `Include config.d/rocky-dev`, ~/.cache/rocky-dev.
 <!-- SECTION:NOTES:END -->
