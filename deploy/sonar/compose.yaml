@@ -43,7 +43,7 @@ services:
         soft: 131072
         hard: 131072
     # VM 루프백에만 연다 — 처음 기동 뒤 자격 증명을 바꾸기 전(admin/admin)에도 VM 밖에서 붙지 못한다(TASK-67 리뷰).
-    # 맥 브라우저·IDE 는 ssh 터널: ssh -N -L 9000:localhost:9000 rocky-dev → http://localhost:9000. 스캐너는 --network host 로 붙는다
+    # 맥 브라우저·IDE 는 ssh 터널: ssh -N -L 9000:localhost:9000 board-rocky9.8 → http://localhost:9000. 스캐너는 --network host 로 붙는다
     ports:
       - "127.0.0.1:9000:9000"
     volumes:

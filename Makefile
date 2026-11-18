@@ -65,10 +65,10 @@ backend-build: ## 백엔드 빌드 (bootJar, 테스트 포함 — 맥이면 VM �
 	  cd backend && ./gradlew build; fi
 
 # --- Rocky 개발 VM (TASK-64, README 로컬 개발 환경). 맥의 make test·test-integration·backend-test·backend-build 는 이 VM 안에서 돈다.
-vm-create: ## Rocky 9 개발 VM(UTM rocky-dev, 5GB·CPU 4·40GB, 저장소 → /repo) 만들기. UTM 자동화 허용 창이 한 번 뜬다
+vm-create: ## Rocky 9 개발 VM(UTM board-rocky9.8-5.14.0-687.10.1, ssh board-rocky9.8, 5GB·CPU 4·40GB, 저장소 → /repo) 만들기. UTM 자동화 허용 창이 한 번 뜬다
 	./scripts/vm.sh create
 
-vm-start: ## 개발 VM 켜기 + ssh 설정(~/.ssh/config.d/rocky-dev) 갱신
+vm-start: ## 개발 VM 켜기 + ssh 설정(~/.ssh/config.d/board-rocky9.8) 갱신 + 게스트 hostname 확인
 	./scripts/vm.sh start
 
 vm-stop: ## 개발 VM 끄기(게스트 정상 종료, 메모리 회수)

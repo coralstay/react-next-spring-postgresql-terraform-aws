@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Rocky 개발 VM(UTM, rocky-dev) 공통 함수 (TASK-64). source 해서 쓴다(scripts/vm.sh·test.sh·test-integration.sh·_k3d.sh).
+# Rocky 개발 VM(UTM, board-rocky9.8-…) 공통 함수 (TASK-64, 이름·신원 확인 TASK-69). source 해서 쓴다(scripts/vm.sh·test.sh·test-integration.sh·_k3d.sh).
 # 맥에는 컨테이너 런타임이 없다(Docker 삭제, doc-4). 컨테이너·k8s·테스트는 UTM 의 Rocky Linux 9 VM 안(Podman)에서 돈다.
-#   vm_preflight            사전 검사(B2): VM 이 켜져 있는지(꺼져 있으면 켜지 않고 make vm-start 안내 후 실패), ssh 가 되는지,
+#   vm_preflight            사전 검사(B2): VM 이 켜져 있는지(꺼져 있으면 켜지 않고 make vm-start 안내 후 실패), ssh 가 되고 게스트
+#                           hostname 이 우리 VM 인지(vm_verify_identity, TASK-69#B1 — 다르거나 못 읽으면 아무것도 돌리지 않고 실패),
 #                           VM 메모리(/proc/meminfo) ≥ vm-min, 맥 여유 메모리(vm_stat) < mac-free-min 이면 경고. 맥이 아니면 할 일이 없다.
 #   vm_proxy_if_mac <명령>  맥이면 사전 검사 → VM 안 잠금(/tmp/board-repo-test.lock) 확인 → 작업 트리를 VM /repo/<상대 경로> 에
-#                           rsync(VirtioFS 공유면 생략) → ssh rocky-dev 로 VM 안에서 <명령>을 돌리고(vm_remote_script: 같은 잠금,
+#                           rsync(VirtioFS 공유면 생략) → ssh $VM_SSH_HOST 로 VM 안에서 <명령>을 돌리고(vm_remote_script: 같은 잠금,
 #                           ssh 가 끊기면 남은 원격 명령을 멈춘다) 그 종료 코드로 끝낸다(exit).
 #                           상대 경로는 make vm-create 때 기록한 저장소(share-dir) 기준. git worktree(.claude/worktrees/<x>)는 .git 파일에
 #                           맥 절대 경로(gitdir:)가 적혀 있어서, VM 에 그 맥 경로 → /repo 심볼릭 링크를 만들고 공통 .git 도 맞춘다
@@ -15,20 +16,32 @@
 # 메모리 기준값은 deploy/k8s/budgets.txt(vm-min·mac-free-min) 하나에서 읽는다.
 # 테스트용 환경변수: VM_HOST_OS(기본 uname -s), UTMCTL, VM_CACHE_DIR, VM_SHARE_DIR, VM_DHCP_LEASES, VM_WAIT_TIMEOUT, VM_QEMU_IMG,
 #   VM_IMAGE_URL·VM_IMAGE_SHA256(이미지 고정값 대신), VM_PROXY=0(맥에서도 VM 으로 보내지 않는다), VM_LOCK_FILE(VM 안 잠금 파일),
-#   VM_CLOUD_INIT_TIMEOUT(초, cloud-init 완료 대기 제한).
+#   VM_CLOUD_INIT_TIMEOUT(초, cloud-init 완료 대기 제한), VM_ASSUME_TTY(1/0, 키 생성 때 터미널 여부 판단 대신).
 
 VM_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-VM_NAME="${VM_NAME:-rocky-dev}"
-VM_SSH_HOST="${VM_SSH_HOST:-$VM_NAME}"
+# ---------------------------------------------------------------- 이름 (TASK-69#1) — 모든 이름을 여기 한 곳에서 조합한다
+# 다른 프로젝트 VM 과 옛 이름(DHCP 이름까지 같았다)이 겹쳐 남의 VM 에서 명령이 돌 수 있었다(2026-11-17) → 서비스명·버전을 이름에 넣는다.
+#   VM_SERVICE·VM_OS_VERSION(고정 이미지 Rocky 9.8)·VM_KERNEL_VERSION(그 이미지의 커널)에서:
+#   VM_NAME      UTM VM 이름                 board-rocky9.8-5.14.0-687.10.1
+#   VM_HOSTNAME  게스트 hostname·DHCP 이름   board-rocky9-8-5-14-0-687-10-1 (점 → 하이픈, 63자 이내) — 임대 조회·신원 확인 기준
+#   VM_SSH_HOST  ssh 별칭 = ~/.ssh/config.d/<별칭>·known_hosts.<별칭>·<별칭>_ed25519 키·~/.cache/<별칭>   board-rocky9.8
+VM_SERVICE="${VM_SERVICE:-board}"
+VM_OS_VERSION="${VM_OS_VERSION:-9.8}"
+VM_KERNEL_VERSION="${VM_KERNEL_VERSION:-5.14.0-687.10.1}"
+VM_NAME="${VM_NAME:-$VM_SERVICE-rocky$VM_OS_VERSION-$VM_KERNEL_VERSION}"
+VM_HOSTNAME="${VM_HOSTNAME:-${VM_NAME//./-}}"
+VM_SSH_HOST="${VM_SSH_HOST:-$VM_SERVICE-rocky$VM_OS_VERSION}"
+VM_SSH_CONFIG_FILE="$HOME/.ssh/config.d/$VM_SSH_HOST"
+VM_KNOWN_HOSTS="$HOME/.ssh/known_hosts.$VM_SSH_HOST"
 VM_USER="${VM_USER:-rocky}"
 VM_GUEST_REPO="/repo"
 # VirtioFS 태그(share)를 마운트하는 곳 — 그 안의 저장소 디렉터리를 /repo 로 bind 한다(deploy/rocky/install.sh dev_share_setup)
 VM_GUEST_SHARE_STAGE="/mnt/share"
 UTMCTL="${UTMCTL:-/Applications/UTM.app/Contents/MacOS/utmctl}"
-VM_CACHE_DIR="${VM_CACHE_DIR:-$HOME/.cache/rocky-dev}"
+VM_CACHE_DIR="${VM_CACHE_DIR:-$HOME/.cache/$VM_SSH_HOST}"
 VM_DHCP_LEASES="${VM_DHCP_LEASES:-/var/db/dhcpd_leases}"
 VM_WAIT_TIMEOUT="${VM_WAIT_TIMEOUT:-300}"
-VM_SSH_KEY="${VM_SSH_KEY:-$HOME/.ssh/rocky-dev_ed25519}"
+VM_SSH_KEY="${VM_SSH_KEY:-$HOME/.ssh/${VM_SSH_HOST}_ed25519}"
 VM_APPLESCRIPT="$VM_ROOT/deploy/dev-vm/create-vm.applescript"
 VM_INSTALL_SCRIPT="$VM_ROOT/deploy/rocky/install.sh"
 VM_BUDGETS_FILE="${K3D_BUDGETS_FILE:-$VM_ROOT/deploy/k8s/budgets.txt}"
@@ -53,6 +66,11 @@ vm_warn() { echo "WARNING: $*" >&2; }
 vm_err() { echo "ERROR: $*" >&2; }
 vm_die() { vm_err "$@"; exit 1; }
 
+# hostname 은 DNS 이름 한 마디(63자 이내, 영소문자·숫자·하이픈)여야 cloud-init·DHCP 가 그대로 쓴다
+if [ "${#VM_HOSTNAME}" -gt 63 ] || ! [[ "$VM_HOSTNAME" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?$ ]]; then
+  vm_die "게스트 hostname '$VM_HOSTNAME'(${#VM_HOSTNAME}자)을 쓸 수 없다 — 63자 이내 영소문자·숫자·하이픈이어야 한다. VM_SERVICE 를 줄인다"
+fi
+
 vm_host_os() { echo "${VM_HOST_OS:-$(uname -s)}"; }
 # 맥에서 VM 을 쓰는 경우(VM_PROXY=0 이면 쓰지 않는다 — 다른 컨테이너 런타임이 있는 맥 등)
 vm_on_mac() { [ "$(vm_host_os)" = Darwin ] && [ "${VM_PROXY:-1}" != 0 ]; }
@@ -76,12 +94,13 @@ vm_state() {
   fi
 }
 
-# 게스트 IPv4: utmctl ip-address(QEMU 게스트 에이전트), 안 되면 맥의 DHCP 임대 파일(Apple 백엔드 NAT)에서 이름이 같은 최신 항목
+# 게스트 IPv4: utmctl ip-address(QEMU 게스트 에이전트), 안 되면 맥의 DHCP 임대 파일(Apple 백엔드 NAT)에서 게스트 hostname 이 같은 최신 항목.
+# 임대의 name= 은 게스트가 DHCP 로 보낸 hostname 이다 — UTM VM 이름이 아니라 유일한 VM_HOSTNAME 으로 찾는다(TASK-69#2)
 vm_ip() {
   local ip
   ip="$("$UTMCTL" ip-address --hide "$VM_NAME" 2>/dev/null | grep -Eo '^[0-9]+(\.[0-9]+){3}$' | head -n1 || true)"
   if [ -z "$ip" ] && [ -r "$VM_DHCP_LEASES" ]; then
-    ip="$(awk -v n="$VM_NAME" '
+    ip="$(awk -v n="$VM_HOSTNAME" '
       /^\{/ { name = ""; ip = ""; lease = "" }
       /^[[:space:]]*name=/ { sub(/^[[:space:]]*name=/, ""); name = $0 }
       /^[[:space:]]*ip_address=/ { sub(/^[[:space:]]*ip_address=/, ""); ip = $0 }
@@ -94,6 +113,57 @@ vm_ip() {
 
 # keepalive: 연결이 끊기면 1분 안에 알아챈다(오래 걸리는 cloud-init 대기 등이 끝없이 매달리지 않게)
 vm_ssh() { ssh -o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 "$VM_SSH_HOST" "$@"; }
+
+# 이 VM 키가 ssh-agent 에 올라 있는지(지문 비교). 키 공개키가 없으면 판단하지 않는다(0)
+vm_key_in_agent() {
+  local fp
+  [ -f "$VM_SSH_KEY.pub" ] || return 0
+  fp="$(ssh-keygen -lf "$VM_SSH_KEY.pub" 2>/dev/null | awk '{ print $2 }')"
+  [ -n "$fp" ] && ssh-add -l 2>/dev/null | grep -qF -- "$fp"
+}
+
+# ssh 가 실패했을 때의 원인별 안내(TASK-69#3). $1 = ssh 표준 오류(마지막 몇 줄). make vm-start 로 돌려보내지 않는다 —
+# vm-start 자신도 이 안내를 쓰고, 키 암호·부팅이 원인이면 vm-start 로 고쳐지지 않는다
+vm_ssh_fail_hint() {
+  local err="$1" key=0
+  [ -n "$err" ] && printf '  ssh 오류: %s\n' "$(printf '%s' "$err" | tr '\n' ' ')"
+  case "$err" in *"Permission denied"* | *passphrase*) key=1 ;; esac
+  vm_key_in_agent || key=1
+  if [ "$key" = 1 ]; then
+    printf '  키 %s 의 암호가 ssh-agent·키체인에 없으면 스크립트의 ssh(BatchMode — 암호를 묻지 않는다)는 키를 쓰지 못한다.\n  해결(한 번): ssh-add --apple-use-keychain %s\n' \
+      "$(vm_tilde "$VM_SSH_KEY")" "$VM_SSH_KEY"
+  fi
+  case "$err" in
+    *"Connection refused"* | *"timed out"* | *"No route to host"* | *"Host is down"* | *"Could not resolve"* | *"Connection reset"* | *"Connection closed"*)
+      printf '  VM 이 아직 부팅 중이면 잠시 뒤 다시. 재부팅으로 IP 가 바뀌었다면 ./scripts/vm.sh ssh-config 가 %s 의 IP 를 다시 쓴다(지금 IP: make vm-status)\n' \
+        "$(vm_tilde "$VM_SSH_CONFIG_FILE")" ;;
+    *) [ "$key" = 1 ] || printf '  직접 확인: ssh -v %s hostname\n' "$VM_SSH_HOST" ;;
+  esac
+}
+
+# 신원 확인(TASK-69#3·B1): ssh 가 닿은 게스트의 hostname 이 VM_HOSTNAME 인지. 다르거나 읽지 못하면(fail-closed) 실패한다 —
+# 같은 IP·DHCP 이름·키를 받은 다른 VM 에서 테스트·명령이 돌지 않게. VM 안 명령을 돌리는 경로(사전 검사·vm-start·vm-create·vm-ssh·vm-status)가
+# 먼저 부른다
+vm_verify_identity() {
+  local got errf err
+  errf="$(mktemp "${TMPDIR:-/tmp}/vm-ssh-err.XXXXXX")"
+  got="$(vm_ssh hostname 2>"$errf")" || got=""
+  err="$(tail -n 3 "$errf")"; rm -f "$errf"
+  got="$(printf '%s' "$got" | tr -d '[:space:]')"; got="${got%%.*}"
+  if [ -z "$got" ]; then
+    vm_err "ssh $VM_SSH_HOST 로 게스트 hostname 을 읽지 못했다 — 우리 VM('$VM_NAME', hostname $VM_HOSTNAME)인지 확인할 수 없어 VM 안 명령을 돌리지 않는다.
+$(vm_ssh_fail_hint "$err")"
+    return 1
+  fi
+  if [ "$got" != "$VM_HOSTNAME" ]; then
+    vm_err "ssh $VM_SSH_HOST 가 다른 VM 에 닿았다: 기대 hostname $VM_HOSTNAME, 실제 $got — VM 안 명령을 돌리지 않는다.
+  같은 IP·DHCP 이름을 받은 다른 VM 이 켜져 있거나 IP 가 바뀌었다. 해결: UTM 에서 '$VM_NAME' 이 켜져 있는지 보고 make vm-start (IP 를 다시 읽는다)"
+    return 1
+  fi
+}
+
+# ~/ 로 줄여 쓴다(ssh 설정·안내 문구)
+vm_tilde() { case "$1" in "$HOME"/*) printf '~%s' "${1#"$HOME"}" ;; *) printf '%s' "$1" ;; esac; }
 
 # 맥 여유 메모리(MiB): vm_stat 의 free + inactive + speculative 페이지
 vm_mac_free_mib() {
@@ -121,9 +191,10 @@ vm_preflight() {
     vm_err "$(vm_not_running_msg "$state")"
     return 1
   fi
+  vm_verify_identity || return 1
   if ! kb="$(vm_ssh awk "'/^MemTotal:/ { print \$2 }'" /proc/meminfo 2>/dev/null)" || ! [[ "$kb" =~ ^[0-9]+$ ]]; then
     vm_err "VM '$VM_NAME' 은 켜져 있는데 ssh $VM_SSH_HOST 가 안 된다(부팅 중이거나 IP 가 바뀌었다).
-  해결: 잠시 뒤 다시, 또는 make vm-start (IP 를 다시 읽어 ~/.ssh/config.d/rocky-dev 를 고친다)"
+  해결: 잠시 뒤 다시, 또는 make vm-start (IP 를 다시 읽어 $(vm_tilde "$VM_SSH_CONFIG_FILE") 를 고친다)"
     return 1
   fi
   vm_mib=$((kb / 1024))
@@ -295,33 +366,41 @@ vm_proxy_if_mac() {
 }
 
 # ---------------------------------------------------------------- ssh 설정 (TASK-64#3)
-# ~/.ssh/config 에는 맨 위에 Include 한 줄만 더한다(처음 한 번, 먼저 백업). Host rocky-dev 는 ~/.ssh/config.d/rocky-dev 에 다시 쓴다.
+# ~/.ssh/config 에는 맨 위에 Include 한 줄만 더한다(처음 한 번, 먼저 백업). Host <별칭> 은 ~/.ssh/config.d/<별칭> 에 다시 쓴다.
+# 키는 암호가 있다(TASK-69#B2) — UseKeychain 으로 맥 키체인에 저장한 암호를 쓰고(맥 ssh 만 아는 옵션이라 IgnoreUnknown 을 먼저 둔다)
+# AddKeysToAgent 로 연 키를 ssh-agent 에 올린다. HostKeyAlias: 호스트 키를 IP 가 아니라 별칭에 묶는다 — DHCP 로 IP 가 바뀌거나 다른 VM 이
+# 그 IP 를 받아도 고정된 키와 비교한다(새 VM 을 만들 때 vm-create 가 known_hosts 를 비운다)
 vm_write_ssh_config() {
-  local ip="$1" dir="$HOME/.ssh" inc_line="Include config.d/rocky-dev" cfg="$HOME/.ssh/config" tmp
+  local ip="$1" dir="$HOME/.ssh" inc_line="Include config.d/$VM_SSH_HOST" cfg="$HOME/.ssh/config" tmp
   mkdir -p "$dir/config.d"; chmod 700 "$dir" "$dir/config.d"
-  tmp="$dir/config.d/.rocky-dev.tmp"
+  tmp="$dir/config.d/.$VM_SSH_HOST.tmp"
   cat >"$tmp" <<EOF
 # make vm-create·vm-start 가 쓴다(TASK-64#3) — 손으로 고치지 않는다(다시 쓰인다). ~/.ssh/config 의 Include 로 읽힌다.
+# VM '$VM_NAME' (게스트 hostname $VM_HOSTNAME, Rocky $VM_OS_VERSION, 커널 $VM_KERNEL_VERSION)
 Host $VM_SSH_HOST
   HostName $ip
   User $VM_USER
-  IdentityFile ~/.ssh/rocky-dev_ed25519
+  IdentityFile $(vm_tilde "$VM_SSH_KEY")
   IdentitiesOnly yes
-  UserKnownHostsFile ~/.ssh/known_hosts.rocky-dev
+  IgnoreUnknown UseKeychain
+  UseKeychain yes
+  AddKeysToAgent yes
+  UserKnownHostsFile $(vm_tilde "$VM_KNOWN_HOSTS")
+  HostKeyAlias $VM_SSH_HOST
   StrictHostKeyChecking accept-new
   ServerAliveInterval 30
 EOF
-  chmod 600 "$tmp"; mv "$tmp" "$dir/config.d/rocky-dev"
+  chmod 600 "$tmp"; mv "$tmp" "$VM_SSH_CONFIG_FILE"
   if [ ! -e "$cfg" ]; then
     printf '%s\n' "$inc_line" >"$cfg"; chmod 600 "$cfg"
     vm_log "$cfg 를 만들었다(Include 한 줄)"
   elif ! grep -qxF "$inc_line" "$cfg"; then
-    local bak; bak="$cfg.bak-rocky-dev-$(date +%Y%m%d%H%M%S)"
+    local bak; bak="$cfg.bak-$VM_SSH_HOST-$(date +%Y%m%d%H%M%S)"
     cp -p "$cfg" "$bak"
     { printf '%s\n' "$inc_line"; cat "$bak"; } >"$cfg"
     vm_log "$cfg 맨 위에 '$inc_line' 한 줄을 더했다(백업: $bak)"
   fi
-  vm_log "ssh 설정: Host $VM_SSH_HOST → $ip (~/.ssh/config.d/rocky-dev)"
+  vm_log "ssh 설정: Host $VM_SSH_HOST → $ip ($(vm_tilde "$VM_SSH_CONFIG_FILE"))"
 }
 
 vm_wait_ip() {
@@ -346,21 +425,31 @@ vm_start_checked() {
   done
 }
 
+# 마지막 ssh 오류는 VM_SSH_ERR 에 남긴다(진단용)
+VM_SSH_ERR=""
 vm_wait_ssh() {
-  local deadline
+  local deadline errf rc=1
   deadline=$(( $(date +%s) + VM_WAIT_TIMEOUT ))
-  until vm_ssh true 2>/dev/null; do
-    [ "$(date +%s)" -lt "$deadline" ] || return 1
+  errf="$(mktemp "${TMPDIR:-/tmp}/vm-ssh-err.XXXXXX")"
+  while :; do
+    vm_ssh true 2>"$errf" && { rc=0; break; }
+    [ "$(date +%s)" -lt "$deadline" ] || break
     sleep 3
   done
+  VM_SSH_ERR="$(tail -n 3 "$errf")"; rm -f "$errf"
+  return "$rc"
 }
 
-# 켜진 VM 의 IP 를 읽어 ssh 설정을 쓰고 ssh 가 될 때까지 기다린다
+# 켜진 VM 의 IP 를 읽어 ssh 설정을 쓰고 ssh 가 될 때까지 기다린 뒤 우리 VM 인지 확인한다(TASK-69#3). vm-start·vm-create 가
+# vm_start_checked 다음에 부른다 — vm_start_checked 는 UTM 상태만 보고 그때는 ssh 가 아직 안 되므로 신원 확인은 여기서 한다
 vm_connect() {
   local ip
+  vm_check_existing_key
   ip="$(vm_wait_ip)" || vm_die "VM '$VM_NAME' 의 IP 를 ${VM_WAIT_TIMEOUT}초 안에 찾지 못했다(utmctl ip-address·$VM_DHCP_LEASES). UTM 창에서 부팅 화면을 본다"
   vm_write_ssh_config "$ip"
-  vm_wait_ssh || vm_die "ssh $VM_SSH_HOST($ip) 가 ${VM_WAIT_TIMEOUT}초 안에 되지 않았다"
+  vm_wait_ssh || vm_die "ssh $VM_SSH_HOST($ip) 가 ${VM_WAIT_TIMEOUT}초 안에 되지 않았다.
+$(vm_ssh_fail_hint "$VM_SSH_ERR")"
+  vm_verify_identity || exit 1
 }
 
 # ---------------------------------------------------------------- make vm-create (TASK-64#1)
@@ -410,14 +499,14 @@ vm_render_seed() {
   mkdir -p "$dir"
   cat >"$dir/meta-data" <<EOF
 instance-id: $VM_NAME-$(date +%Y%m%d%H%M%S)
-local-hostname: $VM_NAME
+local-hostname: $VM_HOSTNAME
 EOF
   # uid 는 맥 사용자와 같게 — VirtioFS 공유의 파일 주인이 맥 uid 로 보여서, 같아야 VM 안에서 저장소에 쓸 수 있다
   cat >"$dir/user-data" <<EOF
 #cloud-config
 # make vm-create 가 만든다(TASK-64#2). 설치는 deploy/rocky/install.sh(AWS Rocky EC2 와 공유)를 seed 에 그대로 넣어 돌린다.
-hostname: $VM_NAME
-fqdn: $VM_NAME
+hostname: $VM_HOSTNAME
+fqdn: $VM_HOSTNAME
 ssh_pwauth: false
 users:
   - name: $VM_USER
@@ -438,6 +527,47 @@ runcmd:
 EOF
 }
 
+# 터미널(암호 입력)이 있는지 — 테스트는 VM_ASSUME_TTY(1/0)로 정한다
+vm_is_tty() {
+  case "${VM_ASSUME_TTY:-}" in 1) return 0 ;; 0) return 1 ;; esac
+  [ -t 0 ] && [ -t 1 ]
+}
+
+# 전용 SSH 키를 암호와 함께 만든다(TASK-69#5·B2 — 암호 없는 키는 만들지 않는다). ssh-keygen 이 터미널에서 암호를 묻는다.
+# 빈 암호를 넣었으면 지우고 실패한다. 터미널이 없으면(커밋 훅 등) 만들지 않고 직접 만드는 명령을 안내한다
+vm_make_key() {
+  local gen="ssh-keygen -t ed25519 -C $VM_NAME -f $VM_SSH_KEY" add="ssh-add --apple-use-keychain $VM_SSH_KEY"
+  if ! vm_is_tty; then
+    vm_die "VM 전용 SSH 키($VM_SSH_KEY)가 없다. 키는 암호를 넣어 만든다 — 터미널이 없어 암호를 물을 수 없으니 직접 만든 뒤 다시 make vm-create:
+    $gen
+    $add    (암호를 맥 키체인에 저장 — ssh 설정의 UseKeychain 이 쓴다)"
+  fi
+  mkdir -p "$(dirname "$VM_SSH_KEY")"; chmod 700 "$(dirname "$VM_SSH_KEY")"
+  vm_log "VM 전용 SSH 키를 만든다: $VM_SSH_KEY — ssh-keygen 이 암호를 묻는다(비워 두지 않는다)"
+  ssh-keygen -t ed25519 -C "$VM_NAME" -f "$VM_SSH_KEY" || { rm -f "$VM_SSH_KEY" "$VM_SSH_KEY.pub"; vm_die "SSH 키를 만들지 못했다: $gen"; }
+  # 빈 암호로 열리면 암호 없는 키다 — 지운다
+  if ssh-keygen -y -P "" -f "$VM_SSH_KEY" >/dev/null 2>&1; then
+    rm -f "$VM_SSH_KEY" "$VM_SSH_KEY.pub"
+    vm_die "SSH 키를 빈 암호로 만들었다 — 암호 없는 VM 키는 쓰지 않는다(지웠다). 암호를 넣어 다시 make vm-create"
+  fi
+  # 뒤의 ssh(BatchMode — 암호를 묻지 않는다)가 키를 쓰려면 암호가 키체인·agent 에 있어야 한다 — 한 번 더 암호를 물어 저장한다.
+  # 못 하면 멈춘다(그대로 가면 VM 을 만든 뒤 ssh 대기에서 실패한다). 키는 암호가 있으니 남긴다
+  vm_log "전용 SSH 키를 만들었다: $VM_SSH_KEY. 암호를 맥 키체인에 저장한다(ssh 설정의 UseKeychain 이 쓴다): $add"
+  ssh-add --apple-use-keychain "$VM_SSH_KEY" \
+    || vm_die "키 암호를 키체인에 저장하지 못했다(ssh-add) — 스크립트의 ssh 가 키를 쓸 수 없어 VM 을 만들지 않는다. 키($VM_SSH_KEY)는 남겼다.
+  해결: $add 를 직접 돌린 뒤 다시 make vm-create"
+}
+
+# 이미 있는 VM 키가 암호 없는 키면(빈 암호로 열린다) 쓰지 않는다(TASK-69#B2). 사용자 키라 지우지 않고 암호를 넣는 법을 안내한다
+vm_check_existing_key() {
+  [ -f "$VM_SSH_KEY" ] || return 0
+  if ssh-keygen -y -P "" -f "$VM_SSH_KEY" >/dev/null 2>&1; then
+    vm_die "VM 키 $VM_SSH_KEY 에 암호가 없다 — 암호 없는 VM 키는 쓰지 않는다(지우지 않았다).
+  해결: ssh-keygen -p -f $VM_SSH_KEY   (암호를 넣는다)
+        ssh-add --apple-use-keychain $VM_SSH_KEY   (암호를 맥 키체인에 저장)"
+  fi
+}
+
 vm_create() {
   [ "$(vm_host_os)" = Darwin ] || vm_die "make vm-create 는 macOS(UTM)에서만 돈다"
   [ -x "$UTMCTL" ] || vm_die "UTM 이 없다($UTMCTL). UTM 을 설치한다(https://mac.getutm.app)"
@@ -452,11 +582,7 @@ vm_create() {
   for t in hdiutil osascript ssh-keygen curl; do command -v "$t" >/dev/null 2>&1 || vm_die "$t 가 없다"; done
   share="$(cd "$(vm_share_dir)" && pwd -P)"
 
-  if [ ! -f "$VM_SSH_KEY" ]; then
-    mkdir -p "$(dirname "$VM_SSH_KEY")"; chmod 700 "$(dirname "$VM_SSH_KEY")"
-    ssh-keygen -q -t ed25519 -N "" -C "$VM_NAME" -f "$VM_SSH_KEY"
-    vm_log "전용 SSH 키를 만들었다: $VM_SSH_KEY"
-  fi
+  if [ -f "$VM_SSH_KEY" ]; then vm_check_existing_key; else vm_make_key; fi
 
   local image build raw seed
   image="$(vm_fetch_image)" || exit 1
@@ -477,7 +603,7 @@ EOF
   osascript "$VM_APPLESCRIPT" "$VM_NAME" "$VM_MEMORY_MIB" "$VM_CPUS" "$raw" "$seed" >/dev/null \
     || vm_die "UTM 에 VM 을 만들지 못했다(osascript). 자동화 권한을 거절했다면 위 안내대로 허용하고 다시 make vm-create"
   printf '%s\n' "$share" >"$VM_CACHE_DIR/share-dir"
-  rm -f "$raw" "$HOME/.ssh/known_hosts.rocky-dev"
+  rm -f "$raw" "$VM_KNOWN_HOSTS"
 
   vm_log "VM 시작 — 처음 부팅은 cloud-init 이 패키지를 설치해서 10분쯤 걸린다"
   vm_start_checked

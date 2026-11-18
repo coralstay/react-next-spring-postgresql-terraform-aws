@@ -5,7 +5,7 @@
 #   - cloud-init·설치 스크립트(deploy/rocky/install.sh): 고정 버전·sha256, SELinux enforcing 유지, podman 소켓
 #   - ~/.ssh/config Include(별도 파일), make vm-start·vm-stop·vm-status·vm-ssh
 #   - 사전 검사(B2): VM 이 꺼져 있으면 켜지 않고 make vm-start 를 안내하며 실패. 테스트·k3d 진입점이 같은 검사를 거친다
-#   - 맥의 make test 는 VM 안에서 돈다(ssh rocky-dev). 리눅스(VM·CI)에서는 그대로
+#   - 맥의 make test 는 VM 안에서 돈다(ssh board-rocky9.8). 리눅스(VM·CI)에서는 그대로
 #   - YAML→JSON 은 고정 버전 yq(ruby 없음)
 # 진짜 UTM·ssh·osascript·네트워크는 부르지 않는다(PATH 앞에 둔 가짜 utmctl·ssh·osascript·curl·qemu-img·hdiutil·vm_stat, 임시 HOME).
 # 맥이 아닌 곳(VM·CI)에서도 돌도록 VM_HOST_OS=Darwin 으로 맥을 흉내 낸다.
@@ -66,8 +66,15 @@ SH
 cat >"$FAKE/bin/ssh" <<'SH'
 #!/usr/bin/env bash
 printf 'ssh %s\n' "$*" >>"$FAKE_STATE/calls.log"
-[ "${FAKE_SSH_FAIL:-0}" = 1 ] && { echo "ssh: connect to host rocky-dev port 22: Connection refused" >&2; exit 255; }
+[ "${FAKE_SSH_FAIL:-0}" = 1 ] && { echo "ssh: connect to host board-rocky9.8 port 22: Connection refused" >&2; exit 255; }
+# FAKE_SSH_ERR: 그 오류(예: Permission denied (publickey) — 키 암호가 ssh-agent·키체인에 없다)로 실패한다
+[ -n "${FAKE_SSH_ERR:-}" ] && { echo "$FAKE_SSH_ERR" >&2; exit 255; }
 case "$*" in
+  # 신원 확인(TASK-69#3): 게스트 hostname. FAKE_GUEST_HOSTNAME 이 빈 값으로 설정되면 빈 출력(읽지 못함 흉내)
+  *" hostname") if [ "${FAKE_GUEST_HOSTNAME+x}" = x ]; then printf '%s\n' "$FAKE_GUEST_HOSTNAME"; else echo board-rocky9-8-5-14-0-687-10-1; fi ;;
+  # 게스트 OS·커널 버전(TASK-69#4): FAKE_NO_ROCKY_RELEASE=1 이면 /etc/os-release 형식
+  *rocky-release*) if [ "${FAKE_NO_ROCKY_RELEASE:-0}" = 1 ]; then printf 'NAME="Rocky Linux"\nVERSION_ID="%s"\n' "${FAKE_GUEST_OS:-9.8}"; else echo "Rocky Linux release ${FAKE_GUEST_OS:-9.8} (Blue Onyx)"; fi ;;
+  *"uname -r"*) echo "${FAKE_GUEST_KERNEL:-5.14.0-687.10.1.el9_8.aarch64}" ;;
   *meminfo*) echo "${FAKE_VM_MEM_KB:-4900000}" ;;
   # 잠금 사전 확인(flock -n -E 75 … true): FAKE_LOCK_BUSY=1 이면 다른 실행이 잡고 있다
   *"-E 75"*) exit "$([ "${FAKE_LOCK_BUSY:-0}" = 1 ] && echo 75 || echo 0)" ;;
@@ -120,6 +127,29 @@ cat >"$FAKE/bin/rsync" <<'SH'
 printf 'rsync %s\n' "$*" >>"$FAKE_STATE/calls.log"
 exit "${FAKE_RSYNC_RC:-0}"
 SH
+# 가짜 ssh-keygen(TASK-69#5): 호출 인자를 기록하고 -f 경로에 키 쌍을 만든다. -y -P "" (암호 없이 읽기)는 FAKE_KEY_UNENCRYPTED=1 일 때만 된다
+cat >"$FAKE/bin/ssh-keygen" <<'SH'
+#!/usr/bin/env bash
+printf 'ssh-keygen %s\n' "$*" >>"$FAKE_STATE/calls.log"
+# 지문(-l·-lf)
+case " $* " in *" -l "* | *" -lf "*) echo "256 SHA256:FAKEFP fake@test (ED25519)"; exit 0 ;; esac
+f=""; y=0
+while [ $# -gt 0 ]; do case "$1" in -f) f="$2"; shift 2 ;; -y) y=1; shift ;; *) shift ;; esac; done
+if [ "$y" = 1 ]; then [ "${FAKE_KEY_UNENCRYPTED:-0}" = 1 ] && { echo "ssh-ed25519 AAAAFAKE"; exit 0; }; echo "incorrect passphrase supplied to decrypt private key" >&2; exit 1; fi
+[ "${FAKE_KEYGEN_FAIL:-0}" = 1 ] && exit 1
+# -f 없이 불리면 쓰지 않는다(빈 경로면 현재 디렉터리에 .pub 가 남는다)
+[ -n "$f" ] || { echo "fake ssh-keygen: -f 없음" >&2; exit 1; }
+echo "FAKE-PRIVATE-KEY" >"$f"; echo "ssh-ed25519 AAAAC3FAKE fake@test" >"$f.pub"
+SH
+# 가짜 ssh-add: 호출만 기록한다(진짜 키체인·agent 를 건드리지 않는다). -l 은 FAKE_AGENT_KEYS(없으면 "no identities", 1),
+# 키체인 저장은 FAKE_SSH_ADD_FAIL=1 이면 실패
+cat >"$FAKE/bin/ssh-add" <<'SH'
+#!/usr/bin/env bash
+printf 'ssh-add %s\n' "$*" >>"$FAKE_STATE/calls.log"
+if [ "${1:-}" = -l ]; then [ -n "${FAKE_AGENT_KEYS:-}" ] || { echo "The agent has no identities."; exit 1; }; echo "$FAKE_AGENT_KEYS"; exit 0; fi
+[ "${FAKE_SSH_ADD_FAIL:-0}" = 1 ] && { echo "Bad passphrase" >&2; exit 1; }
+exit 0
+SH
 cat >"$FAKE/bin/vm_stat" <<'SH'
 #!/usr/bin/env bash
 cat <<EOF
@@ -138,9 +168,10 @@ fake_reset() {
   rm -rf "$FAKE_STATE" "$FAKE_HOME"; mkdir -p "$FAKE_STATE" "$FAKE_HOME/.ssh"
   : >"$FAKE_STATE/calls.log"
 }
-# vm_run <env...> <명령...>: 맥 흉내(VM_HOST_OS=Darwin) + 가짜 PATH + 임시 HOME·캐시. 이미지 sha256 은 가짜 이미지 값으로 고정
+# vm_run <env...> <명령...>: 맥 흉내(VM_HOST_OS=Darwin) + 가짜 PATH + 임시 HOME·캐시. 이미지 sha256 은 가짜 이미지 값으로 고정.
+# 키 생성은 터미널이 있다고 본다(VM_ASSUME_TTY=1 — 가짜 ssh-keygen 이 암호를 묻는 흉내). 터미널 없음은 VM_ASSUME_TTY=0 으로 덮는다
 vm_run() {
-  env PATH="$FAKE/bin:$PATH" HOME="$FAKE_HOME" VM_HOST_OS=Darwin UTMCTL="$FAKE/bin/utmctl" \
+  env PATH="$FAKE/bin:$PATH" HOME="$FAKE_HOME" VM_HOST_OS=Darwin UTMCTL="$FAKE/bin/utmctl" VM_ASSUME_TTY=1 \
     VM_CACHE_DIR="$FAKE_HOME/cache" VM_IMAGE_SHA256="$IMG_SHA" FAKE_CHECKSUM_SHA="$IMG_SHA" \
     VM_DHCP_LEASES="$FAKE_STATE/leases" VM_WAIT_TIMEOUT=3 VM_SHARE_DIR="$ROOT" "$@"
 }
@@ -158,7 +189,7 @@ check "TASK-64#1 이미지는 버전·sha256 고정(Rocky 9 aarch64 GenericCloud
 check "TASK-64#1 VM 크기: 메모리 5GB(5120MiB)·CPU 4·디스크 40GB" sh -c '
   grep -Eq "^VM_MEMORY_MIB=\"?\\\$\{VM_MEMORY_MIB:-5120\}\"?" scripts/_vm.sh && grep -Eq "^VM_CPUS=\"?\\\$\{VM_CPUS:-4\}\"?" scripts/_vm.sh \
     && grep -Eq "^VM_DISK_SIZE=\"?\\\$\{VM_DISK_SIZE:-40G\}\"?" scripts/_vm.sh'
-check "TASK-64#1 이미지 캐시는 저장소 밖(~/.cache/rocky-dev)" grep -q 'VM_CACHE_DIR:-$HOME/.cache/rocky-dev' scripts/_vm.sh
+check "TASK-64#1 이미지 캐시는 저장소 밖(~/.cache/board-rocky9.8)" grep -q 'VM_CACHE_DIR:-$HOME/.cache/$VM_SSH_HOST' scripts/_vm.sh
 
 t_create_ok() {
   fake_reset
@@ -166,21 +197,21 @@ t_create_ok() {
   rc_is 0 || return 1
   called "curl" && called "qemu-img convert -f qcow2 -O raw" && called "qemu-img resize -f raw" && called "40G" \
     && called "hdiutil makehybrid -iso -joliet -default-volume-name cidata" \
-    && called "osascript $ROOT/deploy/dev-vm/create-vm.applescript rocky-dev 5120 4" && called "utmctl start --hide rocky-dev" || return 1
-  test -f "$FAKE_HOME/.ssh/rocky-dev_ed25519" && test -f "$FAKE_HOME/.ssh/rocky-dev_ed25519.pub" || { echo "SSH 키 없음"; return 1; }
+    && called "osascript $ROOT/deploy/dev-vm/create-vm.applescript board-rocky9.8-5.14.0-687.10.1 5120 4" && called "utmctl start --hide board-rocky9.8-5.14.0-687.10.1" || return 1
+  test -f "$FAKE_HOME/.ssh/board-rocky9.8_ed25519" && test -f "$FAKE_HOME/.ssh/board-rocky9.8_ed25519.pub" || { echo "SSH 키 없음"; return 1; }
   test -f "$FAKE_HOME/cache/Rocky-9-GenericCloud-Base-9.8-20260525.0.aarch64.qcow2" || { echo "캐시에 이미지 없음"; ls -R "$FAKE_HOME/cache"; return 1; }
 }
-check "TASK-64#1 vm-create: 다운로드 → sha256 → raw 변환 + 40G → seed ISO(cidata) → AppleScript(rocky-dev 5120MiB CPU 4) → 시작" t_create_ok
+check "TASK-64#1 vm-create: 다운로드 → sha256 → raw 변환 + 40G → seed ISO(cidata) → AppleScript(board-rocky9.8-5.14.0-687.10.1 5120MiB CPU 4) → 시작" t_create_ok
 t_create_exists() {
   fake_reset; echo stopped >"$FAKE_STATE/vm"
   run_capture vm_run ./scripts/vm.sh create
-  rc_is 1 && has_text "이미 있다" && has_text "rocky-dev" && has_text "UTM" && not_called "osascript" && not_called "curl"
+  rc_is 1 && has_text "이미 있다" && has_text "board-rocky9.8-5.14.0-687.10.1" && has_text "UTM" && not_called "osascript" && not_called "curl"
 }
 t_create_start_fail() {
   # utmctl start 가 오류를 내고도 0 으로 끝나는 경우(UTM 이 디스크·ISO 를 열지 못함) — IP 를 오래 기다리지 않고 바로 실패
   fake_reset
   run_capture vm_run FAKE_VM_IP=192.168.64.9 FAKE_START_NOOP=1 VM_START_TIMEOUT=2 ./scripts/vm.sh create
-  rc_is 1 && has_text "켜지지 않았다" && has_text "UTM" && not_called "ssh"
+  rc_is 1 && has_text "켜지지 않았다" && has_text "UTM" && not_called "ssh "
 }
 check "TASK-64#1 VM 이 켜지지 않으면(utmctl start 오류) IP 를 기다리지 않고 바로 실패한다" t_create_start_fail
 check "TASK-64#1 VM 이 이미 있으면 거부하고 다시 만드는 법을 안내한다(osascript·다운로드 없음)" t_create_exists
@@ -242,11 +273,11 @@ t_user_data() {
   run_capture vm_run FAKE_VM_IP=192.168.64.9 ./scripts/vm.sh create
   rc_is 0 || return 1
   local ud="$FAKE_STATE/seed/user-data" md="$FAKE_STATE/seed/meta-data" pub
-  pub="$(cat "$FAKE_HOME/.ssh/rocky-dev_ed25519.pub")"
+  pub="$(cat "$FAKE_HOME/.ssh/board-rocky9.8_ed25519.pub")"
   head -n1 "$ud" | grep -qx '#cloud-config' && grep -qF "$pub" "$ud" && grep -q 'NOPASSWD:ALL' "$ud" \
     && grep -q "uid: $(id -u)" "$ud" && grep -q 'ssh_pwauth: false' "$ud" && grep -q 'lock_passwd: true' "$ud" \
     && grep -q 'deploy/rocky/install.sh' "$ud" && grep -q -- '--profile dev' "$ud" && grep -q 'encoding: b64' "$ud" \
-    && grep -q 'local-hostname: rocky-dev' "$md" && grep -q 'instance-id:' "$md" || { echo "--- user-data:"; cat "$ud"; return 1; }
+    && grep -q 'local-hostname: board-rocky9-8-5-14-0-687-10-1' "$md" && grep -q 'instance-id:' "$md" || { echo "--- user-data:"; cat "$ud"; return 1; }
   # 설치 스크립트를 seed 에 그대로(base64) 넣는다 — 저장소 공유가 안 붙어도 설치는 돈다
   local b64; b64="$(base64 <deploy/rocky/install.sh | tr -d '\n')"
   tr -d '\n ' <"$ud" | grep -qF "$b64" || { echo "install.sh 본문이 seed 에 없다"; return 1; }
@@ -458,25 +489,25 @@ t_ssh_config() {
   printf 'Host github.com\n  User git\n' >"$FAKE_HOME/.ssh/config"
   run_capture vm_run FAKE_VM_IP=192.168.64.7 ./scripts/vm.sh ssh-config
   rc_is 0 || return 1
-  local cfg="$FAKE_HOME/.ssh/config" inc="$FAKE_HOME/.ssh/config.d/rocky-dev"
-  head -n1 "$cfg" | grep -qx 'Include config.d/rocky-dev' || { echo "Include 가 첫 줄이 아니다"; cat "$cfg"; return 1; }
+  local cfg="$FAKE_HOME/.ssh/config" inc="$FAKE_HOME/.ssh/config.d/board-rocky9.8"
+  head -n1 "$cfg" | grep -qx 'Include config.d/board-rocky9.8' || { echo "Include 가 첫 줄이 아니다"; cat "$cfg"; return 1; }
   grep -q 'Host github.com' "$cfg" && [ "$(wc -l <"$cfg" | tr -d ' ')" = 3 ] || { echo "원래 설정이 바뀌었다"; cat "$cfg"; return 1; }
-  bak_count() { local f n=0; for f in "$FAKE_HOME"/.ssh/config.bak-rocky-dev*; do [ -e "$f" ] && n=$((n + 1)); done; echo "$n"; }
+  bak_count() { local f n=0; for f in "$FAKE_HOME"/.ssh/config.bak-board-rocky9.8*; do [ -e "$f" ] && n=$((n + 1)); done; echo "$n"; }
   [ "$(bak_count)" = 1 ] || { echo "백업 없음"; ls -a "$FAKE_HOME/.ssh"; return 1; }
-  grep -q '^Host rocky-dev$' "$inc" && grep -q 'HostName 192.168.64.7' "$inc" && grep -q 'IdentityFile ~/.ssh/rocky-dev_ed25519' "$inc" \
-    && grep -q 'IdentitiesOnly yes' "$inc" && grep -q 'UserKnownHostsFile ~/.ssh/known_hosts.rocky-dev' "$inc" || { cat "$inc"; return 1; }
+  grep -q '^Host board-rocky9\.8$' "$inc" && grep -q 'HostName 192.168.64.7' "$inc" && grep -q 'IdentityFile ~/.ssh/board-rocky9.8_ed25519' "$inc" \
+    && grep -q 'IdentitiesOnly yes' "$inc" && grep -q 'UserKnownHostsFile ~/.ssh/known_hosts.board-rocky9.8' "$inc" || { cat "$inc"; return 1; }
   # 두 번째(IP 가 바뀜): Include 는 늘지 않고 include 파일만 새 IP
   run_capture vm_run FAKE_VM_IP=192.168.64.8 ./scripts/vm.sh ssh-config
-  rc_is 0 && [ "$(grep -c 'Include config.d/rocky-dev' "$cfg")" = 1 ] && grep -q 'HostName 192.168.64.8' "$inc" \
+  rc_is 0 && [ "$(grep -c 'Include config.d/board-rocky9.8' "$cfg")" = 1 ] && grep -q 'HostName 192.168.64.8' "$inc" \
     && [ "$(bak_count)" = 1 ]
 }
-check "TASK-64#3 ~/.ssh/config 는 백업 후 Include 한 줄만 맨 위에 더하고, Host rocky-dev 는 config.d/rocky-dev 에(다시 돌려도 한 줄)" t_ssh_config
+check "TASK-64#3 ~/.ssh/config 는 백업 후 Include 한 줄만 맨 위에 더하고, Host board-rocky9.8 은 config.d/board-rocky9.8 에(다시 돌려도 한 줄)" t_ssh_config
 t_ssh_config_leases() {
   # Apple 백엔드는 게스트 에이전트가 없어 utmctl ip-address 가 실패한다 — 맥의 DHCP 임대 파일(/var/db/dhcpd_leases)에서 이름으로 찾는다
   fake_reset; echo started >"$FAKE_STATE/vm"
   cat >"$FAKE_STATE/leases" <<'EOF'
 {
-	name=rocky-dev
+	name=board-rocky9-8-5-14-0-687-10-1
 	ip_address=192.168.64.3
 	hw_address=1,aa:bb:cc:dd:ee:01
 	lease=0x60000000
@@ -487,27 +518,27 @@ t_ssh_config_leases() {
 	lease=0x70000000
 }
 {
-	name=rocky-dev
+	name=board-rocky9-8-5-14-0-687-10-1
 	ip_address=192.168.64.5
 	hw_address=1,aa:bb:cc:dd:ee:02
 	lease=0x65000000
 }
 EOF
   run_capture vm_run ./scripts/vm.sh ssh-config
-  rc_is 0 && grep -q 'HostName 192.168.64.5' "$FAKE_HOME/.ssh/config.d/rocky-dev"
+  rc_is 0 && grep -q 'HostName 192.168.64.5' "$FAKE_HOME/.ssh/config.d/board-rocky9.8"
 }
-check "TASK-64#3 IP 는 utmctl ip-address, 안 되면 DHCP 임대 파일의 최신 rocky-dev 항목" t_ssh_config_leases
+check "TASK-64#3 IP 는 utmctl ip-address, 안 되면 DHCP 임대 파일의 게스트 hostname 이 같은 최신 항목" t_ssh_config_leases
 t_ssh_config_no_file() {
   fake_reset; echo started >"$FAKE_STATE/vm"
   run_capture vm_run FAKE_VM_IP=192.168.64.7 ./scripts/vm.sh ssh-config
-  rc_is 0 && head -n1 "$FAKE_HOME/.ssh/config" | grep -qx 'Include config.d/rocky-dev' \
+  rc_is 0 && head -n1 "$FAKE_HOME/.ssh/config" | grep -qx 'Include config.d/board-rocky9.8' \
     && [ -n "$(find "$FAKE_HOME/.ssh/config" -perm 600)" ]
 }
 check "TASK-64#3 ~/.ssh/config 가 없으면 Include 한 줄로 만든다(600)" t_ssh_config_no_file
 t_vm_start() {
   fake_reset; echo stopped >"$FAKE_STATE/vm"
   run_capture vm_run FAKE_VM_IP=192.168.64.7 ./scripts/vm.sh start
-  rc_is 0 && called "utmctl start --hide rocky-dev" && grep -q 'HostName 192.168.64.7' "$FAKE_HOME/.ssh/config.d/rocky-dev" && called "ssh" || return 1
+  rc_is 0 && called "utmctl start --hide board-rocky9.8-5.14.0-687.10.1" && grep -q 'HostName 192.168.64.7' "$FAKE_HOME/.ssh/config.d/board-rocky9.8" && called "ssh" || return 1
   fake_reset
   run_capture vm_run ./scripts/vm.sh start
   rc_is 1 && has_text "make vm-create"
@@ -516,10 +547,10 @@ check "TASK-64#3 vm-start: 켜고 IP 로 ssh 설정을 다시 쓰고 ssh 가 될
 t_vm_stop() {
   fake_reset; echo started >"$FAKE_STATE/vm"
   run_capture vm_run ./scripts/vm.sh stop
-  rc_is 0 && called "utmctl stop --hide rocky-dev --request" || return 1
+  rc_is 0 && called "utmctl stop --hide board-rocky9.8-5.14.0-687.10.1 --request" || return 1
   fake_reset; echo stopped >"$FAKE_STATE/vm"
   run_capture vm_run ./scripts/vm.sh stop
-  rc_is 0 && not_called "stop rocky-dev"
+  rc_is 0 && not_called "utmctl stop"
 }
 check "TASK-64#3 vm-stop: 게스트에 종료를 요청(--request)한다. 이미 꺼져 있으면 아무것도 하지 않는다" t_vm_stop
 t_vm_status() {
@@ -534,18 +565,18 @@ check "TASK-64#3 vm-status: 상태·IP·메모리(VM·맥), 없으면 make vm-cr
 t_vm_ssh() {
   fake_reset; echo started >"$FAKE_STATE/vm"
   run_capture vm_run ./scripts/vm.sh ssh
-  rc_is 0 && called "ssh rocky-dev" || return 1
+  rc_is 0 && called "ssh board-rocky9.8" || return 1
   fake_reset; echo stopped >"$FAKE_STATE/vm"
   run_capture vm_run ./scripts/vm.sh ssh
-  rc_is 1 && has_text "make vm-start" && not_called "ssh rocky-dev" && not_called "start rocky-dev"
+  rc_is 1 && has_text "make vm-start" && not_called "ssh board-rocky9.8" && not_called "utmctl start"
 }
-check "TASK-64#3 vm-ssh: ssh rocky-dev, 꺼져 있으면 켜지 않고 make vm-start 안내" t_vm_ssh
+check "TASK-64#3 vm-ssh: ssh board-rocky9.8, 꺼져 있으면 켜지 않고 make vm-start 안내" t_vm_ssh
 
 # ================================================================ TASK-64#4 · B2 사전 검사
 t_preflight_ok() {
   fake_reset; echo started >"$FAKE_STATE/vm"
   run_capture vm_run FAKE_VM_MEM_KB=4900000 ./scripts/vm.sh preflight
-  rc_is 0 && has_text "VM 메모리" && has_text "4785 MiB" && has_text "맥 여유 메모리" && called "meminfo" && not_called "start rocky-dev"
+  rc_is 0 && has_text "VM 메모리" && has_text "4785 MiB" && has_text "맥 여유 메모리" && called "meminfo" && not_called "utmctl start"
 }
 check "TASK-64#4 사전 검사: VM 메모리(/proc/meminfo)·맥 여유 메모리(vm_stat)를 재서 출력한다" t_preflight_ok
 t_b2_stopped() {
@@ -553,7 +584,7 @@ t_b2_stopped() {
   for s in stopped paused; do
     fake_reset; echo "$s" >"$FAKE_STATE/vm"
     run_capture vm_run ./scripts/vm.sh preflight
-    rc_is 1 && has_text "make vm-start" && not_called "start rocky-dev" && not_called "ssh" || return 1
+    rc_is 1 && has_text "make vm-start" && not_called "utmctl start" && not_called "ssh" || return 1
   done
   fake_reset
   run_capture vm_run ./scripts/vm.sh preflight
@@ -566,7 +597,7 @@ t_preflight_low_mem() {
   rc_is 1 && has_text "VM 메모리" && has_text "4500" || return 1
   fake_reset; echo started >"$FAKE_STATE/vm"
   run_capture vm_run FAKE_SSH_FAIL=1 ./scripts/vm.sh preflight
-  rc_is 1 && has_text "ssh" && has_text "make vm-start"
+  rc_is 1 && has_text "ssh" && has_text "Connection refused" && has_text "잠시 뒤"
 }
 check "TASK-64#4 VM 메모리가 vm-min(4500MiB) 미만이거나 ssh 가 안 되면 실패한다" t_preflight_low_mem
 t_vm_min_headroom() {
@@ -597,7 +628,7 @@ t_k3d_preflight_vm() {
   # k3d 사전 검사(up·profile·smoke)도 맥에서는 VM 검사를 먼저 지난다 — VM 이 꺼져 있으면 docker 를 보기 전에 실패
   fake_reset; echo stopped >"$FAKE_STATE/vm"
   run_capture vm_run bash -c 'source scripts/_k3d.sh; k3d_preflight core'
-  rc_is 1 && has_text "make vm-start" && not_called "start rocky-dev"
+  rc_is 1 && has_text "make vm-start" && not_called "utmctl start"
 }
 check "TASK-64#4 TASK-64#B2 k3d_preflight 도 VM 사전 검사를 거친다" t_k3d_preflight_vm
 
@@ -607,7 +638,7 @@ t_proxy() {
   run_capture vm_run ./scripts/test.sh
   rc_is 0 && called "cd '/repo' || exit 1" && called "setsid bash -lc 'make test'" && has_text "FAKE-REMOTE-MAKE" && lacks_text "==> repo" || return 1
   # 저장소는 rsync 로 VM 로컬 /repo 에 맞춘다(지운 파일도), 플랫폼별 산출물·비밀 파일은 빼고. 그 다음에 make
-  called "rsync -a --delete" && called "$ROOT/ rocky-dev:/repo/" && called "--exclude=node_modules/" && called "--exclude=/backend/build/" \
+  called "rsync -a --delete" && called "$ROOT/ board-rocky9.8:/repo/" && called "--exclude=node_modules/" && called "--exclude=/backend/build/" \
     && called "--exclude=.terraform/" && called "--exclude=/.claude/worktrees/" || return 1
   # rsync(VM 쪽)도 같은 잠금을 잡고(-n: 잡혀 있으면 바로 실패), make 전에 잠금을 먼저 확인한다
   called "--rsync-path=mkdir -p '/repo' && flock -n '/tmp/board-repo-test.lock' rsync" && called "flock -n -E 75 '/tmp/board-repo-test.lock' true" || return 1
@@ -619,7 +650,7 @@ t_proxy() {
   run_capture vm_run ./scripts/test-integration.sh
   rc_is 0 && called "make test-integration"
 }
-check "TASK-64#5 맥의 make test·test-integration 은 사전 검사 → rsync(작업 트리 → VM /repo) → ssh rocky-dev 'cd /repo && make …', 종료 코드 그대로" t_proxy
+check "TASK-64#5 맥의 make test·test-integration 은 사전 검사 → rsync(작업 트리 → VM /repo) → ssh board-rocky9.8 'cd /repo && make …', 종료 코드 그대로" t_proxy
 t_proxy_virtiofs() {
   # UTM 에서 공유 디렉터리를 붙여 /repo 가 VirtioFS 로 마운트돼 있으면 rsync 없이 바로
   fake_reset; echo started >"$FAKE_STATE/vm"
@@ -673,7 +704,7 @@ check "TASK-64#5 VM 안에서 다른 실행이 잠금(/tmp/board-repo-test.lock)
 t_proxy_stopped() {
   fake_reset; echo stopped >"$FAKE_STATE/vm"
   run_capture vm_run ./scripts/test.sh
-  rc_is 1 && has_text "make vm-start" && not_called "make test" && not_called "start rocky-dev"
+  rc_is 1 && has_text "make vm-start" && not_called "make test" && not_called "utmctl start"
 }
 check "TASK-64#5 TASK-64#B2 VM 이 꺼져 있으면 make test 는 켜지 않고 실패한다" t_proxy_stopped
 t_proxy_worktree() {
@@ -682,7 +713,7 @@ t_proxy_worktree() {
   local wt="$TMP/share/.claude/worktrees/x"; mkdir -p "$wt/scripts"
   cp scripts/test.sh scripts/_vm.sh "$wt/scripts/"; cp -R deploy "$wt/" 2>/dev/null || true
   run_capture vm_run VM_SHARE_DIR="$TMP/share" "$wt/scripts/test.sh"
-  rc_is 0 && called "cd '/repo/.claude/worktrees/x'" && called "$wt/ rocky-dev:/repo/.claude/worktrees/x/" || return 1
+  rc_is 0 && called "cd '/repo/.claude/worktrees/x'" && called "$wt/ board-rocky9.8:/repo/.claude/worktrees/x/" || return 1
   fake_reset; echo started >"$FAKE_STATE/vm"
   run_capture vm_run VM_SHARE_DIR="$TMP/elsewhere" "$wt/scripts/test.sh"
   rc_is 1 && has_text "공유" && not_called "make test"
@@ -700,11 +731,11 @@ t_proxy_git_worktree() {
   run_capture vm_run VM_SHARE_DIR="$sh" "$wt/scripts/test.sh"
   # 링크 명령은 VM 안 sudo -n sh -c '…' 로 한 번 더 인용되므로 줄에 ln -sfn·/repo·공유 경로가 함께 있는지만 본다
   linked() { grep "ln -sfn" "$FAKE_STATE/calls.log" | grep -F "/repo" | grep -qF "$sh" || { echo "링크 명령 없음"; calls; return 1; }; }
-  rc_is 0 && linked && called "$sh/.git/ rocky-dev:/repo/.git/" && called "$wt/ rocky-dev:/repo/.claude/worktrees/x/" \
+  rc_is 0 && linked && called "$sh/.git/ board-rocky9.8:/repo/.git/" && called "$wt/ board-rocky9.8:/repo/.claude/worktrees/x/" \
     && called "cd '/repo/.claude/worktrees/x'" || return 1
   local ln com wtl mk
-  ln="$(grep -n 'ln -sfn' "$FAKE_STATE/calls.log" | head -n1 | cut -d: -f1)"; com="$(grep -nF "$sh/.git/ rocky-dev:" "$FAKE_STATE/calls.log" | head -n1 | cut -d: -f1)"
-  wtl="$(grep -nF "$wt/ rocky-dev:" "$FAKE_STATE/calls.log" | head -n1 | cut -d: -f1)"; mk="$(grep -n "setsid bash -lc 'make test'" "$FAKE_STATE/calls.log" | head -n1 | cut -d: -f1)"
+  ln="$(grep -n 'ln -sfn' "$FAKE_STATE/calls.log" | head -n1 | cut -d: -f1)"; com="$(grep -nF "$sh/.git/ board-rocky9.8:" "$FAKE_STATE/calls.log" | head -n1 | cut -d: -f1)"
+  wtl="$(grep -nF "$wt/ board-rocky9.8:" "$FAKE_STATE/calls.log" | head -n1 | cut -d: -f1)"; mk="$(grep -n "setsid bash -lc 'make test'" "$FAKE_STATE/calls.log" | head -n1 | cut -d: -f1)"
   [ "$ln" -lt "$mk" ] && [ "$com" -lt "$mk" ] && [ "$wtl" -lt "$mk" ] || { echo "링크($ln)·공통 .git($com)·worktree($wtl) 가 make($mk) 보다 먼저여야"; calls; return 1; }
   # VirtioFS 공유면 rsync 없이 링크만
   fake_reset; echo started >"$FAKE_STATE/vm"
@@ -781,7 +812,7 @@ t_no_docker_stop_if_running() {
   rc_is 0 && lacks_text "ERROR"
 }
 check "TASK-64#5 Docker 가 없어도 k3d stop-if-running 은 실패하지 않는다" t_no_docker_stop_if_running
-check "TASK-64#5 CI(ubuntu)는 그대로: ci.yml 에 VM·ssh·utmctl 없음" sh -c '! grep -nE "utmctl|rocky-dev|VM_PROXY" .github/workflows/ci.yml'
+check "TASK-64#5 CI(ubuntu)는 그대로: ci.yml 에 VM·ssh·utmctl 없음" sh -c '! grep -nE "utmctl|rocky-dev|board-rocky|VM_PROXY" .github/workflows/ci.yml'
 check "TASK-64#5 VM 안 Testcontainers: DOCKER_HOST=Podman 사용자 소켓 + Ryuk privileged" sh -c "
   grep -q 'DOCKER_HOST=unix:///run/user/' $I && grep -q 'TESTCONTAINERS_RYUK_CONTAINER_PRIVILEGED=true' $I \
     && grep -q 'TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE' $I"
@@ -816,7 +847,7 @@ t_readme() {
   sec="$(awk '/^## 로컬 개발 환경/ { f = 1; print; next } f && /^## / { exit } f { print }' README.md)"
   [ -n "$sec" ] || { echo "README 에 '## 로컬 개발 환경' 절이 없다"; return 1; }
   local w
-  for w in "make vm-create" "make vm-start" "make vm-stop" "make vm-status" "make vm-ssh" "다시 만들기" "메모리" "SELinux" "자동화" "make test" "ssh rocky-dev" "~/.ssh/config"; do
+  for w in "make vm-create" "make vm-start" "make vm-stop" "make vm-status" "make vm-ssh" "다시 만들기" "메모리" "SELinux" "자동화" "make test" "ssh board-rocky9.8" "~/.ssh/config"; do
     grep -qF -- "$w" <<<"$sec" || { echo "README 로컬 개발 환경 절에 '$w' 가 없다"; return 1; }
   done
 }
@@ -833,6 +864,259 @@ t_readme_ops() {
   grep -q "rsync" scripts/test.sh && ! grep -q "저장소는 VirtioFS 공유 /repo" scripts/test.sh || { echo "scripts/test.sh 머리 주석이 저장소 공유 방식을 잘못 말한다"; return 1; }
 }
 check "TASK-64#7 README: 공유 추가 뒤 install.sh 재실행 명령·동시 실행 잠금·worktree·커밋 훅 시간 제한, test.sh 주석은 rsync 기본" t_readme_ops
+
+# ================================================================ TASK-69 VM 이름에 서비스명·버전 + 신원 검증
+# 다른 프로젝트 VM 과 DHCP 이름(rocky-dev)이 겹쳐 vm_ip 가 남의 VM 을 골랐다(2026-11-17). 이름은 _vm.sh 한 곳에서 조합하고,
+# 임대는 유일한 게스트 hostname 으로 찾고, ssh 뒤 hostname 이 다르면 명령을 돌리지 않는다.
+N_VM=board-rocky9.8-5.14.0-687.10.1
+N_HOST=board-rocky9-8-5-14-0-687-10-1
+N_SSH=board-rocky9.8
+EBPF_HOST=ebpf-wire-to-code-tracer-v2-0-0-rocky9-8
+# 깨끗한 환경에서 _vm.sh 를 읽어 조합된 이름을 한 줄씩
+names_of() {
+  env -i PATH="$PATH" HOME=/h "$@" bash -c 'source scripts/_vm.sh && printf "%s\n" "$VM_NAME" "$VM_HOSTNAME" "$VM_SSH_HOST" "$VM_SSH_KEY" "$VM_KNOWN_HOSTS" "$VM_SSH_CONFIG_FILE" "$VM_CACHE_DIR"'
+}
+t69_names() {
+  run_capture names_of
+  rc_is 0 || return 1
+  local want
+  want="$(printf '%s\n' "$N_VM" "$N_HOST" "$N_SSH" "/h/.ssh/${N_SSH}_ed25519" "/h/.ssh/known_hosts.$N_SSH" "/h/.ssh/config.d/$N_SSH" "/h/.cache/$N_SSH")"
+  [ "$OUT" = "$want" ] || { echo "--- 기대:"; echo "$want"; echo "--- 실제:"; echo "$OUT"; return 1; }
+  # 서비스·버전만 바꾸면 모든 이름이 따라 바뀐다(한 곳에서 조합)
+  run_capture names_of VM_SERVICE=shop VM_OS_VERSION=9.9 VM_KERNEL_VERSION=5.14.0-700.1.1
+  want="$(printf '%s\n' shop-rocky9.9-5.14.0-700.1.1 shop-rocky9-9-5-14-0-700-1-1 shop-rocky9.9 /h/.ssh/shop-rocky9.9_ed25519 \
+    /h/.ssh/known_hosts.shop-rocky9.9 /h/.ssh/config.d/shop-rocky9.9 /h/.cache/shop-rocky9.9)"
+  [ "$OUT" = "$want" ] || { echo "--- 기대:"; echo "$want"; echo "--- 실제:"; echo "$OUT"; return 1; }
+}
+check "TASK-69#1 이름 조합: VM $N_VM · hostname $N_HOST · ssh 별칭·키·known_hosts·config.d·캐시 $N_SSH (VM_SERVICE·VM_OS_VERSION·VM_KERNEL_VERSION 에서)" t69_names
+t69_names_one_place() {
+  # 서비스·버전 기본값은 _vm.sh 에만, 조합된 이름 글자는 스크립트(주석 제외)에 박지 않는다
+  grep -Eq '^VM_SERVICE="\$\{VM_SERVICE:-board\}"' scripts/_vm.sh && grep -Eq '^VM_OS_VERSION="\$\{VM_OS_VERSION:-9\.8\}"' scripts/_vm.sh \
+    && grep -Eq '^VM_KERNEL_VERSION="\$\{VM_KERNEL_VERSION:-5\.14\.0-687\.10\.1\}"' scripts/_vm.sh || { echo "_vm.sh 에 VM_SERVICE·VM_OS_VERSION·VM_KERNEL_VERSION 기본값이 없다"; return 1; }
+  local hits; hits="$(grep -n "board-rocky" scripts/*.sh | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' || true)"
+  [ -z "$hits" ] || { echo "조합된 이름을 글자로 박은 곳:"; echo "$hits"; return 1; }
+}
+check "TASK-69#1 서비스명·버전은 scripts/_vm.sh 한 곳에만 있고 다른 스크립트는 조합된 변수를 쓴다" t69_names_one_place
+t69_hostname_limit() {
+  run_capture names_of VM_SERVICE=a-very-long-service-name-that-does-not-fit-in-a-hostname
+  [ "$RC" != 0 ] && has_text "63"
+}
+check "TASK-69#1 게스트 hostname 이 63자를 넘으면 실패한다" t69_hostname_limit
+
+lease() { printf '{\n\tname=%s\n\tip_address=%s\n\thw_address=1,%s\n\tlease=%s\n}\n' "$@"; }
+vm_ip_of() { vm_run "$@" bash -c 'source scripts/_vm.sh; vm_ip'; }
+t69_vm_ip_hostname() {
+  # 실제 사고: 두 VM 이 같은 DHCP 이름 rocky-dev(.13·.14, .14 가 최신). 우리 hostname 임대는 더 오래돼도 그것을 고른다
+  fake_reset
+  { lease rocky-dev 192.168.64.13 4a:8b:97:99:1c:3 0x6a000000
+    lease rocky-dev 192.168.64.14 4a:8b:97:99:1c:20 0x6b000000
+    lease "$N_HOST" 192.168.64.20 4a:8b:97:99:1c:30 0x69000000; } >"$FAKE_STATE/leases"
+  run_capture vm_ip_of
+  [ "$OUT" = 192.168.64.20 ] || { echo "vm_ip=$OUT (기대 192.168.64.20)"; return 1; }
+  # 우리 hostname 임대가 둘이면 최신
+  lease "$N_HOST" 192.168.64.21 4a:8b:97:99:1c:31 0x6c000000 >>"$FAKE_STATE/leases"
+  run_capture vm_ip_of
+  [ "$OUT" = 192.168.64.21 ] || { echo "vm_ip=$OUT (기대 192.168.64.21 — 최신)"; return 1; }
+  # 우리 hostname 임대가 없으면 옛 이름(rocky-dev)·VM 이름으로 고르지 않는다
+  { lease rocky-dev 192.168.64.13 4a:8b:97:99:1c:3 0x6a000000; lease "$N_VM" 192.168.64.15 4a:8b:97:99:1c:40 0x6a000000; } >"$FAKE_STATE/leases"
+  run_capture vm_ip_of
+  [ -z "$OUT" ] || { echo "vm_ip=$OUT (기대 빈 값)"; return 1; }
+  # utmctl ip-address 가 되면 그것이 먼저
+  run_capture vm_ip_of FAKE_VM_IP=192.168.64.9
+  [ "$OUT" = 192.168.64.9 ] || { echo "vm_ip=$OUT (기대 192.168.64.9 — utmctl 먼저)"; return 1; }
+}
+check "TASK-69#2 vm_ip 는 DHCP 임대를 게스트 hostname 으로 찾는다(같은 DHCP 이름 rocky-dev 둘 픽스처, 같은 hostname 둘이면 최신, utmctl 먼저)" t69_vm_ip_hostname
+
+t69_identity_proxy() {
+  fake_reset; echo started >"$FAKE_STATE/vm"
+  run_capture vm_run FAKE_GUEST_HOSTNAME="$EBPF_HOST" ./scripts/test.sh
+  rc_is 1 && has_text "$N_HOST" && has_text "$EBPF_HOST" && not_called "rsync" && not_called "make test" && not_called "meminfo" || return 1
+  fake_reset; echo started >"$FAKE_STATE/vm"
+  run_capture vm_run FAKE_GUEST_HOSTNAME="$EBPF_HOST" ./scripts/test-integration.sh
+  rc_is 1 && not_called "make test-integration" || return 1
+  fake_reset; echo started >"$FAKE_STATE/vm"
+  run_capture vm_run FAKE_GUEST_HOSTNAME="$EBPF_HOST" bash -c 'source scripts/_k3d.sh; k3d_preflight core'
+  rc_is 1 && has_text "$EBPF_HOST" || { calls; return 1; }
+}
+check "TASK-69#3 TASK-69#B1 ssh 대상 hostname 이 기대값과 다르면 make test·test-integration·k3d 사전 검사가 명령을 돌리지 않고 실패한다" t69_identity_proxy
+t69_identity_ok_order() {
+  fake_reset; echo started >"$FAKE_STATE/vm"
+  run_capture vm_run ./scripts/test.sh
+  rc_is 0 || return 1
+  local h m
+  h="$(grep -n " hostname$" "$FAKE_STATE/calls.log" | head -n1 | cut -d: -f1)"; m="$(grep -n "make test" "$FAKE_STATE/calls.log" | head -n1 | cut -d: -f1)"
+  [ -n "$h" ] && [ -n "$m" ] && [ "$h" -lt "$m" ] || { echo "hostname 확인($h)이 make($m)보다 먼저여야"; calls; return 1; }
+}
+check "TASK-69#3 hostname 이 맞으면 신원 확인 뒤에 VM 안 명령을 돌린다" t69_identity_ok_order
+t69_identity_unreadable() {
+  # fail-closed: hostname 을 읽지 못하면(빈 출력·ssh 실패) 돌리지 않는다
+  fake_reset; echo started >"$FAKE_STATE/vm"
+  run_capture vm_run FAKE_GUEST_HOSTNAME= ./scripts/test.sh
+  rc_is 1 && has_text "hostname" && not_called "make test" && not_called "rsync" || return 1
+  fake_reset; echo started >"$FAKE_STATE/vm"
+  run_capture vm_run FAKE_SSH_FAIL=1 ./scripts/test.sh
+  rc_is 1 && not_called "make test" && not_called "rsync"
+}
+check "TASK-69#3 TASK-69#B1 hostname 을 읽지 못하면(빈 출력·ssh 실패) 확인되지 않은 VM 으로 보고 실패한다" t69_identity_unreadable
+t69_identity_vm_cmds() {
+  # make vm-start: 켠 뒤 ssh 설정을 쓰고 hostname 이 다르면 실패
+  fake_reset; echo stopped >"$FAKE_STATE/vm"
+  run_capture vm_run FAKE_VM_IP=192.168.64.7 FAKE_GUEST_HOSTNAME="$EBPF_HOST" ./scripts/vm.sh start
+  rc_is 1 && has_text "$N_HOST" && has_text "$EBPF_HOST" && lacks_text "준비됐다" || return 1
+  # make vm-ssh: 대화형 ssh 로 들어가지 않는다
+  fake_reset; echo started >"$FAKE_STATE/vm"
+  run_capture vm_run FAKE_GUEST_HOSTNAME="$EBPF_HOST" ./scripts/vm.sh ssh
+  rc_is 1 && has_text "$EBPF_HOST" || return 1
+  ! grep -qx "ssh $N_SSH" "$FAKE_STATE/calls.log" || { echo "확인되지 않은 VM 에 ssh 로 들어갔다"; calls; return 1; }
+  # make vm-status: 남의 VM 의 메모리·버전을 우리 것처럼 보이지 않는다
+  fake_reset; echo started >"$FAKE_STATE/vm"
+  run_capture vm_run FAKE_VM_IP=192.168.64.7 FAKE_GUEST_HOSTNAME="$EBPF_HOST" ./scripts/vm.sh status
+  rc_is 1 && has_text "$EBPF_HOST" && not_called "meminfo" && not_called "uname -r"
+}
+check "TASK-69#3 TASK-69#B1 hostname 이 다르면 make vm-start·vm-ssh·vm-status 도 실패하고 VM 안 명령을 돌리지 않는다" t69_identity_vm_cmds
+
+t69_status_versions() {
+  fake_reset; echo started >"$FAKE_STATE/vm"
+  run_capture vm_run FAKE_VM_IP=192.168.64.7 ./scripts/vm.sh status
+  rc_is 0 && has_text "9.8" && has_text "5.14.0-687.10.1" && lacks_text "WARNING" || return 1
+  local env_kv
+  for env_kv in FAKE_GUEST_OS=9.9 FAKE_GUEST_KERNEL=5.14.0-700.1.1.el9_9.aarch64 FAKE_GUEST_KERNEL=5.14.0-687.10.11.el9_8.aarch64 \
+    "FAKE_NO_ROCKY_RELEASE=1 FAKE_GUEST_OS=9.7"; do
+    fake_reset; echo started >"$FAKE_STATE/vm"
+    # shellcheck disable=SC2086 # 환경 변수 둘을 단어로 나눈다
+    run_capture vm_run FAKE_VM_IP=192.168.64.7 $env_kv ./scripts/vm.sh status
+    rc_is 0 && has_text "WARNING" && has_text "${env_kv##*=}" || { echo "($env_kv)"; return 1; }
+  done
+}
+check "TASK-69#4 make vm-status 는 게스트 OS(/etc/rocky-release, 없으면 os-release)·커널(uname -r)이 이름의 버전과 다르면 경고만 한다(종료 0)" t69_status_versions
+
+t69_ssh_config_keychain() {
+  fake_reset; echo started >"$FAKE_STATE/vm"
+  run_capture vm_run FAKE_VM_IP=192.168.64.7 ./scripts/vm.sh ssh-config
+  rc_is 0 || return 1
+  local inc="$FAKE_HOME/.ssh/config.d/$N_SSH" i u
+  head -n1 "$FAKE_HOME/.ssh/config" | grep -qx "Include config.d/$N_SSH" || { cat "$FAKE_HOME/.ssh/config"; return 1; }
+  i="$(grep -n '^[[:space:]]*IgnoreUnknown UseKeychain$' "$inc" | cut -d: -f1)"; u="$(grep -n '^[[:space:]]*UseKeychain yes$' "$inc" | cut -d: -f1)"
+  [ -n "$i" ] && [ -n "$u" ] && [ "$i" -lt "$u" ] || { echo "IgnoreUnknown UseKeychain 이 UseKeychain yes 보다 먼저 있어야"; cat "$inc"; return 1; }
+  # 처음 키체인에서 연 키를 ssh-agent 에 올려 BatchMode ssh(암호를 묻지 않는다)가 계속 쓴다
+  grep -q '^[[:space:]]*AddKeysToAgent yes$' "$inc" || { echo "AddKeysToAgent yes 가 없다"; cat "$inc"; return 1; }
+  grep -q "^Host $N_SSH\$" "$inc" && grep -q "IdentityFile ~/.ssh/${N_SSH}_ed25519" "$inc" && grep -q "UserKnownHostsFile ~/.ssh/known_hosts.$N_SSH" "$inc" \
+    || { cat "$inc"; return 1; }
+}
+check "TASK-69#5 생성 ssh 설정에 IgnoreUnknown UseKeychain·UseKeychain yes·AddKeysToAgent yes(키체인의 키 암호를 쓴다)" t69_ssh_config_keychain
+t69_hostkeyalias() {
+  # 호스트 키를 IP 가 아니라 별칭에 묶는다 — DHCP 로 IP 가 바뀌어도(또는 다른 VM 이 그 IP 를 받아도) 고정된 키와 비교한다
+  fake_reset; echo started >"$FAKE_STATE/vm"
+  run_capture vm_run FAKE_VM_IP=192.168.64.7 ./scripts/vm.sh ssh-config
+  rc_is 0 && grep -q "^[[:space:]]*HostKeyAlias $N_SSH\$" "$FAKE_HOME/.ssh/config.d/$N_SSH" \
+    || { echo "HostKeyAlias $N_SSH 가 없다"; cat "$FAKE_HOME/.ssh/config.d/$N_SSH"; return 1; }
+}
+check "TASK-69#3 TASK-69#B1 생성 ssh 설정에 HostKeyAlias(별칭) — IP 가 바뀌어도 호스트 키가 고정된다" t69_hostkeyalias
+check "TASK-69#5 TASK-69#B2 스크립트에 암호 없는 키 생성(ssh-keygen -N)이 없다" sh -c '! grep -nE "ssh-keygen[^#]*-N" scripts/*.sh'
+t69_key_no_tty() {
+  fake_reset
+  run_capture vm_run VM_ASSUME_TTY=0 ./scripts/vm.sh create
+  rc_is 1 && has_text "ssh-keygen -t ed25519 -C $N_VM -f $FAKE_HOME/.ssh/${N_SSH}_ed25519" && has_text "ssh-add --apple-use-keychain" \
+    && not_called "ssh-keygen" && not_called "osascript" && not_called "curl" || return 1
+  [ ! -e "$FAKE_HOME/.ssh/${N_SSH}_ed25519" ] || { echo "키가 생겼다"; return 1; }
+}
+check "TASK-69#5 TASK-69#B2 터미널이 없으면 키를 만들지 않고 직접 만드는 명령(ssh-keygen·ssh-add --apple-use-keychain)을 안내하며 실패한다" t69_key_no_tty
+t69_key_tty() {
+  fake_reset
+  run_capture vm_run FAKE_VM_IP=192.168.64.9 ./scripts/vm.sh create
+  rc_is 0 && called "ssh-keygen -t ed25519 -C $N_VM -f $FAKE_HOME/.ssh/${N_SSH}_ed25519" && called "ssh-keygen -y -P  -f $FAKE_HOME/.ssh/${N_SSH}_ed25519" \
+    && has_text "ssh-add --apple-use-keychain $FAKE_HOME/.ssh/${N_SSH}_ed25519" && called "ssh-add --apple-use-keychain $FAKE_HOME/.ssh/${N_SSH}_ed25519" || return 1
+  ! grep '^ssh-keygen' "$FAKE_STATE/calls.log" | grep -qE ' -N( |$)' || { echo "ssh-keygen 에 -N 이 붙었다"; calls; return 1; }
+  # 암호를 비워 두면(빈 암호로 열린다) 키를 지우고 실패한다 — VM 은 만들지 않는다
+  fake_reset
+  run_capture vm_run FAKE_VM_IP=192.168.64.9 FAKE_KEY_UNENCRYPTED=1 ./scripts/vm.sh create
+  rc_is 1 && has_text "암호" && not_called "osascript" || return 1
+  [ ! -e "$FAKE_HOME/.ssh/${N_SSH}_ed25519" ] && [ ! -e "$FAKE_HOME/.ssh/${N_SSH}_ed25519.pub" ] || { echo "암호 없는 키가 남았다"; return 1; }
+}
+check "TASK-69#5 TASK-69#B2 터미널이면 ssh-keygen 이 암호를 묻고(-N 없음), 빈 암호면 키를 지우고 실패, 키체인에 암호를 저장한다(ssh-add --apple-use-keychain)" t69_key_tty
+
+t69_key_ssh_add_fail() {
+  # 키체인 저장이 실패하면 경고로 넘어가지 않고 멈춘다(뒤의 BatchMode ssh 가 키를 못 쓴다) — 키는 남기고 다시 저장하는 명령을 안내
+  fake_reset
+  run_capture vm_run FAKE_VM_IP=192.168.64.9 FAKE_SSH_ADD_FAIL=1 ./scripts/vm.sh create
+  rc_is 1 && has_text "ssh-add --apple-use-keychain $FAKE_HOME/.ssh/${N_SSH}_ed25519" && not_called "osascript" && not_called "curl" || return 1
+  [ -e "$FAKE_HOME/.ssh/${N_SSH}_ed25519" ] || { echo "암호 있는 키를 지웠다"; return 1; }
+}
+check "TASK-69#5 TASK-69#B2 키체인 저장(ssh-add --apple-use-keychain)이 실패하면 VM 을 만들지 않고 멈춘다" t69_key_ssh_add_fail
+t69_existing_plain_key() {
+  local k="$FAKE_HOME/.ssh/${N_SSH}_ed25519"
+  # 이미 있는 키가 빈 암호로 열리면(암호 없는 키) 쓰지 않고 거부한다 — 사용자 키라 지우지 않고 암호를 넣는 명령을 안내
+  fake_reset; echo "PLAIN" >"$k"; echo "ssh-ed25519 AAAAPLAIN me" >"$k.pub"
+  run_capture vm_run FAKE_VM_IP=192.168.64.9 FAKE_KEY_UNENCRYPTED=1 ./scripts/vm.sh create
+  rc_is 1 && has_text "ssh-keygen -p -f $k" && not_called "osascript" && not_called "curl" || return 1
+  [ "$(cat "$k")" = PLAIN ] || { echo "사용자 키가 바뀌거나 지워졌다"; return 1; }
+  ! grep -q "^ssh-keygen -t" "$FAKE_STATE/calls.log" || { echo "키를 새로 만들었다"; calls; return 1; }
+  # vm-start 도 같은 키를 쓰므로 거부한다
+  fake_reset; echo "PLAIN" >"$k"; echo "ssh-ed25519 AAAAPLAIN me" >"$k.pub"; echo stopped >"$FAKE_STATE/vm"
+  run_capture vm_run FAKE_VM_IP=192.168.64.9 FAKE_KEY_UNENCRYPTED=1 ./scripts/vm.sh start
+  rc_is 1 && has_text "ssh-keygen -p -f $k" && not_called "ssh -o" || return 1
+  [ -e "$k" ] || { echo "사용자 키를 지웠다"; return 1; }
+  # 암호 있는 기존 키는 그대로 쓴다(새로 만들지 않는다)
+  fake_reset; echo "ENC" >"$k"; echo "ssh-ed25519 AAAAENC me" >"$k.pub"
+  run_capture vm_run FAKE_VM_IP=192.168.64.9 ./scripts/vm.sh create
+  rc_is 0 && called "ssh-keygen -y -P  -f $k" || return 1
+  ! grep -q "^ssh-keygen -t" "$FAKE_STATE/calls.log" || { echo "키를 새로 만들었다"; calls; return 1; }
+}
+check "TASK-69#5 TASK-69#B2 이미 있는 VM 키가 암호 없으면 vm-create·vm-start 가 거부하고(지우지 않는다) ssh-keygen -p 를 안내한다" t69_existing_plain_key
+t69_identity_unreadable_hint() {
+  local k="$FAKE_HOME/.ssh/${N_SSH}_ed25519"
+  # 키 암호가 agent·키체인에 없어 BatchMode ssh 가 거부됨: ssh 오류를 보이고 ssh-add 를 안내한다. make vm-start 로 보내지 않는다
+  fake_reset; echo "ENC" >"$k"; echo "ssh-ed25519 AAAAENC me" >"$k.pub"; echo started >"$FAKE_STATE/vm"
+  run_capture vm_run FAKE_SSH_ERR="rocky@192.168.64.7: Permission denied (publickey,gssapi-keyex,gssapi-with-mic)." ./scripts/test.sh
+  rc_is 1 && has_text "Permission denied" && has_text "ssh-add --apple-use-keychain $k" && lacks_text "make vm-start" \
+    && not_called "make test" || return 1
+  # 키가 agent 에 있고 연결이 거부됨(부팅 중): ssh 오류 + 부팅·IP 안내, ssh-add 는 안내하지 않는다
+  fake_reset; echo "ENC" >"$k"; echo "ssh-ed25519 AAAAENC me" >"$k.pub"; echo started >"$FAKE_STATE/vm"
+  run_capture vm_run FAKE_SSH_FAIL=1 FAKE_AGENT_KEYS="256 SHA256:FAKEFP fake@test (ED25519)" ./scripts/test.sh
+  rc_is 1 && has_text "Connection refused" && has_text "잠시 뒤" && has_text "ssh-config" && lacks_text "ssh-add --apple-use-keychain" \
+    && lacks_text "make vm-start" || return 1
+  # vm-start(vm_connect)의 ssh 대기가 끝나지 않을 때도 같은 진단 — 자기 자신(make vm-start)을 다시 권하지 않는다
+  fake_reset; echo "ENC" >"$k"; echo "ssh-ed25519 AAAAENC me" >"$k.pub"; echo stopped >"$FAKE_STATE/vm"
+  run_capture vm_run FAKE_VM_IP=192.168.64.7 FAKE_SSH_ERR="rocky@192.168.64.7: Permission denied (publickey)." ./scripts/vm.sh start
+  rc_is 1 && has_text "Permission denied" && has_text "ssh-add --apple-use-keychain $k" && lacks_text "make vm-start"
+}
+check "TASK-69#3 TASK-69#B1 hostname 을 못 읽으면 ssh 오류를 보이고 원인별로 안내한다(키가 agent 에 없으면 ssh-add, 연결 거부면 부팅·IP) — make vm-start 로 돌려보내지 않는다" t69_identity_unreadable_hint
+t69_status_booting() {
+  # vm-status: ssh 가 안 되면(부팅 중) 신원을 확인할 수 없어 실패(1)하고 부팅 안내. 확인 뒤의 'ssh 안 됨' 분기는 없다
+  fake_reset; echo started >"$FAKE_STATE/vm"
+  run_capture vm_run FAKE_VM_IP=192.168.64.7 FAKE_SSH_FAIL=1 ./scripts/vm.sh status
+  rc_is 1 && has_text "192.168.64.7" && has_text "잠시 뒤" && lacks_text "make vm-start" || return 1
+  ! grep -q "안 됨 — make vm-start" scripts/vm.sh || { echo "scripts/vm.sh 에 죽은 'ssh 안 됨' 분기가 남았다"; return 1; }
+}
+check "TASK-69#3 TASK-69#B1 vm-status 는 ssh 가 안 되면 신원 확인 실패(종료 1)로 부팅·IP 안내를 한다" t69_status_booting
+t69_sonar_refuse_identity() {
+  # scripts/e2e.sh 는 사전 검사 없이 refuse-if-running 을 부른다 — 다른 VM 의 podman ps 를 믿지 않는다
+  fake_reset; echo started >"$FAKE_STATE/vm"
+  run_capture vm_run FAKE_GUEST_HOSTNAME="$EBPF_HOST" bash -c 'source scripts/_vm.sh; source scripts/_sonar.sh; sonar_refuse_if_running "make e2e"'
+  rc_is 1 && has_text "$EBPF_HOST" && has_text "make e2e" && not_called "podman ps" || return 1
+  fake_reset; echo started >"$FAKE_STATE/vm"
+  run_capture vm_run bash -c 'source scripts/_vm.sh; source scripts/_sonar.sh; sonar_refuse_if_running "make e2e"'
+  rc_is 0 && called " hostname" && called "podman ps"
+}
+check "TASK-69#3 TASK-69#B1 맥의 sonar refuse-if-running(make e2e 등)도 podman ps 전에 신원을 확인하고, 실패면 거부한다" t69_sonar_refuse_identity
+
+t69_docs() {
+  local f hits=""
+  for f in Makefile deploy/k8s/budgets.txt deploy/rocky/install.sh deploy/sonar/compose.yaml scripts/*.sh; do
+    hits+="$(grep -Hn "rocky-dev" "$f" || true)"
+  done
+  # README 는 옛 이름 정리 안내(“옛”)에서만
+  hits+="$(grep -n "rocky-dev" README.md | grep -v "옛" | sed 's/^/README.md:/' || true)"
+  [ -z "$hits" ] || { echo "옛 이름 rocky-dev 가 남았다:"; echo "$hits"; return 1; }
+  make help 2>/dev/null | grep -q "$N_SSH" || grep -E '^vm-(create|start):' Makefile | grep -q "$N_SSH" || { echo "Makefile vm-* 도움말에 새 이름이 없다"; return 1; }
+  grep -q "$N_SSH" deploy/k8s/budgets.txt || { echo "budgets.txt 에 새 이름이 없다"; return 1; }
+  local sec; sec="$(awk '/^## 로컬 개발 환경/ { f = 1; print; next } f && /^## / { exit } f { print }' README.md)"
+  local w
+  for w in "$N_VM" "$N_HOST" "$N_SSH" "VM_SERVICE" "VM_OS_VERSION" "VM_KERNEL_VERSION" "~/.ssh/${N_SSH}_ed25519" "ssh-add --apple-use-keychain" "rocky-dev"; do
+    grep -qF -- "$w" <<<"$sec" || { echo "README 로컬 개발 환경 절에 '$w' 가 없다"; return 1; }
+  done
+}
+check "TASK-69#6 README·Makefile·budgets.txt(와 스크립트·설치 주석)가 새 이름을 쓰고, README 는 이름 규칙과 옛 rocky-dev 정리(직접)를 안내한다" t69_docs
 
 echo "vm: $passes passed, $failures failed"
 [ "$failures" -eq 0 ]

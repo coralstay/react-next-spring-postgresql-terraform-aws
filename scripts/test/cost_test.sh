@@ -369,7 +369,7 @@ t_cost_mac_key_note() {
 }
 check "TASK-66#B2 맥 셸의 INFRACOST_API_KEY 는 VM 으로 넘기지 않는다고 알린다(키 없음 경고에도)" t_cost_mac_key_note
 readme_cost_section() { awk '/^### 비용 추정 \(Infracost/{f=1; print; next} f && /^##/{exit} f' README.md; }
-for w in "make cost" "make cost-diff" "infracost configure set api_key" "INFRACOST_API_KEY" "ssh rocky-dev" "건너뛴다"; do
+for w in "make cost" "make cost-diff" "infracost configure set api_key" "INFRACOST_API_KEY" "ssh board-rocky9.8" "건너뛴다"; do
   check "TASK-66#3 README '비용 추정 (Infracost)' 절에 '$w'" sh -c "$(declare -f readme_cost_section); readme_cost_section | grep -qF -- '$w'"
 done
 

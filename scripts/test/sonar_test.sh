@@ -122,6 +122,7 @@ cat >"$FAKE/bin/ssh" <<'SH'
 #!/usr/bin/env bash
 printf 'ssh %s\n' "$*" >>"$FAKE_STATE/calls.log"
 case "$*" in
+  *" hostname") echo board-rocky9-8-5-14-0-687-10-1 ;;  # 신원 확인(TASK-69#3, scripts/_vm.sh vm_verify_identity)
   *meminfo*) echo "${FAKE_VM_MEM_KB:-4760000}" ;;
   *"-E 75"*) exit "$([ "${FAKE_LOCK_BUSY:-0}" = 1 ] && echo 75 || echo 0)" ;;
   *"com.docker.compose.project=board-sonar"*) [ -n "${FAKE_VM_SONAR:-}" ] && echo "$FAKE_VM_SONAR"; exit "${FAKE_VM_PS_RC:-0}" ;;
@@ -162,7 +163,7 @@ sonar_run() {
     PATH="$FAKE/bin:$PATH" HOME="$FAKE_HOME" VM_HOST_OS=Linux SONAR_CONTAINER_CLI=podman SONAR_MEMINFO="$MEMINFO" \
     VM_LOCK_FILE="$LOCK" SONAR_WAIT_TIMEOUT=3 SONAR_WAIT_INTERVAL=0 "$@"
 }
-# 맥 흉내(VM_HOST_OS=Darwin) — vm_proxy_if_mac 가 ssh rocky-dev 로 보낸다
+# 맥 흉내(VM_HOST_OS=Darwin) — vm_proxy_if_mac 가 ssh board-rocky9.8 로 보낸다
 mac_run() {
   env PATH="$FAKE/bin:$PATH" HOME="$FAKE_HOME" VM_HOST_OS=Darwin UTMCTL="$FAKE/bin/utmctl" VM_SHARE_DIR="$ROOT" \
     VM_CACHE_DIR="$FAKE_HOME/cache" "$@"
@@ -210,7 +211,7 @@ t_up_linux() {
   fake_reset
   run_capture sonar_run "$S" up
   rc_is 0 && called "podman compose -p board-sonar -f $ROOT/$C up -d" && called "curl /api/system/status" \
-    && has_text "http://localhost:9000" && has_text "ssh -N -L 9000:localhost:9000 rocky-dev"
+    && has_text "http://localhost:9000" && has_text "ssh -N -L 9000:localhost:9000 board-rocky9.8"
 }
 check "TASK-67#1 sonar.sh up(VM 안): podman compose -p board-sonar up -d → /api/system/status UP 대기 → 접속(맥 ssh 터널 → http://localhost:9000)" t_up_linux
 t_up_wait_timeout() {
@@ -241,7 +242,7 @@ check "TASK-67#1 sonar.sh down --purge: 볼륨과 VM 설정(~/.config/board-sona
 t_status() {
   fake_reset; echo running >"$FAKE_STATE/sonar"
   run_capture sonar_run "$S" status
-  rc_is 0 && has_text "실행 중" && has_text "ssh -N -L 9000:localhost:9000 rocky-dev" && has_text "1.9GB"
+  rc_is 0 && has_text "실행 중" && has_text "ssh -N -L 9000:localhost:9000 board-rocky9.8" && has_text "1.9GB"
 }
 check "TASK-67#1 sonar.sh status: 실행 여부·접속 방법(ssh 터널)·컨테이너 메모리" t_status
 t_status_stopped() {
@@ -619,7 +620,7 @@ t_connected_mode() {
 }
 check "TASK-67#5 .sonarlint/connectedMode.json(board-backend)·frontend.json(board-frontend): projectKey 는 분석 설정과 같고 주소는 http://localhost:9000(ssh 터널)" t_connected_mode
 readme_sonar_section() { awk '/^## 코드 품질 \(SonarQube/{f=1; print; next} f && /^## /{exit} f' README.md; }
-for w in "make sonar-up" "make sonar-scan" "make sonar-down" "make sonar-status" "PURGE=1" "ssh -N -L 9000:localhost:9000 rocky-dev" \
+for w in "make sonar-up" "make sonar-scan" "make sonar-down" "make sonar-status" "PURGE=1" "ssh -N -L 9000:localhost:9000 board-rocky9.8" \
   "VS Code" "IntelliJ" "connectedMode.json" "cat ~/.config/board-sonar/admin-password" "PREVIOUS_VERSION" "단독" "vm.max_map_count" \
   "budgets.txt" ".github/workflows/sonar.yml"; do
   check "TASK-67#5 README '코드 품질 (SonarQube)' 절에 '$w'" sh -c "$(declare -f readme_sonar_section); readme_sonar_section | grep -qF -- '$w'"

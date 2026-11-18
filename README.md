@@ -61,24 +61,42 @@ make frontend-dev                     # 터미널 2: http://localhost:3000
 ## 로컬 개발 환경 (Rocky 개발 VM, TASK-64)
 
 맥에는 컨테이너 런타임을 두지 않는다(Docker 삭제, [doc-4](backlog/docs/)). 컨테이너·테스트·(TASK-36 이후) k3s 는 UTM 의 Rocky Linux 9 VM
-`rocky-dev` 안에서 Podman 으로 돈다. AWS 의 Rocky EC2(TASK-52)와 같은 설치 스크립트([`deploy/rocky/install.sh`](deploy/rocky/install.sh))를 쓴다.
+`board-rocky9.8-5.14.0-687.10.1` 안에서 Podman 으로 돈다. AWS 의 Rocky EC2(TASK-52)와 같은 설치 스크립트([`deploy/rocky/install.sh`](deploy/rocky/install.sh))를 쓴다.
+
+**이름 규칙**(TASK-69, [`scripts/_vm.sh`](scripts/_vm.sh) 맨 위 한 곳에서 조합): 서비스명 `VM_SERVICE`(board) + 고정 이미지의 OS 버전
+`VM_OS_VERSION`(9.8) + 그 이미지의 커널 `VM_KERNEL_VERSION`(5.14.0-687.10.1). 다른 프로젝트 VM 과 이름이 겹쳐 헷갈리지 않게 한다.
+
+| 대상 | 이름 |
+|---|---|
+| UTM VM | `board-rocky9.8-5.14.0-687.10.1` |
+| 게스트 hostname·DHCP 이름(점 → 하이픈, 63자 이내) | `board-rocky9-8-5-14-0-687-10-1` |
+| ssh 별칭 · `~/.ssh/config.d/<별칭>` · known_hosts · 키 | `board-rocky9.8` · `~/.ssh/known_hosts.board-rocky9.8` · `~/.ssh/board-rocky9.8_ed25519` |
+| 이미지 캐시 | `~/.cache/board-rocky9.8/` |
+
+IP 는 utmctl → 안 되면 맥의 DHCP 임대 파일에서 **게스트 hostname** 으로 찾는다(VM 이름이나 겹칠 수 있는 이름이 아니라). 스크립트는 ssh 가 닿은 뒤
+게스트 `hostname`이 `board-rocky9-8-5-14-0-687-10-1`인지 먼저 확인하고, 다르거나 읽지 못하면 아무 명령도 돌리지 않고 실패한다
+(`make test`·`test-integration`·k3d·sonar 사전 검사, `make vm-start`·`vm-create`·`vm-ssh`·`vm-status`). `make vm-status`는 게스트의
+`/etc/rocky-release`·`uname -r`이 이름의 버전과 다르면(dnf 로 커널이 바뀌는 등) 경고한다 — 이름을 고칠 때는 `scripts/_vm.sh`의 세 값만 바꾼다.
 
 준비물(맥): [UTM](https://mac.getutm.app) 4.x, `qemu-img`(`brew install qemu` — qcow2 → raw 변환에만 쓴다). 나머지 도구(Java 25·Node 24·kubectl·
 kubeconform·yq·shellcheck·actionlint·terraform·clang/llvm/libbpf·bpftool)는 VM 안에 고정 버전으로 설치된다.
 
 ```bash
 make vm-create   # 처음 한 번: 이미지 받기·검증 → UTM VM 만들기 → 켜기 → cloud-init 설치(10분쯤)
-make vm-start    # 켜기 + IP 를 읽어 ~/.ssh/config.d/rocky-dev 갱신 (재부팅 뒤 IP 가 바뀌어도 이걸로 맞춘다)
+make vm-start    # 켜기 + IP 를 읽어 ~/.ssh/config.d/board-rocky9.8 갱신 + 게스트 hostname 확인 (재부팅 뒤 IP 가 바뀌어도 이걸로 맞춘다)
 make vm-stop     # 끄기(게스트 정상 종료, 메모리 5GB 회수)
-make vm-status   # 상태·IP·메모리(VM·맥)
-make vm-ssh      # = ssh rocky-dev (저장소는 VM 안 /repo)
-make test        # 맥에서 실행해도 VM 안에서 돈다: rsync(작업 트리 → VM /repo) 뒤 ssh rocky-dev 'cd /repo && bash -lc "make test"'
+make vm-status   # 상태·IP·메모리(VM·맥)·게스트 OS·커널 버전(이름과 다르면 경고)
+make vm-ssh      # = ssh board-rocky9.8 (저장소는 VM 안 /repo)
+make test        # 맥에서 실행해도 VM 안에서 돈다: rsync(작업 트리 → VM /repo) 뒤 ssh board-rocky9.8 'cd /repo && bash -lc "make test"'
 ```
 
 `make vm-create`(= `scripts/vm.sh create`) 순서:
-1. VM `rocky-dev`가 이미 있으면 만들지 않고 안내하며 실패한다.
-2. 전용 SSH 키 `~/.ssh/rocky-dev_ed25519`가 없으면 만든다(비밀번호 없음, 이 VM 에만 쓴다).
-3. Rocky 9.8 aarch64 GenericCloud 이미지를 `~/.cache/rocky-dev/`(저장소 밖 캐시)에 받고, 스크립트에 고정한 sha256 과 비교한다. Rocky 의
+1. VM `board-rocky9.8-5.14.0-687.10.1`이 이미 있으면 만들지 않고 안내하며 실패한다.
+2. 전용 SSH 키 `~/.ssh/board-rocky9.8_ed25519`가 없으면 만든다(이 VM 에만 쓴다). **암호 없는 키는 만들지 않는다**(TASK-69#B2): 터미널에서
+   `ssh-keygen`이 암호를 묻고(빈 암호면 지우고 실패), 이어서 `ssh-add --apple-use-keychain ~/.ssh/board-rocky9.8_ed25519`로 암호를 맥 키체인에
+   저장한다(ssh 설정의 `UseKeychain yes`가 쓴다 — 스크립트의 ssh 는 암호를 묻지 않는다). 터미널이 없으면 만들지 않고 직접 만들 명령을 안내한다:
+   `ssh-keygen -t ed25519 -C board-rocky9.8-5.14.0-687.10.1 -f ~/.ssh/board-rocky9.8_ed25519` 뒤 위 `ssh-add`.
+3. Rocky 9.8 aarch64 GenericCloud 이미지를 `~/.cache/board-rocky9.8/`(저장소 밖 캐시)에 받고, 스크립트에 고정한 sha256 과 비교한다. Rocky 의
    `CHECKSUM` 파일에도 그 값이 있는지 본다. 다르면 지우고 실패한다.
 4. Apple 가상화는 raw 디스크만 쓰므로 `qemu-img`로 raw 변환 + 40GB 로 늘린다(희소 파일 — 실제 디스크는 쓴 만큼만).
 5. cloud-init seed ISO(`hdiutil makehybrid … -default-volume-name cidata`)를 만든다: 사용자 `rocky`(맥과 같은 uid — VirtioFS 공유 파일에 쓰려면
@@ -90,8 +108,13 @@ make test        # 맥에서 실행해도 VM 안에서 돈다: rsync(작업 트�
    받은 경로(이동식 ISO·공유 디렉터리)의 접근 권한을 남기지 못해 다음 시작이 "Cannot access resource"로 실패한다(UTM 4.7.5 실측).
 7. VM 을 켜고, IP(utmctl → 안 되면 맥의 DHCP 임대 파일)로 ssh 설정을 쓰고, `cloud-init status --wait`로 설치가 끝날 때까지 기다린다.
 
-ssh 설정: `~/.ssh/config`에는 맨 위에 `Include config.d/rocky-dev` **한 줄만** 더한다(처음 한 번, 먼저 `~/.ssh/config.bak-rocky-dev-<시각>`으로 백업).
-`Host rocky-dev`(IP·사용자·키·전용 known_hosts `~/.ssh/known_hosts.rocky-dev`)는 `~/.ssh/config.d/rocky-dev`에 있고 `make vm-start`가 다시 쓴다.
+ssh 설정: `~/.ssh/config`에는 맨 위에 `Include config.d/board-rocky9.8` **한 줄만** 더한다(처음 한 번, 먼저 `~/.ssh/config.bak-board-rocky9.8-<시각>`으로 백업).
+`Host board-rocky9.8`(IP·사용자·키·전용 known_hosts `~/.ssh/known_hosts.board-rocky9.8`, `IgnoreUnknown UseKeychain`·`UseKeychain yes`)는
+`~/.ssh/config.d/board-rocky9.8`에 있고 `make vm-start`가 다시 쓴다.
+
+옛 이름에서 옮기기: 예전 VM 이름은 `rocky-dev`였다(스크립트는 더 이상 쓰지 않는다). 스크립트는 옛 것을 지우지 않는다 — 새 VM(`make vm-create`)이
+잘 도는 것을 확인한 뒤 직접 정리한다: UTM 에서 옛 VM `rocky-dev` 삭제, 옛 키 `~/.ssh/rocky-dev_ed25519*`·옛 `~/.ssh/known_hosts.rocky-dev`,
+옛 `~/.ssh/config.d/rocky-dev`와 `~/.ssh/config`의 옛 `Include config.d/rocky-dev` 줄, 옛 캐시 `~/.cache/rocky-dev/`.
 
 VM 안(install.sh `--profile dev`): Podman + 사용자 소켓(`/run/user/<uid>/podman/podman.sock`, linger 로 부팅 때 켜짐, API 서비스는 유휴 종료
 없음 `--time=0` — 기본 5초 종료가 Testcontainers 연결을 끊었다). rootless 용 subuid·subgid 범위도 준다. 로그인 셸에서 `DOCKER_HOST`가 그 소켓을
@@ -100,7 +123,7 @@ VM 안(install.sh `--profile dev`): Podman + 사용자 소켓(`/run/user/<uid>/p
 저장소를 VM 에 맞추는 법: 맥의 `make test`(등)는 매번 `rsync -a --delete`로 작업 트리(커밋 안 된 변경·`.git` 포함)를 VM 로컬 `/repo`에 맞춘 뒤
 실행한다. `node_modules`·`backend/build`·`.gradle`·`.terraform`처럼 플랫폼이 다른 산출물은 보내지 않고 VM 쪽 것을 그대로 쓰며(네이티브 모듈 darwin ↔ linux),
 `.env`·`deploy/*.local.txt` 같은 비밀 파일도 보내지 않는다. 한 방향(맥 → VM)이라 VM 안에서 고친 `/repo` 파일은 다음 동기화 때 덮인다.
-- (선택) 실시간 공유: UTM 창에서 `rocky-dev` → 편집 → 공유 → 디렉터리로 저장소를 직접 고르면(파일 선택 창이라 UTM 이 접근 권한을 기억한다)
+- (선택) 실시간 공유: UTM 창에서 `board-rocky9.8-5.14.0-687.10.1` → 편집 → 공유 → 디렉터리로 저장소를 직접 고르면(파일 선택 창이라 UTM 이 접근 권한을 기억한다)
   VirtioFS(태그 `share`)가 VM `/mnt/share`에 마운트된다. UTM 의 Apple Virtualization 백엔드는 디렉터리 공유를 "여러 디렉터리 공유"로 내보내서
   `/mnt/share` 바로 아래에 고른 맥 폴더 이름의 디렉터리(`/mnt/share/react-next-spring-postgresql-terraform-aws`)가 하나 생긴다 — 설치 스크립트가
   그 디렉터리(태그 루트에 `.git`·`Makefile`이 있으면 루트)를 `/repo`로 bind 하고(fstab, 부팅 때도), 스크립트가 이를 알아보고 rsync 를 건너뛴다.
@@ -108,7 +131,7 @@ VM 안(install.sh `--profile dev`): Podman + 사용자 소켓(`/run/user/<uid>/p
   `frontend/node_modules`·`backend/build`·`backend/.gradle`을 VM 로컬 디렉터리로 bind 해서 덮는다(맥의 darwin `node_modules`·빌드 산출물과
   섞이지 않게). VM 을 만든 뒤에 공유를 붙였다면 `/repo` bind 와 덮기는 아직 없다 — 공유를 붙이고 VM 을 다시 켠 뒤 한 번 설치 스크립트를 다시 돌린다
   (cloud-init 이 VM 안에 남겨 둔 스크립트, 다시 돌려도 된다. 옛 배치 — 태그를 `/repo`에 바로 마운트한 fstab 줄 — 도 이것으로 옮겨진다):
-  `ssh rocky-dev sudo /usr/local/sbin/rocky-install.sh --profile dev --user rocky --share-tag share --share-path /repo`.
+  `ssh board-rocky9.8 sudo /usr/local/sbin/rocky-install.sh --profile dev --user rocky --share-tag share --share-path /repo`.
   bind 가 빠져 있으면 맥의 `make test`가 이 명령을 경고로 안내한다.
 - 동시 실행 잠금: VM 안 실행과 rsync 는 `/tmp/board-repo-test.lock`(flock)을 잡는다. 다른 실행이 돌고 있으면 기다리지 않고 바로 실패한다
   (rsync 가 실행 중인 gradle 아래의 `/repo`를 바꾸지 않게). 맥 쪽 호출이 취소되거나 시간 초과로 죽어 ssh 가 끊기면, VM 안 감시 루프가
@@ -128,8 +151,8 @@ VM 안(install.sh `--profile dev`): Podman + 사용자 소켓(`/run/user/<uid>/p
   기준값은 [`deploy/k8s/budgets.txt`](deploy/k8s/budgets.txt).
 - 쓰지 않을 때는 `make vm-stop`.
 
-**다시 만들기**: UTM 에서 `rocky-dev`를 삭제한다(VM 안 데이터·Podman 이미지가 모두 지워진다 — 저장소는 맥에 있으니 그대로). 그 뒤 `make vm-create`.
-이미지는 캐시에 남아 다시 받지 않는다. 새 VM 은 호스트 키가 바뀌므로 스크립트가 `~/.ssh/known_hosts.rocky-dev`를 지운다.
+**다시 만들기**: UTM 에서 `board-rocky9.8-5.14.0-687.10.1`을 삭제한다(VM 안 데이터·Podman 이미지가 모두 지워진다 — 저장소는 맥에 있으니 그대로). 그 뒤 `make vm-create`.
+이미지는 캐시에 남아 다시 받지 않는다. 새 VM 은 호스트 키가 바뀌므로 스크립트가 `~/.ssh/known_hosts.board-rocky9.8`을 지운다.
 
 `make test`를 맥에서 돌리는 방식은 "VM 안에서 실행"이다(맥 → VM 소켓 터널 대신, TASK-64#5). 이유: 맥에 컨테이너 런타임·도구가 없어도 되고, 테스트 도구 버전이
 VM·CI·AWS(Rocky)에서 같은 고정값이며, Testcontainers 가 컨테이너 포트에 localhost 로 붙어 터널·호스트 덮어쓰기가 필요 없다. 커밋 훅의 `make test`도
@@ -254,7 +277,7 @@ SonarQube Community Build 를 Rocky 개발 VM 안 Podman 에 **단독**으로 �
 
 ```bash
 make sonar-up       # 사전 검사 → podman compose up → UP 대기 → (처음) 관리자 비밀번호·분석 토큰
-ssh -N -L 9000:localhost:9000 rocky-dev   # 맥 브라우저·IDE 용 터널(9000 은 VM 루프백에만 열린다) → http://localhost:9000
+ssh -N -L 9000:localhost:9000 board-rocky9.8   # 맥 브라우저·IDE 용 터널(9000 은 VM 루프백에만 열린다) → http://localhost:9000
 make sonar-scan     # 백엔드(gradle JaCoCo XML + org.sonarqube) → 프론트(vitest lcov + 스캐너 컨테이너), 품질 게이트 실패면 non-zero
 make sonar-status   # 실행 여부·접속 주소·컨테이너 메모리
 make sonar-down     # 내리기(메모리 회수, 분석 이력은 남는다). make sonar-down PURGE=1 은 볼륨·VM 설정까지 지운다
@@ -269,11 +292,11 @@ make sonar-down     # 내리기(메모리 회수, 분석 이력은 남는다). m
 - **커널 값**: 내장 Elasticsearch 가 `vm.max_map_count` ≥ 262144 를 요구한다(기본 65530 이면 부트스트랩 검사로 곧바로 멈춘다 — sonar-up 이
   원인을 알린다). `deploy/rocky/install.sh` dev 프로필이 `/etc/sysctl.d/99-sonarqube.conf`(vm.max_map_count = 524288, fs.file-max 는 커널 값이
   131072 보다 작을 때만 131072)와 `/etc/security/limits.d/99-sonarqube.conf`(nofile 131072)를 쓴다. 기존 VM 에는 한 번
-  `ssh rocky-dev 'sudo install -m 0755 /repo/deploy/rocky/install.sh /usr/local/sbin/rocky-install.sh && sudo /usr/local/sbin/rocky-install.sh --profile dev --user rocky --share-tag share --share-path /repo'`
+  `ssh board-rocky9.8 'sudo install -m 0755 /repo/deploy/rocky/install.sh /usr/local/sbin/rocky-install.sh && sudo /usr/local/sbin/rocky-install.sh --profile dev --user rocky --share-tag share --share-path /repo'`
   (podman compose 공급자 docker-compose 플러그인도 이때 설치된다).
 - **관리자 비밀번호·토큰(저장소·`.env` 에 두지 않는다)**: 처음 `make sonar-up` 이 API 로 관리자 비밀번호를 무작위 값으로 바꾸고 분석 토큰
   (GLOBAL_ANALYSIS_TOKEN)을 만들어 VM 의 `~/.config/board-sonar/`(0700, 파일 0600)에만 둔다. 출력하지 않고 curl 인자에도 싣지 않는다.
-  UI 로그인은 `admin` / 비밀번호 보기: `ssh rocky-dev cat ~/.config/board-sonar/admin-password`. 볼륨이 지워져 서버가 admin/admin 으로 돌아가면
+  UI 로그인은 `admin` / 비밀번호 보기: `ssh board-rocky9.8 cat ~/.config/board-sonar/admin-password`. 볼륨이 지워져 서버가 admin/admin 으로 돌아가면
   저장된 비밀번호로 다시 바꾸고, 토큰이 무효면 새로 만든다. UI 에서 비밀번호를 바꿨다면 그 파일을 고치거나 `make sonar-down PURGE=1` 로 처음부터.
 - **품질 게이트**: 기본 "Sonar way"(새 코드 기준). 새 코드 기준은 `PREVIOUS_VERSION`(sonar-up 이 설정) — 버전이 그대로라 첫 분석이 기준선이 되고
   그 뒤 바뀐 코드만 게이트에 걸린다(첫 분석은 기존 부채로 막히지 않는다). 프로젝트는 `board-backend`(`backend/build.gradle.kts` 의 `sonar {}`)·
@@ -282,7 +305,7 @@ make sonar-down     # 내리기(메모리 회수, 분석 이력은 남는다). m
 - **스캐너 컨테이너**: 공식 `sonarsource/sonar-scanner-cli` 이미지는 amd64 뿐이라 VM(arm64)에서 돌지 않는다. [`deploy/sonar/scanner/Containerfile`](deploy/sonar/scanner/Containerfile)
   이 다중 아키텍처 JRE 베이스(다이제스트 고정)에 Maven Central 의 스캐너 jar(sha256 고정)를 얹어 처음 한 번 빌드한다(CI 도 같다).
 - **IDE 연결 모드(SonarQube for IDE)**: `.sonarlint/connectedMode.json`(board-backend)·`.sonarlint/frontend.json`(board-frontend)을 커밋했다.
-  주소는 `http://localhost:9000` — VM IP 는 DHCP 로 바뀔 수 있어서 맥에서 ssh 터널을 연다: `ssh -N -L 9000:localhost:9000 rocky-dev`.
+  주소는 `http://localhost:9000` — VM IP 는 DHCP 로 바뀔 수 있어서 맥에서 ssh 터널을 연다: `ssh -N -L 9000:localhost:9000 board-rocky9.8`.
   토큰은 IDE 가 따로 쓴다(UI → My Account → Security 에서 User Token 을 만든다 — 분석 토큰과 별개, 저장소에 두지 않는다).
   - VS Code: 확장 "SonarQube for IDE" 설치 → 저장소를 열면 `.sonarlint` 설정을 찾아 "Use Configuration" 을 묻는다 → 고르고(백엔드·프론트 중 하나,
     멀티 루트 워크스페이스면 폴더마다) SonarQube Server 연결을 `http://localhost:9000` + 토큰으로 만든다.
@@ -773,7 +796,7 @@ make cost-diff              # main 대비 차이. make cost-diff COST_BASE=<브�
 ```
 
 - 맥에서 실행하면 Rocky 개발 VM 안에서 돈다(`make test` 와 같은 `vm_proxy_if_mac`). infracost(v0.10.47 고정)는 `deploy/rocky/install.sh` dev 프로필이 설치한다.
-- **API 키(무료) 등록 — VM 안에서 한 번**: `ssh rocky-dev` 로 들어가 `infracost configure set api_key <키>`
+- **API 키(무료) 등록 — VM 안에서 한 번**: `ssh board-rocky9.8` 로 들어가 `infracost configure set api_key <키>`
   (키는 [Infracost](https://www.infracost.io/) 가입 후 받는다. VM 의 `~/.config/infracost/credentials.yml` 에 저장된다).
   저장소·`.env` 에는 넣지 않는다. 맥 셸의 `INFRACOST_API_KEY` 는 VM 으로 넘기지 않는다(ssh 인자·환경에 키를 싣지 않는다 — VM 에 등록한
   키를 쓴다). 키가 없으면(`INFRACOST_API_KEY` 도, 저장된 키도 없으면) 경고만 내고 건너뛴다 — `make test` 는 키 없이

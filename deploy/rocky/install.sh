@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Rocky Linux 9 호스트 설치 (TASK-64#2). 개발 VM(rocky-dev — make vm-create 의 cloud-init 이 seed 에 넣어 돌린다)과
+# Rocky Linux 9 호스트 설치 (TASK-64#2). 개발 VM(board-rocky9.8 — make vm-create 의 cloud-init 이 seed 에 넣어 돌린다)과
 # AWS Rocky EC2(TASK-52, user-data)가 같은 스크립트를 쓴다. root 로 실행한다. 다시 돌려도 된다(설치된 고정 버전은 건너뛴다).
 #   --profile server   Podman(사용자 소켓)·git·make·rsync·jq 등 공통 — 운영 호스트
 #   --profile dev      server + 개발 도구(Java 25 Temurin·Node·clang/llvm/libbpf-devel/bpftool/kernel-devel·kubectl·kubeconform·yq·
@@ -324,7 +324,7 @@ fi
 
 # ---------------------------------------------------------------- 저장소 공유(VirtioFS) + VM 로컬 빌드 디렉터리(dev) — 위 dev_share_setup
 # 공유가 마운트돼 있을 때만 bind 가 설정된다 — VM 을 만든 뒤(cloud-init 이 이미 돈 뒤) UTM 창에서 공유를 붙였다면 VM 을 다시 켜고 한 번 다시 돌린다:
-#   ssh rocky-dev sudo /usr/local/sbin/rocky-install.sh --profile dev --user rocky --share-tag share --share-path /repo
+#   ssh board-rocky9.8 sudo /usr/local/sbin/rocky-install.sh --profile dev --user rocky --share-tag share --share-path /repo
 # (맥의 make test 가 bind 가 빠진 것을 알아보고 이 명령을 안내한다 — scripts/_vm.sh vm_check_overlays·vm_check_share_unbound)
 dev_share_setup "$home/.local/share/repo-overlay"
 log "완료(dev): 저장소 $SHARE_PATH, Podman 소켓 /run/user/$uid/podman/podman.sock"

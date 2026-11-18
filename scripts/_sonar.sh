@@ -60,7 +60,7 @@ sonar_running() {
 
 # 맥 브라우저·IDE 접속(9000 은 VM 루프백에만 열려 있다)
 # shellcheck disable=SC2034 # scripts/sonar.sh 가 쓴다
-SONAR_TUNNEL_HINT="맥에서 ssh -N -L 9000:localhost:9000 rocky-dev 를 열고 http://localhost:9000"
+SONAR_TUNNEL_HINT="맥에서 ssh -N -L 9000:localhost:9000 $VM_SSH_HOST 를 열고 http://localhost:9000"
 
 sonar_status_value() { curl -fsS --max-time 5 "$SONAR_HOST_URL/api/system/status" 2>/dev/null | jq -r '.status // empty' 2>/dev/null || true; }
 
@@ -143,6 +143,8 @@ sonar_refuse_if_running() {
   if vm_on_mac; then
     # 맥(k3d 진입점 등): SonarQube 는 VM 안에 있다 — VM 이 꺼져 있으면 떠 있을 수 없다
     [ "$(vm_state)" = started ] || return 0
+    # scripts/e2e.sh 는 사전 검사 없이 부른다 — 다른 VM 의 podman ps 를 믿지 않는다(TASK-69#B1)
+    vm_verify_identity || sonar_die "우리 VM 인지 확인하지 못해 SonarQube 가 떠 있는지 볼 수 없다 — $who 를 하지 않는다(TASK-69#B1)"
     ids="$(vm_ssh podman ps -q --filter "label=com.docker.compose.project=$SONAR_PROJECT" 2>/dev/null)" || rc=2
     [ "$rc" = 0 ] && { [ -n "$ids" ] || rc=1; }
   else
