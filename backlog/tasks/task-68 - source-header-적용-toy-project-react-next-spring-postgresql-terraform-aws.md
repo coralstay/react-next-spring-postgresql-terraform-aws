@@ -4,11 +4,12 @@ title: 'source-header 적용: toy-project/react-next-spring-postgresql-terraform
 status: In Progress
 assignee: []
 created_date: '2026-10-31T11:08:00Z'
-updated_date: '2026-11-06T12:11:00Z'
+updated_date: '2026-11-18T00:09:00Z'
 labels:
   - source-header
   - rollout
-dependencies: []
+dependencies:
+  - TASK-69
 documentation:
   - ~/.claude/plans/giggly-kindling-snowglobe.md
 ---

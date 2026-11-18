@@ -4,11 +4,11 @@ title: '[플랫폼] VM k3s 로컬 플랫폼 부트스트랩'
 status: To Do
 assignee: []
 created_date: 2026-10-24 03:46
-updated_date: '2026-10-29T23:52:00Z'
+updated_date: '2026-11-18T00:09:00Z'
 labels:
   - platform
 dependencies:
-  - TASK-64
+  - TASK-69
 references:
   - decision-1
 documentation:
