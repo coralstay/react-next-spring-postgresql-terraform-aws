@@ -1,10 +1,10 @@
 ---
 id: TASK-69
 title: '[플랫폼] 개발 VM 이름에 서비스명·버전 명시 + 신원 검증'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-11-17T14:30:00Z'
-updated_date: '2026-11-21T04:29:00Z'
+updated_date: '2026-11-21T04:36:00Z'
 labels:
   - vm
   - platform
