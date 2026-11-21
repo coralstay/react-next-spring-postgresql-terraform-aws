@@ -4,7 +4,7 @@ title: '[플랫폼] 개발 VM 이름에 서비스명·버전 명시 + 신원 검
 status: In Progress
 assignee: []
 created_date: '2026-11-17T14:30:00Z'
-updated_date: '2026-11-18T07:02:00Z'
+updated_date: '2026-11-21T04:29:00Z'
 labels:
   - vm
   - platform
@@ -49,20 +49,20 @@ documentation:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 VM 이름·게스트 hostname·ssh 별칭·키·known_hosts·캐시 이름이 VM_SERVICE·VM_OS_VERSION·VM_KERNEL_VERSION 에서 scripts/_vm.sh 한 곳으로 조합된다(규칙은 설명 참고)
-- [ ] #2 vm_ip 가 DHCP 임대를 게스트 hostname 으로 찾는다 — 같은 DHCP 이름이 둘인 임대 픽스처에서 올바른 IP 를 고른다
-- [ ] #3 ssh 대상의 hostname 이 기대값과 다르면 VM 프록시(make test 등)·vm-start 가 명령을 돌리지 않고 실패한다
-- [ ] #4 make vm-status 가 게스트 OS·커널 버전이 이름의 버전과 다르면 경고한다
-- [ ] #5 생성 ssh 설정에 IgnoreUnknown UseKeychain·UseKeychain yes 가 들어가고, 새 VM 키는 암호 없이 만들지 않는다(DRAFT-24 흡수)
-- [ ] #6 새 이름의 VM 을 make vm-create 로 만들어 make test 가 녹색이고, README·Makefile·deploy/k8s/budgets.txt 문구가 새 이름을 쓴다
+- [x] #1 VM 이름·게스트 hostname·ssh 별칭·키·known_hosts·캐시 이름이 VM_SERVICE·VM_OS_VERSION·VM_KERNEL_VERSION 에서 scripts/_vm.sh 한 곳으로 조합된다(규칙은 설명 참고)
+- [x] #2 vm_ip 가 DHCP 임대를 게스트 hostname 으로 찾는다 — 같은 DHCP 이름이 둘인 임대 픽스처에서 올바른 IP 를 고른다
+- [x] #3 ssh 대상의 hostname 이 기대값과 다르면 VM 프록시(make test 등)·vm-start 가 명령을 돌리지 않고 실패한다
+- [x] #4 make vm-status 가 게스트 OS·커널 버전이 이름의 버전과 다르면 경고한다
+- [x] #5 생성 ssh 설정에 IgnoreUnknown UseKeychain·UseKeychain yes 가 들어가고, 새 VM 키는 암호 없이 만들지 않는다(DRAFT-24 흡수)
+- [x] #6 새 이름의 VM 을 make vm-create 로 만들어 make test 가 녹색이고, README·Makefile·deploy/k8s/budgets.txt 문구가 새 이름을 쓴다
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 scripts/test/vm_test.sh 의 AC 표식(<ID>#1~#6, #B1·#B2) 테스트가 통과하고 shellcheck 경고 0
-- [ ] #2 ebpf VM 을 켠 채 make vm-start·make vm-status 가 우리 VM 을 고른다는 출력을 Implementation Notes 에 첨부
-- [ ] #3 make test 녹색 로그 요약을 Implementation Notes 에 첨부
-- [ ] #4 독립 리뷰 서브에이전트 지적을 반영했다
+- [x] #1 scripts/test/vm_test.sh 의 AC 표식(<ID>#1~#6, #B1·#B2) 테스트가 통과하고 shellcheck 경고 0
+- [x] #2 ebpf VM 을 켠 채 make vm-start·make vm-status 가 우리 VM 을 고른다는 출력을 Implementation Notes 에 첨부
+- [x] #3 make test 녹색 로그 요약을 Implementation Notes 에 첨부
+- [x] #4 독립 리뷰 서브에이전트 지적을 반영했다
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -104,4 +104,12 @@ documentation:
 범위 밖(손대지 않음): vm_proxy_if_mac 의 `ssh "${tty[@]}"` 가 /bin/bash 3.2 + set -u 에서 빈 배열로 실패(Homebrew bash 5.3 에선 무관). 맥에서 cost_test.sh 124행 `CFG…: unbound variable`, sonar_test.sh 19건 실패 — VM 에서는 통과, 이번 변경 전부터.
 
 유저 몫: 옛 UTM VM `rocky-dev`(꺼 둠) 삭제, ~/.ssh/rocky-dev_ed25519*, known_hosts.rocky-dev, config.d/rocky-dev, ~/.ssh/config 의 `Include config.d/rocky-dev`, ~/.cache/rocky-dev.
+
+2026-11-18~21 키 거절 사건: 커밋 훅 make test 가 `rocky@192.168.64.15: Permission denied (publickey)` 로 실패 → vm_verify_identity 가 VM 명령을 막고 ssh-add 안내를 냈다(B1 동작 확인). 2026-11-21 유저가 접속을 복구한 뒤 확인: VM ~/.ssh/authorized_keys 는 생성 시각(11-18 01:18) 그대로, 권한 700/600 정상 — VM 쪽 변화 없음. 원인은 맥 쪽: SSH_AUTH_SOCK 이 Secretive 에이전트라 파일 키를 담지 않고, 키체인에서 암호를 못 꺼내면 BatchMode ssh 가 서명하지 못해 Permission denied 로 끝난다(서버는 키를 받아들였는데 클라이언트가 서명 불가). 옛 rocky-dev·ebpf VM 의 "키 거절"도 같은 원인이었을 가능성이 크다. 복구 뒤 커밋 2ec2015 훅 make test 통과.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+개발 VM 이름을 서비스명·버전으로 바꾸고(board-rocky9.8-5.14.0-687.10.1, hostname board-rocky9-8-5-14-0-687-10-1, ssh board-rocky9.8) 신원 검증을 넣었다. 원인: 두 VM 이 같은 DHCP 이름 rocky-dev 를 써서 vm_ip 가 다른 프로젝트(ebpf) VM 을 골랐고 이 저장소의 make test 가 그 VM 에서 돌 수 있었다. 이제 임대를 유일한 hostname 으로 찾고, 모든 VM 명령 전에 hostname 을 확인해 다르거나 못 읽으면 실패한다(B1), HostKeyAlias 로 호스트 키도 고정. 키는 암호 필수(B2, DRAFT-24 흡수). 새 VM 에서 make test 전체 녹색. 남은 위험: SSH_AUTH_SOCK 이 Secretive 라 키 암호를 키체인에서 못 꺼내면 BatchMode ssh 가 Permission denied — 안내 메시지가 ssh-add --apple-use-keychain 을 가리킨다. 후속: 옛 rocky-dev VM·키 정리는 유저가 직접.
+<!-- SECTION:FINAL_SUMMARY:END -->
