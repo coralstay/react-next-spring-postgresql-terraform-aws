@@ -1118,5 +1118,18 @@ t69_docs() {
 }
 check "TASK-69#6 README·Makefile·budgets.txt(와 스크립트·설치 주석)가 새 이름을 쓰고, README 는 이름 규칙과 옛 rocky-dev 정리(직접)를 안내한다" t69_docs
 
+# TASK-69 DoD: D1 은 shellcheck 를 직접 돌리고, D2~D4 는 실제 VM·리뷰에서 얻은 증거가 카드 Implementation Notes 에 남았는지 본다
+if command -v shellcheck >/dev/null 2>&1; then
+  check "TASK-69#D1 바뀐 VM 스크립트·테스트가 shellcheck 경고 0" shellcheck scripts/_vm.sh scripts/vm.sh scripts/_sonar.sh scripts/test.sh scripts/test/vm_test.sh
+fi
+t69_card_notes() {
+  local card; card="$(find backlog/tasks -maxdepth 1 -name 'task-69 -*.md' | head -n1)"
+  [ -n "$card" ] || { echo "TASK-69 카드 없음"; return 1; }
+  awk '/^## Implementation Notes/ { f = 1 } f' "$card" | grep -qF -- "$1"
+}
+check "TASK-69#D2 ebpf VM 을 켠 채 vm-status 가 우리 VM(hostname $N_HOST)을 골랐다는 출력이 노트에 있다" t69_card_notes "(게스트 hostname $N_HOST)"
+check "TASK-69#D3 make test 녹색 요약(all tests passed)이 노트에 있다" t69_card_notes "make test(VM) all tests passed"
+check "TASK-69#D4 독립 리뷰 지적 반영 기록이 노트에 있다" t69_card_notes "독립 리뷰 서브에이전트 지적"
+
 echo "vm: $passes passed, $failures failed"
 [ "$failures" -eq 0 ]
