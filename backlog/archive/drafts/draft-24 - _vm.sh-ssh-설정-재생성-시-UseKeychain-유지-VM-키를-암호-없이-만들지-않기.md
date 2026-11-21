@@ -4,6 +4,7 @@ title: '_vm.sh: ssh 설정 재생성 시 UseKeychain 유지, VM 키를 암호 �
 status: Draft
 assignee: []
 created_date: '2026-11-05T14:11:00Z'
+updated_date: '2026-11-21T04:43:00Z'
 labels:
   - vm
   - security
@@ -41,3 +42,9 @@ UTM NAT는 macOS DHCP가 IP를 빌려 주므로 VM을 다시 켜면 IP가 바뀔
 - 생성 블록에 `UseKeychain yes`를 넣는다(macOS 전용 옵션이라 다른 OS를 고려하면 `IgnoreUnknown UseKeychain`도 함께)
 - 키 생성은 암호를 묻게 하고(-N 생략) 생성 직후 키체인 등록 방법을 로그로 안내하거나, Secretive 키를 쓰는 선택지를 둔다
 <!-- SECTION:DESCRIPTION:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-11-21 TASK-69 AC #5 로 흡수되어 보관: 생성 ssh 블록에 IgnoreUnknown UseKeychain·UseKeychain yes(+AddKeysToAgent·HostKeyAlias), 새 키는 암호 필수·기존 평문 키 거부(B2). 커밋 ec407a6.
+<!-- SECTION:NOTES:END -->
