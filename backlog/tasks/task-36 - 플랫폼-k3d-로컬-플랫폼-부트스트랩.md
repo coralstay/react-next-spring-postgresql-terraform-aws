@@ -1,10 +1,10 @@
 ---
 id: TASK-36
 title: '[플랫폼] VM k3s 로컬 플랫폼 부트스트랩'
-status: To Do
+status: In Progress
 assignee: []
 created_date: 2026-10-24 03:46
-updated_date: '2026-11-18T00:09:00Z'
+updated_date: '2026-11-26T09:17:00Z'
 labels:
   - platform
 dependencies:
@@ -110,4 +110,6 @@ AC#2의 '경고'는 AC#7(예산 초과 시 실패, FORCE=1로만 통과)이 우�
 [리뷰 반영 완료] 095b2a2(M1+L3) e96ae61(M2+L2) cb89855(L1+L4) 21f1329(L5+스키마 SHA). make test 통과: repo 236, deploy 144, tools 42, k8s 67, terraform 58, backend 888, frontend 577. 미결(유저 결정 대기): YAML→JSON 파서(ruby), 80 포트, 프로필 데이터 삭제. 실제 클러스터 스모크(AC#1·#4)는 여전히 미확인.
 
 2026-10-24 유저 결정(B안)으로 재작업 예정: k3d·Docker 대신 UTM Rocky 9 VM 안 k3s(선행 TASK-64). 리뷰 반영 커밋(095b2a2..069c71c)의 메모리 강제·Secret·Job 대기·문서 개선은 재사용. 포트는 VM 생성 때 정해지고 k8s-status로 표시, 프로필을 끄면 PVC도 삭제(유저 선택). AC#1·#4·#7의 k3d 문구는 재작업 때 k3s 기준으로 고친다.
+
+2026-11-26 착수(Plan-Approved cf5c011, 유저 서명). 이름 정리: 이 카드의 "rocky-dev" 는 TASK-69 이후의 개발 VM `board-rocky9.8-5.14.0-687.10.1`(ssh 별칭 board-rocky9.8, 게스트 hostname board-rocky9-8-5-14-0-687-10-1)을 뜻한다. VirtioFS 공유는 없고(UTM 샌드박스 제약) make 는 rsync 로 /repo 를 맞춘다. VM 명령은 vm_verify_identity 를 거친다. 메모: 맥 브라우저 접근(AC#10)의 /etc/hosts 수정은 유저가 직접(sudo).
 <!-- SECTION:NOTES:END -->
