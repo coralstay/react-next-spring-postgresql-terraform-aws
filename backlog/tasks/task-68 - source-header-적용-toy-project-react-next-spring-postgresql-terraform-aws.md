@@ -1,10 +1,10 @@
 ---
 id: TASK-68
 title: 'source-header 적용: toy-project/react-next-spring-postgresql-terraform-aws'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-10-31T11:08:00Z'
-updated_date: '2026-11-26T08:31:00Z'
+updated_date: '2026-11-26T08:45:00Z'
 labels:
   - source-header
   - rollout
