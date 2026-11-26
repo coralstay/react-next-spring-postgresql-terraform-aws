@@ -61,6 +61,9 @@ check "TASK-68 검사기 자체 테스트(selftest)" "${CHECK[@]}" selftest
 check "TASK-68#1 저장소 .mailmap 이 있다" test -f .mailmap
 check "TASK-68#1 git log --use-mailmap 작성자가 coralstay 뿐" mailmap_only_coralstay
 
+# TASK-68#2 저장소 LICENSE 는 AGPL-3.0 본문(헤더의 license: AGPL-3.0-only 와 맞는다)
+check "TASK-68#2 LICENSE 가 GNU AGPL v3 본문이다" sh -c 'grep -q "GNU AFFERO GENERAL PUBLIC LICENSE" LICENSE && grep -q "Version 3, 19 November 2007" LICENSE'
+
 # TASK-68#3 .source-header.json 대상 파일마다 헤더(필수 필드·license=AGPL-3.0-only), lint 오류 0
 check "TASK-68#3 .source-header.json 이 있다" test -f .source-header.json
 check "TASK-68#3 대상 파일마다 헤더(title·authors·license=AGPL-3.0-only·status·created_date·updated_date)" "${CHECK[@]}" headers
