@@ -1,3 +1,12 @@
+// ---
+// title: auth
+// description: 인증 상태 훅 — me 조회, 세션 만료 뒤에도 마지막 사용자 유지, 로그인 계열 성공 뒤 캐시 초기화
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -59,8 +68,7 @@ export function useSessionUser() {
   const query = useMe();
   const me = query.data;
   const [last, setLast] = useState<Me | null>(me ?? null);
-  // 렌더 중 상태 맞추기(React 권장 패턴): 새 사용자를 보면 기억한다.
-  if (me && me !== last) setLast(me);
+  if (me && me !== last) setLast(me);  // ---- 1
   const user = me ?? (me === null ? last : null);
   return { ...query, user, expired: me === null && last !== null };
 }
@@ -82,8 +90,7 @@ export function useSessionChanged() {
   return useCallback(
     (me: Me | null) => {
       client.setQueryData(queryKeys.me, me);
-      // 사용자·권한이 바뀌었을 수 있다: 다른 쿼리는 데이터를 버리고(화면에 떠 있는 것은 바로) 다시 받는다.
-      void client.resetQueries({ predicate: (query) => query.queryKey[0] !== queryKeys.me[0] });
+      void client.resetQueries({ predicate: (query) => query.queryKey[0] !== queryKeys.me[0] });  // ---- 2
     },
     [client],
   );
@@ -154,3 +161,11 @@ export function safeNext(next: string | null | undefined, fallback = "/"): strin
 export function loginHref(next?: string): string {
   return next ? `/login/?next=${encodeURIComponent(next)}` : "/login/";
 }
+
+// ======== 노트 ========
+// 1 렌더 중 마지막 사용자 기억
+//   설명: 렌더 중 상태 맞추기(React 권장 패턴): 새 사용자를 보면 기억한다.
+//   관련: TASK-29#3
+//   개념: 렌더 중 상태 조정
+// 2 다른 쿼리 초기화
+//   설명: 사용자·권한이 바뀌었을 수 있다: me 외 다른 쿼리는 데이터를 버리고(화면에 떠 있는 것은 바로) 다시 받는다.

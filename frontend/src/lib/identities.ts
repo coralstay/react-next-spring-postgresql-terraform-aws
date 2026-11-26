@@ -1,3 +1,12 @@
+// ---
+// title: identities
+// description: 연결된 로그인 수단 목록 조회·해제 훅(GET·DELETE /api/me/identities). 연결·해제 뒤 목록과 me 를 다시 받고, 마지막 수단 해제는 서버가 409 last_identity 로 막는다
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";

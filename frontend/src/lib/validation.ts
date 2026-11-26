@@ -1,3 +1,12 @@
+// ---
+// title: validation
+// description: 회원 가입 입력 검증 — 백엔드 SignupRequest·PasswordPolicy 와 같은 이메일·비밀번호·닉네임 규칙
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 /**
  * 가입 입력 검증. 백엔드 `SignupRequest`·`PasswordPolicy` 와 같은 규칙·문장이다(서버가 최종 판단).
  * - 이메일: 앞뒤 공백 제거, 필수, 320자 이하, `^[^@\s]+@[^@\s]+\.[^@\s]+$`

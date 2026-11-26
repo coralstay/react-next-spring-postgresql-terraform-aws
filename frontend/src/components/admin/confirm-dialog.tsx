@@ -1,3 +1,12 @@
+// ---
+// title: confirm-dialog
+// description: '관리 액션 확인 다이얼로그 — window.confirm 대신 접근 가능한 alertdialog 로 사유 입력과 서버 오류를 보인다(TASK-15#1)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 "use client";
 
 import { useId, useState, type ReactNode } from "react";

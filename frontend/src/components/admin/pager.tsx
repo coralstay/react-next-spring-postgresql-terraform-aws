@@ -1,3 +1,12 @@
+// ---
+// title: pager
+// description: '관리 목록 이전·다음 페이저 — 범위 밖 쪽을 마지막 쪽으로, OFFSET 상한을 넘는 쪽을 상한 쪽으로 옮긴다(TASK-33#3·#4)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { useEffect } from "react";
 
 import { Button } from "@/components/ui/button";

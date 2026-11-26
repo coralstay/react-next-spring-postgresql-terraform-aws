@@ -1,3 +1,12 @@
+// ---
+// title: logout.test
+// description: '로그아웃 테스트 — 성공(또는 401)일 때만 상태·캐시·초안을 비우고, 500·네트워크 오류면 로그인 상태를 유지한다(TASK-29#5)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";

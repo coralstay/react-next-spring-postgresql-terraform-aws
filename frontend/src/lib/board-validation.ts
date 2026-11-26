@@ -1,7 +1,14 @@
-/**
- * 게시판 입력 검증. 백엔드 Bean Validation 과 같은 규칙이다(서버가 최종 판단). 길이는 Java `String.length()`(UTF-16 단위)라
- * JS `length` 와 같다. "공백만"은 `(?s).*\S.*` 불일치(ASCII 공백 `[ \t\n\x0B\f\r]` 만 공백으로 본다).
- */
+// ---
+// title: board-validation
+// description: 글·댓글 입력 검증 — 백엔드 Bean Validation 과 같은 길이·공백 규칙
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 게시판 입력 검증. 백엔드 Bean Validation 과 같은 규칙이다(서버가 최종 판단). 길이는 Java `String.length()`(UTF-16 단위)라
+// JS `length` 와 같다. "공백만"은 `(?s).*\S.*` 불일치(ASCII 공백 `[ \t\n\x0B\f\r]` 만 공백으로 본다).
 
 const HAS_NON_SPACE = /[^ \t\n\v\f\r]/;
 

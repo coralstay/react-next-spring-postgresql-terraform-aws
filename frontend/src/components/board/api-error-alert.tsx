@@ -1,3 +1,12 @@
+// ---
+// title: api-error-alert
+// description: 'API 오류 알림과 재조회 실패 배너 — step_up_required 는 StepUpNotice, 401 은 로그인 링크, 재조회 실패는 조용한 status 안내(TASK-30#4, TASK-32#3)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 "use client";
 
 import Link from "next/link";

@@ -1,3 +1,12 @@
+// ---
+// title: post-detail.test
+// description: '글 상세 테스트 — 본문 텍스트 표시, 첨부 이미지, 404·잘못된 id, 삭제·숨김 배지, 좋아요 낙관적 업데이트·롤백·익명 로그인 이동, 댓글 목록·작성·삭제와 공백·step_up·404 오류(TASK-14#2)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -172,8 +181,7 @@ describe("TASK-14#2 좋아요: 낙관적 업데이트 + 롤백", () => {
     renderWithQuery(<PostDetailView />);
 
     const button = await screen.findByTestId("like-button");
-    // me 를 받기 전에는 로그인 여부를 몰라 잠겨 있다.
-    await waitFor(() => expect(button).toBeEnabled());
+    await waitFor(() => expect(button).toBeEnabled());  // ---- 1
     await userEvent.click(button);
     expect(navigation.push).toHaveBeenCalledWith(`/login/?next=${encodeURIComponent("/posts/view/?id=1")}`);
   });
@@ -319,3 +327,7 @@ describe("TASK-14#2 댓글", () => {
     expect(await screen.findByTestId("comment-error")).toHaveTextContent("댓글을 찾을 수 없습니다");
   });
 });
+
+// ======== 노트 ========
+// 1 me 전에는 잠김
+//   설명: me 를 받기 전에는 로그인 여부를 몰라 좋아요 버튼이 잠겨 있다.

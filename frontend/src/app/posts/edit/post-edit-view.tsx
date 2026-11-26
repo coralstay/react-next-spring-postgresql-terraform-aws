@@ -1,3 +1,12 @@
+// ---
+// title: post-edit-view
+// description: '글 수정 화면 본체 — 상세를 받아 editable 일 때만 편집기를 열고, 세션 만료 뒤에도 연 편집기를 유지한다(TASK-14#3·#4, TASK-29#3)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 "use client";
 
 import { useSearchParams } from "next/navigation";

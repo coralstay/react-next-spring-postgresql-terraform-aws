@@ -1,3 +1,12 @@
+// ---
+// title: signup-view
+// description: 'LOCAL 가입 화면 본체 — 가입 뒤 같은 값으로 자동 로그인해 replace 이동하고, 자동 로그인 실패면 로그인 링크를 보인다(TASK-13#4, TASK-29#8)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 "use client";
 
 import Link from "next/link";
@@ -40,8 +49,7 @@ export function SignupView() {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors<SignupInput>>({});
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  // 가입은 됐지만 자동 로그인이 실패한 이유(있으면 폼 대신 로그인 안내).
-  const [loginFailed, setLoginFailed] = useState<string | null>(null);
+  const [loginFailed, setLoginFailed] = useState<string | null>(null);  // ---- 1
   const submitting = useRef(false);
   const next = safeNext(params.get("next"));
 
@@ -78,8 +86,7 @@ export function SignupView() {
       sessionChanged(me);
       router.replace(next);
     } catch (e) {
-      // 가입은 됐다. 로그인만 다시 하면 된다(폼은 다시 보이지 않는다).
-      setLoginFailed(errorMessage(e));
+      setLoginFailed(errorMessage(e));  // ---- 2
     }
   };
 
@@ -150,3 +157,9 @@ export function SignupView() {
     </Card>
   );
 }
+
+// ======== 노트 ========
+// 1 자동 로그인 실패 이유
+//   설명: 가입은 됐지만 자동 로그인이 실패한 이유(있으면 폼 대신 로그인 안내).
+// 2 가입은 성공
+//   설명: 가입은 됐다. 로그인만 다시 하면 된다(폼은 다시 보이지 않는다 — 다시 내면 409 email_taken).

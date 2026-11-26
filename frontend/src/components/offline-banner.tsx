@@ -1,3 +1,12 @@
+// ---
+// title: offline-banner
+// description: '오프라인 배너 — TanStack onlineManager 로 온라인 상태를 읽고, 쓰기는 직접 다시 시도해야 한다고 알린다(TASK-30#1)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 "use client";
 
 import { onlineManager } from "@tanstack/react-query";

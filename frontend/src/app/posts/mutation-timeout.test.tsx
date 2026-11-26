@@ -1,3 +1,12 @@
+// ---
+// title: mutation-timeout.test
+// description: '글 등록 시간 초과 테스트 — 35초 안에 응답이 없으면 처리 여부 확인 안내를 보이고 편집기·입력·초안을 남긴다(TASK-30#3)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";

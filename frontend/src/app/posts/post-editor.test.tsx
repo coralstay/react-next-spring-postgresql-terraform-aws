@@ -1,3 +1,12 @@
+// ---
+// title: post-editor.test
+// description: '글쓰기 편집기 테스트 — adminOnly 카테고리 노출, 빈 값·30자 넘는 태그 거절, 태그 정규화·5개 한도, 이미지 업로드 후 작성과 허용 안 되는 파일·업로드 실패, 서버 오류 표시, 수정 404·익명 로그인 이동(TASK-14#3)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -233,8 +242,7 @@ describe("TASK-14#3 글 수정 /posts/edit/?id=", () => {
     const title = await screen.findByTestId("editor-title");
     expect(title).toHaveValue("원래 제목");
     expect(screen.getByTestId("editor-content")).toHaveValue("원래 본문");
-    // 카테고리 목록이 오면 선택이 맞춰진다.
-    await within(screen.getByTestId("editor-category")).findByRole("option", { name: "자유게시판" });
+    await within(screen.getByTestId("editor-category")).findByRole("option", { name: "자유게시판" });  // ---- 1
     expect(screen.getByTestId("editor-category")).toHaveValue("free");
     expect(within(screen.getByTestId("editor-tags")).getByText("#java")).toBeInTheDocument();
 
@@ -280,3 +288,7 @@ describe("TASK-14#3 작성·수정은 로그인 필요", () => {
     expect(screen.queryByText("편집기")).not.toBeInTheDocument();
   });
 });
+
+// ======== 노트 ========
+// 1 카테고리 선택 맞춤
+//   설명: 카테고리 목록은 글보다 늦게 올 수 있다. option 이 생길 때까지 기다린 뒤에야 select 값이 글의 카테고리(free)로 맞는지 볼 수 있다.

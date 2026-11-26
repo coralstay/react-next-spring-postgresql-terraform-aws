@@ -1,3 +1,12 @@
+// ---
+// title: post-permissions.test
+// description: '글 수정·삭제 권한 테스트 — 서버 editable 로만 버튼 노출, 삭제 확인·취소, step_up_required 안내, 수정 화면 권한 없음(TASK-14#4)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";

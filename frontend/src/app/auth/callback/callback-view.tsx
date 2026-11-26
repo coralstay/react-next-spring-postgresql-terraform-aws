@@ -1,3 +1,12 @@
+// ---
+// title: callback-view
+// description: '소셜 로그인 콜백 착지 화면 — ?status=ok 면 me 를 다시 받아 기억한 next 로, ?error= 면 next 를 지우고 돌아가기 링크에 싣는다(TASK-29#7)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 "use client";
 
 import Link from "next/link";
@@ -38,12 +47,10 @@ export function AuthCallbackView() {
   const router = useRouter();
   const sessionChanged = useSessionChanged();
   const status = params.get("status");
-  // `?error=`(빈 값 포함)는 실패다. status 도 error 도 없으면 state 를 잃은 것으로 본다.
-  const rawError = params.get("error");
+  const rawError = params.get("error");  // ---- 1
   const errorCode = rawError !== null ? rawError : status === "ok" ? null : "authorization_request_not_found";
   const [failure, setFailure] = useState<string | null>(null);
-  // 마운트 때 한 번 읽어 둔다(성공 이동·실패 링크 모두 이 값). 이 화면은 useSearchParams 때문에 클라이언트에서만 그린다.
-  const [storedNext] = useState(peekNext);
+  const [storedNext] = useState(peekNext);  // ---- 2
   const started = useRef(false);
 
   useEffect(() => {
@@ -79,3 +86,9 @@ export function AuthCallbackView() {
     </div>
   );
 }
+
+// ======== 노트 ========
+// 1 실패 판정
+//   설명: `?error=`(빈 값 포함)는 실패다. status 도 error 도 없으면 state 를 잃은 것으로 보고 authorization_request_not_found 로 다룬다.
+// 2 기억한 next 를 마운트 때 한 번 읽음
+//   설명: 마운트 때 한 번 읽어 둔다(성공 이동·실패 링크 모두 이 값). 이 화면은 useSearchParams 때문에 클라이언트에서만 그린다.

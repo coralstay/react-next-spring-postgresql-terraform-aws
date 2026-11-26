@@ -1,3 +1,12 @@
+// ---
+// title: social-buttons
+// description: '소셜 5종 로그인 버튼 — fetch 가 아닌 /api/oauth2/authorization/{p} 페이지 이동 링크'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { buttonVariants } from "@/components/ui/button";
 import { SOCIAL_PROVIDERS, socialLoginHref } from "@/lib/providers";
 

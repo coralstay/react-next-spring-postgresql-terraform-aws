@@ -1,3 +1,12 @@
+// ---
+// title: step-up.test
+// description: 'step-up 안내 테스트 — StepUpNotice 단일 컴포넌트, 제한 세션의 편집기·댓글 작성과 삭제를 요청 없이 미리 막는지(TASK-32#3, TASK-34#3)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";

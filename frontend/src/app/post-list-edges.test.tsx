@@ -1,3 +1,12 @@
+// ---
+// title: post-list-edges.test
+// description: '게시판 목록 엣지 테스트 — page 클램프, 오류 시 첫 페이지 링크, 잘못된 q 안내, 카테고리·태그 조회 실패, OFFSET 상한(TASK-33#2·#4)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -104,8 +113,7 @@ describe("TASK-33#2 목록 쿼리 엣지", () => {
     renderWithQuery(<PostListView />);
     const error = await screen.findByTestId("category-tabs-error");
     expect(error).toHaveTextContent("카테고리를 불러오지 못했습니다");
-    // "전체" 탭은 그대로 쓸 수 있다.
-    expect(within(screen.getByRole("navigation", { name: "카테고리" })).getByRole("link", { name: "전체" })).toBeInTheDocument();
+    expect(within(screen.getByRole("navigation", { name: "카테고리" })).getByRole("link", { name: "전체" })).toBeInTheDocument();  // ---- 1
     fail = false;
     await userEvent.click(within(error).getByRole("button", { name: "다시 시도" }));
     expect(await screen.findByRole("link", { name: "자유게시판" })).toBeInTheDocument();
@@ -183,3 +191,7 @@ describe("TASK-33#4 목록 OFFSET 상한", () => {
     expect(screen.queryByTestId("pagination-cap")).not.toBeInTheDocument();
   });
 });
+
+// ======== 노트 ========
+// 1 전체 탭은 남음
+//   설명: 카테고리 목록 조회가 실패해도 "전체" 탭은 그대로 쓸 수 있다.

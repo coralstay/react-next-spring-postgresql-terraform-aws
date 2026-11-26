@@ -1,3 +1,12 @@
+// ---
+// title: post-editor
+// description: '글 작성·수정 편집기 — 카테고리·태그·이미지 업로드, 초안 자동 저장·복원, 서버 필드·첨부 오류 표시, PRG·이중 제출·이탈 경고(TASK-14#3, TASK-29#3, TASK-31)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -182,21 +191,18 @@ export function PostEditor({ post }: { post?: PostDetail }) {
   const ids = useId();
   const router = useRouter();
   const client = useQueryClient();
-  // 세션이 끝나도 마지막 사용자로 판단한다(카테고리 노출·초안 주인).
-  const { user } = useSessionUser();
+  const { user } = useSessionUser();  // ---- 1
   const categories = useCategories();
   const isAdmin = user?.role === "ADMIN";
   // 제한 세션(TASK-32#3, FE-31): 저장·이미지 올리기는 서버가 403 step_up_required 로 막으므로 미리 막고 안내한다. 입력은 되고 초안으로 남는다.
   const restricted = user?.stepUpRequired === true;
-  // 초안 주인은 편집기를 연 사용자로 고정한다. 계정이 바뀌면 RequireAuth 가 다시 마운트하고, 그 전에도 A 의 입력을 B 의 id 로 쓰지 않는다.
-  const [userId, setUserId] = useState(user?.id);
+  const [userId, setUserId] = useState(user?.id);  // ---- 2
   if (userId === undefined && user) setUserId(user.id);
   const draftKey = post ? draftKeys.editPost(post.id) : draftKeys.newPost;
 
   const [restored, setRestored] = useState<PostDraft | null>(() => (user ? readPostDraft(draftKey, user.id) : null));
-  // 수정 초안의 바탕 글 시각. 서버 글이 더 새로우면 사용자가 고를 때까지 초안이 기억한 시각을 그대로 둔다(다시 열어도 경고가 남게).
   const [conflict, setConflict] = useState(() => !!post && !!restored && serverIsNewer(post, restored));
-  const [baseUpdatedAt, setBaseUpdatedAt] = useState(() => (restored && post ? restored.baseUpdatedAt : post?.updatedAt));
+  const [baseUpdatedAt, setBaseUpdatedAt] = useState(() => (restored && post ? restored.baseUpdatedAt : post?.updatedAt));  // ---- 3
   const start = restored ?? initialDraft(post);
   const [title, setTitle] = useState(start.title);
   const [content, setContent] = useState(start.content);
@@ -261,7 +267,7 @@ export function PostEditor({ post }: { post?: PostDetail }) {
       post
         ? api<PostDetail>(`/posts/${post.id}`, { method: "PATCH", body })
         : api<PostDetail>("/posts", { method: "POST", body }),
-    onSuccess: (saved) => {
+    onSuccess: (saved) => {  // ---- 4
       autosave.discard();
       // FE-19(TASK-31#1): 작성 응답(조회수 0, 이번 조회 전)으로 상세 캐시를 채우지 않는다 — 상세 화면이 GET 으로 받아 조회수가 맞다.
       // 수정은 바뀐 내용을 바로 보이게 응답으로 채우되 stale 로 표시해 상세가 열리면 다시 받는다.
@@ -271,15 +277,12 @@ export function PostEditor({ post }: { post?: PostDetail }) {
       }
       void client.invalidateQueries({ queryKey: queryKeys.postLists });
       void client.invalidateQueries({ queryKey: ["tags"] });
-      // 결과 페이지 이동은 여기서 하지 않는다 — 훅 단계 onSuccess 는 편집기가 사라진 뒤에도 불려, 저장 중 떠난 사용자를 상세로 끌고 간다.
-      // 이동은 mutate 호출 단계 onSuccess(편집기가 마운트돼 있을 때만 불린다)에서 한다(submitWith).
     },
     onError: (error, body) => {
       submitLock.current = false;
       if (!isApiError(error)) return;
       const sentIds = Array.isArray(body.attachmentIds) ? (body.attachmentIds as number[]) : [];
-      // 그사이 삭제됐거나(404) 권한이 바뀐(403) 글: 상세 캐시를 다시 받게 한다(FE-21).
-      if (post && (error.status === 404 || error.status === 403)) {
+      if (post && (error.status === 404 || error.status === 403)) {  // ---- 5
         void client.invalidateQueries({ queryKey: queryKeys.post(post.id) });
       }
       if (error.fields) {
@@ -349,7 +352,6 @@ export function PostEditor({ post }: { post?: PostDetail }) {
   // confirm 만 남은 실패(TASK-31#6)도 자리를 차지한다(다시 시도하면 붙는다).
   const attached = items.filter((item) => item.status !== "error" || item.confirmId !== undefined).length;
 
-  // --- 태그 ---
   const commitTag = (raw: string) => {
     if (!raw.trim()) return;
     const result = addTag(tags, raw);
@@ -364,8 +366,7 @@ export function PostEditor({ post }: { post?: PostDetail }) {
       setTagText(value);
       return;
     }
-    // 쉼표는 구분자: 앞부분을 차례로 붙이고 마지막 조각은 입력에 남긴다.
-    const parts = value.split(",");
+    const parts = value.split(",");  // ---- 6
     let current = tags;
     let error: string | undefined;
     for (const part of parts.slice(0, -1)) {
@@ -387,11 +388,9 @@ export function PostEditor({ post }: { post?: PostDetail }) {
   };
 
   const preview = tagText.trim() ? normalizeTag(tagText) : null;
-  // 입력 중인 값의 오류는 미리보기 줄이 이미 보여 준다.
-  const tagsError = preview?.error ? undefined : fieldErrors.tags;
+  const tagsError = preview?.error ? undefined : fieldErrors.tags;  // ---- 7
   const errorId = (field: keyof FieldErrors) => `${ids}-${field}-error`;
 
-  // --- 이미지 ---
   const updateItem = (key: string, next: UploadItem) =>
     setItems((current) => current.map((item) => (item.key === key ? next : item)));
 
@@ -416,8 +415,7 @@ export function PostEditor({ post }: { post?: PostDetail }) {
 
     for (const { key } of queue) uploadControllers.current.set(key, new AbortController());
 
-    // 하나씩 올린다(진행률을 파일별로 보이고 presign URL 5분 만료 안에 끝내려고). 취소된 것(대기 중 취소·언마운트)은 건너뛴다.
-    for (const { key, file } of queue) {
+    for (const { key, file } of queue) {  // ---- 8
       const controller = uploadControllers.current.get(key);
       if (!controller || controller.signal.aborted) continue;
       try {
@@ -427,8 +425,7 @@ export function PostEditor({ post }: { post?: PostDetail }) {
         });
         updateItem(key, { key, name: file.name, status: "done", attachment });
       } catch (error) {
-        // 취소는 항목을 이미 뺐다.
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted) {  // ---- 9
           updateItem(key, {
             key,
             name: file.name,
@@ -470,7 +467,6 @@ export function PostEditor({ post }: { post?: PostDetail }) {
   const problemOf = (item: UploadItem) => (item.status === "done" ? problems[item.attachment.id] : undefined);
   const hasProblems = items.some((item) => problemOf(item));
 
-  // --- 제출 ---
   const submit = (event: FormEvent) => {
     event.preventDefault();
     submitWith(items);
@@ -502,13 +498,11 @@ export function PostEditor({ post }: { post?: PostDetail }) {
     setProblems({});
     const attachmentIds = current.flatMap((item) => (item.status === "done" ? [item.attachment.id] : []));
     const body: Record<string, unknown> = { title, content };
-    // 작성: 카테고리 없음이면 생략. 수정: "" 는 카테고리를 뺀다(PATCH 규약).
-    if (post) body.categorySlug = categorySlug;
+    if (post) body.categorySlug = categorySlug;  // ---- 10
     else if (categorySlug) body.categorySlug = categorySlug;
     body.tags = finalTags;
     body.attachmentIds = attachmentIds;
-    // 요청 중 세션이 끝나도 마지막 입력이 초안에 있게 기다리지 않고 저장한다.
-    autosave.flush();
+    autosave.flush();  // ---- 11
     submitLock.current = true;
     save.mutate(body, {
       // PRG(TASK-31#2): 결과 페이지로 replace — 편집기가 히스토리에서 빠져 뒤로가기·새로고침으로 다시 제출되지 않는다.
@@ -765,3 +759,34 @@ function FieldError({ id, message, testId }: { id: string; message?: string; tes
     </p>
   );
 }
+
+// ======== 노트 ========
+// 1 세션이 끝나도 마지막 사용자
+//   설명: useSessionUser 는 세션이 끝나 me 가 null 이 되어도 마지막 사용자를 돌려준다. 그래서 만료로 편집기가 언마운트되지 않아 입력이 남고,
+//   카테고리 노출(ADMIN 전용)·초안 주인 판단도 만료 전 사용자 기준을 유지한다.
+//   관련: TASK-29#3, frontend/src/lib/auth.ts
+// 2 초안 주인 고정
+//   설명: 초안 주인은 편집기를 연 사용자로 고정한다. 계정이 바뀌면 RequireAuth 가 다시 마운트하고, 그 전에도 A 의 입력을 B 의 id 로 쓰지 않는다.
+//   개념: 불변식
+// 3 수정 초안의 바탕 글 시각
+//   설명: 복원한 수정 초안이 있으면 그 초안의 baseUpdatedAt 을, 없으면 서버 글의 updatedAt 을 쓴다. 서버 글이 더 새로워도 사용자가 고를 때까지
+//   초안이 기억한 시각을 그대로 저장해, 편집기를 다시 열어도 충돌 경고(serverIsNewer)가 남는다.
+// 4 훅 단계 onSuccess 에서는 이동하지 않음
+//   설명: 결과 페이지 이동은 여기(useMutation 훅 단계 onSuccess)서 하지 않는다 — 훅 단계 onSuccess 는 편집기가 사라진 뒤에도 불려,
+//   저장 중 떠난 사용자를 상세로 끌고 간다. 이동은 mutate 호출 단계 onSuccess(편집기가 마운트돼 있을 때만 불린다)에서 한다(submitWith).
+// 5 403·404 면 상세 다시 받기
+//   설명: 그사이 삭제됐거나(404) 권한이 바뀐(403) 글: 상세 캐시를 다시 받게 한다.
+//   관련: FE-21
+// 6 쉼표 구분 태그 입력
+//   설명: 태그 구역. 쉼표는 구분자: 앞부분을 차례로 붙이고 마지막 조각은 입력에 남긴다.
+// 7 입력 중 태그 오류는 미리보기가
+//   설명: 입력 중인 값의 오류는 미리보기 줄이 이미 보여 주므로 서버 tags 오류는 그때 숨긴다.
+// 8 이미지는 하나씩 올림
+//   설명: 이미지 구역. 하나씩 올린다(진행률을 파일별로 보이고 presign URL 5분 만료 안에 끝내려고).
+//   취소된 것(대기 중 취소·언마운트)은 건너뛴다.
+// 9 취소는 이미 항목을 뺐음
+//   설명: 업로드가 실패해도 abort(취소)된 것이면 오류로 바꾸지 않는다 — 취소는 항목을 이미 뺐다.
+// 10 카테고리 전송 규약
+//   설명: 제출 구역. 작성: 카테고리 없음이면 생략. 수정: "" 는 카테고리를 뺀다(PATCH 규약).
+// 11 제출 전 초안 즉시 저장
+//   설명: 요청 중 세션이 끝나도 마지막 입력이 초안에 있게 기다리지 않고 저장한다.

@@ -1,3 +1,12 @@
+// ---
+// title: users-tab
+// description: '관리자 사용자 탭 — 검색·상태 필터·페이지, 정지·해제(확인 + 사유)와 세션 끊기 실패 경고 재시도(TASK-15#1, TASK-33#5)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 "use client";
 
 import { useState, type FormEvent } from "react";
@@ -34,8 +43,7 @@ type SuspendWarning = { user: AdminUser; reason: string; codes: string[] };
 export function UsersTab() {
   const [filters, setFilters] = useState<UserFilters>({ page: 0 });
   const [text, setText] = useState("");
-  // 닫히는 동안에도 문구가 바뀌지 않도록 대상은 남겨 두고 열림만 따로 둔다.
-  const [pending, setPending] = useState<Pending | null>(null);
+  const [pending, setPending] = useState<Pending | null>(null);  // ---- 1
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogKey, setDialogKey] = useState(0);
   const list = useAdminUsers(filters);
@@ -81,8 +89,7 @@ export function UsersTab() {
   const retryRevoke = () => {
     if (!warning) return;
     const target = warning;
-    // 최신 목록에서 그 사용자가 더는 정지 상태가 아니면(그사이 해제됨) 이 안내는 끝난 일이다 — 다시 시도하지 않고 닫는다.
-    const latest = list.data?.items.find((u) => u.id === target.user.id);
+    const latest = list.data?.items.find((u) => u.id === target.user.id);  // ---- 2
     if (latest && latest.status !== "SUSPENDED") {
       setWarning(null);
       return;
@@ -278,3 +285,10 @@ export function UsersTab() {
     </div>
   );
 }
+
+// ======== 노트 ========
+// 1 대상과 열림 분리
+//   설명: 닫히는 동안에도 다이얼로그 문구가 바뀌지 않도록 대상(pending)은 남겨 두고 열림(dialogOpen)만 따로 둔다.
+// 2 이미 해제된 대상의 경고
+//   설명: 최신 목록에서 그 사용자가 더는 정지 상태가 아니면(그사이 해제됨) 이 안내는 끝난 일이다 — 다시 시도하지 않고 닫는다.
+//   관련: TASK-33#5

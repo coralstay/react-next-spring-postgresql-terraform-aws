@@ -1,3 +1,12 @@
+// ---
+// title: step-up-banner
+// description: '제한 세션 상단 배너 — me.stepUpRequired 면 StepUpNotice 로 내 계정의 다시 인증 영역을 안내한다(TASK-32#3)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 "use client";
 
 import { StepUpNotice } from "@/components/step-up-notice";

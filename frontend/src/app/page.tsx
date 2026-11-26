@@ -1,3 +1,12 @@
+// ---
+// title: frontend/src/app/page
+// description: '홈(/) 라우트 — 게시판 목록 PostListView 를 Suspense 로 감싼다(TASK-14#1)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { Suspense } from "react";
 
 import { PostListView } from "./post-list-view";

@@ -1,3 +1,12 @@
+// ---
+// title: admin-edges.test
+// description: '관리자 화면 엣지 테스트 — 페이저 범위 클램프·OFFSET 상한, 정지 경고(warnings) 재시도, 카테고리 순서 범위(TASK-33#3~#6)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -222,8 +231,7 @@ describe("TASK-33#5 정지 경고(warnings)", () => {
     const warning = await screen.findByTestId("admin-suspend-warning");
     expect(await screen.findByTestId("admin-user-unsuspend")).toBeInTheDocument();
 
-    // 다른 관리자가 그사이 정지를 해제했다 — 목록을 다시 받으면 ACTIVE.
-    state.status = "ACTIVE";
+    state.status = "ACTIVE";  // ---- 1
     await client.invalidateQueries({ queryKey: queryKeys.adminUsers });
     expect(await screen.findByTestId("admin-user-suspend")).toBeInTheDocument();
 
@@ -342,3 +350,7 @@ describe("TASK-33#6 카테고리 순서 검사", () => {
     await waitFor(() => expect(patches).toEqual([{ name: "새" }]));
   });
 });
+
+// ======== 노트 ========
+// 1 그사이 정지 해제된 상황 흉내
+//   설명: 다른 관리자가 그사이 정지를 해제했다 — 목록을 다시 받으면 ACTIVE 가 되어 경고 안내는 다시 시도하지 않고 닫혀야 한다.

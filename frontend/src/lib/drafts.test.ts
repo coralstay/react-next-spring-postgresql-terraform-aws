@@ -1,3 +1,12 @@
+// ---
+// title: drafts.test
+// description: '초안 저장소 테스트 — 화면·글별 키, 사용자 일치 복원, 개수·크기 상한, 저장소 용량 초과 처리, 사용자별 삭제(TASK-29#3)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { clearAllDrafts, clearDraft, clearDraftsOf, DRAFT_MAX_CHARS, DRAFT_MAX_ENTRIES, draftKeys, loadDraft, saveDraft } from "@/lib/drafts";
@@ -108,8 +117,7 @@ describe("TASK-29#3 초안 저장소(sessionStorage)", () => {
     it("TASK-29#3 옛 버전을 지워 자리가 나면 한 번 더 써서 새 버전을 남긴다", () => {
       fakeStorage(200);
       saveDraft(draftKeys.newPost, 7, { content: "가".repeat(80) });
-      // 옛 버전(약 130자)과 새 버전(약 110자)을 함께 둘 자리는 없지만 새 버전 하나는 들어간다.
-      expect(saveDraft(draftKeys.newPost, 7, { content: "나".repeat(60) })).toBe(true);
+      expect(saveDraft(draftKeys.newPost, 7, { content: "나".repeat(60) })).toBe(true);  // ---- 1
       expect(loadDraft(draftKeys.newPost, 7)).toEqual({ content: "나".repeat(60) });
     });
 
@@ -141,3 +149,7 @@ describe("TASK-29#3 초안 저장소(sessionStorage)", () => {
     expect(window.sessionStorage.getItem("auth.next")).toBe("/x");
   });
 });
+
+// ======== 노트 ========
+// 1 용량 계산
+//   설명: 옛 버전(약 130자)과 새 버전(약 110자)을 함께 둘 자리는 없지만 새 버전 하나는 들어간다.

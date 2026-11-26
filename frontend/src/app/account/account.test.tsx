@@ -1,3 +1,12 @@
+// ---
+// title: account.test
+// description: '내 계정 화면 테스트 — 로그인 수단 목록·연결·해제(확인 다이얼로그·취소·Esc), 마지막 수단 409, step-up 성공·비밀번호 오류, 제한 세션 해제 비활성, ?linked·?error 처리와 URL 정리, 재조회 실패 배너(TASK-13#5, TASK-28#4·#5, TASK-30#4, TASK-32#1)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";

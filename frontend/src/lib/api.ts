@@ -1,18 +1,25 @@
-/**
- * 백엔드 API fetch 래퍼(decision-5: 브라우저는 SESSION 쿠키 + CSRF).
- *
- * - 모든 요청은 같은 오리진의 `/api` 아래로 간다(운영은 CloudFront `/api/*`, 개발은 next dev rewrite).
- * - `credentials: 'include'` 로 SESSION 쿠키를 보낸다.
- * - 상태를 바꾸는 메서드(POST/PUT/PATCH/DELETE)는 `XSRF-TOKEN` 쿠키 값을 `X-XSRF-TOKEN` 헤더로 보낸다. 쿠키가 없으면
- *   `GET /api/auth/csrf` 로 먼저 받는다. 토큰은 로그인·OTP 검증·step-up·OAuth 콜백 뒤 회전하고 로그아웃 뒤 지워지므로
- *   **요청마다 쿠키를 다시 읽는다**(캐시하지 않는다). 그래도 403 `csrf` 가 오면 토큰을 다시 받아 한 번만 재시도한다.
- * - CSRF 토큰을 받은 뒤에도 쿠키가 없으면(쿠키 차단) 보내지 않고 `cookies_blocked`(TASK-30#2).
- * - 쓰기 메서드는 호출 전체(403 `csrf` 재시도 포함)에 35초 타임아웃({@link MUTATION_TIMEOUT_MS}), 지나면 `timeout`(TASK-30#3).
- *   CSRF 토큰 GET 은 따로 10초({@link CSRF_TOKEN_TIMEOUT_MS}). 호출자 취소는 AbortError 그대로.
- * - 오류 응답 `{status, error, message, fields?}` 는 {@link ApiError} 로 바꾼다. 429 는 `Retry-After`(초)를 담는다.
- *   `error` 가 계약 형식(`^[a-z0-9_]+$`)이 아니거나 본문이 JSON 이 아니면(프록시 HTML, Spring 기본 오류) 코드는 `http_<상태>`,
- *   문장은 상태 범위별 한국어다 — 영어 `statusText`·HTML 원문을 화면에 올리지 않는다(TASK-28#2).
- */
+// ---
+// title: api
+// description: 백엔드 API fetch 래퍼 — SESSION 쿠키·CSRF 헤더·쓰기 타임아웃·오류 응답을 ApiError 로 바꾼다(decision-5)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 백엔드 API fetch 래퍼(decision-5: 브라우저는 SESSION 쿠키 + CSRF).
+//
+// - 모든 요청은 같은 오리진의 `/api` 아래로 간다(운영은 CloudFront `/api/*`, 개발은 next dev rewrite).
+// - `credentials: 'include'` 로 SESSION 쿠키를 보낸다.
+// - 상태를 바꾸는 메서드(POST/PUT/PATCH/DELETE)는 `XSRF-TOKEN` 쿠키 값을 `X-XSRF-TOKEN` 헤더로 보낸다. 쿠키가 없으면
+//   `GET /api/auth/csrf` 로 먼저 받는다. 토큰은 로그인·OTP 검증·step-up·OAuth 콜백 뒤 회전하고 로그아웃 뒤 지워지므로
+//   **요청마다 쿠키를 다시 읽는다**(캐시하지 않는다). 그래도 403 `csrf` 가 오면 토큰을 다시 받아 한 번만 재시도한다.
+// - CSRF 토큰을 받은 뒤에도 쿠키가 없으면(쿠키 차단) 보내지 않고 `cookies_blocked`(TASK-30#2).
+// - 쓰기 메서드는 호출 전체(403 `csrf` 재시도 포함)에 35초 타임아웃(`MUTATION_TIMEOUT_MS`), 지나면 `timeout`(TASK-30#3).
+//   CSRF 토큰 GET 은 따로 10초(`CSRF_TOKEN_TIMEOUT_MS`). 호출자 취소는 AbortError 그대로.
+// - 오류 응답 `{status, error, message, fields?}` 는 `ApiError` 로 바꾼다. 429 는 `Retry-After`(초)를 담는다.
+//   `error` 가 계약 형식(`^[a-z0-9_]+$`)이 아니거나 본문이 JSON 이 아니면(프록시 HTML, Spring 기본 오류) 코드는 `http_<상태>`,
+//   문장은 상태 범위별 한국어다 — 영어 `statusText`·HTML 원문을 화면에 올리지 않는다(TASK-28#2).
 
 export const API_BASE = "/api";
 

@@ -1,3 +1,12 @@
+// ---
+// title: use-draft-autosave.test
+// description: '초안 자동 저장 훅 테스트 — 디바운스 저장, 언마운트·pagehide flush, discard, 계정 전환·로그아웃 뒤 저장 안 함(TASK-29#1·#3·#5)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { QueryClientProvider } from "@tanstack/react-query";
 import { renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";

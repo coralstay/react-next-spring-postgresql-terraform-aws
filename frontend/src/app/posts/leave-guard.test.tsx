@@ -1,3 +1,12 @@
+// ---
+// title: leave-guard.test
+// description: '편집기 이탈 경고 테스트 — 입력·업로드·저장 중 beforeunload 와 앱 안 이동 확인, 취소 버튼의 / 이동(TASK-31#7)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -153,8 +162,7 @@ describe("TASK-31#7 작성·업로드 중 이탈 경고(FE-28)", () => {
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining("저장하는 중입니다"));
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining("이동하지 않습니다"));
     expect(navigate).toHaveBeenCalledTimes(1);
-    // 앱 안 이동으로 편집기가 사라진다.
-    unmount();
+    unmount();  // ---- 1
 
     respond();
     await waitFor(() => expect(handled).toBe(true));
@@ -210,3 +218,7 @@ describe("TASK-31#7 취소 버튼", () => {
     expect(navigation.back).not.toHaveBeenCalled();
   });
 });
+
+// ======== 노트 ========
+// 1 앱 안 이동 흉내
+//   설명: 앱 안 이동으로 편집기가 사라지는 것을 unmount 로 흉내 낸다.

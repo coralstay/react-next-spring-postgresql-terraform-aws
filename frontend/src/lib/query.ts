@@ -1,3 +1,12 @@
+// ---
+// title: query
+// description: React Query 키 모음과 QueryClient 생성 — 세션 만료 감지·재시도 정책·오프라인 뮤테이션 정책
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { hashKey, MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
 
 import { isApiError } from "@/lib/api";
@@ -10,8 +19,7 @@ import { clearDraftsOf } from "@/lib/drafts";
 export const queryKeys = {
   me: ["auth", "me"] as const,
   identities: ["me", "identities"] as const,
-  // 게시판(TASK-14). ["posts"] 로 무효화하면 목록·상세·댓글이 모두 해당한다.
-  posts: ["posts"] as const,
+  posts: ["posts"] as const,  // ---- 1
   postLists: ["posts", "list"] as const,
   postList: (query: object) => ["posts", "list", query] as const,
   post: (id: number) => ["posts", "detail", id] as const,
@@ -19,8 +27,7 @@ export const queryKeys = {
   commentPage: (postId: number, page: number) => ["posts", "comments", postId, page] as const,
   categories: ["categories"] as const,
   tags: (q: string) => ["tags", q] as const,
-  // 관리자(TASK-15). 관리 쓰기 뒤에는 ["admin", "actions"](감사 로그)도 무효화한다.
-  admin: ["admin"] as const,
+  admin: ["admin"] as const,  // ---- 2
   adminUsers: ["admin", "users"] as const,
   adminUserList: (query: object) => ["admin", "users", query] as const,
   adminActions: ["admin", "actions"] as const,
@@ -97,9 +104,7 @@ export function createQueryClient(): QueryClient {
     mutationCache: new MutationCache({ onError: onSessionError }),
     defaultOptions: {
       queries: { retry: shouldRetry, staleTime: 30_000, refetchOnWindowFocus: false },
-      // 오프라인이어도 뮤테이션을 일시정지하지 않는다(TASK-30#1, FE-4). 기본 'online' 은 오프라인 제출을 멈춰 두었다가 복귀 때
-      // 사용자 모르게 보낸다 — 'always' 는 바로 fetch 해서 network 오류로 끝낸다(B1). 쿼리는 기본 'online'(멈췄다가 복귀 때 다시 받음).
-      mutations: { retry: false, networkMode: "always" },
+      mutations: { retry: false, networkMode: "always" },  // ---- 3
     },
   });
 
@@ -126,3 +131,16 @@ export function createQueryClient(): QueryClient {
 }
 
 const meHash = hashKey(queryKeys.me);
+
+// ======== 노트 ========
+// 1 게시판 쿼리 키
+//   설명: 게시판(TASK-14). ["posts"] 로 무효화하면 목록·상세·댓글이 모두 해당한다.
+//   관련: TASK-14
+// 2 관리자 쿼리 키
+//   설명: 관리자(TASK-15). 관리 쓰기 뒤에는 ["admin", "actions"](감사 로그)도 무효화한다.
+//   관련: TASK-15
+// 3 오프라인 뮤테이션 즉시 실패
+//   설명: 오프라인이어도 뮤테이션을 일시정지하지 않는다. 기본 'online' 은 오프라인 제출을 멈춰 두었다가 복귀 때
+//   사용자 모르게 보낸다 — 'always' 는 바로 fetch 해서 network 오류로 끝낸다(B1). 쿼리는 기본 'online'(멈췄다가 복귀 때 다시 받음).
+//   관련: TASK-30#1, FE-4
+//   개념: networkMode

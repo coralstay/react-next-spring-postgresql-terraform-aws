@@ -1,3 +1,12 @@
+// ---
+// title: auth-shell.test
+// description: '인증 셸 테스트 — RequireAuth·RequireAdmin 가드(익명은 next 를 실어 로그인, USER 는 권한 없음), 헤더의 로그인 상태·관리자 링크·로그아웃, step-up 배너(TASK-13#2)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";

@@ -1,3 +1,12 @@
+// ---
+// title: guards
+// description: '화면 가드 — RequireAuth(세션 만료 뒤 내용 유지·하단 재로그인 안내·계정 전환 재마운트), RequireAdmin, me 로딩 실패 다시 시도(TASK-13#2, TASK-15#2, TASK-29)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";

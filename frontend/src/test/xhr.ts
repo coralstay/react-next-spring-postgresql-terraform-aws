@@ -1,3 +1,12 @@
+// ---
+// title: xhr
+// description: 'S3 직접 업로드(XHR PUT) 테스트 대역(TASK-31#5) — 업로드 진행·응답·abort 를 테스트가 직접 낸다'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { vi } from "vitest";
 
 /**

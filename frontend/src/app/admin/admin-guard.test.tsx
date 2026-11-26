@@ -1,3 +1,12 @@
+// ---
+// title: admin-guard.test
+// description: '/admin/ 가드 테스트 — 익명은 next 를 실어 로그인으로, USER 는 403 안내만 보고 관리 API 를 부르지 않으며, ADMIN 만 관리자 화면을 본다(TASK-15#2)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";

@@ -1,3 +1,12 @@
+// ---
+// title: account-switch.test
+// description: '같은 탭 계정 전환 테스트 — A→B 로 바뀌면 캐시를 리셋하고 편집기·댓글 폼을 빈 상태로 다시 열며 A 의 초안을 지운다(TASK-29#1·#3)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";

@@ -1,11 +1,17 @@
+// ---
+// title: next.config
+// description: Next.js 설정 — next build 는 S3·CloudFront 용 정적 export, next dev 는 /api 를 로컬 백엔드로 프록시
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import type { NextConfig } from "next";
 import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
 
-// 정적 export → S3 + CloudFront (decision-10).
-// cacheComponents/partialPrefetching(PPR)은 export 모드와 호환되지 않아 끈다.
-// trailingSlash: /posts → /posts/index.html 로 내보내서 CloudFront Function의 index 리라이트와 맞춘다.
-const base: NextConfig = {
-  trailingSlash: true,
+const base: NextConfig = {  // ---- 1
+  trailingSlash: true,  // ---- 2
   images: { unoptimized: true },
   turbopack: {
     rules: {
@@ -41,3 +47,11 @@ export default function config(phase: string): NextConfig {
   }
   return { ...base, output: "export" };
 }
+
+// ======== 노트 ========
+// 1 정적 export 공통 설정
+//   설명: 정적 export → S3 + CloudFront (decision-10). cacheComponents/partialPrefetching(PPR)은 export 모드와 호환되지 않아 끈다.
+//   관련: decision-10
+//   개념: 정적 export
+// 2 trailingSlash
+//   설명: /posts → /posts/index.html 로 내보내서 CloudFront Function의 index 리라이트와 맞춘다.

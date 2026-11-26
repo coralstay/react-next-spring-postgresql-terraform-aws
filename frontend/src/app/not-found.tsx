@@ -1,3 +1,12 @@
+// ---
+// title: not-found
+// description: '없는 경로 404 화면 — 정적 export 의 out/404.html 이 되어 CloudFront Function 이 모르는 경로를 보낸다(TASK-34#1·#2)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import type { Metadata } from "next";
 import Link from "next/link";
 

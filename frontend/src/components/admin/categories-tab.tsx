@@ -1,3 +1,12 @@
+// ---
+// title: categories-tab
+// description: '관리자 카테고리 탭 — 공개 목록을 쓰고 생성·수정(바뀐 필드만 PATCH)·삭제 뒤 categories 쿼리를 무효화한다(TASK-15#1, TASK-33#6)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 "use client";
 
 import { useId, useState, type FormEvent } from "react";

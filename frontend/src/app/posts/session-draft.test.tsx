@@ -1,3 +1,12 @@
+// ---
+// title: session-draft.test
+// description: '작성 중 세션 만료 테스트 — 401 뒤에도 편집기·입력 유지, 초안 저장·복원·주인 확인, 하단 재로그인 안내, 수정 초안의 updatedAt 경고(TASK-29#3)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -147,8 +156,7 @@ describe("TASK-29#3 세션이 끝나도 작성 화면을 유지하고 초안을 
     await userEvent.click(screen.getByTestId("editor-submit"));
 
     await screen.findByTestId("session-lost-notice");
-    // 리셋 뒤 익명으로 다시 받은 상세(editable=false)가 와도 권한 없음으로 바뀌지 않는다.
-    await act(async () => {
+    await act(async () => {  // ---- 1
       await new Promise((resolve) => setTimeout(resolve, 50));
     });
     expect(screen.queryByTestId("post-forbidden")).not.toBeInTheDocument();
@@ -224,8 +232,7 @@ describe("TASK-29#3 수정 초안은 글의 수정 시각을 함께 기억하고
   }
 
   function renderEdit(serverUpdatedAt: string) {
-    // 앞의 핸들러가 이긴다: 글 9 응답을 백엔드 기본값보다 먼저 둔다.
-    server.use(
+    server.use(  // ---- 2
       http.get("*/api/posts/9", () =>
         HttpResponse.json(makePost({ id: 9, title: "서버 제목", content: "서버 본문", editable: true, updatedAt: serverUpdatedAt })),
       ),
@@ -302,3 +309,8 @@ describe("TASK-29#3 수정 초안은 글의 수정 시각을 함께 기억하고
   });
 });
 
+// ======== 노트 ========
+// 1 권한 없음으로 바뀌지 않음
+//   설명: 리셋 뒤 익명으로 다시 받은 상세(editable=false)가 와도 권한 없음으로 바뀌지 않는다.
+// 2 핸들러 순서
+//   설명: 앞의 핸들러가 이긴다: 글 9 응답을 백엔드 기본값보다 먼저 둔다.

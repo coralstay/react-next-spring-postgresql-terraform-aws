@@ -1,3 +1,12 @@
+// ---
+// title: comment-section
+// description: '글 상세의 댓글 목록·작성·삭제 — editable 일 때만 삭제, 세션이 끝나도 폼·입력 유지, 초안 저장, 제한 세션 차단(TASK-14#2, TASK-29#4, TASK-32#3)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 "use client";
 
 import Link from "next/link";
@@ -97,8 +106,7 @@ export function CommentSection({ postId }: { postId: number }) {
         </nav>
       )}
 
-      {/* 새 댓글은 맨 뒤에 붙으므로 작성 뒤 마지막 쪽으로 간다. */}
-      <CommentForm postId={postId} onCreated={() => setPage(Math.floor(total / COMMENT_PAGE_SIZE))} />
+      <CommentForm postId={postId} onCreated={() => setPage(Math.floor(total / COMMENT_PAGE_SIZE))} />{/* ---- 1 */}
     </section>
   );
 }
@@ -168,8 +176,7 @@ function CommentEditor({ postId, user, onCreated }: { postId: number; user: Me; 
   const [content, setContent] = useState(() => readCommentDraft(postId, user.id));
   const [error, setError] = useState<string | null>(null);
   const errorId = `${useId()}-error`;
-  // 같은 틱의 두 번째 제출(더블 클릭·Enter 연타)은 isPending 이 화면에 반영되기 전이라 ref 로 막는다.
-  const submitting = useRef(false);
+  const submitting = useRef(false);  // ---- 2
 
   // 초안(TASK-29#3·#4, B1): 입력이 있으면 (멈춘 뒤) 저장, 비면 지운다.
   const autosave = useDraftAutosave({ key: draftKey, ownerId: user.id, data: { content }, empty: !content });
@@ -227,3 +234,9 @@ function CommentEditor({ postId, user, onCreated }: { postId: number; user: Me; 
     </form>
   );
 }
+
+// ======== 노트 ========
+// 1 작성 뒤 마지막 쪽
+//   설명: 새 댓글은 맨 뒤에 붙으므로 작성 뒤 마지막 쪽으로 간다.
+// 2 이중 제출 ref
+//   설명: 같은 틱의 두 번째 제출(더블 클릭·Enter 연타)은 isPending 이 화면에 반영되기 전이라 ref 로 막는다.

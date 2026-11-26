@@ -1,3 +1,12 @@
+// ---
+// title: session-expiry.test
+// description: '세션 만료 테스트 — 로그인 상태의 401 이면 me 외 쿼리 리셋·수정 버튼 제거·전역 안내(돌아올 로그인 링크), 틀린 비밀번호·처음부터 익명·직접 로그아웃은 만료가 아님, 다시 로그인하면 안내를 내림, 포커스·5분 주기 me 재조회(TASK-29#1·#2)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { focusManager, useMutation } from "@tanstack/react-query";
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -194,8 +203,7 @@ describe("TASK-29#2 me 재조회: 창 포커스 + 탭이 보일 때 5분마다",
       }),
     );
     const { client } = renderWithQuery(<MeProbe />);
-    // 기본 staleTime(30초)이 지난 것처럼 본다.
-    client.setDefaultOptions({ queries: { retry: false, staleTime: 0 } });
+    client.setDefaultOptions({ queries: { retry: false, staleTime: 0 } });  // ---- 1
     client.setQueryData(queryKeys.categories, []);
     await screen.findByText("테스터");
     expect(calls).toBe(1);
@@ -219,3 +227,7 @@ describe("TASK-29#2 me 재조회: 창 포커스 + 탭이 보일 때 5분마다",
     expect(client.getQueryData(SESSION_EXPIRED_KEY)).toBeUndefined();
   });
 });
+
+// ======== 노트 ========
+// 1 staleTime 경과 흉내
+//   설명: 기본 staleTime(30초)이 지난 것처럼 staleTime 0 으로 본다.

@@ -1,3 +1,12 @@
+// ---
+// title: a11y-roles.test
+// description: '접근성 역할 테스트 — role=alert 는 오류에만 쓰고 안내는 status, 편집기·댓글 필드 오류를 aria-describedby·aria-invalid 로 연결(TASK-34#3)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { onlineManager } from "@tanstack/react-query";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

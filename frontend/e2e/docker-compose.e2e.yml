@@ -1,4 +1,13 @@
-# E2E 전용 덮어쓰기 (TASK-18#5). scripts/e2e.sh 가 별도 프로젝트(-p board-e2e)로 docker-compose.yml 과 함께 쓴다.
+# ---
+# title: docker-compose.e2e
+# description: E2E 스택 전용 compose 덮어쓰기 — 개발용 PostgreSQL·MinIO 컨테이너와 이름·볼륨이 겹치지 않게 한다
+# authors: [coralstay]
+# license: AGPL-3.0-only
+# status: draft
+# created_date: '2026-11-06'
+# updated_date: '2026-11-06'
+# ---
+# [설계 메모] E2E 전용 덮어쓰기 (TASK-18#5). scripts/e2e.sh 가 별도 프로젝트(-p board-e2e)로 docker-compose.yml 과 함께 쓴다.
 # 개발용 컨테이너(board-postgres, board-minio)와 이름·볼륨이 겹치지 않게 하고, 포트는 e2e.sh 의 POSTGRES_PORT·MINIO_PORT 로 바꾼다.
 # 볼륨은 e2e.sh 가 끝날 때 down -v 로 지운다(매번 빈 DB — 관리자 시드·발송 한도가 실행마다 같다).
 services:

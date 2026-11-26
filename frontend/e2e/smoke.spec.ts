@@ -1,3 +1,14 @@
+// ---
+// title: smoke.spec
+// description: '실제 로컬 스택 대상 Playwright 스모크(TASK-18#5) — 가입·글쓰기(이미지)·검색·좋아요·댓글에 더해 남의 글 수정 403, 관리자 정지 뒤 쓰기 401·재로그인 403, OTP 오답 뒤 로그인, 삭제 확인 취소까지 직렬로 돈다'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] TASK-18#5 Playwright 스모크 시나리오. 실제 로컬 스택(PostgreSQL·MinIO·백엔드·next dev 프록시)을 대상으로 한 흐름을 직렬로 돈다.
+// 실행: make e2e (scripts/e2e.sh)
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import {
   adminUser,
@@ -13,10 +24,6 @@ import {
   waitForOtpCode,
 } from "./helpers";
 
-/**
- * TASK-18#5 Playwright 스모크 시나리오. 실제 로컬 스택(PostgreSQL·MinIO·백엔드·next dev 프록시)을 대상으로 한 흐름을 직렬로 돈다.
- * 실행: make e2e (scripts/e2e.sh)
- */
 test.describe.configure({ mode: "serial" });
 
 const userA = newUser("writer");
@@ -67,8 +74,7 @@ test("TASK-18#5 A 글쓰기: 카테고리·태그·이미지 업로드", async (
   await page.getByTestId("editor-tag-input").press("Enter");
   await expect(page.getByTestId("editor-tags")).toContainText("#e2e 태그");
 
-  // presign → MinIO 로 브라우저가 직접 PUT → confirm. 완료되면 미리보기 이미지가 뜬다.
-  await page.getByTestId("editor-file-input").setInputFiles({ name: "e2e.png", mimeType: "image/png", buffer: makePng() });
+  await page.getByTestId("editor-file-input").setInputFiles({ name: "e2e.png", mimeType: "image/png", buffer: makePng() });  // ---- 1
   const preview = page.getByTestId("editor-attachments").getByRole("img", { name: "첨부 이미지 1" });
   await expect(preview).toBeVisible();
   await expect.poll(() => preview.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(160);
@@ -114,8 +120,7 @@ test("TASK-18#5 좋아요 + 댓글 → 로그아웃", async () => {
   await expect(page.getByTestId("like-count")).toHaveText("0");
   await page.getByTestId("like-button").click();
   await expect(page.getByTestId("like-count")).toHaveText("1");
-  // 새로 고쳐도 서버 값이 1 이다(낙관적 반영만이 아니다)
-  await page.reload();
+  await page.reload();  // ---- 2
   await expect(page.getByTestId("like-count")).toHaveText("1");
 
   await page.getByTestId("comment-input").fill("작성자의 첫 댓글");
@@ -137,8 +142,7 @@ test("TASK-18#5 B 는 A 의 글을 수정·삭제할 수 없다(버튼 없음, A
   expect(res.status()).toBe(403);
   expect((await res.json()).error).toBe("forbidden");
 
-  // B 의 쓰기 자체는 된다(정지 전): 댓글
-  await page.getByTestId("comment-input").fill("B 의 댓글");
+  await page.getByTestId("comment-input").fill("B 의 댓글");  // ---- 3
   await page.getByTestId("comment-submit").click();
   await expect(page.getByTestId("comment-item").filter({ hasText: "B 의 댓글" })).toBeVisible();
   await shot(page, "07-other-user-view");
@@ -146,8 +150,7 @@ test("TASK-18#5 B 는 A 의 글을 수정·삭제할 수 없다(버튼 없음, A
 
 test("TASK-18#5 TASK-21#3 관리자(ADMIN_EMAIL, 기동 시 승격)가 B 를 정지하면 B 의 다음 쓰기가 실패한다", async ({ browser }) => {
   const [ctx, page] = await newPage(browser);
-  // TASK-21#3: 가입만으로는 ADMIN 이 아니다. e2e.sh 가 가입 → 재시작으로 올려 둔 계정에 로그인한다
-  await login(page, admin);
+  await login(page, admin);  // ---- 4
   await expect(page.getByRole("link", { name: "관리자" })).toBeVisible();
   await page.getByRole("link", { name: "관리자" }).click();
   await expect(page.getByTestId("admin-view")).toBeVisible();
@@ -170,9 +173,7 @@ test("TASK-18#5 TASK-21#3 관리자(ADMIN_EMAIL, 기동 시 승격)가 B 를 정
   await expect(page.getByTestId("admin-action-row").first()).toContainText("E2E 정지 시험");
   await ctx.close();
 
-  // B: 정지가 세션을 지웠으므로 열려 있던 화면의 다음 쓰기(댓글)는 401 이다. 헤더는 로그아웃 상태가 되고 세션 만료 안내가 뜨지만,
-  // 댓글 폼은 입력과 오류(로그인 링크)를 그대로 유지한다(TASK-29#4, B1). 댓글은 생기지 않는다.
-  await pageB.getByTestId("comment-input").fill("정지 뒤 댓글");
+  await pageB.getByTestId("comment-input").fill("정지 뒤 댓글");  // ---- 5
   await pageB.getByTestId("comment-submit").click();
   await expect(pageB.getByTestId("comment-create-error")).toContainText("로그인이 필요합니다");
   await expect(pageB.getByTestId("comment-input")).toHaveValue("정지 뒤 댓글");
@@ -182,8 +183,7 @@ test("TASK-18#5 TASK-21#3 관리자(ADMIN_EMAIL, 기동 시 승격)가 B 를 정
   const comments = await (await ctxB.request.get(`/api/posts/${postId}/comments`)).json();
   expect(comments.items.map((c: { content: string }) => c.content)).not.toContain("정지 뒤 댓글");
 
-  // 다시 로그인해도 403 suspended
-  const res = await apiAs(ctxB, "POST", "/api/auth/login", { email: userB.email, password: userB.password });
+  const res = await apiAs(ctxB, "POST", "/api/auth/login", { email: userB.email, password: userB.password });  // ---- 6
   expect(res.status()).toBe(403);
   expect((await res.json()).error).toBe("suspended");
 });
@@ -199,8 +199,7 @@ test("TASK-18#5 휴대폰 OTP 로그인(백엔드 로그의 인증번호)", asyn
   await expect(page.getByRole("timer")).toBeVisible();
   const code = await waitForOtpCode(phone.e164, before);
 
-  // 틀린 번호를 먼저 넣으면 401 invalid_otp 안내
-  await page.getByLabel("인증번호").fill(code === "000000" ? "111111" : "000000");
+  await page.getByLabel("인증번호").fill(code === "000000" ? "111111" : "000000");  // ---- 7
   await page.getByRole("button", { name: "확인" }).click();
   await expect(page.getByRole("alert")).toBeVisible();
 
@@ -237,3 +236,24 @@ test("TASK-18#5 글 삭제 확인 창: 취소하면 남고, 확인하면 지워�
   expect(res.status()).toBe(404);
   await shot(page, "12-after-delete");
 });
+
+// ======== 노트 ========
+// 1 이미지 업로드 경로
+//   설명: presign → MinIO 로 브라우저가 직접 PUT → confirm. 완료되면 미리보기 이미지가 뜬다.
+//   관련: TASK-11
+// 2 새로 고침 뒤 서버 값 확인
+//   설명: 화면의 1 이 낙관적 반영뿐인지, 서버에 저장된 값인지 가르려고 새로 고친 뒤 다시 1 인지 본다.
+//   개념: 낙관적 업데이트
+// 3 정지 전 B 의 쓰기
+//   설명: B 는 남의 글 수정(PATCH)은 403 이지만 댓글은 달 수 있다. 다음 시나리오에서 '정지 뒤 쓰기 실패'와 견줄 기준선이다.
+// 4 관리자 계정 로그인
+//   설명: TASK-21#3: 가입만으로는 ADMIN 이 아니다. e2e.sh 가 가입 → 재시작으로 올려 둔 계정에 로그인한다.
+//   관련: TASK-21#3, scripts/e2e.sh
+// 5 정지 뒤 열린 화면의 쓰기
+//   설명: B: 정지가 세션을 지웠으므로 열려 있던 화면의 다음 쓰기(댓글)는 401 이다. 헤더는 로그아웃 상태가 되고 세션 만료 안내가 뜨지만,
+//   댓글 폼은 입력과 오류(로그인 링크)를 그대로 유지한다(TASK-29#4, B1). 댓글은 생기지 않는다.
+//   관련: TASK-29#4
+// 6 재로그인도 거부
+//   설명: 정지는 세션을 지우는 데서 끝나지 않는다 — 새 로그인도 status 를 보고 403 suspended 로 막는지 API 로 확인한다.
+// 7 틀린 인증번호 먼저
+//   설명: 오답 경로(401 invalid_otp → role=alert 안내)를 먼저 밟고 같은 화면에서 맞는 번호로 로그인한다. 오답은 실제 번호와 겹치지 않게 고른다.

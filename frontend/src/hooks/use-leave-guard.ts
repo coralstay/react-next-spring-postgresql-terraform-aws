@@ -1,3 +1,12 @@
+// ---
+// title: use-leave-guard
+// description: '작성 중 페이지 이탈 경고 훅(TASK-31#7) — beforeunload 와 앱 안 링크 클릭을 확인 창으로 막는다'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 "use client";
 
 import { useEffect, useRef } from "react";
@@ -24,8 +33,7 @@ export function useLeaveGuard({ unload, inAppMessage }: { unload: boolean; inApp
     if (!unload) return;
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
       event.preventDefault();
-      // 오래된 브라우저(Chrome 119 이전 등)는 returnValue 를 봐야 묻는다.
-      event.returnValue = "";
+      event.returnValue = "";  // ---- 1
     };
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
@@ -57,3 +65,7 @@ export function useLeaveGuard({ unload, inAppMessage }: { unload: boolean; inApp
     },
   };
 }
+
+// ======== 노트 ========
+// 1 returnValue 설정
+//   설명: 오래된 브라우저(Chrome 119 이전 등)는 returnValue 를 봐야 묻는다.

@@ -1,3 +1,12 @@
+// ---
+// title: comment-session.test
+// description: '댓글 작성 중 세션 종료 테스트 — 401·정지에도 폼·입력·오류 유지, 댓글 초안 복원·주인 확인, 이중 제출 차단(TASK-29#4)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -59,8 +68,7 @@ describe("TASK-29#4 댓글 작성 중 세션이 끝나거나 정지돼도 폼·�
       "href",
       `/login/?next=${encodeURIComponent("/posts/view/?id=1")}`,
     );
-    // 리셋으로 익명 응답이 다시 와도(삭제 버튼이 사라진 뒤에도) 폼·입력·오류가 그대로다.
-    await waitFor(() => expect(screen.queryByTestId("comment-delete")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByTestId("comment-delete")).not.toBeInTheDocument());  // ---- 1
     expect(screen.getByTestId("comment-input")).toHaveValue("쓰던 댓글");
     expect(screen.getByTestId("comment-create-error")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "로그인하고 댓글 쓰기" })).not.toBeInTheDocument();
@@ -113,3 +121,7 @@ describe("TASK-29#4 댓글 작성 중 세션이 끝나거나 정지돼도 폼·�
     expect(state.posts).toBe(1);
   });
 });
+
+// ======== 노트 ========
+// 1 리셋 뒤에도 폼 유지
+//   설명: 리셋으로 익명 응답이 다시 와도(삭제 버튼이 사라진 뒤에도) 폼·입력·오류가 그대로다.

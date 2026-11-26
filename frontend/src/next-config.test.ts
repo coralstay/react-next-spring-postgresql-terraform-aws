@@ -1,3 +1,12 @@
+// ---
+// title: next-config.test
+// description: 'next.config 단위 테스트(TASK-13#6) — dev 는 /api 를 로컬 백엔드로 rewrite, build 는 정적 export 를 유지하는지 확인'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD } from "next/constants";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -21,8 +30,7 @@ describe("TASK-13#6 next.config: dev 프록시와 정적 export", () => {
     vi.stubEnv("BACKEND_URL", "");
     const config = nextConfig(PHASE_DEVELOPMENT_SERVER);
     expect(config.output).toBeUndefined();
-    // /api 는 trailing slash 리다이렉트 없이 그대로 백엔드로 넘긴다(운영 CloudFront /api/* 와 같은 모양).
-    expect(config.skipTrailingSlashRedirect).toBe(true);
+    expect(config.skipTrailingSlashRedirect).toBe(true);  // ---- 1
     const rewrites = await config.rewrites!();
     expect(rewrites).toEqual([
       { source: "/api/:path*", destination: "http://localhost:8080/api/:path*" },
@@ -38,3 +46,7 @@ describe("TASK-13#6 next.config: dev 프록시와 정적 export", () => {
     ]);
   });
 });
+
+// ======== 노트 ========
+// 1 trailing slash 리다이렉트 끔
+//   설명: /api 는 trailing slash 리다이렉트 없이 그대로 백엔드로 넘긴다(운영 CloudFront /api/* 와 같은 모양).

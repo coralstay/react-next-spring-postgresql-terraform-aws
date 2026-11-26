@@ -1,3 +1,12 @@
+// ---
+// title: posts-tab
+// description: '관리자 글 탭 — includeHidden=true 목록으로 숨김·숨김 해제·삭제 복구를 하고 posts 쿼리를 무효화한다(TASK-15#1)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 "use client";
 
 import Link from "next/link";

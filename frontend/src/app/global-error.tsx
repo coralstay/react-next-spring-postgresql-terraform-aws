@@ -1,3 +1,12 @@
+// ---
+// title: global-error
+// description: '루트 레이아웃까지 실패했을 때의 마지막 오류 화면 — 자체 html·body 를 그리고 Providers 없이 다시 시도를 준다(TASK-34#1)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 "use client";
 
 import Link from "next/link";

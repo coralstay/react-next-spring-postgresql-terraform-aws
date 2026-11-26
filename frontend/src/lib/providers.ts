@@ -1,3 +1,12 @@
+// ---
+// title: frontend/src/lib/providers
+// description: 소셜·OIDC 로그인 제공자 목록·표시 이름과 로그인·계정 연결 시작 URL
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { apiPath } from "@/lib/api";
 import type { Provider } from "@/lib/auth";
 

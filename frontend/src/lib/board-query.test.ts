@@ -1,3 +1,12 @@
+// ---
+// title: board-query.test
+// description: '게시판 목록 쿼리 테스트 — URL ↔ 필터 ↔ API 쿼리 변환과 왕복, 잘못된 sort·page 기본값, 검색어 2~100자(코드 포인트)·NBSP 처리, OFFSET 상한 쪽 수와 큰 page 자르기(TASK-14#1, TASK-33#4)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { describe, expect, it } from "vitest";
 
 import {
@@ -77,8 +86,7 @@ describe("TASK-14#1 검색어 검증", () => {
     expect(validateSearch("a").error).toBe("검색어는 2~100자여야 합니다");
     expect(validateSearch("가".repeat(100))).toEqual({ q: "가".repeat(100) });
     expect(validateSearch("가".repeat(101)).error).toBe("검색어는 2~100자여야 합니다");
-    // 이모지는 UTF-16 2단위지만 코드 포인트로는 1자다.
-    expect(validateSearch("😀".repeat(100))).toEqual({ q: "😀".repeat(100) });
+    expect(validateSearch("😀".repeat(100))).toEqual({ q: "😀".repeat(100) });  // ---- 1
     expect(validateSearch("😀").error).toBeDefined();
   });
 
@@ -113,3 +121,8 @@ describe("TASK-33#4 목록 OFFSET 상한", () => {
     expect(listApiQuery(parseListFilters(new URLSearchParams("page=1000"))).page).toBe(500);
   });
 });
+
+// ======== 노트 ========
+// 1 이모지 길이
+//   설명: 이모지는 UTF-16 2단위지만 코드 포인트로는 1자다.
+//   개념: 코드 포인트

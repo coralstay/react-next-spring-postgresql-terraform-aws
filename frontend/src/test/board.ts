@@ -1,8 +1,16 @@
+// ---
+// title: frontend/src/test/board
+// description: 게시판 테스트 픽스처(카테고리·글·댓글)와 MSW 핸들러, presign 업로드 대역
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 게시판 테스트 픽스처·MSW 핸들러 (TASK-14).
 import { http, HttpResponse } from "msw";
 
 import type { Category, Comment, PostDetail, PostSummary, TagCount } from "@/lib/board";
-
-/** 게시판 테스트 픽스처·MSW 핸들러 (TASK-14). */
 
 export const CATEGORIES: Category[] = [
   { id: 1, slug: "notice", name: "공지", sortOrder: 0, adminOnly: true },
@@ -115,8 +123,7 @@ export function presignHandlers(options: { putStatus?: number } = {}) {
           key: `uploads/1/${id}.png`,
           uploadUrl: `http://storage.test/bucket/uploads/1/${id}.png?X-Amz-Signature=sig`,
           method: "PUT",
-          // 서버 계약(TASK-26#2): 서명한 헤더 = content-type·x-amz-tagging·if-none-match(덮어쓰기 금지)
-          headers: { "content-type": body.contentType, "x-amz-tagging": "status=pending", "if-none-match": "*" },
+          headers: { "content-type": body.contentType, "x-amz-tagging": "status=pending", "if-none-match": "*" },  // ---- 1
           expiresAt: "2026-10-12T00:05:00Z",
         });
       }),
@@ -142,3 +149,8 @@ export function presignHandlers(options: { putStatus?: number } = {}) {
   };
   return calls;
 }
+
+// ======== 노트 ========
+// 1 presign 서명 헤더
+//   설명: 서버 계약(TASK-26#2): 서명한 헤더 = content-type·x-amz-tagging·if-none-match(덮어쓰기 금지).
+//   관련: TASK-26#2

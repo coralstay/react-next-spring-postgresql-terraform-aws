@@ -1,3 +1,12 @@
+// ---
+// title: step-up-notice
+// description: '제한 세션(step-up) 안내의 유일한 표시 컴포넌트 — 배너·403 오류·작성 컨트롤 차단이 같은 다시 인증 링크를 쓴다(TASK-32#3)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import Link from "next/link";
 import type { ReactNode } from "react";
 

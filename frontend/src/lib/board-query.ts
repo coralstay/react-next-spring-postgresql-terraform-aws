@@ -1,9 +1,16 @@
-/**
- * 목록 화면 상태 ↔ URL 쿼리 ↔ `GET /api/posts` 쿼리 (TASK-14#1). 목록 상태는 URL 에만 두어 공유·뒤로 가기가 된다.
- *
- * URL: `/?category=<slug>&tag=<name>&q=<검색어>&sort=popular&page=<1부터>&includeHidden=true`. 기본값(최신순, 1쪽)은 생략한다.
- * API 의 `page` 는 0부터라 하나 뺀다.
- */
+// ---
+// title: board-query
+// description: '게시판 목록 상태와 URL 쿼리·GET /api/posts 쿼리 사이 변환(TASK-14#1)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 목록 화면 상태 ↔ URL 쿼리 ↔ `GET /api/posts` 쿼리 (TASK-14#1). 목록 상태는 URL 에만 두어 공유·뒤로 가기가 된다.
+//
+// URL: `/?category=<slug>&tag=<name>&q=<검색어>&sort=popular&page=<1부터>&includeHidden=true`. 기본값(최신순, 1쪽)은 생략한다.
+// API 의 `page` 는 0부터라 하나 뺀다.
 
 export type PostSort = "latest" | "popular";
 

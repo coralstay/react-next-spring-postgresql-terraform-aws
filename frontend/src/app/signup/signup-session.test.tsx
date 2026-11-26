@@ -1,3 +1,12 @@
+// ---
+// title: signup-session.test
+// description: '가입 세션 테스트 — 자동 로그인이 실패하면 폼 대신 next 를 실은(safeNext 를 거친) 로그인 링크, 같은 틱 이중 제출은 요청 하나(TASK-29#8)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";

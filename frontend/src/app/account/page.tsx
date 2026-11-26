@@ -1,3 +1,12 @@
+// ---
+// title: frontend/src/app/account/page
+// description: '/account/ 라우트 — 메타데이터를 두고 AccountView 를 RequireAuth·Suspense 로 감싼다'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import type { Metadata } from "next";
 import { Suspense } from "react";
 

@@ -1,3 +1,12 @@
+// ---
+// title: callback.test
+// description: 'OAuth 콜백 실패 테스트 — ?error= 나 me 확인 실패 때 저장된 next 를 지우고 돌아가기 링크에 safeNext 를 거친 next 를 싣는다(TASK-29#7)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -43,8 +52,7 @@ describe("TASK-29#7 OAuth 콜백 실패: 저장된 next 정리, 돌아가기 링
 
     const link = await screen.findByRole("link", { name: "로그인으로 돌아가기" });
     expect(link).toHaveAttribute("href", `/login/?next=${encodeURIComponent("/admin/?tab=users")}`);
-    // 링크가 먼저 그려지고 정리는 effect 에서 한다 — 부하에서는 한 틱 늦을 수 있어 기다린다
-    await waitFor(() => expect(window.sessionStorage.getItem(NEXT_STORAGE_KEY)).toBeNull());
+    await waitFor(() => expect(window.sessionStorage.getItem(NEXT_STORAGE_KEY)).toBeNull());  // ---- 1
     expect(navigation.replace).not.toHaveBeenCalled();
   });
 
@@ -61,3 +69,7 @@ describe("TASK-29#7 OAuth 콜백 실패: 저장된 next 정리, 돌아가기 링
     await waitFor(() => expect(window.sessionStorage.getItem(NEXT_STORAGE_KEY)).toBeNull());
   });
 });
+
+// ======== 노트 ========
+// 1 정리는 effect 에서
+//   설명: 링크가 먼저 그려지고 sessionStorage 정리는 effect 에서 한다 — 부하에서는 한 틱 늦을 수 있어 waitFor 로 기다린다.

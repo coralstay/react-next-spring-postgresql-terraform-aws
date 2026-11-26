@@ -1,3 +1,12 @@
+// ---
+// title: error
+// description: 'Next 화면 오류 경계 — 렌더 중 던진 오류를 한국어 안내와 다시 시도(retry)로 보이고 원문은 콘솔에만 남긴다(TASK-34#1)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 "use client";
 
 import Link from "next/link";

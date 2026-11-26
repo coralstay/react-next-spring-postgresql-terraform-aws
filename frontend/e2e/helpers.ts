@@ -1,8 +1,16 @@
+// ---
+// title: helpers
+// description: Playwright 스모크 시나리오 공용 헬퍼 — 가입·로그인·쿠키 세션 API 호출·OTP 로그 읽기·테스트 PNG 생성
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] E2E 헬퍼 (TASK-18#5). 스택은 scripts/e2e.sh 가 띄운다.
 import { readFileSync } from "node:fs";
 import { crc32, deflateSync } from "node:zlib";
 import { expect, type APIResponse, type BrowserContext, type Page } from "@playwright/test";
-
-/** E2E 헬퍼 (TASK-18#5). 스택은 scripts/e2e.sh 가 띄운다. */
 
 export interface User {
   email: string;
@@ -32,8 +40,7 @@ export async function signup(page: Page, user: User) {
   await page.getByLabel("비밀번호").fill(user.password);
   await page.getByLabel("닉네임").fill(user.nickname);
   await page.getByRole("button", { name: "가입하기" }).click();
-  // 가입 → 자동 로그인 → 홈. 헤더에 닉네임이 보인다.
-  await expect(page.getByLabel("로그인한 사용자")).toHaveText(user.nickname);
+  await expect(page.getByLabel("로그인한 사용자")).toHaveText(user.nickname);  // ---- 1
 }
 
 export async function login(page: Page, user: User) {
@@ -84,8 +91,7 @@ function otpCodes(e164: string): string[] {
   const path = process.env.E2E_BACKEND_LOG;
   if (!path) throw new Error("E2E_BACKEND_LOG 가 없다 — scripts/e2e.sh 로 실행한다");
   const log = readFileSync(path, "utf8");
-  // 콘솔 SMS 로그는 번호를 마스킹한다(TASK-21#4). 시나리오의 번호는 무작위라 끝 4자리가 겹칠 일은 사실상 없다.
-  const masked = maskPhone(e164).replace(/[+*]/g, (c) => `\\${c}`);
+  const masked = maskPhone(e164).replace(/[+*]/g, (c) => `\\${c}`);  // ---- 2
   const re = new RegExp(`\\[SMS console\\] to=${masked} message=\\[board\\] 인증번호 (\\d{6})`, "g");
   return [...log.matchAll(re)].map((m) => m[1]);
 }
@@ -114,8 +120,8 @@ export function makePng(width = 160, height = 100, rgb: [number, number, number]
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(width, 0);
   ihdr.writeUInt32BE(height, 4);
-  ihdr[8] = 8; // bit depth
-  ihdr[9] = 2; // RGB
+  ihdr[8] = 8;  // ---- 3
+  ihdr[9] = 2;
   const row = Buffer.concat([Buffer.from([0]), Buffer.from(Array.from({ length: width }, () => rgb).flat())]);
   const raw = Buffer.concat(Array.from({ length: height }, () => row));
   return Buffer.concat([
@@ -130,3 +136,13 @@ export function makePng(width = 160, height = 100, rgb: [number, number, number]
 export async function shot(page: Page, name: string) {
   await page.screenshot({ path: `e2e/artifacts/screenshots/${name}.png`, fullPage: true });
 }
+
+// ======== 노트 ========
+// 1 가입 직후 자동 로그인 확인
+//   설명: 가입 → 자동 로그인 → 홈으로 간다. 헤더의 '로그인한 사용자'에 닉네임이 보이는 것으로 끝난 것을 확인한다.
+// 2 마스킹된 번호로 OTP 로그 찾기
+//   설명: 콘솔 SMS 로그는 번호를 마스킹한다(TASK-21#4). 시나리오의 번호는 무작위라 끝 4자리가 겹칠 일은 사실상 없다.
+//   관련: TASK-21#4, maskPhone
+// 3 PNG IHDR 바이트
+//   설명: ihdr[8] = 8 은 bit depth 8, ihdr[9] = 2 는 color type RGB 다.
+//   개념: PNG IHDR

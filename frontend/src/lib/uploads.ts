@@ -1,20 +1,26 @@
+// ---
+// title: uploads
+// description: '이미지 업로드 흐름 — 선검증·presign·XHR PUT·confirm 과 정체·시간 상한·취소 처리(TASK-14#3, TASK-31#5)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 이미지 업로드 (TASK-11 흐름, TASK-14#3).
+// 1. 클라이언트 선검증(서버 B1과 같은 타입·크기) → 2. `POST /api/attachments/presign` → 3. 받은 `uploadUrl` 로 `PUT`
+// (`headers` 를 그대로, 본문은 파일 그대로; 진행률 때문에 XHR) → 4. `POST /api/attachments/{id}/confirm`.
+// `headers` 에는 서명된 `If-None-Match: *`(덮어쓰기 금지, TASK-26#2)가 있다 — 빼면 서명 불일치로 거부되고, 이미 올린 키에 다시 PUT 하면
+// 412 라 `upload_failed` 다.
+// 글 작성·수정 때 확정된 첨부 id 를 `attachmentIds` 로 보낸다.
+//
+// 정체·상한·취소(TASK-31#5, FE-26, 유저 결정): PUT 은 XHR 이다 — fetch 에는 업로드 진행 이벤트가 없어 '진행이 멈췄다'를 알 수 없다.
+// 진행 이벤트가 `UPLOAD_STALL_MS`(30초) 동안 없으면 `upload_stalled`, 시작부터 `UPLOAD_MAX_MS`(5분, presigned URL 만료)를 넘기면
+// `upload_timeout` 으로 끊는다. `signal` 이 취소되면 presign·PUT·confirm 어디서든 멈추고 AbortError(호출자 취소)로 끝난다.
+// 재시도는 presign 부터 새로 한다(같은 URL 재PUT 은 `If-None-Match: *` 라 412).
 import { api, ApiError, isApiError } from "@/lib/api";
 import type { Attachment } from "@/lib/board";
 import { ERROR_MESSAGES } from "@/lib/errors";
-
-/**
- * 이미지 업로드 (TASK-11 흐름, TASK-14#3).
- * 1. 클라이언트 선검증(서버 B1과 같은 타입·크기) → 2. `POST /api/attachments/presign` → 3. 받은 `uploadUrl` 로 `PUT`
- * (`headers` 를 그대로, 본문은 파일 그대로; 진행률 때문에 XHR) → 4. `POST /api/attachments/{id}/confirm`.
- * `headers` 에는 서명된 `If-None-Match: *`(덮어쓰기 금지, TASK-26#2)가 있다 — 빼면 서명 불일치로 거부되고, 이미 올린 키에 다시 PUT 하면
- * 412 라 `upload_failed` 다.
- * 글 작성·수정 때 확정된 첨부 id 를 `attachmentIds` 로 보낸다.
- *
- * 정체·상한·취소(TASK-31#5, FE-26, 유저 결정): PUT 은 XHR 이다 — fetch 에는 업로드 진행 이벤트가 없어 '진행이 멈췄다'를 알 수 없다.
- * 진행 이벤트가 {@link UPLOAD_STALL_MS}(30초) 동안 없으면 `upload_stalled`, 시작부터 {@link UPLOAD_MAX_MS}(5분, presigned URL 만료)를 넘기면
- * `upload_timeout` 으로 끊는다. `signal` 이 취소되면 presign·PUT·confirm 어디서든 멈추고 AbortError(호출자 취소)로 끝난다.
- * 재시도는 presign 부터 새로 한다(같은 URL 재PUT 은 `If-None-Match: *` 라 412).
- */
 
 export const ALLOWED_IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"] as const;
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;

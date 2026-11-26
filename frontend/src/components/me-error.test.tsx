@@ -1,3 +1,12 @@
+// ---
+// title: me-error.test
+// description: 'me 로딩 실패 테스트 — 5xx·네트워크 오류면 로그아웃처럼 보이지 않고 헤더·RequireAuth 에 오류와 다시 시도를 보인다(TASK-29#6)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";

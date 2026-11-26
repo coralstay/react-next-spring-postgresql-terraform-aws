@@ -1,3 +1,12 @@
+// ---
+// title: frontend/src/app/admin/page
+// description: '/admin/ 라우트 — 메타데이터를 두고 AdminView 를 RequireAdmin·Suspense 로 감싼다(TASK-15)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import type { Metadata } from "next";
 import { Suspense } from "react";
 

@@ -1,3 +1,12 @@
+// ---
+// title: post-list.test
+// description: '게시판 목록 테스트 — URL 쿼리로 /api/posts 요청, 글 항목 표시, 카테고리 탭·태그 칩 링크, 검색(1자 거절·비우면 q 제거)·정렬·페이지, 빈 목록·400 오류 안내, ADMIN 만 숨김 토글(TASK-14#1)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";

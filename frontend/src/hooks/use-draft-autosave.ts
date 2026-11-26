@@ -1,3 +1,12 @@
+// ---
+// title: use-draft-autosave
+// description: '작성 화면 초안 자동 저장 훅(TASK-29#3) — 디바운스 저장, 비면 삭제, 계정 전환·로그아웃 뒤에는 쓰지 않는다'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";

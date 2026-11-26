@@ -1,3 +1,12 @@
+// ---
+// title: use-countdown
+// description: '마감 시각 기준 초 단위 카운트다운 훅과 m:ss 표시 함수(OTP 재전송 대기 등)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 "use client";
 
 import { useCallback, useEffect, useState } from "react";

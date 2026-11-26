@@ -1,3 +1,12 @@
+// ---
+// title: site-header
+// description: '사이트 헤더 — 로그인 상태에 따라 로그인·가입 또는 닉네임·내 계정·관리자 링크·로그아웃, me 오류 다시 시도(TASK-13#2, TASK-29#5·#6)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 "use client";
 
 import Link from "next/link";

@@ -1,3 +1,12 @@
+// ---
+// title: phone-otp-form
+// description: '휴대폰 OTP 로그인·연결 폼 — 번호 → 인증번호 발송·확인, 유효시간·429 대기 카운트다운, 틀린 시도 5번 잠금(TASK-32#2)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
@@ -45,8 +54,7 @@ export function PhoneOtpForm({
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
   const [challengeId, setChallengeId] = useState<string | null>(null);
-  // 지금 챌린지의 틀린 시도 수. 새 인증번호를 받으면 0.
-  const [failures, setFailures] = useState(0);
+  const [failures, setFailures] = useState(0);  // ---- 1
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [verifying, setVerifying] = useState(false);
@@ -96,8 +104,7 @@ export function PhoneOtpForm({
         const count = failures + 1;
         setFailures(count);
         if (count >= OTP_MAX_ATTEMPTS) {
-          // 폐기된 챌린지: 오류 한 줄 대신 잠금 안내(아래)만 보인다.
-          setCode("");
+          setCode("");  // ---- 2
           return;
         }
       }
@@ -177,3 +184,10 @@ export function PhoneOtpForm({
     </div>
   );
 }
+
+// ======== 노트 ========
+// 1 틀린 시도 수
+//   설명: 지금 챌린지의 틀린 시도 수. 새 인증번호를 받으면 0.
+// 2 폐기된 챌린지
+//   설명: 틀린 시도가 OTP_MAX_ATTEMPTS 에 이르면 서버가 챌린지를 폐기한다. 인증번호 칸을 비우고, 오류 한 줄 대신 잠금 안내(otp-locked)만 보인다.
+//   관련: TASK-32#2

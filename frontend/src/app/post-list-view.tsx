@@ -1,3 +1,12 @@
+// ---
+// title: post-list-view
+// description: '게시판 목록 화면 본체 — 카테고리 탭·인기 태그·검색·정렬·페이지를 URL 쿼리와 동기화하고 범위 밖 page 를 바로잡는다(TASK-14#1, TASK-33#2·#4)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 "use client";
 
 import { Eye, Heart } from "lucide-react";

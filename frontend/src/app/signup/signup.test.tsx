@@ -1,3 +1,12 @@
+// ---
+// title: signup.test
+// description: '가입 화면 테스트 — validateSignup 이 서버 규칙(이메일·비밀번호 72바이트·닉네임)과 같은지, 검증 실패면 요청 없음, 409 email_taken·400 fields 표시, 가입 뒤 자동 로그인(TASK-13#4)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -29,13 +38,13 @@ describe("TASK-13#4 validateSignup: 서버 규칙과 같은 클라이언트 검�
 
   it("TASK-13#4 비밀번호: 8자 이상, UTF-8 72바이트 이하, 문자와 숫자 모두", () => {
     const message = "비밀번호는 8자 이상 72바이트 이하이고 문자와 숫자를 모두 포함해야 합니다";
-    expect(validateSignup({ ...ok, password: "abc1234" }).password).toBe(message); // 7자
-    expect(validateSignup({ ...ok, password: "abcdefgh" }).password).toBe(message); // 숫자 없음
-    expect(validateSignup({ ...ok, password: "12345678" }).password).toBe(message); // 문자 없음
-    expect(validateSignup({ ...ok, password: "비밀번호입니다12" }).password).toBeUndefined(); // 한글도 문자
-    expect(validateSignup({ ...ok, password: `${"가".repeat(24)}1` }).password).toBe(message); // 73바이트
-    expect(validateSignup({ ...ok, password: `${"가".repeat(23)}1` }).password).toBeUndefined(); // 70바이트
-    expect(validateSignup({ ...ok, password: `${"a".repeat(71)}1` }).password).toBeUndefined(); // 72바이트
+    expect(validateSignup({ ...ok, password: "abc1234" }).password).toBe(message);  // ---- 1
+    expect(validateSignup({ ...ok, password: "abcdefgh" }).password).toBe(message);
+    expect(validateSignup({ ...ok, password: "12345678" }).password).toBe(message);
+    expect(validateSignup({ ...ok, password: "비밀번호입니다12" }).password).toBeUndefined();
+    expect(validateSignup({ ...ok, password: `${"가".repeat(24)}1` }).password).toBe(message);
+    expect(validateSignup({ ...ok, password: `${"가".repeat(23)}1` }).password).toBeUndefined();
+    expect(validateSignup({ ...ok, password: `${"a".repeat(71)}1` }).password).toBeUndefined();
   });
 
   it("TASK-13#4 닉네임: 앞뒤 공백을 뗀 뒤 2~20자", () => {
@@ -127,3 +136,9 @@ describe("TASK-13#4 가입 화면 /signup/", () => {
     expect(client.getQueryData(queryKeys.me)).toMatchObject({ nickname: "새사람" });
   });
 });
+
+// ======== 노트 ========
+// 1 비밀번호 경계 사례
+//   설명: 이 줄부터 일곱 줄의 사례: abc1234 = 7자, abcdefgh = 숫자 없음, 12345678 = 문자 없음,
+//   비밀번호입니다12 = 한글도 문자, 가×24+1 = 73바이트(초과), 가×23+1 = 70바이트, a×71+1 = 72바이트(한도).
+//   개념: UTF-8 바이트 길이(72바이트 한도)

@@ -1,3 +1,12 @@
+// ---
+// title: refetch-error.test
+// description: '재조회 실패 테스트 — 이미 받은 목록·상세·댓글·수정·감사 로그를 유지하고 작은 배너와 다시 시도를 붙이되, 첫 로딩 실패는 오류 화면, 상세 404 는 없는 글 안내(TASK-30#4)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";

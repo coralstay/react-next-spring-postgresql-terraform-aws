@@ -1,3 +1,12 @@
+// ---
+// title: login-form
+// description: 'LOCAL 이메일·비밀번호 로그인 폼 — POST /api/auth/login 뒤 받은 me 를 onLoggedIn 으로 넘긴다'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 "use client";
 
 import { useId, useState, type FormEvent } from "react";

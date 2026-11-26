@@ -1,3 +1,13 @@
+// ---
+// title: frontend/src/lib/board
+// description: 게시판 API 응답 타입과 React Query 훅 — 목록·상세·좋아요 낙관적 반영·삭제·댓글
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 게시판 API 응답 모양(백엔드 PostResponses·CommentResponse·AttachmentResponses, README "게시판 API").
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -5,8 +15,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, isApiError } from "@/lib/api";
 import { listApiQuery, type ListFilters } from "@/lib/board-query";
 import { queryKeys } from "@/lib/query";
-
-/** 게시판 API 응답 모양(백엔드 PostResponses·CommentResponse·AttachmentResponses, README "게시판 API"). */
 
 export interface AuthorRef {
   id: number;
@@ -166,8 +174,7 @@ export function useToggleLike(id: number) {
         if (current && current.likedByMe === optimistic.likedByMe && current.likeCount === optimistic.likeCount) {
           client.setQueryData<PostDetail>(key, { ...current, ...rollback });
         } else {
-          // 그사이 재조회가 서버 값을 넣었다 — 옛 값으로 덮지 않고 다시 받아 맞춘다.
-          stale = true;
+          stale = true;  // ---- 1
         }
       }
       if (stale) void client.invalidateQueries({ queryKey: key });
@@ -193,8 +200,7 @@ export function useDeletePost(id: number) {
       void client.invalidateQueries({ queryKey: queryKeys.post(id), refetchType: "none" });
       void client.invalidateQueries({ queryKey: queryKeys.postLists });
     },
-    // 그사이 삭제됐거나(404) 권한이 바뀐(403) 글이면 상세를 지금 다시 받는다 — 없는 글 안내나 editable=false(버튼 숨김)로 맞춘다(TASK-31#2, FE-21).
-    onError: (error) => {
+    onError: (error) => {  // ---- 2
       if (isApiError(error) && (error.status === 404 || error.status === 403)) {
         void client.invalidateQueries({ queryKey: queryKeys.post(id) });
       }
@@ -233,3 +239,11 @@ export function formatDate(iso: string): string {
   if (Number.isNaN(date.getTime())) return iso;
   return date.toLocaleString("ko-KR", { dateStyle: "medium", timeStyle: "short" });
 }
+
+// ======== 노트 ========
+// 1 좋아요 롤백 대신 재조회
+//   설명: 그사이 재조회가 서버 값을 넣었다 — 옛 값으로 덮지 않고 다시 받아 맞춘다.
+//   개념: 낙관적 업데이트 롤백
+// 2 삭제 실패 시 상세 재조회
+//   설명: 그사이 삭제됐거나(404) 권한이 바뀐(403) 글이면 상세를 지금 다시 받는다 — 없는 글 안내나 editable=false(버튼 숨김)로 맞춘다.
+//   관련: TASK-31#2, FE-21

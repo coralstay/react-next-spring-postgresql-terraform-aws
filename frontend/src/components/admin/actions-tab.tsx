@@ -1,3 +1,12 @@
+// ---
+// title: actions-tab
+// description: '관리자 감사 로그 탭 — GET /api/admin/actions 를 최근순 페이지로 보이고 재조회 실패 배너를 붙인다(TASK-15#1)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 "use client";
 
 import { useState } from "react";

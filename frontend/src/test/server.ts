@@ -1,3 +1,12 @@
+// ---
+// title: server
+// description: 테스트 공용 MSW 서버와 쿠키·CSRF·API 오류 응답 헬퍼
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 

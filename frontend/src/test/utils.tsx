@@ -1,3 +1,12 @@
+// ---
+// title: frontend/src/test/utils
+// description: 컴포넌트 테스트 공용 유틸 — me 픽스처·핸들러, React Query 렌더 래퍼, next/navigation 대역
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
@@ -33,8 +42,7 @@ export function anonymous() {
 
 export function renderWithQuery(ui: ReactElement) {
   const client = createQueryClient();
-  // setDefaultOptions 는 통째로 바꾸므로 앱 기본값(뮤테이션 networkMode 등)을 합친 뒤 재시도·staleTime 만 덮는다.
-  const defaults = client.getDefaultOptions();
+  const defaults = client.getDefaultOptions();  // ---- 1
   client.setDefaultOptions({
     queries: { ...defaults.queries, retry: false, staleTime: Infinity },
     mutations: { ...defaults.mutations, retry: false },
@@ -72,3 +80,8 @@ export function nextNavigationMock() {
     useSearchParams: () => navigation.search,
   };
 }
+
+// ======== 노트 ========
+// 1 기본 옵션 합치기
+//   설명: setDefaultOptions 는 통째로 바꾸므로 앱 기본값(뮤테이션 networkMode 등)을 합친 뒤 재시도·staleTime 만 덮는다.
+//   관련: src/lib/query.ts

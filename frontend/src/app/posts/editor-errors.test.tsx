@@ -1,3 +1,12 @@
+// ---
+// title: editor-errors.test
+// description: '편집기 저장 오류 테스트 — 서버 필드 오류 키를 칸·상단 알림에, 첨부 연결 오류를 문제 첨부에 표시, 카테고리 목록 오류와 선택 유지(TASK-31#3·#4·#8)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -115,8 +124,7 @@ describe("TASK-31#4 첨부 연결 오류면 문제 첨부를 표시하고 그것
 
     const problems = await screen.findAllByTestId("editor-attachment-problem");
     expect(problems).toHaveLength(1);
-    // 두 번째 첨부(id 101) 칸에 붙는다.
-    const cells = within(screen.getByTestId("editor-attachments")).getAllByRole("listitem");
+    const cells = within(screen.getByTestId("editor-attachments")).getAllByRole("listitem");  // ---- 1
     expect(within(cells[1]).getByTestId("editor-attachment-problem")).toBeInTheDocument();
     expect(within(cells[0]).queryByTestId("editor-attachment-problem")).not.toBeInTheDocument();
     expect(screen.queryByTestId("editor-error")).not.toBeInTheDocument();
@@ -144,8 +152,7 @@ describe("TASK-31#4 첨부 연결 오류면 문제 첨부를 표시하고 그것
     const cells = within(screen.getByTestId("editor-attachments")).getAllByRole("listitem");
     expect(await within(cells[0]).findByTestId("editor-attachment-problem")).toHaveTextContent("잘못된 첨부 id 입니다");
     expect(within(cells[1]).queryByTestId("editor-attachment-problem")).not.toBeInTheDocument();
-    // 같은 메시지를 첨부 칸 아래에 한 번 더 보이지 않는다.
-    expect(screen.queryByTestId("editor-attachments-error")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("editor-attachments-error")).not.toBeInTheDocument();  // ---- 2
   });
 
   it("TASK-31#3 TASK-31#4 보낸 첨부로 풀리지 않는 attachmentIds[n] 만 첨부 칸에 보이고, 풀리는 것은 그 항목에만 보인다", async () => {
@@ -307,8 +314,7 @@ describe("TASK-31#8 카테고리 목록 오류 표시, 현재 카테고리를 �
     navigation.reset("/posts/new/");
     saveDraft(draftKeys.newPost, 1, { title: "초안", content: "본문", categorySlug: "gone", tags: [], attachments: [] });
     server.use(meHandler(makeMe()), categoriesHandler());
-    // 초안은 사용자를 안 뒤에 연 편집기가 복원한다(RequireAuth).
-    renderWithQuery(
+    renderWithQuery(  // ---- 3
       <RequireAuth>
         <PostEditor />
       </RequireAuth>,
@@ -320,3 +326,11 @@ describe("TASK-31#8 카테고리 목록 오류 표시, 현재 카테고리를 �
     expect(select).toHaveValue("gone");
   });
 });
+
+// ======== 노트 ========
+// 1 두 번째 첨부 칸
+//   설명: 서버가 가리킨 첨부(id 101)는 두 번째로 올린 이미지다. 문제 표시는 그 칸에만 붙고 첫 칸·폼 전체 오류(editor-error)에는 나오지 않는다.
+// 2 첨부 칸 중복 표시 없음
+//   설명: attachmentIds[0] 오류는 그 첨부 항목 아래에만 보이고, 첨부 칸 전체 오류(editor-attachments-error)로 같은 문장을 한 번 더 내지 않는다.
+// 3 초안 복원은 RequireAuth 뒤
+//   설명: 초안은 사용자를 안 뒤에 연 편집기가 복원한다(RequireAuth).

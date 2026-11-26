@@ -1,3 +1,12 @@
+// ---
+// title: errors.test
+// description: '오류 문구 테스트 — 비JSON·Spring 기본 오류와 형식이 틀린 코드(http_<상태>)의 상태 범위별 한국어 문구, 모르는 코드의 서버 한국어 message 사용, 원문·코드 비노출, 문서화된 백엔드 오류 코드 전수 매핑, 429 Retry-After 초 안내, 계정 연결 모드 OAuth 문구(TASK-28#2·#4)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
@@ -99,10 +108,8 @@ describe("TASK-28#2 비JSON·Spring 기본 오류 → 상태 범위별 한국어
   });
 });
 
-// docs/api.md(TASK-20~27)에 적힌, 프론트가 받을 수 있는 오류 코드 전부. 새 코드가 생기면 여기에 더한다.
-const DOCUMENTED_CODES = [
-  // 공통(TASK-20·22·23)
-  "validation",
+const DOCUMENTED_CODES = [  // ---- 1
+  "validation",  // ---- 2
   "bad_request",
   "conflict",
   "unauthorized",
@@ -121,8 +128,7 @@ const DOCUMENTED_CODES = [
   "db_unavailable",
   "db_timeout",
   "service_unavailable",
-  // 인증·OTP·계정 연결
-  "invalid_credentials",
+  "invalid_credentials",  // ---- 3
   "email_taken",
   "invalid_phone",
   "phone_not_allowed",
@@ -134,8 +140,7 @@ const DOCUMENTED_CODES = [
   "last_identity",
   "link_expired",
   "invalid_refresh_token",
-  // 게시판·관리자
-  "post_not_found",
+  "post_not_found",  // ---- 4
   "comment_not_found",
   "unknown_category",
   "category_admin_only",
@@ -146,8 +151,7 @@ const DOCUMENTED_CODES = [
   "cannot_suspend_admin",
   "slug_taken",
   "category_not_found",
-  // 첨부(TASK-11·22·26)
-  "attachment_type_not_allowed",
+  "attachment_type_not_allowed",  // ---- 5
   "attachment_too_large",
   "too_many_pending_attachments",
   "uploads_unavailable",
@@ -241,3 +245,16 @@ describe("TASK-28#4 계정 연결 모드 OAuth 오류 문구", () => {
     expect(oauthErrorMessage("identity_in_use", "link")).toBe(ERROR_MESSAGES.identity_in_use);
   });
 });
+
+// ======== 노트 ========
+// 1 문서화된 오류 코드 전부
+//   설명: docs/api.md(TASK-20~27)에 적힌, 프론트가 받을 수 있는 오류 코드 전부. 새 코드가 생기면 여기에 더한다.
+//   관련: docs/api.md
+// 2 공통 코드
+//   설명: 여기부터 어느 API 에서나 올 수 있는 공통 코드(검증·인증·권한·CSRF·DB·속도 제한·서버 오류, TASK-20·22·23).
+// 3 인증 코드
+//   설명: 여기부터 로그인·가입·휴대폰 OTP·step-up·소셜 계정 연결·refresh 토큰이 내는 코드.
+// 4 게시판 코드
+//   설명: 여기부터 글·댓글·카테고리·태그와 관리자(사용자 정지·카테고리 관리) API 가 내는 코드.
+// 5 첨부 코드
+//   설명: 여기부터 presign·confirm·글 저장 시 첨부 검사가 내는 코드(TASK-11·22·26).

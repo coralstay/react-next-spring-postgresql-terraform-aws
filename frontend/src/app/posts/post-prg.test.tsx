@@ -1,3 +1,12 @@
+// ---
+// title: post-prg.test
+// description: '글 저장 PRG 테스트 — 작성 뒤 상세를 다시 받기, 같은 틱·Enter 연타 이중 제출 차단, 성공 시 replace 이동, 실패하면 잠금 해제, 삭제 403·404 처리(TASK-31#1·#2)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -107,8 +116,7 @@ describe("TASK-31#2 PRG·이중 제출 방지(FE-29, FE-21)", () => {
 
     await fillRequired();
     const submit = screen.getByTestId("editor-submit");
-    // 상태가 다시 그려지기 전(버튼이 아직 활성)에 두 번 누른 것.
-    fireEvent.click(submit);
+    fireEvent.click(submit);  // ---- 1
     fireEvent.click(submit);
     await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/posts/view/?id=55"));
     expect(counter.posts).toBe(1);
@@ -255,3 +263,7 @@ describe("TASK-31#2 삭제(FE-21)", () => {
     expect(deletes).toBe(1);
   });
 });
+
+// ======== 노트 ========
+// 1 같은 틱 두 번 클릭
+//   설명: 상태가 다시 그려지기 전(버튼이 아직 활성)에 두 번 누른 것.

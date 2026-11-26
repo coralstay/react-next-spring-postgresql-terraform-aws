@@ -1,3 +1,12 @@
+// ---
+// title: like-rollback.test
+// description: '좋아요 롤백 테스트 — 실패 때 좋아요 필드만 되돌리고, 재조회 값이 있으면 덮지 않고 다시 받으며, 404 면 없는 글 안내(TASK-33#1)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -42,8 +51,7 @@ describe("TASK-33#1 좋아요 롤백", () => {
     await userEvent.click(button);
     expect(screen.getByTestId("like-count")).toHaveTextContent("4");
 
-    // 요청이 도는 사이 상세가 다시 받아져 제목·조회수가 바뀌었다(좋아요 필드는 낙관적 값 그대로).
-    client.setQueryData<PostDetail>(queryKeys.post(1), (old) => old && { ...old, title: "새 제목", viewCount: 9 });
+    client.setQueryData<PostDetail>(queryKeys.post(1), (old) => old && { ...old, title: "새 제목", viewCount: 9 });  // ---- 1
     expect(await screen.findByRole("heading", { level: 1, name: "새 제목" })).toBeInTheDocument();
 
     gate.resolve();
@@ -77,13 +85,11 @@ describe("TASK-33#1 좋아요 롤백", () => {
     await userEvent.click(button);
     expect(screen.getByTestId("like-count")).toHaveTextContent("4");
 
-    // 요청이 도는 사이 재조회가 서버 값(다른 탭에서 이미 좋아요, 총 7)을 가져왔다 — 낙관적 값(4)과 다르다.
-    client.setQueryData<PostDetail>(queryKeys.post(1), (old) => old && { ...old, likedByMe: true, likeCount: 7 });
+    client.setQueryData<PostDetail>(queryKeys.post(1), (old) => old && { ...old, likedByMe: true, likeCount: 7 });  // ---- 2
     await waitFor(() => expect(screen.getByTestId("like-count")).toHaveTextContent("7"));
 
     gate.resolve();
-    // 옛 값(3)으로 되돌리지 않고, 상세를 다시 받아 서버 값으로 맞춘다.
-    await waitFor(() => expect(gets).toBe(2));
+    await waitFor(() => expect(gets).toBe(2));  // ---- 3
     await waitFor(() => expect(screen.getByTestId("like-count")).toHaveTextContent("8"));
     expect(button).toHaveAttribute("aria-pressed", "true");
   });
@@ -107,3 +113,11 @@ describe("TASK-33#1 좋아요 롤백", () => {
     expect(gets).toBe(2);
   });
 });
+
+// ======== 노트 ========
+// 1 요청 중 재조회
+//   설명: 요청이 도는 사이 상세가 다시 받아져 제목·조회수가 바뀌었다(좋아요 필드는 낙관적 값 그대로).
+// 2 요청 중 서버 값 유입
+//   설명: 요청이 도는 사이 재조회가 서버 값(다른 탭에서 이미 좋아요, 총 7)을 가져왔다 — 낙관적 값(4)과 다르다.
+// 3 옛 값으로 되돌리지 않음
+//   설명: 옛 값(3)으로 되돌리지 않고, 상세를 다시 받아 서버 값으로 맞춘다.

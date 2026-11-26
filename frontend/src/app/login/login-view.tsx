@@ -1,3 +1,12 @@
+// ---
+// title: login-view
+// description: '로그인 화면 본체 — 이메일·휴대폰 OTP 탭과 소셜 버튼, ?error= 안내, 로그인 뒤 safeNext 를 거친 next 로 이동'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 "use client";
 
 import Link from "next/link";

@@ -1,3 +1,12 @@
+// ---
+// title: post-actions
+// description: '글 수정·삭제 버튼 — 서버 editable 일 때만 그리고, 삭제는 replace 로 목록에 가며 제한 세션이면 본인 확인 안내만 보인다(TASK-14#4, TASK-31#2, TASK-32#3)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 "use client";
 
 import Link from "next/link";

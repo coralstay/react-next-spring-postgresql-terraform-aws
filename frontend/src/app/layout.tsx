@@ -1,3 +1,12 @@
+// ---
+// title: layout
+// description: '루트 레이아웃 — 폰트·메타데이터, Providers 아래 헤더·오프라인·step-up·세션 만료 배너를 모든 화면 위에 둔다'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Suspense } from "react";

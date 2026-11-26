@@ -1,3 +1,12 @@
+// ---
+// title: page.test
+// description: '홈 페이지 스모크 테스트 — 프론트 스캐폴드가 빌드·렌더되고 홈(/)이 게시판 목록인지 확인(TASK-1#1, TASK-14#1)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 

@@ -1,3 +1,12 @@
+// ---
+// title: offline.test
+// description: '오프라인 테스트 — 배너 표시·숨김, 오프라인 댓글 등록은 일시정지 없이 바로 network 오류이고 복귀 때 몰래 보내지 않는다(TASK-30#1)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { onlineManager } from "@tanstack/react-query";
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -30,8 +39,7 @@ function goOnline() {
   });
 }
 
-// onlineManager 는 전역 싱글턴이라 다음 테스트로 새지 않게 되돌린다.
-afterEach(() => {
+afterEach(() => {  // ---- 1
   onlineManager.setOnline(true);
 });
 
@@ -62,8 +70,7 @@ describe("TASK-30#1 오프라인 제출은 일시정지되지 않고 바로 netw
       commentsHandler(1, () => []),
       http.post("*/api/posts/1/comments", () => {
         posts++;
-        // 오프라인 브라우저의 fetch 는 TypeError 로 실패한다.
-        return HttpResponse.error();
+        return HttpResponse.error();  // ---- 2
       }),
     );
     renderWithQuery(<PostDetailView />);
@@ -72,16 +79,24 @@ describe("TASK-30#1 오프라인 제출은 일시정지되지 않고 바로 netw
     goOffline();
     await userEvent.click(screen.getByTestId("comment-submit"));
 
-    // 일시정지(isPaused)라면 오류도 없이 버튼만 비활성으로 남는다.
-    expect(await screen.findByTestId("comment-create-error")).toHaveTextContent("서버에 연결할 수 없습니다");
+    expect(await screen.findByTestId("comment-create-error")).toHaveTextContent("서버에 연결할 수 없습니다");  // ---- 3
     expect(screen.getByTestId("comment-submit")).toBeEnabled();
     expect(screen.getByTestId("comment-input")).toHaveValue("오프라인 댓글");
     const sent = posts;
 
     goOnline();
-    // 일시정지된 뮤테이션은 복귀 때 resumePausedMutations 로 뒤늦게 나간다. 그런 요청이 없어야 한다.
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await new Promise((resolve) => setTimeout(resolve, 200));  // ---- 4
     expect(posts).toBe(sent);
     expect(posts).toBeLessThanOrEqual(1);
   });
 });
+
+// ======== 노트 ========
+// 1 onlineManager 되돌림
+//   설명: onlineManager 는 전역 싱글턴이라 다음 테스트로 새지 않게 되돌린다.
+// 2 오프라인 fetch 흉내
+//   설명: 오프라인 브라우저의 fetch 는 TypeError 로 실패한다 — HttpResponse.error() 로 흉내 낸다.
+// 3 일시정지가 아님
+//   설명: 일시정지(isPaused)라면 오류도 없이 버튼만 비활성으로 남는다. 여기서는 오류가 보이고 버튼이 다시 켜져야 한다.
+// 4 복귀 때 몰래 보내지 않음
+//   설명: 일시정지된 뮤테이션은 복귀 때 resumePausedMutations 로 뒤늦게 나간다. 그런 요청이 없어야 한다.

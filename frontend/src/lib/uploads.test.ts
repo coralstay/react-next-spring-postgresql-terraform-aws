@@ -1,3 +1,12 @@
+// ---
+// title: uploads.test
+// description: '이미지 업로드 테스트 — 선검증, presign → S3 PUT(진행률) → confirm, If-None-Match 412, 30초 정체·5분 상한·취소, confirm 만 재시도할 수 있는 오류(503·네트워크·429)와 다시 올려야 하는 오류(410·404·400) 구분(TASK-14#3, TASK-26#2, TASK-31#5·#6)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -122,7 +131,7 @@ describe("TASK-31#5 업로드 정체 timeout·전체 상한·취소(FE-26)", () 
     await vi.waitFor(() => expect(xhrs.instances).toHaveLength(1));
 
     await vi.advanceTimersByTimeAsync(UPLOAD_STALL_MS - 1_000);
-    xhrs.instances[0].progress(4, 8); // 진행이 있으면 다시 30초를 준다
+    xhrs.instances[0].progress(4, 8);  // ---- 1
     await vi.advanceTimersByTimeAsync(UPLOAD_STALL_MS - 1_000);
     expect(xhrs.instances[0].aborted).toBe(false);
     await vi.advanceTimersByTimeAsync(1_000);
@@ -223,3 +232,7 @@ describe("TASK-31#6 confirm 만 다시 시도(FE-27)", () => {
     expect(isRetryableConfirmError(error)).toBe(false);
   });
 });
+
+// ======== 노트 ========
+// 1 진행이 있으면 정체 시계 초기화
+//   설명: 정체 판정은 총 시간이 아니라 마지막 진행 이후 시간이다. 한도 직전에 진행 이벤트를 보내면 시계가 다시 UPLOAD_STALL_MS(30초)부터 센다.

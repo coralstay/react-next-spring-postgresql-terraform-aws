@@ -1,3 +1,12 @@
+// ---
+// title: admin.test
+// description: '관리자 화면 테스트 — 탭 URL 동기화(모르는 tab 은 사용자), 사용자 검색·정지/해제(취소·사유 500자 초과는 요청 없음), 글 숨김·복구, 카테고리 생성·수정·삭제와 폼 검증·409·404 안내, CSRF 헤더·감사 로그 무효화(TASK-15#1, TASK-33#6)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -118,8 +127,7 @@ describe("TASK-15#1 사용자 탭: 검색·상태 필터·페이징·정지/해�
     renderAdmin("users");
     const row = await screen.findByTestId("admin-user-row");
     expect(rec.calls[0].query).toEqual({ page: "0", size: "20" });
-    // 제공자 배지와 상태 배지
-    expect(within(row).getAllByTestId("admin-user-provider").map((b) => b.textContent)).toEqual(["LOCAL", "GOOGLE"]);
+    expect(within(row).getAllByTestId("admin-user-provider").map((b) => b.textContent)).toEqual(["LOCAL", "GOOGLE"]);  // ---- 1
     expect(within(row).getByTestId("admin-user-status")).toHaveTextContent("활성");
 
     await userEvent.type(screen.getByTestId("admin-user-search-input"), "  kim ");
@@ -354,8 +362,7 @@ describe("TASK-15#1 카테고리 탭: 생성·수정·삭제", () => {
     expect(call.csrf).toBe("csrf-token");
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.categories }));
     await waitFor(() => expect(rec.of("GET", "/api/categories").length).toBeGreaterThanOrEqual(2));
-    // 폼은 비워진다
-    expect(screen.getByTestId("admin-category-slug")).toHaveValue("");
+    expect(screen.getByTestId("admin-category-slug")).toHaveValue("");  // ---- 2
   });
 
   it("TASK-15#1 생성: 순서를 비우면 sortOrder 를 보내지 않는다(서버가 맨 뒤로)", async () => {
@@ -528,3 +535,9 @@ describe("TASK-15#1 감사 로그 탭", () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.adminUsers });
   });
 });
+
+// ======== 노트 ========
+// 1 제공자·상태 배지 확인
+//   설명: 한 사용자가 여러 로그인 수단을 가질 수 있어 제공자 배지는 연결된 것마다 하나씩(LOCAL·GOOGLE) 순서대로 나오고, status 는 한국어(활성)로 보인다.
+// 2 생성 뒤 폼 비움
+//   설명: 생성이 성공하면 다음 카테고리를 바로 넣을 수 있게 폼을 비운다. 확인은 목록 무효화·재조회가 끝난 뒤에 한다.

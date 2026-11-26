@@ -1,3 +1,12 @@
+// ---
+// title: login.test
+// description: '로그인 화면 테스트 — 오류 코드 한국어 매핑(429·모르는 코드 포함), 카운트다운, LOCAL·소셜·휴대폰 OTP 로그인과 401·만료·429, next 오리진 제한, OTP 5회 실패 잠금과 503 은 세지 않음(TASK-13#3, TASK-28#1·#4, TASK-32#2)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { act, renderHook, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -236,7 +245,7 @@ describe("TASK-13#3 /auth/callback/", () => {
       }),
     );
     const { client } = renderWithQuery(<AuthCallbackView />);
-    client.setQueryData(queryKeys.me, null); // 콜백 전의 익명 캐시
+    client.setQueryData(queryKeys.me, null);  // ---- 1
 
     await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/posts/"));
     expect(meCalls).toBeGreaterThan(0);
@@ -447,8 +456,7 @@ describe("TASK-32#2 OTP 5회 실패 뒤 다시 받기 안내", () => {
     const otp = otpHandlers({ verify: () => apiError(401, "invalid_otp", "x") });
     let limited = false;
     server.use(...otp.handlers);
-    // 나중에 넣은 핸들러가 먼저 맞는다(발송을 429 로 덮는다).
-    server.use(
+    server.use(  // ---- 2
       http.post("*/api/auth/phone/otp", () =>
         limited
           ? HttpResponse.json(
@@ -489,3 +497,9 @@ describe("TASK-32#2 OTP 5회 실패 뒤 다시 받기 안내", () => {
     expect(screen.getByLabelText("인증번호")).toHaveValue("000000");
   });
 });
+
+// ======== 노트 ========
+// 1 콜백 전 익명 캐시
+//   설명: 콜백 전의 익명 캐시(me=null)를 넣어 두고, 콜백이 me 를 다시 받는지 본다.
+// 2 핸들러 덮어쓰기
+//   설명: msw 는 나중에 넣은 핸들러가 먼저 맞는다(발송을 429 로 덮는다).

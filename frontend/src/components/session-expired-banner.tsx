@@ -1,3 +1,12 @@
+// ---
+// title: session-expired-banner
+// description: '전역 세션 만료 배너 — 로그인 상태였다가 세션이 끝났을 때만 지금 경로로 돌아오는 로그인 링크를 보인다(TASK-29#1)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";

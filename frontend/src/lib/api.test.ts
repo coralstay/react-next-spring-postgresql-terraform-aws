@@ -1,3 +1,12 @@
+// ---
+// title: api.test
+// description: 'API fetch 래퍼 테스트 — 쿠키 세션·CSRF 헤더·403 csrf 재시도, 오류 JSON 변환, 401 처리, 비JSON 2xx, 쿠키 차단, 쓰기 타임아웃(TASK-13#1, TASK-28#3, TASK-30#2·#3)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { QueryClient } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -57,8 +66,7 @@ describe("TASK-13#1 api(): 쿠키 세션 + CSRF", () => {
       }),
       http.post("*/api/auth/login", ({ request }) => {
         headers.push(request.headers.get("X-XSRF-TOKEN"));
-        // 로그인 응답의 Set-Cookie: XSRF-TOKEN=after-login (브라우저가 쿠키를 바꾼다)
-        setCookie("XSRF-TOKEN", "after-login");
+        setCookie("XSRF-TOKEN", "after-login");  // ---- 1
         return HttpResponse.json({ id: 1 });
       }),
       http.post("*/api/posts", ({ request }) => {
@@ -293,8 +301,7 @@ describe("TASK-30#2 쿠키가 막혀 CSRF 쿠키가 계속 없으면 cookies_blo
     let csrfCalls = 0;
     let writes = 0;
     server.use(
-      // 쿠키가 막힌 브라우저: Set-Cookie 가 저장되지 않는다(document.cookie 를 바꾸지 않는다).
-      http.get("*/api/auth/csrf", () => {
+      http.get("*/api/auth/csrf", () => {  // ---- 2
         csrfCalls++;
         return HttpResponse.json({ headerName: "X-XSRF-TOKEN", cookieName: "XSRF-TOKEN" });
       }),
@@ -320,8 +327,7 @@ describe("TASK-30#2 쿠키가 막혀 CSRF 쿠키가 계속 없으면 cookies_blo
     server.use(
       http.get("*/api/auth/csrf", () => {
         csrfCalls++;
-        // 서버는 새 토큰을 주지만 브라우저가 저장하지 못하고, 옛 쿠키도 지워졌다.
-        document.cookie = "XSRF-TOKEN=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+        document.cookie = "XSRF-TOKEN=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";  // ---- 3
         return HttpResponse.json({});
       }),
       http.post("*/api/posts", () => {
@@ -332,8 +338,7 @@ describe("TASK-30#2 쿠키가 막혀 CSRF 쿠키가 계속 없으면 cookies_blo
 
     await expect(api("/posts", { method: "POST" })).rejects.toMatchObject({ code: "cookies_blocked" });
     expect(writes).toBe(1);
-    // 재시도 경로에서 토큰 GET 은 한 번만(명시적 재발급 + csrfToken() 의 재요청 중복 없음).
-    expect(csrfCalls).toBe(1);
+    expect(csrfCalls).toBe(1);  // ---- 4
   });
 });
 
@@ -472,8 +477,7 @@ describe("TASK-30#3 쓰기 요청 타임아웃(AbortSignal)", () => {
 
     const result = track(api("/posts", { method: "POST", signal: controller.signal }));
     await vi.advanceTimersByTimeAsync(25_000);
-    // vi.waitFor 는 가짜 타이머를 앞당기므로 쓰지 않는다 — 시계를 정확히 맞춘다.
-    expect(writes).toBe(2);
+    expect(writes).toBe(2);  // ---- 5
     expect(csrfCalls).toBe(1);
     expect(result.settled).toBe(false);
     await vi.advanceTimersByTimeAsync(34_999 - 25_000);
@@ -483,8 +487,7 @@ describe("TASK-30#3 쓰기 요청 타임아웃(AbortSignal)", () => {
     await vi.waitFor(() => expect(result.settled).toBe(true));
     expect(result.error).toMatchObject({ status: 0, code: "timeout" });
     await vi.waitFor(() => expect(retry.aborted).toBe(true));
-    // 타이머·호출자 signal 리스너가 남지 않는다.
-    expect(vi.getTimerCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);  // ---- 6
     const abortAdds = add.mock.calls.filter(([type]) => type === "abort").length;
     const abortRemoves = remove.mock.calls.filter(([type]) => type === "abort").length;
     expect(abortAdds).toBeGreaterThan(0);
@@ -537,8 +540,7 @@ describe("TASK-30#3 쓰기 요청 타임아웃(AbortSignal)", () => {
     expect(result.settled).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
     await vi.waitFor(() => expect(result.settled).toBe(true));
-    // 쓰기 요청은 보내지지 않았으므로 '처리 여부 확인' 이 아니라 연결 오류 안내다.
-    expect(result.error).toMatchObject({ status: 0, code: "network" });
+    expect(result.error).toMatchObject({ status: 0, code: "network" });  // ---- 7
     expect(errorMessage(result.error)).toBe(ERROR_MESSAGES.network);
     expect(writes).toBe(0);
     await vi.waitFor(() => expect(token.aborted).toBe(true));
@@ -563,3 +565,19 @@ describe("TASK-30#3 쓰기 요청 타임아웃(AbortSignal)", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 });
+
+// ======== 노트 ========
+// 1 로그인 응답의 토큰 회전
+//   설명: 로그인 응답의 Set-Cookie: XSRF-TOKEN=after-login 을 흉내 낸다(브라우저가 쿠키를 바꾼다).
+// 2 쿠키가 막힌 브라우저
+//   설명: csrf 응답이 Set-Cookie 를 흉내 내지 않아 document.cookie 가 그대로다. 그래도 api 가 쓰기를 보내지 않고 cookies_blocked 로 끝나는지 본다.
+// 3 새 토큰 저장 실패
+//   설명: 서버는 새 토큰을 주지만 브라우저가 저장하지 못하고, 옛 쿠키도 지워졌다.
+// 4 토큰 GET 은 한 번
+//   설명: 재시도 경로에서 토큰 GET 은 한 번만(명시적 재발급 + csrfToken() 의 재요청 중복 없음).
+// 5 가짜 타이머에서 waitFor 금지
+//   설명: vi.waitFor 는 가짜 타이머를 앞당기므로 쓰지 않는다 — 시계를 정확히 맞춘다.
+// 6 남는 타이머·리스너 없음
+//   설명: 시간 초과로 끝난 뒤 타이머가 0 개이고 호출자 signal 의 abort 리스너가 붙인 만큼 떨어졌는지 센다. 남으면 긴 세션에서 누수가 쌓인다.
+// 7 보내지 않은 쓰기는 연결 오류
+//   설명: 쓰기 요청은 보내지지 않았으므로 처리 여부 확인 안내가 아니라 연결 오류 안내다.

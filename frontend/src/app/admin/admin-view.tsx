@@ -1,3 +1,12 @@
+// ---
+// title: admin-view
+// description: '관리자 화면 본체 — 사용자·글·카테고리·감사 로그 탭을 URL ?tab= 과 동기화하고 선택된 탭만 그린다(TASK-15#1)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";

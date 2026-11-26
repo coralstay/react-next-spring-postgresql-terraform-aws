@@ -1,3 +1,12 @@
+// ---
+// title: editor-uploads.test
+// description: '편집기 업로드 테스트 — 업로드 취소·대기 취소·30초 정체·언마운트 abort, confirm 만 다시 시도와 410 만료 안내(TASK-31#5·#6)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";

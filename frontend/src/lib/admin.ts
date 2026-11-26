@@ -1,3 +1,13 @@
+// ---
+// title: admin
+// description: 관리자 API 응답 타입과 React Query 훅(TASK-15) — 사용자 정지·세션 끊기와 정지 경고 문구, 글 숨김·복구, 카테고리 폼 검증(서버 규칙 미러)과 바뀐 필드만 보내는 PATCH, 감사 로그. 쓰기 뒤 관련 쿼리와 감사 로그를 무효화한다
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 관리자 API 응답 모양과 훅 (TASK-15, 서버는 TASK-12 README "관리자 API").
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -7,8 +17,6 @@ import type { Provider } from "@/lib/auth";
 import { javaStrip } from "@/lib/board-query";
 import type { Category, Page } from "@/lib/board";
 import { queryKeys } from "@/lib/query";
-
-/** 관리자 API 응답 모양과 훅 (TASK-15, 서버는 TASK-12 README "관리자 API"). */
 
 export type UserStatus = "ACTIVE" | "SUSPENDED";
 
@@ -161,8 +169,7 @@ export function usePostModeration() {
     mutationFn: ({ id, action, reason }: { id: number; action: PostModeration; reason: string }) =>
       api<unknown>(`/admin/posts/${id}/${action}`, { method: "POST", body: reasonBody(reason) }),
     onSuccess: () => {
-      // 목록·상세 모두 숨김·삭제 플래그가 바뀐다.
-      void client.invalidateQueries({ queryKey: queryKeys.posts });
+      void client.invalidateQueries({ queryKey: queryKeys.posts });  // ---- 1
       void invalidateActions(client);
     },
   });
@@ -177,9 +184,7 @@ export function useAdminActions(page: number) {
   });
 }
 
-// ---- 카테고리 ----
-
-export interface CategoryForm {
+export interface CategoryForm {  // ---- 2
   slug: string;
   name: string;
   /** 입력칸 그대로(빈 문자열이면 생성 시 맨 뒤). */
@@ -207,8 +212,7 @@ export function validateCategoryForm(form: CategoryForm, original?: Category): C
   if (!name) errors.name = "이름을 입력하세요";
   else if (name.length > NAME_MAX) errors.name = `이름은 1~${NAME_MAX}자입니다`;
   const order = form.sortOrder.trim();
-  // '바꾸지 않음'은 updatePayload 와 같은 숫자 비교다(020000 = 20000 이면 PATCH 에서 빠지므로 검사도 하지 않는다).
-  const unchanged = original !== undefined && order !== "" && Number(order) === original.sortOrder;
+  const unchanged = original !== undefined && order !== "" && Number(order) === original.sortOrder;  // ---- 3
   if (order && !unchanged) {
     if (!/^\d+$/.test(order) || Number(order) > SORT_ORDER_MAX) errors.sortOrder = SORT_ORDER_MESSAGE;
   }
@@ -269,3 +273,13 @@ export function useDeleteCategory() {
     onSuccess: invalidate,
   });
 }
+
+// ======== 노트 ========
+// 1 글 쿼리 전체 무효화
+//   설명: 목록·상세 모두 숨김·삭제 플래그가 바뀌므로 posts 쿼리를 통째로 무효화한다.
+//   관련: src/lib/query.ts
+// 2 카테고리 구역 시작
+//   설명: 여기부터 카테고리 관리(폼 검증·생성·수정·삭제) 타입과 훅이다.
+// 3 정렬 순서 '바꾸지 않음' 판정
+//   설명: '바꾸지 않음'은 updatePayload 와 같은 숫자 비교다(020000 = 20000 이면 PATCH 에서 빠지므로 검사도 하지 않는다).
+//   관련: updatePayload

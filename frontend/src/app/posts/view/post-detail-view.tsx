@@ -1,3 +1,12 @@
+// ---
+// title: post-detail-view
+// description: '글 상세 화면 본체 — 본문·첨부 이미지·태그·좋아요·수정/삭제·댓글, 404 안내와 재조회 실패 배너(TASK-14#2, TASK-29#4, TASK-30#4)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 "use client";
 
 import { Eye, Heart } from "lucide-react";
@@ -41,8 +50,7 @@ function PostDetailById({ id }: { id: number }) {
   // (TASK-29#4). 그동안은 익명으로 보고 수정·삭제·좋아요 상태를 끈다(B2). 리셋 뒤 다시 받기가 실패해도 마찬가지다(TASK-30#4).
   const [last, setLast] = useState<PostDetail | null>(null);
   if (post.data && post.data !== last) setLast(post.data);
-  // 그사이 삭제되었거나 볼 수 없게 된 글(404)은 받은 내용이 있어도 없는 글 안내로 바꾼다.
-  if (post.isError && isApiError(post.error) && post.error.status === 404) return <PostNotFound />;
+  if (post.isError && isApiError(post.error) && post.error.status === 404) return <PostNotFound />;  // ---- 1
   const shown =
     post.data ??
     ((post.isPending || post.isError) && last ? { ...last, editable: false, likedByMe: false } : undefined);
@@ -99,16 +107,14 @@ function PostBody({ post }: { post: PostDetail }) {
         </div>
       </header>
 
-      {/* 본문은 텍스트 노드로만 넣는다(HTML 해석 없음 = XSS 없음). 줄바꿈은 CSS 로 보존한다. */}
       <div className="leading-relaxed break-words whitespace-pre-wrap" data-testid="post-content">
-        {post.content}
+        {post.content}{/* ---- 2 */}
       </div>
 
       {post.attachments.length > 0 && (
         <div className="grid gap-3 sm:grid-cols-2" data-testid="post-attachments">
           {post.attachments.map((attachment, index) => (
-            <a key={attachment.id} href={attachment.url} target="_blank" rel="noopener noreferrer">
-              {/* 정적 export(images.unoptimized)라 next/image 최적화가 없다. 크기를 모르는 사용자 이미지라 img 를 쓴다. */}
+            <a key={attachment.id} href={attachment.url} target="_blank" rel="noopener noreferrer">{/* ---- 3 */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={attachment.url}
@@ -167,3 +173,14 @@ function LikeButton({ post }: { post: PostDetail }) {
     </div>
   );
 }
+
+// ======== 노트 ========
+// 1 그사이 사라진 글
+//   설명: 그사이 삭제되었거나 볼 수 없게 된 글(404)은 받은 내용이 있어도 없는 글 안내로 바꾼다. 다시 받기가 실패하면 마지막 글(last)을
+//   대신 보여 주는데, 이 검사를 그 분기보다 먼저 해서 지워진 글을 남은 캐시로 계속 보여 주지 않는다.
+// 2 본문은 텍스트 노드
+//   설명: 사용자 본문을 JSX 텍스트로 넣어 React 가 이스케이프한다 — dangerouslySetInnerHTML 을 쓰지 않으므로 HTML 이 해석되지 않고 XSS 도 없다.
+//   줄바꿈은 마크업 대신 CSS(whitespace-pre-wrap)로 보존한다.
+//   개념: XSS
+// 3 첨부 이미지는 img
+//   설명: 정적 export(images.unoptimized)라 next/image 최적화가 없다. 크기를 모르는 사용자 이미지라 img 를 쓴다(그래서 아래 줄에 린트 예외 지시 주석이 있다).

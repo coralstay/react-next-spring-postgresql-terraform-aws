@@ -1,3 +1,12 @@
+// ---
+// title: error-pages.test
+// description: '오류 경계·404 화면 테스트 — error.tsx·global-error.tsx·not-found.tsx 의 한국어 안내, 다시 시도(retry), 원문 오류 비노출(TASK-34#1)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -58,8 +67,7 @@ describe("TASK-34#1 오류 경계·404 화면(FE-34)", () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const retry = vi.fn();
     const error = boom();
-    // <html>·<body> 중첩 경고는 console.error 목으로 막는다(구조는 위 정적 렌더가 검사한다).
-    render(<GlobalError error={error} retry={retry} reset={vi.fn()} />);
+    render(<GlobalError error={error} retry={retry} reset={vi.fn()} />);  // ---- 1
 
     await userEvent.click(screen.getByRole("button", { name: "다시 시도" }));
     expect(retry).toHaveBeenCalledTimes(1);
@@ -74,3 +82,8 @@ describe("TASK-34#1 오류 경계·404 화면(FE-34)", () => {
     expect(screen.getByRole("link", { name: "목록으로" })).toHaveAttribute("href", "/");
   });
 });
+
+// ======== 노트 ========
+// 1 html·body 중첩 경고 억제
+//   설명: global-error 는 자체 <html>·<body> 를 그리므로 테스트 문서 안에 렌더하면 React 가 중첩 경고를 console.error 로 낸다.
+//   그 경고는 console.error 목으로 막고, 문서 구조는 앞 테스트의 정적 렌더(renderToStaticMarkup)가 검사한다.

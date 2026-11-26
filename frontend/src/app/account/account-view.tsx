@@ -1,3 +1,12 @@
+// ---
+// title: account-view
+// description: '내 계정 화면 본체 — 로그인 수단 목록·해제, 소셜·휴대폰 연결, 연결 결과(?linked·?error) 알림, 제한 세션 step-up(TASK-13#5, TASK-32#1)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -49,9 +58,7 @@ export function AccountView() {
     return provider ? `${provider.label} 계정을 연결했습니다.` : null;
   });
 
-  // 한 번 알린 linked·error 는 URL 에서 지운다(새로고침·뒤로 가기로 다시 뜨지 않게). 다른 쿼리와 hash 는 남긴다.
-  // 문구는 위 useState 초기값에 이미 담겼으므로 주소가 바뀌어도 화면에 남는다.
-  useEffect(() => {
+  useEffect(() => {  // ---- 1
     if (linked === null && linkError === null) return;
     const rest = new URLSearchParams(params.toString());
     rest.delete("linked");
@@ -109,8 +116,7 @@ function IdentitiesSection({
   const identities = useIdentities();
   const unlink = useUnlinkIdentity();
   const [target, setTarget] = useState<Identity | null>(null);
-  // 열 때마다 다이얼로그를 새로 그린다(지난 오류가 남지 않게).
-  const [dialogKey, setDialogKey] = useState(0);
+  const [dialogKey, setDialogKey] = useState(0);  // ---- 2
 
   const ask = (identity: Identity) => {
     unlink.reset();
@@ -348,3 +354,11 @@ function StepUpSection({ me }: { me: Me }) {
     </section>
   );
 }
+
+// ======== 노트 ========
+// 1 연결 결과 쿼리를 URL 에서 지움
+//   설명: 한 번 알린 linked·error 는 URL 에서 지운다(새로고침·뒤로 가기로 다시 뜨지 않게). 다른 쿼리와 hash 는 남긴다.
+//   문구는 위 useState 초기값에 이미 담겼으므로 주소가 바뀌어도 화면에 남는다.
+//   관련: account.test.tsx (?linked·?error 테스트)
+// 2 다이얼로그 key
+//   설명: 해제 확인 다이얼로그를 열 때마다 key 를 바꿔 새로 그린다(지난 오류가 남지 않게).
