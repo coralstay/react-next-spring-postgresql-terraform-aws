@@ -1,3 +1,12 @@
+// ---
+// title: AttachmentStorageFailureTest
+// description: confirm 중 S3 오류(HeadObject 403·5xx·연결 실패, 태그 제거 실패)가 503 storage_unavailable과 비밀값 없는 WARN 로그가 되고 첨부는 PENDING으로 남는지 검증 (TASK-26)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.attachment;
 
 import static org.assertj.core.api.Assertions.assertThat;

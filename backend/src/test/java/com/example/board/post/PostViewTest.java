@@ -1,3 +1,12 @@
+// ---
+// title: PostViewTest
+// description: 상세 조회수 증가와 같은 사용자·익명 브라우저(VID 쿠키)의 30분 중복 집계 방지(동시 조회·잘못된 쿠키 포함), 해시 키 저장, 404·ADMIN의 숨김 글 조회 미집계를 검증 (TASK-9)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.post;
 
 import static org.assertj.core.api.Assertions.assertThat;

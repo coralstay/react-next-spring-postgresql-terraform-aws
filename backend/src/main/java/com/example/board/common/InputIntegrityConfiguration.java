@@ -1,3 +1,18 @@
+// ---
+// title: InputIntegrityConfiguration
+// description: JSON 본문 문자열과 쿼리 파라미터의 제어 문자를 400 validation 으로 거부하고, 서버 쪽 요청 본문에만 알 수 없는 필드 거부를 거는 설정
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 사용자 입력 문자열의 제어 문자 거부 (TASK-20#2, B2). 저장·검색까지 가서 DB 오류(500)가 나기 전에 400 `validation` 으로 막는다.
+// - JSON 본문: 모든 문자열 값(리스트 원소 포함)을 읽을 때 검사한다.
+// - 쿼리 파라미터: 컨트롤러에 들어가기 전에 모든 값을 검사한다.
+// 본문 엄격함(TASK-20#3: 알 수 없는 필드 거부 + 제어 문자 거부)은 Spring MVC 요청 본문에만 건다. Boot 의 전역 JsonMapper
+// 빈은 RestClient·RestTemplate 빌더(외부 응답 파싱) 등도 쓰므로 너그러운 그대로 두고, 그 복사본에 엄격 설정을 더한 JSON 변환기를 서버
+// 쪽 변환기 목록에만 넣는다.
 package com.example.board.common;
 
 import java.util.Map;
@@ -25,17 +40,6 @@ import tools.jackson.databind.deser.jdk.StringDeserializer;
 import tools.jackson.databind.exc.InvalidFormatException;
 import tools.jackson.databind.module.SimpleModule;
 
-/**
- * 사용자 입력 문자열의 제어 문자 거부 (TASK-20#2, B2). 저장·검색까지 가서 DB 오류(500)가 나기 전에 400 {@code validation} 으로 막는다.
- * <ul>
- * <li>JSON 본문: 모든 문자열 값(리스트 원소 포함)을 읽을 때 검사한다.</li>
- * <li>쿼리 파라미터: 컨트롤러에 들어가기 전에 모든 값을 검사한다.</li>
- * </ul>
- *
- * <p>본문 엄격함(TASK-20#3: 알 수 없는 필드 거부 + 제어 문자 거부)은 <b>Spring MVC 요청 본문에만</b> 건다. Boot 의 전역 JsonMapper
- * 빈은 RestClient·RestTemplate 빌더(외부 응답 파싱) 등도 쓰므로 너그러운 그대로 두고, 그 복사본에 엄격 설정을 더한 JSON 변환기를 서버
- * 쪽 변환기 목록에만 넣는다.
- */
 @Configuration(proxyBeanMethods = false)
 public class InputIntegrityConfiguration implements WebMvcConfigurer {
 

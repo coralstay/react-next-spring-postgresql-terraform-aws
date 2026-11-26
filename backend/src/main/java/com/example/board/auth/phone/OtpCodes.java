@@ -1,3 +1,15 @@
+// ---
+// title: OtpCodes
+// description: 6자리 OTP 코드를 SecureRandom 으로 만들고 서버 키 HMAC-SHA256(챌린지 id·번호·코드) 해시로 저장·상수 시간 비교한다
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 6자리 인증번호 생성(SecureRandom)과 저장용 해시.
+// 해시 = HMAC-SHA256(서버 키, `챌린지 id | 번호 | 코드`) hex. 6자리 코드는 경우의 수가 10^6 이라 그냥 SHA-256 이면 DB 가
+// 새면 바로 역산된다. 서버 키(DB 밖, env)가 있어야 계산할 수 있게 하고, 챌린지 id 를 넣어 같은 코드라도 챌린지마다 해시가 다르다.
 package com.example.board.auth.phone;
 
 import java.nio.charset.StandardCharsets;
@@ -10,12 +22,6 @@ import java.util.UUID;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
-/**
- * 6자리 인증번호 생성(SecureRandom)과 저장용 해시.
- *
- * <p>해시 = HMAC-SHA256(서버 키, {@code 챌린지 id | 번호 | 코드}) hex. 6자리 코드는 경우의 수가 10^6 이라 그냥 SHA-256 이면 DB 가
- * 새면 바로 역산된다. 서버 키(DB 밖, env)가 있어야 계산할 수 있게 하고, 챌린지 id 를 넣어 같은 코드라도 챌린지마다 해시가 다르다.
- */
 public final class OtpCodes {
 
 	public static final int LENGTH = 6;

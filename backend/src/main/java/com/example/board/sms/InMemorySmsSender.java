@@ -1,3 +1,13 @@
+// ---
+// title: InMemorySmsSender
+// description: 테스트용 SMS 발송기 — 번호(E.164)별 수신함에 메시지를 쌓아 마지막 인증번호를 꺼내 볼 수 있게 한다
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 테스트용 수신함. 번호(E.164)별로 받은 메시지를 순서대로 쌓는다.
 package com.example.board.sms;
 
 import java.util.ArrayList;
@@ -7,7 +17,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** 테스트용 수신함. 번호(E.164)별로 받은 메시지를 순서대로 쌓는다. */
 public class InMemorySmsSender implements SmsSender {
 
 	private final Map<String, List<String>> inbox = new ConcurrentHashMap<>();

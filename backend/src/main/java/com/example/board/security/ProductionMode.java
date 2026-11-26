@@ -1,14 +1,19 @@
+// ---
+// title: ProductionMode
+// description: app.security.production-mode(auto·true·false)와 public-base-url 의 https 여부로 운영 모드를 판정하는 유틸
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 운영 모드 판정 (TASK-21). `app.security.production-mode`(env `PRODUCTION_MODE`)가 `auto`(기본)면 `app.public-base-url`(env `PUBLIC_BASE_URL`)이 `https://` 로 시작할 때 운영이다. 로컬·테스트·E2E 는 http 라서 운영이 아니다. `true`·`false` 로 판정을 강제할 수 있다.
 package com.example.board.security;
 
 import java.util.Locale;
 
 import org.springframework.core.env.Environment;
 
-/**
- * 운영 모드 판정 (TASK-21). {@code app.security.production-mode}(env {@code PRODUCTION_MODE})가 {@code auto}(기본)면
- * {@code app.public-base-url}(env {@code PUBLIC_BASE_URL})이 {@code https://} 로 시작할 때 운영이다. 로컬·테스트·E2E 는 http 라서
- * 운영이 아니다. {@code true}·{@code false} 로 판정을 강제할 수 있다.
- */
 public final class ProductionMode {
 
 	public static final String PROPERTY = "app.security.production-mode";

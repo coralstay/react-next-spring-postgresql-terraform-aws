@@ -1,3 +1,12 @@
+// ---
+// title: SmsProperties
+// description: SMS 설정(app.sms.*) 레코드 — 공급자·기본 지역·허용 지역·AWS 리전/발신 식별자/타임아웃을 정규화하고 기동 시 검증
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.sms;
 
 import java.time.Duration;

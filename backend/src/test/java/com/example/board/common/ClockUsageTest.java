@@ -1,3 +1,12 @@
+// ---
+// title: ClockUsageTest
+// description: src/main에서 시스템 시계를 직접 읽는 곳이 ClockConfiguration뿐인지 소스 텍스트를 훑어 검증 (TASK-23)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.common;
 
 import static org.assertj.core.api.Assertions.assertThat;

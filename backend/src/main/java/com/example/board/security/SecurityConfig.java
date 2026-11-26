@@ -1,3 +1,20 @@
+// ---
+// title: SecurityConfig
+// description: 세션·Bearer(JWT) 공용 단일 SecurityFilterChain 구성 — CSRF 면제 규칙, 공개 GET, 관리자 경로, 정지·step-up·최신 principal 필터 순서
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 단일 SecurityFilterChain (decision-5).
+// - `Authorization: Bearer` 가 있으면 Resource Server(자체 서명 JWT)로 인증한다. 세션은 읽지도 쓰지도 않는다.
+// - 없으면 Spring Session JDBC 가 감싼 HttpSession 의 SecurityContext 로 인증한다.
+// - CSRF: 세션 경로만 검사한다. `XSRF-TOKEN` 쿠키(JS 가 읽음) 값을 `X-XSRF-TOKEN` 헤더로 보내는 더블 서브밋. Bearer 경로는 면제한다(브라우저가 자동으로 붙이는 자격이 아니므로).
+// - 인가: 기본은 인증 필요. 역할·소유권은 `@PreAuthorize`(+ `OwnershipChecker`), SUSPENDED 계정의 쓰기 차단은 `SuspendedUserWriteFilter`, 제한 세션(재활용 번호 보호, TASK-7 B4)의 쓰기 차단은 `StepUpRequiredWriteFilter` 가 모든 요청에 공통으로 한다.
+// - 미인증은 401 JSON, 권한 없음은 403 JSON. 로그인 페이지·리다이렉트·HTTP Basic 은 없다.
+// - 소셜 로그인(TASK-4): `oauth2Login` 필터가 `/oauth2/authorization/{id}` 와 `/login/oauth2/code/{id}` 만 처리한다(인가 규칙보다 앞이라 permitAll 이 필요 없다). 성공·실패는 프론트로 302 (`OAuth2LoginCustomizer`).
+// principal 은 두 경로 모두 `com.example.board.auth.AuthUser` 다.
 package com.example.board.security;
 
 import java.util.List;
@@ -35,23 +52,6 @@ import com.example.board.auth.jwt.JwtTokenService;
 import com.example.board.auth.oauth.OAuth2LoginCustomizer;
 import com.example.board.user.UserRepository;
 
-/**
- * 단일 SecurityFilterChain (decision-5).
- *
- * <ul>
- * <li>{@code Authorization: Bearer} 가 있으면 Resource Server(자체 서명 JWT)로 인증한다. 세션은 읽지도 쓰지도 않는다.</li>
- * <li>없으면 Spring Session JDBC 가 감싼 HttpSession 의 SecurityContext 로 인증한다.</li>
- * <li>CSRF: 세션 경로만 검사한다. {@code XSRF-TOKEN} 쿠키(JS 가 읽음) 값을 {@code X-XSRF-TOKEN} 헤더로 보내는 더블 서브밋.
- * Bearer 경로는 면제한다(브라우저가 자동으로 붙이는 자격이 아니므로).</li>
- * <li>인가: 기본은 인증 필요. 역할·소유권은 {@code @PreAuthorize}(+ {@link OwnershipChecker}),
- * SUSPENDED 계정의 쓰기 차단은 {@link SuspendedUserWriteFilter}, 제한 세션(재활용 번호 보호, TASK-7 B4)의 쓰기 차단은
- * {@link StepUpRequiredWriteFilter} 가 모든 요청에 공통으로 한다.</li>
- * <li>미인증은 401 JSON, 권한 없음은 403 JSON. 로그인 페이지·리다이렉트·HTTP Basic 은 없다.</li>
- * <li>소셜 로그인(TASK-4): {@code oauth2Login} 필터가 {@code /oauth2/authorization/{id}} 와 {@code /login/oauth2/code/{id}} 만
- * 처리한다(인가 규칙보다 앞이라 permitAll 이 필요 없다). 성공·실패는 프론트로 302 ({@link OAuth2LoginCustomizer}).</li>
- * </ul>
- * principal 은 두 경로 모두 {@link com.example.board.auth.AuthUser} 다.
- */
 @Configuration(proxyBeanMethods = false)
 @EnableWebSecurity
 @EnableMethodSecurity
@@ -174,9 +174,7 @@ public class SecurityConfig {
 
 		http.securityContext(context -> context.securityContextRepository(securityContextRepository))
 			.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
-			// spa(): Spring Security 7 의 SPA 권장 구성(헤더면 원문 토큰, 폼 파라미터면 XOR 마스킹 토큰을 받는다).
-			// 저장소만 위 쿠키 설정으로 바꾸고, Bearer 경로(토큰이 맞든 틀리든)만 CSRF 검사에서 뺀다.
-			.csrf(csrf -> csrf.spa()
+			.csrf(csrf -> csrf.spa()  // ---- 1
 				.csrfTokenRepository(csrfTokenRepository)
 				.ignoringRequestMatchers(BearerRequests.MATCHER, csrfExempt()))
 			.requestCache(cache -> cache.disable())
@@ -191,26 +189,17 @@ public class SecurityConfig {
 				.accessDeniedHandler(errors))
 			.exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(errors).accessDeniedHandler(errors))
 			.authorizeHttpRequests(authorize -> authorize
-				// 공개 엔드포인트. 새 공개 API(예: 게시글 목록, 로그인)는 여기에 명시적으로 더한다.
-				.requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
-				// 공개 GET: CSRF 토큰, 게시판 읽기(TASK-8: 글 목록·상세·카테고리·태그는 익명도 본다), 댓글 목록(TASK-9#1).
-				// 쓰기는 아래 기본 규칙(인증) + CSRF + 정지·step-up 필터.
-				.requestMatchers(PUBLIC_GETS.toArray(RequestMatcher[]::new)).permitAll()
+				.requestMatchers("/actuator/health", "/actuator/health/**").permitAll()  // ---- 2
+				.requestMatchers(PUBLIC_GETS.toArray(RequestMatcher[]::new)).permitAll()  // ---- 3
 				.requestMatchers(HttpMethod.POST, "/auth/signup", "/auth/login", "/auth/logout", "/auth/token/refresh")
 					.permitAll()
-				// 휴대폰 OTP 발송·검증 (TASK-7). 세션 경로는 CSRF 검사 대상이다.
-				.requestMatchers(HttpMethod.POST, "/auth/phone/otp", "/auth/phone/verify").permitAll()
+				.requestMatchers(HttpMethod.POST, "/auth/phone/otp", "/auth/phone/verify").permitAll()  // ---- 4
 				.requestMatchers("/error").permitAll()
-				// 관리자 API (TASK-12 B1): 체인에서 ADMIN 만. 익명은 401, 비ADMIN 은 403. 쓰기는 여전히 CSRF·정지·step-up 필터를 거친다.
-				.requestMatchers("/admin/**").hasRole("ADMIN")
-				// 기본은 인증 필요 (deny-by-default). 세부 인가는 @PreAuthorize.
-				.anyRequest().authenticated())
-			// principal 을 DB 최신 역할·상태로 (TASK-24#2, BE-16). 인가(AuthorizationFilter)와 아래 필터들이 최신 값을 본다.
-			.addFilterBefore(new CurrentUserFilter(users), AuthorizationFilter.class)
-			// SUSPENDED 쓰기 차단(B3). 여기서 던진 AccessDeniedException 도 ExceptionTranslationFilter 가 403 JSON 으로 바꾼다.
-			.addFilterAfter(new SuspendedUserWriteFilter(SUSPENDED_EXEMPT), AuthorizationFilter.class)
-			// 재활용 번호 보호(TASK-7 B4): 제한 세션·토큰의 쓰기 차단. 정지 판정 다음에 둔다(정지가 우선).
-			.addFilterAfter(new StepUpRequiredWriteFilter(STEP_UP_EXEMPT), SuspendedUserWriteFilter.class);
+				.requestMatchers("/admin/**").hasRole("ADMIN")  // ---- 5
+				.anyRequest().authenticated())  // ---- 6
+			.addFilterBefore(new CurrentUserFilter(users), AuthorizationFilter.class)  // ---- 7
+			.addFilterAfter(new SuspendedUserWriteFilter(SUSPENDED_EXEMPT), AuthorizationFilter.class)  // ---- 8
+			.addFilterAfter(new StepUpRequiredWriteFilter(STEP_UP_EXEMPT), SuspendedUserWriteFilter.class);  // ---- 9
 		return http.build();
 	}
 
@@ -264,3 +253,34 @@ public class SecurityConfig {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 SPA CSRF 구성
+//   설명: spa() 는 Spring Security 7 의 SPA 권장 구성이다(헤더면 원문 토큰, 폼 파라미터면 XOR 마스킹 토큰을 받는다). 저장소만 위
+//   쿠키 설정(csrfTokenRepository)으로 바꾸고, Bearer 경로(토큰이 맞든 틀리든)와 csrfExempt() 만 CSRF 검사에서 뺀다.
+//   관련: decision-5, BearerRequests, csrfExempt
+//   개념: 더블 서브밋 쿠키
+// 2 공개 엔드포인트
+//   설명: 새 공개 API(예: 게시글 목록, 로그인)는 여기에 명시적으로 더한다.
+// 3 공개 GET
+//   설명: CSRF 토큰, 게시판 읽기(TASK-8: 글 목록·상세·카테고리·태그는 익명도 본다), 댓글 목록(TASK-9#1). 쓰기는 아래 기본 규칙(인증)
+//   + CSRF + 정지·step-up 필터를 거친다.
+//   관련: PUBLIC_GETS
+// 4 휴대폰 OTP 발송·검증
+//   설명: 익명 허용이지만 세션 경로는 CSRF 검사 대상이다.
+//   관련: TASK-7
+// 5 관리자 API
+//   설명: 체인에서 ADMIN 만. 익명은 401, 비ADMIN 은 403. 쓰기는 여전히 CSRF·정지·step-up 필터를 거친다.
+//   관련: TASK-12 B1
+// 6 기본은 인증 필요
+//   설명: 나머지는 모두 인증이 필요하다. 세부 인가는 @PreAuthorize.
+//   개념: deny-by-default
+// 7 principal 을 DB 최신 역할·상태로
+//   설명: 인가(AuthorizationFilter)와 그 뒤 필터들이 최신 값을 보도록 AuthorizationFilter 앞에 둔다.
+//   관련: TASK-24#2, BE-16, CurrentUserFilter
+// 8 SUSPENDED 쓰기 차단(B3)
+//   설명: 여기서 던진 AccessDeniedException 도 ExceptionTranslationFilter 가 403 JSON 으로 바꾼다.
+//   관련: SuspendedUserWriteFilter, SUSPENDED_EXEMPT
+// 9 재활용 번호 보호의 쓰기 차단
+//   설명: 제한 세션·토큰의 쓰기를 막는다. 정지 판정 다음에 둔다(정지가 우선).
+//   관련: TASK-7 B4, StepUpRequiredWriteFilter, STEP_UP_EXEMPT

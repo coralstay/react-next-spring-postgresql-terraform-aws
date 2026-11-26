@@ -1,3 +1,12 @@
+// ---
+// title: PostWriteTest
+// description: 글 작성·수정·삭제(soft delete)와 작성자|ADMIN 권한(남 403·없는 글 404·숨김 글), 검증·없는/ADMIN 전용 카테고리 거절, CSRF·정지 403, 태그 정규화·재사용·최대 5개·동시 upsert를 검증 (TASK-8)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.post;
 
 import static org.assertj.core.api.Assertions.assertThat;

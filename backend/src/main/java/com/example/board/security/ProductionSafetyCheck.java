@@ -1,3 +1,14 @@
+// ---
+// title: ProductionSafetyCheck
+// description: 운영 모드에서 공개·저엔트로피 비밀값, 쿠키 Secure, DB 비밀번호, 클라이언트 IP 헤더, SMS 공급자 설정을 검사해 기동을 막는 fail-fast 검사
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 운영 설정 fail-fast (TASK-21, doc-2 BE-8). 운영 모드(`ProductionMode`)에서 안전하지 않은 설정이면 기동을 멈춘다.
+// `BeanFactoryPostProcessor` 라서 일반 빈(DataSource·Flyway·웹 서버)을 만들기 전에 돈다 — DB 에 붙거나 요청을 받기 전에 실패한다. 실패 메시지에는 고칠 env 키를 모두 나열하고, 비밀값 자체는 싣지 않는다. 로컬·테스트(http)에서는 검사하지 않는다 (개발용 기본값 경고는 각 컴포넌트가 남긴다).
 package com.example.board.security;
 
 import java.util.ArrayList;
@@ -14,13 +25,6 @@ import org.springframework.core.PriorityOrdered;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
-/**
- * 운영 설정 fail-fast (TASK-21, doc-2 BE-8). 운영 모드({@link ProductionMode})에서 안전하지 않은 설정이면 기동을 멈춘다.
- *
- * <p>{@link BeanFactoryPostProcessor} 라서 일반 빈(DataSource·Flyway·웹 서버)을 만들기 전에 돈다 — DB 에 붙거나 요청을 받기
- * 전에 실패한다. 실패 메시지에는 고칠 env 키를 모두 나열하고, 비밀값 자체는 싣지 않는다. 로컬·테스트(http)에서는 검사하지 않는다
- * (개발용 기본값 경고는 각 컴포넌트가 남긴다).
- */
 @Component
 public class ProductionSafetyCheck implements BeanFactoryPostProcessor, EnvironmentAware, PriorityOrdered {
 
@@ -118,10 +122,15 @@ public class ProductionSafetyCheck implements BeanFactoryPostProcessor, Environm
 
 	static boolean isPublicSecret(String value) {
 		if (value == null || value.isBlank()) {
-			return false; // 길이 검사(JwtProperties·OtpProperties)가 따로 기동을 막는다
+			return false;  // ---- 1
 		}
 		String normalized = value.strip().toLowerCase(Locale.ROOT);
 		return PUBLIC_SECRET_PREFIXES.stream().anyMatch(normalized::startsWith);
 	}
 
 }
+
+// ======== 노트 ========
+// 1 빈 비밀값은 여기서 보지 않는다
+//   설명: 비었거나 공백이면 공개 비밀값이 아니라고 본다. 길이 검사(JwtProperties·OtpProperties)가 따로 기동을 막는다.
+//   관련: JwtProperties, OtpProperties

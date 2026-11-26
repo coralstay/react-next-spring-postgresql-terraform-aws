@@ -1,3 +1,13 @@
+// ---
+// title: UploadStorage
+// description: 첨부 객체 저장소 인터페이스로, presigned PUT·HeadObject·pending 태그 제거·삭제를 정의하며 운영은 S3, 로컬·테스트는 MinIO
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 첨부 객체 저장소 (TASK-11). 운영은 S3, 로컬·테스트는 MinIO. `UploadConfiguration` 이 고른다.
 package com.example.board.attachment;
 
 import java.time.Duration;
@@ -5,7 +15,6 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 
-/** 첨부 객체 저장소 (TASK-11). 운영은 S3, 로컬·테스트는 MinIO. {@link UploadConfiguration} 이 고른다. */
 public interface UploadStorage {
 
 	/** presign 때 객체에 강제하는 태그. S3 lifecycle 이 이 태그가 남은 객체를 1일 뒤 지운다. confirm 때 지운다. */

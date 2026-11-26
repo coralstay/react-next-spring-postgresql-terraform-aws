@@ -1,3 +1,12 @@
+// ---
+// title: LinkIntentTest
+// description: 계정 연결 플래그가 시작한 사용자·제공자에게만, 짧은 TTL 안에서만 유효한지 검증하는 단위 테스트 (TASK-4)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth.oauth;
 
 import static org.assertj.core.api.Assertions.assertThat;

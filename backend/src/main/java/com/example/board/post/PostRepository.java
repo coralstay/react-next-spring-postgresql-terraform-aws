@@ -1,3 +1,12 @@
+// ---
+// title: PostRepository
+// description: 게시글 JPA 리포지토리 — 목록 N+1 방지 fetch join, 상세 조회, 댓글 작성용 FOR SHARE 잠금 조회
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.post;
 
 import java.util.Collection;

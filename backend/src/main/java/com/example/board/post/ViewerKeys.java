@@ -1,3 +1,14 @@
+// ---
+// title: ViewerKeys
+// description: 조회수 중복 판정용 방문자 키 생성 — 로그인 사용자 id 또는 익명 VID 쿠키 발급·SHA-256 해시
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 조회수 집계의 방문자 키 (TASK-9#3, B2). 로그인 사용자는 `u:<user id>`(세션·Bearer·기기와 무관). 익명은 `s:<SHA-256(VID)>` — 익명 방문자에게 HTTP 세션을 만들지 않으려고 세션 대신 짧은 랜덤 쿠키 `VID`(128비트, HttpOnly, SameSite=Lax, 30일)를 쓴다. DB 에는 쿠키 원문이 아니라 해시만 남는다. 쿠키가 없거나 형식이 틀리면 새로 발급한다.
+// 쿠키를 받지 않는 클라이언트(봇 등)는 요청마다 새 방문자라 매번 집계된다(README 의 알려진 한계).
 package com.example.board.post;
 
 import java.nio.charset.StandardCharsets;
@@ -20,13 +31,6 @@ import org.springframework.stereotype.Component;
 
 import com.example.board.auth.AuthUser;
 
-/**
- * 조회수 집계의 방문자 키 (TASK-9#3, B2). 로그인 사용자는 {@code u:<user id>}(세션·Bearer·기기와 무관). 익명은
- * {@code s:<SHA-256(VID)>} — 익명 방문자에게 HTTP 세션을 만들지 않으려고 세션 대신 짧은 랜덤 쿠키 {@code VID}(128비트,
- * HttpOnly, SameSite=Lax, 30일)를 쓴다. DB 에는 쿠키 원문이 아니라 해시만 남는다. 쿠키가 없거나 형식이 틀리면 새로 발급한다.
- *
- * <p>쿠키를 받지 않는 클라이언트(봇 등)는 요청마다 새 방문자라 매번 집계된다(README 의 알려진 한계).
- */
 @Component
 public class ViewerKeys {
 

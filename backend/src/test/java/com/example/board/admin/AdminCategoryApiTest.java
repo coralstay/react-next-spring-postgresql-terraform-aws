@@ -1,3 +1,12 @@
+// ---
+// title: AdminCategoryApiTest
+// description: 관리자 카테고리 생성·수정·삭제 API의 응답·기본값, slug·name 검증과 중복 slug 409, 없는 id 404, 삭제 시 글의 카테고리 해제(FK SET NULL)와 감사 로그를 검증하는 통합 테스트 (TASK-12)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.admin;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -117,12 +126,11 @@ class AdminCategoryApiTest {
 		AuthClient.json(api.get("/categories").send()).forEach(c -> slugs.add(c.get("slug").asString()));
 		assertThat(slugs).containsSubsequence("notice", slug, "free");
 
-		// adminOnly 카테고리에 USER 는 쓸 수 없다(TASK-8 규칙이 새 카테고리에도 적용)
 		HttpResponse<String> write = api.post("/posts")
 			.bearer(fixtures.bearer(fixtures.user()))
 			.json("{\"title\":\"t\",\"content\":\"c\",\"categorySlug\":" + AuthClient.quote(slug) + "}")
 			.send();
-		assertThat(write.statusCode()).isEqualTo(403);
+		assertThat(write.statusCode()).isEqualTo(403);  // ---- 1
 	}
 
 	@Test
@@ -219,3 +227,9 @@ class AdminCategoryApiTest {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 새 adminOnly 카테고리에도 쓰기 제한
+//   설명: 관리자 API 로 만든 adminOnly 카테고리에 일반 USER 가 글을 쓰면 403 이다. TASK-8 의 adminOnly 쓰기 규칙이 시드 카테고리뿐
+//   아니라 새로 만든 카테고리에도 적용됨을 확인한다.
+//   관련: TASK-8

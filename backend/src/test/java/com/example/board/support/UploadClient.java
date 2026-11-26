@@ -1,3 +1,12 @@
+// ---
+// title: UploadClient
+// description: presigned URL을 받아 저장소(MinIO)에 브라우저처럼 직접 PUT 하고 confirm 하는 첨부 업로드 테스트 클라이언트 (TASK-11)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.support;
 
 import static org.assertj.core.api.Assertions.assertThat;

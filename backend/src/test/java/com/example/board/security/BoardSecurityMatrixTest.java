@@ -1,3 +1,12 @@
+// ---
+// title: BoardSecurityMatrixTest
+// description: 게시판 읽기는 익명 허용, 쓰기는 인증 + 세션 CSRF가 필요한지(없으면 401·403 거절)를 (익명, 세션, Bearer) 매트릭스로 검증 (TASK-8)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.security;
 
 import static org.assertj.core.api.Assertions.assertThat;

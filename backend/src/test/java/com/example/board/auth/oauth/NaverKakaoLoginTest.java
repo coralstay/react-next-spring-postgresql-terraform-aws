@@ -1,3 +1,12 @@
+// ---
+// title: NaverKakaoLoginTest
+// description: Naver·Kakao 로그인 전체 흐름(재로그인·이메일 미동의·미인증 이메일)과 계정 연결, 다른 계정 identity·토큰 오류·userinfo 401·사용자 거부의 ?error= 리다이렉트를 WireMock 제공자로 HTTP 끝까지 검증 (TASK-5)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth.oauth;
 
 import static org.assertj.core.api.Assertions.assertThat;

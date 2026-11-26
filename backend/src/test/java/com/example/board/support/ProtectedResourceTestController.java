@@ -1,3 +1,12 @@
+// ---
+// title: ProtectedResourceTestController
+// description: 소유자가 있는 리소스를 메모리에 두고 보안 매트릭스를 검증하는 src/test 전용 보호 리소스 엔드포인트 (TASK-2)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.support;
 
 import java.util.Map;

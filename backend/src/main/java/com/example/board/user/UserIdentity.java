@@ -1,3 +1,13 @@
+// ---
+// title: UserIdentity
+// description: 계정에 연결된 로그인 수단 JPA 엔티티 — (provider, subject) 가 유일한 로그인 키
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 계정에 붙은 로그인 수단 하나. (provider, subject) 가 유일한 로그인 키다.
 package com.example.board.user;
 
 import java.time.Instant;
@@ -19,7 +29,6 @@ import jakarta.persistence.Table;
 import com.example.board.common.ClockEntityListener;
 import com.example.board.common.Timestamped;
 
-/** 계정에 붙은 로그인 수단 하나. (provider, subject) 가 유일한 로그인 키다. */
 @Entity
 @EntityListeners(ClockEntityListener.class)
 @Table(name = "user_identities")

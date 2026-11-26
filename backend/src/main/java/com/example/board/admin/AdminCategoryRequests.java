@@ -1,3 +1,13 @@
+// ---
+// title: AdminCategoryRequests
+// description: 관리자 카테고리 생성·부분 수정 요청 레코드와 slug·이름·sortOrder 검증 규칙
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 관리자 카테고리 요청 (TASK-12#3). slug 는 URL·필터에 쓰이므로 소문자·숫자·하이픈 2~30자.
 package com.example.board.admin;
 
 import jakarta.validation.constraints.Max;
@@ -6,7 +16,6 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
-/** 관리자 카테고리 요청 (TASK-12#3). slug 는 URL·필터에 쓰이므로 소문자·숫자·하이픈 2~30자. */
 public final class AdminCategoryRequests {
 
 	static final String SLUG = "^[a-z0-9-]{2,30}$";

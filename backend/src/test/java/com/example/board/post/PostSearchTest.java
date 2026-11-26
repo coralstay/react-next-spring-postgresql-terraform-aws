@@ -1,3 +1,12 @@
+// ---
+// title: PostSearchTest
+// description: GET /api/posts?q= 검색(tsvector + ILIKE)의 영문·한국어 부분 일치와 필터 조합, 와일드카드 이스케이프·websearch 문법 내성, 삭제·숨김 제외, q 길이 400, N+1 없음을 검증 (TASK-10)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.post;
 
 import static org.assertj.core.api.Assertions.assertThat;

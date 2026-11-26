@@ -1,3 +1,12 @@
+// ---
+// title: S3ClientTimeoutTest
+// description: 첨부 S3 클라이언트의 호출 전체·시도별 타임아웃 기본값·설정 검증과 응답 없는 S3에서 confirm이 제한 시간 안에 503으로 끝나는지 검증 (TASK-26)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.attachment;
 
 import static org.assertj.core.api.Assertions.assertThat;

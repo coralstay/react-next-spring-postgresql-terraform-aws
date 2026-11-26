@@ -1,3 +1,12 @@
+// ---
+// title: CleanupBudgets
+// description: 첨부 정리 작업의 실행당 건수·시간 예산과 한 번 읽을 때마다 앞으로 가는 시계를 만드는 테스트 도우미 (TASK-26)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.attachment;
 
 import java.time.Clock;

@@ -1,9 +1,18 @@
+// ---
+// title: AttachmentResponses
+// description: 첨부 presign 응답(PUT URL·서명 헤더)과 첨부 뷰(공개 URL) 응답 레코드
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 첨부 응답 (TASK-11).
 package com.example.board.attachment;
 
 import java.time.Instant;
 import java.util.Map;
 
-/** 첨부 응답 (TASK-11). */
 public final class AttachmentResponses {
 
 	private AttachmentResponses() {

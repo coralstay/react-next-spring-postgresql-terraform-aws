@@ -1,3 +1,12 @@
+// ---
+// title: CategoryTagApiTest
+// description: 공개 카테고리 목록과 태그 목록(글 수 순, 와일드카드 없는 접두어 검색, limit 1~100)을 검증 (TASK-8)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.post;
 
 import static org.assertj.core.api.Assertions.assertThat;

@@ -1,3 +1,14 @@
+// ---
+// title: Attachment
+// description: 이미지 첨부 메타데이터 엔티티로, PENDING→CONFIRMED 상태와 글 연결·분리(detached_at)를 관리한다
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 이미지 첨부 메타데이터 (TASK-11). 객체 자체는 S3 의 `getS3Key()` 에 있다.
+// 글에는 `postId` 로만 이어 둔다(글 쪽 연관관계를 두지 않는다).
 package com.example.board.attachment;
 
 import java.time.Instant;
@@ -14,10 +25,6 @@ import jakarta.persistence.Table;
 
 import com.example.board.security.OwnedResource;
 
-/**
- * 이미지 첨부 메타데이터 (TASK-11). 객체 자체는 S3 의 {@link #getS3Key()} 에 있다. 글에는 {@code postId} 로만 이어 둔다(글 쪽
- * 연관관계를 두지 않는다).
- */
 @Entity
 @Table(name = "attachments")
 public class Attachment implements OwnedResource {

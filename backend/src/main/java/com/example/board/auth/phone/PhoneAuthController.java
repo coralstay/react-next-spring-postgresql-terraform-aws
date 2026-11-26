@@ -1,3 +1,13 @@
+// ---
+// title: PhoneAuthController
+// description: 휴대폰 OTP 로그인 API(/api/auth/phone/otp·verify) — 발송, 검증 후 세션·토큰 로그인 또는 PHONE identity 연결, 실패 시 OTP 소모 되돌리기
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 휴대폰 OTP 로그인 API (`/api/auth/phone/*`, TASK-7). 공개 엔드포인트. 세션 경로는 CSRF 검사 대상이다.
 package com.example.board.auth.phone;
 
 import java.util.Optional;
@@ -31,7 +41,6 @@ import com.example.board.user.UserIdentityRepository;
 import com.example.board.user.UserRepository;
 import com.example.board.user.UserStatus;
 
-/** 휴대폰 OTP 로그인 API ({@code /api/auth/phone/*}, TASK-7). 공개 엔드포인트. 세션 경로는 CSRF 검사 대상이다. */
 @RestController
 public class PhoneAuthController {
 
@@ -108,8 +117,7 @@ public class PhoneAuthController {
 			return login(verified.phone(), token, request, response);
 		}
 		catch (RuntimeException ex) {
-			// 오류 응답이면 로그인되지 않은 상태 + OTP 재사용 가능. 세션 로그인 도중 실패했으면 넣은 인증부터 걷어 낸다.
-			discardLogin(request, ex);
+			discardLogin(request, ex);  // ---- 1
 			otp.release(verified.challengeId(), ex);
 			throw ex;
 		}
@@ -129,8 +137,7 @@ public class PhoneAuthController {
 		if (user.getStatus() != UserStatus.ACTIVE) {
 			throw AuthErrors.suspendedLogin();
 		}
-		// B4 재활용 번호 보호: 다른 수단도 있는 계정이면 기존 수단으로 다시 인증하기 전까지 제한 세션·토큰이다.
-		boolean stepUpRequired = identities.existsByUserIdAndProviderNot(user.getId(), AuthProvider.PHONE);
+		boolean stepUpRequired = identities.existsByUserIdAndProviderNot(user.getId(), AuthProvider.PHONE);  // ---- 2
 		if (token != null) {
 			return tokens.issueForLogin(user, stepUpRequired);
 		}
@@ -153,8 +160,7 @@ public class PhoneAuthController {
 			throw AuthErrors.suspendedWrite();
 		}
 		if (principal.stepUpRequired()) {
-			// 제한 세션이 새 수단을 붙여 그 수단으로 step-up 하는 우회를 막는다 (B4).
-			throw StepUpRequiredException.apiException();
+			throw StepUpRequiredException.apiException();  // ---- 3
 		}
 		Verified verified = verifiedPhone(body);
 		try {
@@ -199,3 +205,18 @@ public class PhoneAuthController {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 실패 시 로그인 걷기 + OTP 되돌리기
+//   설명: 오류 응답이면 로그인되지 않은 상태 + OTP 재사용 가능이어야 한다. 세션 로그인 도중 실패했으면 넣은 인증부터 걷어 내고
+//   (discardLogin) 챌린지 소모를 되돌린다(otp.release).
+//   관련: TASK-25, PhoneOtpService#release, SessionLogin#discardLogin
+//   개념: 불변식
+// 2 재활용 번호 보호(B4)
+//   설명: 다른 수단(LOCAL·소셜·Cognito)도 있는 계정이면 기존 수단으로 다시 인증하기 전까지 제한 세션·토큰(stepUpRequired)이다.
+//   관련: TASK-7
+//   개념: step-up
+// 3 제한 세션의 연결 금지(B4)
+//   설명: 제한 세션이 새 수단을 붙여 그 수단으로 step-up 하는 우회를 막는다(403 step_up_required).
+//   관련: TASK-7, StepUpRequiredException
+//   개념: step-up

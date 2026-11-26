@@ -1,3 +1,12 @@
+// ---
+// title: CategoryRepository
+// description: 카테고리 slug 조회·정렬 목록·slug 중복 확인·최대 정렬 값 조회 JPA 리포지토리
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.category;
 
 import java.util.List;

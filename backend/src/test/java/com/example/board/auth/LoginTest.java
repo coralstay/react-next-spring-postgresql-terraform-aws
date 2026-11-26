@@ -1,3 +1,12 @@
+// ---
+// title: LoginTest
+// description: POST /api/auth/login의 세션 로그인(CSRF 요구, 세션 ID·CSRF 토큰 교체)과 ?token=jwt 발급, 정지 계정 403·계정 존재를 숨기는 같은 401·빈 입력과 모르는 token 값 400, bcrypt 저장을 검증 (TASK-3)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -152,10 +161,9 @@ class LoginTest {
 		assertThat(whoami.statusCode()).isEqualTo(200);
 		assertThat(whoami.body()).contains("\"id\":" + userId(email));
 
-		// refresh 토큰은 원문이 아니라 SHA-256 해시만 저장한다
 		Map<String, Object> row = jdbc.queryForMap(
 				"select user_id, family_id, expires_at, revoked_at, replaced_by from refresh_tokens where token_hash = ?",
-				sha256Hex(refresh));
+				sha256Hex(refresh));  // ---- 1
 		assertThat(((Number) row.get("user_id")).longValue()).isEqualTo(userId(email));
 		assertThat(row.get("family_id")).isNotNull();
 		assertThat(row.get("revoked_at")).isNull();
@@ -211,13 +219,11 @@ class LoginTest {
 	@DisplayName("TASK-3#2 TASK-3#B2 실패 응답은 계정 존재 여부를 드러내지 않는다: 없는 이메일·틀린 비밀번호·LOCAL 없는 계정 모두 같은 401")
 	void failureDoesNotRevealAccount() {
 		String email = auth.signedUp();
-		// 이메일은 같지만 LOCAL identity 가 없는(소셜 전용) 계정
 		User social = fixtures.user();
 		String socialEmail = AuthClient.uniqueEmail();
-		identities.saveAndFlush(UserIdentity.link(social, AuthProvider.GOOGLE, "google-" + social.getId(), socialEmail));
-		// 정지 계정이라도 비밀번호가 틀리면 401 (정지 여부도 드러내지 않는다)
+		identities.saveAndFlush(UserIdentity.link(social, AuthProvider.GOOGLE, "google-" + social.getId(), socialEmail));  // ---- 2
 		String suspended = auth.signedUp();
-		jdbc.update("update users set status = 'SUSPENDED' where id = ?", userId(suspended));
+		jdbc.update("update users set status = 'SUSPENDED' where id = ?", userId(suspended));  // ---- 3
 
 		List<HttpResponse<String>> responses = List.of(auth.sessionLogin(AuthClient.uniqueEmail(), AuthClient.PASSWORD),
 				auth.sessionLogin(email, "wr0ng-password"), auth.sessionLogin(socialEmail, AuthClient.PASSWORD),
@@ -255,3 +261,13 @@ class LoginTest {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 해시로만 조회
+//   설명: refresh 토큰은 원문이 아니라 SHA-256 해시만 저장한다. 그래서 행은 원문의 해시(sha256Hex)로 찾는다.
+// 2 LOCAL 없는 소셜 전용 계정
+//   설명: 이메일로 계정은 있지만 LOCAL identity 가 없는(GOOGLE 만 연결된) 계정을 만든다. 이 이메일로 비밀번호 로그인을 해도
+//   없는 계정과 같은 401 이어야 한다.
+// 3 정지 계정 + 틀린 비밀번호
+//   설명: 정지 계정이라도 비밀번호가 틀리면 다른 실패와 같은 401 이다. 정지 여부를 먼저 알려 주면 계정 존재와 상태가 드러나기
+//   때문이다.

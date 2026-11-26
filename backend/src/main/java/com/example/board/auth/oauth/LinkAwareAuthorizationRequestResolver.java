@@ -1,3 +1,17 @@
+// ---
+// title: LinkAwareAuthorizationRequestResolver
+// description: 스프링 기본 인가 요청 resolver 를 감싸 ?link=true 없는 로그인 시작 때 남은 LinkIntent 를 버리고 미설정 제공자를 unknown_provider 오류로 바꾼다
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 스프링 기본 인가 요청 resolver 를 감싼다.
+// - `?link=true` 없이 인가를 시작하면(일반 로그인) 세션에 남은 `LinkIntent` 를 버린다. 연결 시작 엔드포인트만
+//   `?link=true` 를 붙여 보낸다.
+// - 설정되지 않은 제공자: 기본은 IllegalArgumentException 이라 실패 핸들러가 이유를 알 수 없다 → OAuth2 오류
+//   `unknown_provider` 로 바꾼다.
 package com.example.board.auth.oauth;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -10,16 +24,6 @@ import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest;
 
-/**
- * 스프링 기본 인가 요청 resolver 를 감싼다.
- *
- * <ul>
- * <li>{@code ?link=true} 없이 인가를 시작하면(일반 로그인) 세션에 남은 {@link LinkIntent} 를 버린다. 연결 시작 엔드포인트만
- * {@code ?link=true} 를 붙여 보낸다.</li>
- * <li>설정되지 않은 제공자: 기본은 IllegalArgumentException 이라 실패 핸들러가 이유를 알 수 없다 → OAuth2 오류
- * {@code unknown_provider} 로 바꾼다.</li>
- * </ul>
- */
 class LinkAwareAuthorizationRequestResolver implements OAuth2AuthorizationRequestResolver {
 
 	public static final String UNKNOWN_PROVIDER = "unknown_provider";

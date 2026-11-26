@@ -1,3 +1,12 @@
+// ---
+// title: AuthFixtures
+// description: 계정을 리포지토리로 직접 만들고 진짜 SESSION 쿠키·운영 JWT를 발급하는 통합 테스트 인증 픽스처
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.support;
 
 import java.nio.charset.StandardCharsets;

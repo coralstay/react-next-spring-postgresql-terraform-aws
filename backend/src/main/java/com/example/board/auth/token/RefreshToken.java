@@ -1,3 +1,16 @@
+// ---
+// title: RefreshToken
+// description: refresh 토큰 한 개 엔티티(refresh_tokens) — 원문 대신 SHA-256 해시를 두고 family·replacedBy·revokedAt 으로 로테이션과 재사용 감지를 한다
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] refresh 토큰 한 개 (refresh_tokens). 원문은 저장하지 않고 SHA-256 해시만 둔다.
+// - `familyId`: 로그인 한 번에서 이어지는 로테이션 체인. 재사용이 감지되면 family 전체를 폐기한다 (TASK-3 B3).
+// - `replacedBy`: 로테이션으로 바뀐 경우 새 토큰 id. 값이 있으면 "이미 쓴 토큰"이다.
+// - `revokedAt`: 로테이션·로그아웃·family 폐기 시각. 값이 있으면 더는 쓸 수 없다.
 package com.example.board.auth.token;
 
 import java.time.Instant;
@@ -15,15 +28,6 @@ import jakarta.persistence.Table;
 import com.example.board.common.ClockEntityListener;
 import com.example.board.common.Timestamped;
 
-/**
- * refresh 토큰 한 개 (refresh_tokens). 원문은 저장하지 않고 SHA-256 해시만 둔다.
- *
- * <ul>
- * <li>{@code familyId}: 로그인 한 번에서 이어지는 로테이션 체인. 재사용이 감지되면 family 전체를 폐기한다 (TASK-3 B3).</li>
- * <li>{@code replacedBy}: 로테이션으로 바뀐 경우 새 토큰 id. 값이 있으면 "이미 쓴 토큰"이다.</li>
- * <li>{@code revokedAt}: 로테이션·로그아웃·family 폐기 시각. 값이 있으면 더는 쓸 수 없다.</li>
- * </ul>
- */
 @Entity
 @EntityListeners(ClockEntityListener.class)
 @Table(name = "refresh_tokens")

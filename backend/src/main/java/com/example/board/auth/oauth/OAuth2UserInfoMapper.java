@@ -1,3 +1,16 @@
+// ---
+// title: OAuth2UserInfoMapper
+// description: 소셜 로그인 제공자 하나를 붙이는 확장 지점 — 등록 기본값과 제공자 응답 정규화, 공용 이메일 정규화를 정의하는 인터페이스
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 제공자 하나를 붙이는 확장 지점 (doc-1 "새 로그인 수단 = enum + 매퍼 + 설정").
+// 새 제공자(예: TASK-5 Naver·Kakao)는 이 인터페이스의 `@Component` 하나와 `app.oauth2.registrations.<id>.*`
+// 설정만 더하면 된다. 등록(`OAuth2ClientRegistrations`), 로그인·연결 처리(`OAuth2LoginSuccessHandler`)는 매퍼
+// 목록을 보고 자동으로 따라온다.
 package com.example.board.auth.oauth;
 
 import java.util.Locale;
@@ -7,13 +20,6 @@ import org.springframework.security.oauth2.core.user.OAuth2User;
 
 import com.example.board.user.AuthProvider;
 
-/**
- * 제공자 하나를 붙이는 확장 지점 (doc-1 "새 로그인 수단 = enum + 매퍼 + 설정").
- *
- * <p>새 제공자(예: TASK-5 Naver·Kakao)는 이 인터페이스의 {@code @Component} 하나와 {@code app.oauth2.registrations.<id>.*}
- * 설정만 더하면 된다. 등록({@link OAuth2ClientRegistrations}), 로그인·연결 처리({@link OAuth2LoginSuccessHandler})는 매퍼
- * 목록을 보고 자동으로 따라온다.
- */
 public interface OAuth2UserInfoMapper {
 
 	AuthProvider provider();

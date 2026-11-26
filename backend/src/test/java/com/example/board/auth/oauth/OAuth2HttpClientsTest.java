@@ -1,3 +1,12 @@
+// ---
+// title: OAuth2HttpClientsTest
+// description: OAuth 제공자 HTTP 호출의 연결·읽기 타임아웃 기본값과 0·음수 설정 거부, 지연 응답에 대한 세 클라이언트의 타임아웃을 검증 (TASK-25)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth.oauth;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;

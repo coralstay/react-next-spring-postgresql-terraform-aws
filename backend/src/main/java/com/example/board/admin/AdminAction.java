@@ -1,3 +1,13 @@
+// ---
+// title: AdminAction
+// description: 관리자 감사 로그(admin_actions) 한 행을 담는 엔티티로, 만든 뒤에는 바꾸지 않는다
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 관리자 감사 로그 한 행 (TASK-12, V10). 만든 뒤에는 바꾸지 않는다 — 모든 컬럼이 updatable = false 다.
 package com.example.board.admin;
 
 import java.time.Instant;
@@ -11,7 +21,6 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-/** 관리자 감사 로그 한 행 (TASK-12, V10). 만든 뒤에는 바꾸지 않는다. */
 @Entity
 @Table(name = "admin_actions")
 public class AdminAction {

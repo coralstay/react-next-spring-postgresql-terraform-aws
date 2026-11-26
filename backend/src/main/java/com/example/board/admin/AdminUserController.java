@@ -1,3 +1,14 @@
+// ---
+// title: AdminUserController
+// description: 관리자 사용자 목록·정지·정지 해제·세션 강제 종료 API(/admin/users) 컨트롤러
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 관리자 사용자 API (TASK-12#1). `/api/admin/**` 는 보안 체인에서 ADMIN 만 통과한다(B1).
+// 쓰기는 다른 쓰기와 같이 CSRF·정지·step-up 필터를 거친다.
 package com.example.board.admin;
 
 import jakarta.validation.Valid;
@@ -17,10 +28,6 @@ import com.example.board.common.PageResponse;
 import com.example.board.common.Paging;
 import com.example.board.user.UserStatus;
 
-/**
- * 관리자 사용자 API (TASK-12#1). {@code /api/admin/**} 는 보안 체인에서 ADMIN 만 통과한다(B1). 쓰기는 다른 쓰기와 같이 CSRF·정지·step-up
- * 필터를 거친다.
- */
 @RestController
 public class AdminUserController {
 

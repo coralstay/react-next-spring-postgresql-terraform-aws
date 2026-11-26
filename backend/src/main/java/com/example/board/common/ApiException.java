@@ -1,13 +1,20 @@
+// ---
+// title: ApiException
+// description: 컨트롤러·서비스가 던지는 API 오류(상태·코드·메시지·필드 오류)로, ApiExceptionHandler 가 공용 JSON 오류 응답으로 바꾼다
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 컨트롤러·서비스가 던지는 API 오류. `ApiExceptionHandler` 가 보안 체인과 같은 JSON 모양
+// (`{"status","error","message"}`)으로 바꾼다.
 package com.example.board.common;
 
 import java.util.Map;
 
 import org.springframework.http.HttpStatus;
 
-/**
- * 컨트롤러·서비스가 던지는 API 오류. {@link ApiExceptionHandler} 가 보안 체인과 같은 JSON 모양
- * ({@code {"status","error","message"}})으로 바꾼다.
- */
 public class ApiException extends RuntimeException {
 
 	private static final long serialVersionUID = 1L;

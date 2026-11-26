@@ -1,3 +1,12 @@
+// ---
+// title: RefreshTokenRepository
+// description: refresh_tokens 저장소 — 로테이션용 행 잠금 조회, 잠금 없는 주인 조회, family·사용자 단위 일괄 폐기
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth.token;
 
 import java.time.Instant;

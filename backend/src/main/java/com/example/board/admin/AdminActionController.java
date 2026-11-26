@@ -1,3 +1,13 @@
+// ---
+// title: AdminActionController
+// description: 관리자 감사 로그를 최근순으로 페이지 조회하고 관리자 닉네임을 한 번에 붙여 돌려주는 GET /admin/actions 컨트롤러
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 감사 로그 조회 (TASK-12, 관리자 화면 TASK-15 용). 최근순. 관리자 닉네임은 페이지의 admin id 로 한 번에 읽는다.
 package com.example.board.admin;
 
 import java.time.Instant;
@@ -16,7 +26,6 @@ import com.example.board.common.PageResponse;
 import com.example.board.user.User;
 import com.example.board.user.UserRepository;
 
-/** 감사 로그 조회 (TASK-12, 관리자 화면 TASK-15 용). 최근순. 관리자 닉네임은 페이지의 admin id 로 한 번에 읽는다. */
 @RestController
 public class AdminActionController {
 

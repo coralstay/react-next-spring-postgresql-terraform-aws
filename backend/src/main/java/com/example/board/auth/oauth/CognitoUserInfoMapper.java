@@ -1,3 +1,20 @@
+// ---
+// title: CognitoUserInfoMapper
+// description: Cognito User Pool(OIDC) 로그인 등록을 Hosted UI 도메인·issuer 설정에서 직접 만들고 id_token 클레임을 OAuth2UserInfo 로 바꾸는 매퍼
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] Cognito User Pool (OIDC, decision-6). Terraform `infra/main/modules/cognito` 의 출력으로 설정한다.
+// - 엔드포인트: issuer 디스커버리(`.well-known/openid-configuration`)를 쓰지 않고 설정에서 바로 만든다. 그래서 Cognito 에
+//   닿지 않아도 앱이 뜬다. Hosted UI 도메인(`COGNITO_DOMAIN`) → `/oauth2/authorize`, `/oauth2/token`,
+//   `/oauth2/userInfo`. issuer(`COGNITO_ISSUER_URI` = `https://cognito-idp.<region>.amazonaws.com/<pool id>`)
+//   → JWKS `<issuer>/.well-known/jwks.json`. 스프링이 id_token 의 서명·iss·aud·nonce 를 검증한다.
+// - 클라이언트 인증: App Client secret 을 Basic 헤더로(`client_secret_basic`).
+// - subject: `sub` (풀 안에서 영구, 이메일이 바뀌어도 같다).
+// - email_verified: id_token 은 boolean, userinfo 는 문자열 `"true"` 로 주기도 해서 둘 다 받는다.
 package com.example.board.auth.oauth;
 
 import java.util.Map;
@@ -15,19 +32,6 @@ import org.springframework.util.StringUtils;
 import com.example.board.auth.oauth.OAuth2Properties.Registration;
 import com.example.board.user.AuthProvider;
 
-/**
- * Cognito User Pool (OIDC, decision-6). Terraform {@code infra/main/modules/cognito} 의 출력으로 설정한다.
- *
- * <ul>
- * <li>엔드포인트: issuer 디스커버리({@code .well-known/openid-configuration})를 쓰지 않고 설정에서 바로 만든다. 그래서 Cognito 에
- * 닿지 않아도 앱이 뜬다. Hosted UI 도메인({@code COGNITO_DOMAIN}) → {@code /oauth2/authorize}, {@code /oauth2/token},
- * {@code /oauth2/userInfo}. issuer({@code COGNITO_ISSUER_URI} = {@code https://cognito-idp.<region>.amazonaws.com/<pool id>})
- * → JWKS {@code <issuer>/.well-known/jwks.json}. 스프링이 id_token 의 서명·iss·aud·nonce 를 검증한다.</li>
- * <li>클라이언트 인증: App Client secret 을 Basic 헤더로({@code client_secret_basic}).</li>
- * <li>subject: {@code sub} (풀 안에서 영구, 이메일이 바뀌어도 같다).</li>
- * <li>email_verified: id_token 은 boolean, userinfo 는 문자열 {@code "true"} 로 주기도 해서 둘 다 받는다.</li>
- * </ul>
- */
 @Component
 public class CognitoUserInfoMapper implements OAuth2UserInfoMapper {
 

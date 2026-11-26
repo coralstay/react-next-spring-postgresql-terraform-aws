@@ -1,3 +1,12 @@
+// ---
+// title: ClientIpResolverTest
+// description: 클라이언트 IP를 신뢰 헤더(CloudFront-Viewer-Address)에서 꺼내고 X-Forwarded-For는 믿지 않으며, 헤더가 없거나 틀리면 remote address로 돌아가 1분에 한 번 WARN하는지 검증하는 단위 테스트 (TASK-7, TASK-21)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.security;
 
 import static org.assertj.core.api.Assertions.assertThat;

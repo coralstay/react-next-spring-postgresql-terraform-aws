@@ -1,3 +1,12 @@
+// ---
+// title: UploadConfigurationTest
+// description: 업로드 설정(버킷 없으면 비활성 저장소, presign·공개 경로·유예 기간 기본값과 검증)을 검증 (TASK-11, TASK-26)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.attachment;
 
 import static org.assertj.core.api.Assertions.assertThat;

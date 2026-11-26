@@ -1,3 +1,12 @@
+// ---
+// title: AdminRevokeSessionsTest
+// description: 관리자 세션 끊기 재시도 API가 정지 상태는 그대로 두고 세션·refresh 토큰을 폐기하며(멱등) 실패 시 200 + warnings를 주고, 없는 사용자 404·자기 자신·다른 ADMIN 409로 거절하는지 검증 (TASK-33)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.admin;
 
 import static org.assertj.core.api.Assertions.assertThat;

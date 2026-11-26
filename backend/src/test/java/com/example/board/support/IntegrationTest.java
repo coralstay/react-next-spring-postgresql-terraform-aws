@@ -1,3 +1,12 @@
+// ---
+// title: IntegrationTest
+// description: 실제 포트·Testcontainers·테스트 픽스처와 공통 테스트 속성을 묶어 컨텍스트 하나를 공유하게 하는 통합 테스트 메타 애너테이션 (TASK-2)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.support;
 
 import java.lang.annotation.Documented;

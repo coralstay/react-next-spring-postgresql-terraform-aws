@@ -1,3 +1,13 @@
+// ---
+// title: TokenService
+// description: JWT 클라이언트용 자격 발급·refresh 로테이션·family 폐기 서비스(짧은 access JWT + DB 에 SHA-256 해시로 두는 긴 refresh)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] JWT 클라이언트용 자격 발급: 짧은 access(JWT) + 긴 refresh(불투명 랜덤 값, DB 에 SHA-256 해시) (decision-5).
 package com.example.board.auth.token;
 
 import java.nio.charset.StandardCharsets;
@@ -23,9 +33,6 @@ import com.example.board.user.User;
 import com.example.board.user.UserRepository;
 import com.example.board.user.UserStatus;
 
-/**
- * JWT 클라이언트용 자격 발급: 짧은 access(JWT) + 긴 refresh(불투명 랜덤 값, DB 에 SHA-256 해시) (decision-5).
- */
 @Service
 public class TokenService {
 
@@ -69,7 +76,7 @@ public class TokenService {
 	 */
 	@Transactional
 	public TokenResponse issueForLogin(User user, boolean stepUpRequired) {
-		if (!users.lockStatusForShare(user.getId()).map(UserStatus.ACTIVE.name()::equals).orElse(false)) {
+		if (!users.lockStatusForShare(user.getId()).map(UserStatus.ACTIVE.name()::equals).orElse(false)) {  // ---- 1
 			throw AuthErrors.suspendedLogin();
 		}
 		return respond(user, store(user.getId(), UUID.randomUUID(), stepUpRequired).raw(), stepUpRequired);
@@ -108,16 +115,16 @@ public class TokenService {
 	public Rotation rotate(String rawRefreshToken) {
 		Instant now = now();
 		String tokenHash = hash(rawRefreshToken);
-		Long ownerId = refreshTokens.findUserIdByTokenHash(tokenHash).orElse(null);
+		Long ownerId = refreshTokens.findUserIdByTokenHash(tokenHash).orElse(null);  // ---- 2
 		if (ownerId == null) {
 			return Rotation.INVALID;
 		}
-		String status = users.lockStatusForShare(ownerId).orElse(null);
+		String status = users.lockStatusForShare(ownerId).orElse(null);  // ---- 3
 		RefreshToken token = refreshTokens.findForUpdateByTokenHash(tokenHash).orElse(null);
 		if (token == null || status == null) {
 			return Rotation.INVALID;
 		}
-		if (token.isRotated()) {
+		if (token.isRotated()) {  // ---- 4
 			int revoked = refreshTokens.revokeFamily(token.getFamilyId(), now);
 			log.warn("refresh 토큰 재사용 감지: user=" + token.getUserId() + " family=" + token.getFamilyId()
 					+ " 폐기=" + revoked);
@@ -188,3 +195,21 @@ public class TokenService {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 로그인 발급 전 사용자 행 FOR SHARE
+//   설명: 정지와의 경쟁(TASK-24#3): 같은 트랜잭션에서 사용자 행을 FOR SHARE 로 잠그고 status 를 다시 본다. 정지가 먼저면 403 suspended(롤백), 로그인이 먼저면 정지의
+//   refresh 전부 폐기가 이 커밋 뒤에 돌아 새 refresh 도 폐기된다.
+//   관련: TASK-24#3, UserRepository#lockStatusForShare
+//   개념: 공유 잠금, 경쟁 조건
+// 2 토큰 주인은 잠그지 않고 먼저 읽는다
+//   설명: 사용자 행을 토큰 행보다 먼저 잠그려면 주인 id 가 필요하다. 엔티티를 영속성 컨텍스트에 올리지 않는 조회라 뒤의 FOR UPDATE 가 최신 행을 읽는다.
+//   관련: RefreshTokenRepository#findUserIdByTokenHash, TASK-24#3
+// 3 잠금 순서: 사용자 행 → 토큰 행
+//   설명: 정지 트랜잭션과 같은 순서로 잠가야 교착이 없다. 같은 토큰의 동시 요청은 다음 줄의 토큰 행 FOR UPDATE 에서 줄을 선다.
+//   관련: TASK-24#3
+//   개념: 잠금 순서, 교착 방지
+// 4 재사용 감지 시 family 폐기
+//   설명: 이미 로테이션된 토큰이 다시 오면 재사용이다(B3). family 의 살아 있는 토큰을 모두 폐기하고 INVALID 를 값으로 돌려줘 폐기가 커밋되게 한다. 유예 기간은 없다.
+//   관련: TASK-3 B3, RefreshToken#isRotated
+//   개념: refresh 토큰 로테이션, 재사용 감지

@@ -1,3 +1,12 @@
+// ---
+// title: SessionLoginRecheckFilterTest
+// description: 세션 로그인 뒤 status 재확인이 실패해도 세션 삭제를 시도하고 원래 예외를 가리지 않는지 검증하는 단위 테스트 (TASK-24)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.security;
 
 import static org.assertj.core.api.Assertions.assertThat;

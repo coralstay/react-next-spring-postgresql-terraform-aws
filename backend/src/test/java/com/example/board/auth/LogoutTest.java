@@ -1,3 +1,12 @@
+// ---
+// title: LogoutTest
+// description: POST /api/auth/logout이 세션은 무효화하고(CSRF 없으면 403) Bearer는 자기 refresh family만 폐기하며, 익명·본문 없음도 204로 멱등이고 정지 사용자도 로그아웃되는지 검증 (TASK-3)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;

@@ -1,3 +1,12 @@
+// ---
+// title: SqlErrorLogPrivacyTest
+// description: 유니크 위반의 PostgreSQL Detail(개인정보)이 Hibernate 로그·예외 메시지에 남지 않는지 검증 (TASK-21)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.common;
 
 import static org.assertj.core.api.Assertions.assertThat;

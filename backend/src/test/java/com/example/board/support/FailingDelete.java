@@ -1,3 +1,12 @@
+// ---
+// title: FailingDelete
+// description: 표의 한 열이 특정 값인 행의 DELETE만 실패시키는 임시 트리거를 걸고 닫을 때 지우는 실패 주입 헬퍼 (TASK-27)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.support;
 
 import java.util.UUID;

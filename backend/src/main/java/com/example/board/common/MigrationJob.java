@@ -1,3 +1,19 @@
+// ---
+// title: MigrationJob
+// description: Spring 컨텍스트 없이 Flyway 마이그레이션을 실행(migrate)하거나 최신이 될 때까지 기다리는(await) k8s Job·초기화 컨테이너용 main
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] Flyway 마이그레이션을 앱 기동과 분리해 실행한다 (TASK-36#3). Spring 컨텍스트 없이 도는 main 이라 메모리·시간이 작다. 로컬 k8s(k3d)에서
+// 백엔드 이미지로 돈다: `java -cp /app/BOOT-INF/classes:/app/BOOT-INF/lib/* com.example.board.common.MigrationJob <명령>`.
+// - `migrate` — Job(board-migrate). 적용 안 된 마이그레이션을 적용한다. PostgreSQL 이 아직 안 떴으면 접속을 다시 시도한다.
+// - `await` — 백엔드 pod 의 초기화 컨테이너. 적용 안 된 마이그레이션이 없을 때까지 기다린다(앱이 옛 스키마로 뜨지 않게). 시간 초과면 1.
+// 접속 정보는 앱과 같은 env(DB_URL·DB_USERNAME·DB_PASSWORD), 커넥션 설정은 앱 기동 마이그레이션과 같다
+// (`MigrationDataSourceConfiguration#migrationDataSource`: statement·transaction·socket 타임아웃 끔, lock_timeout 유지).
+// 종료 코드: 0 성공, 1 실패·시간 초과, 2 사용 오류.
 package com.example.board.common;
 
 import java.util.Map;
@@ -13,18 +29,6 @@ import org.slf4j.LoggerFactory;
 
 import ch.qos.logback.classic.Level;
 
-/**
- * Flyway 마이그레이션을 앱 기동과 분리해 실행한다 (TASK-36#3). Spring 컨텍스트 없이 도는 main 이라 메모리·시간이 작다. 로컬 k8s(k3d)에서
- * 백엔드 이미지로 돈다: {@code java -cp /app/BOOT-INF/classes:/app/BOOT-INF/lib/* com.example.board.common.MigrationJob <명령>}.
- * <ul>
- * <li>{@code migrate} — Job(board-migrate). 적용 안 된 마이그레이션을 적용한다. PostgreSQL 이 아직 안 떴으면 접속을 다시 시도한다.</li>
- * <li>{@code await} — 백엔드 pod 의 초기화 컨테이너. 적용 안 된 마이그레이션이 없을 때까지 기다린다(앱이 옛 스키마로 뜨지 않게). 시간 초과면
- * 1.</li>
- * </ul>
- * 접속 정보는 앱과 같은 env(DB_URL·DB_USERNAME·DB_PASSWORD), 커넥션 설정은 앱 기동 마이그레이션과 같다
- * ({@link MigrationDataSourceConfiguration#migrationDataSource}: statement·transaction·socket 타임아웃 끔, lock_timeout 유지).
- * 종료 코드: 0 성공, 1 실패·시간 초과, 2 사용 오류.
- */
 public final class MigrationJob {
 
 	static final String LOCATION = "classpath:db/migration";
@@ -32,9 +36,8 @@ public final class MigrationJob {
 	private MigrationJob() {
 	}
 
-	public static void main(String[] args) {
-		// Spring 밖이라 Logback 기본 설정(DEBUG)이 그대로다 — 드라이버 디버그 로그가 쏟아지지 않게 INFO 로
-		if (LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME) instanceof ch.qos.logback.classic.Logger root) {
+	public static void main(String[] args) {  // ---- 1
+		if (LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME) instanceof ch.qos.logback.classic.Logger root) {  // ---- 2
 			root.setLevel(Level.INFO);
 		}
 		System.exit(run(args, System.getenv()));
@@ -67,8 +70,7 @@ public final class MigrationJob {
 	}
 
 	private static int await(Map<String, String> env) {
-		// 경과 시간만 잰다(단조 시계) — 현재 시각은 쓰지 않는다
-		long deadline = System.nanoTime() + 1_000_000_000L * intEnv(env, "MIGRATION_AWAIT_TIMEOUT_SECONDS", 600);
+		long deadline = System.nanoTime() + 1_000_000_000L * intEnv(env, "MIGRATION_AWAIT_TIMEOUT_SECONDS", 600);  // ---- 3
 		long interval = intEnv(env, "MIGRATION_AWAIT_INTERVAL_MILLIS", 2000);
 		Flyway flyway = flyway(env, 0);
 		String last = "";
@@ -119,3 +121,14 @@ public final class MigrationJob {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 마이그레이션 Job 진입점
+//   설명: k8s Job(board-migrate)·백엔드 pod 초기화 컨테이너가 부르는 main. 명령은 migrate|await, 종료 코드는 0 성공, 1 실패·시간 초과, 2 사용 오류.
+//   관련: TASK-36#3
+// 2 Logback 기본 DEBUG 낮추기
+//   설명: Spring 밖이라 Logback 기본 설정(DEBUG)이 그대로다 — 드라이버 디버그 로그가 쏟아지지 않게 INFO 로 낮춘다.
+// 3 단조 시계로 마감 계산
+//   설명: 경과 시간만 잰다(단조 시계) — 현재 시각은 쓰지 않는다(시스템 시계는 ClockConfiguration 만 읽는다).
+//   관련: ClockConfiguration
+//   개념: 단조 시계

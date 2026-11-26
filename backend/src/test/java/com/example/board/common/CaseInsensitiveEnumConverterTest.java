@@ -1,3 +1,12 @@
+// ---
+// title: CaseInsensitiveEnumConverterTest
+// description: enum 파라미터 변환이 정확한 이름 우선·대소문자 무시·공백 허용이고 없는 값은 예외인지 검증하는 단위 테스트 (TASK-20)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.common;
 
 import static org.assertj.core.api.Assertions.assertThat;

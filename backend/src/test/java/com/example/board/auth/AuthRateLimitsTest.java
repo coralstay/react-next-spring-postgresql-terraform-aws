@@ -1,3 +1,12 @@
+// ---
+// title: AuthRateLimitsTest
+// description: 실패만 세는 레이트리밋의 예약 해제가 실패해도 성공 응답·원래 예외를 가리지 않고 WARN에 개인정보를 남기지 않는지 검증 (TASK-22)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;

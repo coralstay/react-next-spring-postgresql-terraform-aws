@@ -1,3 +1,12 @@
+// ---
+// title: OtpPropertiesTest
+// description: OTP 한도 설정(app.otp.*)이 0·음수면 설정 키 이름과 함께 기동 실패하는지 검증 (TASK-25)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth.phone;
 
 import static org.assertj.core.api.Assertions.assertThat;

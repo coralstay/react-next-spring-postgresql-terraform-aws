@@ -1,3 +1,12 @@
+// ---
+// title: OrphanAttachmentCleanupRaceTest
+// description: 지연 삭제의 조건부 DELETE가 동시 다시 붙이기·글 복구 잠금을 기다린 뒤 0행이 되어 첨부를 지우지 않는지 RowLock으로 검증 (TASK-26)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.attachment;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -83,8 +92,7 @@ class OrphanAttachmentCleanupRaceTest {
 		api = new Api(port);
 		uploads = new UploadClient(api);
 		s3 = UploadClient.s3(minio);
-		// 배포(V15) 직후의 유예는 따로 시험한다(AttachmentCleanupMigrationTest·startGrace). 여기서는 오래전에 배포한 것으로 둔다
-		jdbc.update("update attachment_cleanup_start set started_at = ?", ago(Duration.ofDays(365)));
+		jdbc.update("update attachment_cleanup_start set started_at = ?", ago(Duration.ofDays(365)));  // ---- 1
 		pool = Executors.newSingleThreadExecutor();
 	}
 
@@ -192,3 +200,8 @@ class OrphanAttachmentCleanupRaceTest {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 정리 시작 시각을 1년 전으로
+//   설명: V15 배포 직후의 정리 유예는 AttachmentCleanupMigrationTest·startGrace 에서 따로 시험한다. 여기서는
+//   attachment_cleanup_start 를 1년 전으로 돌려 오래전에 배포해 유예가 끝난 상태에서 시작한다.

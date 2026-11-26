@@ -1,3 +1,15 @@
+// ---
+// title: AdminPostService
+// description: 관리자 글 숨김·숨김 해제·삭제 복구를 멱등으로 처리하고 호출마다 감사 로그를 남기는 서비스
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 관리자 글 관리 (TASK-12#2): 숨김(`hidden_at`)·숨김 해제·삭제 복구(`deleted_at` 해제).
+// - 모두 멱등이고, 호출마다 감사 로그를 남긴다(상태가 이미 같아도 관리자가 한 일로 기록).
+// - 숨김과 삭제는 독립이라 복구해도 숨김은 유지된다.
 package com.example.board.admin;
 
 import java.time.Clock;
@@ -12,10 +24,6 @@ import com.example.board.common.ApiException;
 import com.example.board.post.Post;
 import com.example.board.post.PostRepository;
 
-/**
- * 관리자 글 관리 (TASK-12#2): 숨김({@code hidden_at})·숨김 해제·삭제 복구({@code deleted_at} 해제). 모두 멱등이고, 호출마다 감사 로그를
- * 남긴다(상태가 이미 같아도 관리자가 한 일로 기록). 숨김과 삭제는 독립이라 복구해도 숨김은 유지된다.
- */
 @Service
 public class AdminPostService {
 

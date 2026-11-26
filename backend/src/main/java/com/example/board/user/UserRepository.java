@@ -1,3 +1,12 @@
+// ---
+// title: UserRepository
+// description: 사용자 리포지토리 — 최신 역할·상태 경량 조회, FOR SHARE·FOR UPDATE 행 잠금, ADMIN 존재 확인
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.user;
 
 import java.util.Optional;

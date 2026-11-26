@@ -1,3 +1,12 @@
+// ---
+// title: RetentionCleanupTest
+// description: 보존 기간이 지난 refresh family·OTP 챌린지·조회 기록·미사용 태그·레이트리밋 이벤트 정리를 검증 — 살아 있는 family·한도 창 안의 행은 남기고, 표별 실패 격리·실행당 예산·스케줄 락 (TASK-27)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.retention;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -170,11 +179,10 @@ class RetentionCleanupTest {
 		long oldDead = refreshToken(dead, ago(Duration.ofDays(30)), ago(Duration.ofDays(16)), ago(Duration.ofDays(20)), null);
 		long newDead = refreshToken(dead, ago(Duration.ofDays(20)), ago(Duration.ofDays(9)), ago(Duration.ofDays(9)), null);
 		jdbc.update("update refresh_tokens set replaced_by = ? where id = ?", newDead, oldDead);
-		// 이전 토큰은 오래 전에 끝났지만 마지막 토큰이 6일 전에 끝났다 — family 가 끝난 지 7일이 안 됐다
 		UUID recent = UUID.randomUUID();
 		long oldRecent = refreshToken(recent, ago(Duration.ofDays(30)), ago(Duration.ofDays(16)), ago(Duration.ofDays(20)),
 				null);
-		long newRecent = refreshToken(recent, ago(Duration.ofDays(20)), ago(Duration.ofDays(6)), null, null);
+		long newRecent = refreshToken(recent, ago(Duration.ofDays(20)), ago(Duration.ofDays(6)), null, null);  // ---- 1
 		jdbc.update("update refresh_tokens set replaced_by = ? where id = ?", newRecent, oldRecent);
 
 		cleanup.cleanUp();
@@ -354,3 +362,8 @@ class RetentionCleanupTest {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 끝난 지 7일 안 된 family
+//   설명: 이전 토큰은 오래 전에 끝났지만 마지막 토큰이 6일 전에 끝나 family 가 끝난 지 7일이 안 됐다. 기준은 family 의 마지막
+//   토큰이므로 이 family 는 이전 토큰까지 전부 남는다.

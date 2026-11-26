@@ -1,3 +1,16 @@
+// ---
+// title: ApiErrors
+// description: 오류 응답 본문 {status, error, message, fields?} 모양과 상태별 기본 코드·문장을 한곳에서 정하는 공용 오류 응답 도우미
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 오류 응답 본문 `{status, error, message, fields?}` 하나의 모양 (TASK-20 B1). `ApiExceptionHandler`(MVC 안)와
+// `ApiErrorController`(/error, MVC 밖)가 같이 쓴다. 보안 체인의 401/403 도 같은 모양이다.
+// Content-Type 을 `application/json` 으로 못박아 둔다. 그래야 `Accept: text/html` 같은 요청(406)에도 내용 협상을
+// 거치지 않고 같은 JSON 이 나간다.
 package com.example.board.common;
 
 import java.util.LinkedHashMap;
@@ -8,13 +21,6 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
-/**
- * 오류 응답 본문 {@code {status, error, message, fields?}} 하나의 모양 (TASK-20 B1). {@link ApiExceptionHandler}(MVC 안)와
- * {@link ApiErrorController}(/error, MVC 밖)가 같이 쓴다. 보안 체인의 401/403 도 같은 모양이다.
- *
- * <p>Content-Type 을 {@code application/json} 으로 못박아 둔다. 그래야 {@code Accept: text/html} 같은 요청(406)에도 내용 협상을
- * 거치지 않고 같은 JSON 이 나간다.
- */
 public final class ApiErrors {
 
 	public static final String VALIDATION = "validation";
@@ -84,8 +90,14 @@ public final class ApiErrors {
 	public static ResponseEntity<Object> response(HttpStatusCode status, String error, String message,
 			Map<String, String> fields) {
 		return ResponseEntity.status(status)
-			.contentType(MediaType.APPLICATION_JSON)
+			.contentType(MediaType.APPLICATION_JSON)  // ---- 1
 			.body(body(status, error, message, fields));
 	}
 
 }
+
+// ======== 노트 ========
+// 1 Content-Type 고정
+//   설명: Content-Type 을 application/json 으로 못박아 Accept: text/html 같은 요청(406)에도 내용 협상 없이 같은 JSON 이 나가게 한다.
+//   관련: TASK-20 B1
+//   개념: 내용 협상

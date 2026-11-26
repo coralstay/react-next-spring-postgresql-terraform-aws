@@ -1,3 +1,12 @@
+// ---
+// title: IdentityResolverTest
+// description: (provider, subject)로 기존 계정 로그인 또는 새 계정 생성을 하는 IdentityResolver를 실제 OAuth 흐름으로 검증 — 미검증 이메일은 users에 쓰지 않음, 닉네임 대체, 같은 이메일이어도 LOCAL·다른 제공자와 병합하지 않음 (TASK-4)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;

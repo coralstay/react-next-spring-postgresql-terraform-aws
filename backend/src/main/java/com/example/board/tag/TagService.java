@@ -1,3 +1,14 @@
+// ---
+// title: TagService
+// description: 글 태그를 정규화·중복 제거하고(비었거나 긴 태그는 400 invalid_tag, 5개 초과는 400 too_many_tags) 경쟁 안전 upsert 와 FOR KEY SHARE 잠금으로 태그 행을 확보하는 서비스
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 글에 붙일 태그를 정규화·중복 제거하고 행을 찾거나 만든다 (TASK-8 B3).
+// 경쟁 안전 upsert: `INSERT ... ON CONFLICT (name) DO NOTHING` 다음에 이름으로 다시 읽는다. 같은 새 태그를 동시에 넣는 두 트랜잭션은 UNIQUE 인덱스에서 줄을 서고, 뒤의 것은 앞의 것이 커밋되면 아무것도 하지 않은 채 그 행을 읽는다(READ COMMITTED 는 문장마다 새 스냅샷). 여러 태그를 넣는 트랜잭션끼리 교착하지 않도록 항상 이름 순서로 넣는다.
 package com.example.board.tag;
 
 import java.util.ArrayList;
@@ -13,13 +24,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.example.board.common.ApiException;
 
-/**
- * 글에 붙일 태그를 정규화·중복 제거하고 행을 찾거나 만든다 (TASK-8 B3).
- *
- * <p>경쟁 안전 upsert: {@code INSERT ... ON CONFLICT (name) DO NOTHING} 다음에 이름으로 다시 읽는다. 같은 새 태그를 동시에 넣는
- * 두 트랜잭션은 UNIQUE 인덱스에서 줄을 서고, 뒤의 것은 앞의 것이 커밋되면 아무것도 하지 않은 채 그 행을 읽는다(READ COMMITTED 는
- * 문장마다 새 스냅샷). 여러 태그를 넣는 트랜잭션끼리 교착하지 않도록 항상 이름 순서로 넣는다.
- */
 @Service
 public class TagService {
 

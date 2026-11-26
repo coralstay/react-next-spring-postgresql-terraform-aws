@@ -1,3 +1,12 @@
+// ---
+// title: StorageProbe
+// description: 통합 테스트 컨텍스트의 @Primary UploadStorage 데코레이터 — 작업별로 다른 저장소로 돌리거나 직전·직후에 끼어들어 S3 오류·경쟁을 재현하고, presign 서명 때 트랜잭션이 열려 있었는지 기록한다 (TASK-26)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.attachment;
 
 import java.time.Duration;

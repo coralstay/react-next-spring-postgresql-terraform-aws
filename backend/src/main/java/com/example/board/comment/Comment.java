@@ -1,3 +1,13 @@
+// ---
+// title: Comment
+// description: 댓글 엔티티로, 삭제는 deletedAt soft delete 라 목록에는 자리표시로 남는다
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 댓글 (TASK-9#1). 삭제는 soft delete(`deletedAt`) — 목록에는 자리표시로 남는다.
 package com.example.board.comment;
 
 import java.time.Instant;
@@ -17,7 +27,6 @@ import com.example.board.post.Post;
 import com.example.board.security.OwnedResource;
 import com.example.board.user.User;
 
-/** 댓글 (TASK-9#1). 삭제는 soft delete({@code deletedAt}) — 목록에는 자리표시로 남는다. */
 @Entity
 @Table(name = "comments")
 public class Comment implements OwnedResource {

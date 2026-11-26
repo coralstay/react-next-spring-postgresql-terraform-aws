@@ -1,3 +1,12 @@
+// ---
+// title: GoogleUserInfoMapper
+// description: Google OIDC 로그인의 sub·이메일·이름 클레임을 OAuth2UserInfo 로 바꾸는 매퍼(id_token 은 스프링이 JWKS 로 서명·iss·aud·nonce 검증)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth.oauth;
 
 import org.springframework.security.config.oauth2.client.CommonOAuth2Provider;
@@ -8,7 +17,6 @@ import org.springframework.stereotype.Component;
 
 import com.example.board.user.AuthProvider;
 
-/** Google (OIDC). subject 는 {@code sub}. id_token 은 스프링이 JWKS 로 서명·iss·aud·nonce 를 검증한다. */
 @Component
 public class GoogleUserInfoMapper implements OAuth2UserInfoMapper {
 
@@ -19,8 +27,7 @@ public class GoogleUserInfoMapper implements OAuth2UserInfoMapper {
 
 	@Override
 	public ClientRegistration.Builder registration() {
-		// scope: openid, profile, email / issuer https://accounts.google.com / JWKS / userinfo / sub
-		return CommonOAuth2Provider.GOOGLE.getBuilder(registrationId());
+		return CommonOAuth2Provider.GOOGLE.getBuilder(registrationId());  // ---- 1
 	}
 
 	@Override
@@ -39,3 +46,9 @@ public class GoogleUserInfoMapper implements OAuth2UserInfoMapper {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 스프링 내장 Google 등록
+//   설명: CommonOAuth2Provider.GOOGLE 이 scope(openid, profile, email), issuer https://accounts.google.com, JWKS,
+//   userinfo 엔드포인트, userNameAttribute sub 를 정해 준다.
+//   개념: CommonOAuth2Provider, OIDC

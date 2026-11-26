@@ -1,3 +1,12 @@
+// ---
+// title: RequestBodyLimitTest
+// description: 요청 본문 상한 64KB를 Content-Length·chunked 본문 모두에서 413으로 막고 가장 큰 정상 글은 통과하는지 검증 (TASK-23)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.common;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -68,8 +77,7 @@ class RequestBodyLimitTest {
 		String body = postBody("큰 글", "a".repeat(LIMIT));
 		assertThat(body.getBytes(StandardCharsets.UTF_8).length).isGreaterThan(LIMIT);
 		assertTooLarge(api.post("/posts").bearer(fixtures.bearer(user)).json(body).send());
-		// 인증 전 단계(익명 로그인)도 같다
-		assertTooLarge(api.post("/auth/login").json("{\"email\":\"a@b.c\",\"password\":" + AuthClient.quote("p".repeat(LIMIT)) + "}")
+		assertTooLarge(api.post("/auth/login").json("{\"email\":\"a@b.c\",\"password\":" + AuthClient.quote("p".repeat(LIMIT)) + "}")  // ---- 1
 			.send());
 	}
 
@@ -114,8 +122,7 @@ class RequestBodyLimitTest {
 	@DisplayName("TASK-23#2 길이를 모르는(chunked) form-urlencoded 본문도 64KB 를 넘으면 413 payload_too_large JSON — 컨테이너의 파라미터 파싱(CSRF 필터의 _csrf 조회 등)이 상한을 돌아가지 못한다")
 	void chunkedFormOverLimit() throws Exception {
 		byte[] body = ("_csrf=x&title=" + "a".repeat(LIMIT)).getBytes(StandardCharsets.US_ASCII);
-		// 세션(쿠키) 요청 경로: CsrfFilter 가 헤더가 없으면 getParameter("_csrf") 로 본문을 파싱한다
-		assertTooLarge(chunked("/posts", "application/x-www-form-urlencoded", body, null));
+		assertTooLarge(chunked("/posts", "application/x-www-form-urlencoded", body, null));  // ---- 2
 		assertTooLarge(chunked("/posts", "application/x-www-form-urlencoded; charset=UTF-8", body,
 				fixtures.bearer(fixtures.user())));
 	}
@@ -137,3 +144,10 @@ class RequestBodyLimitTest {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 인증 전 요청도 같은 상한
+//   설명: 인증이 없는 익명 로그인 요청에도 같은 413 이 나온다. 상한이 인증된 요청에만 걸리는 것이 아니다.
+// 2 세션 경로의 CSRF 파싱
+//   설명: 세션(쿠키) 요청 경로에서는 CsrfFilter 가 헤더가 없으면 getParameter("_csrf") 로 form 본문을 파싱한다. 첫 요청은 Bearer
+//   없이 보내 이 경로를 타게 하고, 길이를 모르는 chunked 본문도 이 파싱에서 상한에 걸려야 한다.

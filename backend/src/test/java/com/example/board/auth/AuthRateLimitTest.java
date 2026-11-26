@@ -1,3 +1,12 @@
+// ---
+// title: AuthRateLimitTest
+// description: 로그인·가입·step-up 실패 횟수 제한(DB 슬라이딩 창, 429 + Retry-After)을 (계정, IP)·IP별로 창 경계·동시 요청·성공 미집계까지 검증하고, 차단 응답이 계정 존재를 드러내지 않고 키는 해시만 남는지 확인 (TASK-22)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -107,7 +116,6 @@ class AuthRateLimitTest {
 		String ipB = PhoneClient.uniqueIp();
 		assertThat(ipB).isNotEqualTo(ipA);
 		assertThat(auth.ip(ipB).sessionLogin(email, AuthClient.PASSWORD).statusCode()).isEqualTo(200);
-		// B 에서도 실패는 B 몫으로 따로 센다
 		failLogins(email, 5);
 		assertThat(auth.sessionLogin(email, AuthClient.PASSWORD).statusCode()).isEqualTo(429);
 		assertThat(auth.ip(ipA).sessionLogin(email, AuthClient.PASSWORD).statusCode()).isEqualTo(429);
@@ -140,9 +148,7 @@ class AuthRateLimitTest {
 
 		clock.advance(Duration.ofSeconds(Long.parseLong(blocked.headers().firstValue("Retry-After").orElseThrow())));
 		assertThat(auth.sessionLogin(email, WRONG).statusCode()).as("t0 실패가 창 밖으로 나가 한 번 더").isEqualTo(401);
-		// 남은 4번(t0+14:50)과 방금 실패로 다시 5번 — 이번엔 t0+14:50 실패가 나갈 때까지(약 14분 50초).
-		// MutableClock 은 실제 시간과 함께 흐르고 Retry-After 는 올림이라 부하에 따라 몇 초 흔들린다 — 상한은 창 길이(900초)
-		assertRateLimited(auth.sessionLogin(email, AuthClient.PASSWORD), 870, 900);
+		assertRateLimited(auth.sessionLogin(email, AuthClient.PASSWORD), 870, 900);  // ---- 1
 	}
 
 	@Test
@@ -268,8 +274,7 @@ class AuthRateLimitTest {
 		}
 
 		assertRateLimited(stepUp(restricted, AuthClient.PASSWORD), 880, 900);
-		// 다른 제한 토큰(같은 계정)으로 바꿔도 사용자 단위라 막힌다
-		assertThat(stepUp(fixtures.stepUpBearer(user), AuthClient.PASSWORD).statusCode()).isEqualTo(429);
+		assertThat(stepUp(fixtures.stepUpBearer(user), AuthClient.PASSWORD).statusCode()).isEqualTo(429);  // ---- 2
 
 		clock.advance(Duration.ofMinutes(15));
 		assertThat(stepUp(restricted, AuthClient.PASSWORD).statusCode()).isEqualTo(200);
@@ -280,8 +285,7 @@ class AuthRateLimitTest {
 			+ " 그 뒤 한 번 더 시도할 수 있고 다시 막힌다")
 	void stepUpSlidingWindow() {
 		User user = localUser(auth.signedUp());
-		// access 토큰 수명도 15분이라 시도마다 새 제한 토큰을 쓴다(같은 사용자)
-		assertThat(stepUp(fixtures.stepUpBearer(user), WRONG).statusCode()).isEqualTo(401);
+		assertThat(stepUp(fixtures.stepUpBearer(user), WRONG).statusCode()).isEqualTo(401);  // ---- 3
 		clock.advance(Duration.ofMinutes(14).plusSeconds(50));
 		for (int i = 0; i < 4; i++) {
 			assertThat(stepUp(fixtures.stepUpBearer(user), WRONG).statusCode()).as("guess %d", i + 2).isEqualTo(401);
@@ -312,3 +316,15 @@ class AuthRateLimitTest {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 두 번째 차단 길이와 허용 폭
+//   설명: 창 안에 남은 실패는 t0+14:50 의 4번과 방금 실패 1번으로 다시 5번이라, t0+14:50 실패가 창 밖으로 나갈 때까지 약 14분 50초
+//   막힌다. MutableClock 은 실제 시간과 함께 흐르고 Retry-After 는 올림이라 부하에 따라 몇 초 흔들리므로 하한을 870초로 두고,
+//   상한은 창 길이(900초)다.
+// 2 제한은 사용자 단위
+//   설명: 같은 계정의 다른 제한 토큰을 새로 받아도 실패 횟수는 토큰이 아니라 사용자 단위로 세므로 계속 429 다. 토큰을 갈아
+//   끼워 제한을 피할 수 없다.
+// 3 시도마다 새 제한 토큰
+//   설명: access 토큰 수명도 15분이라 14분 50초를 건너뛰면 처음 토큰이 만료된다. 그래서 시도마다 같은 사용자의 새 제한 토큰을
+//   받는다. 제한은 사용자 단위라 결과는 같다.

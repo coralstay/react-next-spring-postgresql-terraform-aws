@@ -1,3 +1,12 @@
+// ---
+// title: AttachmentConfirmTest
+// description: 첨부 confirm이 HeadObject로 존재·크기·타입을 재확인해 pending 태그를 지우고, 미업로드 400·타입/크기 불일치 400(객체 삭제)·남의 첨부 403(ADMIN 포함)·없는 id 404·익명 401로 거절하는지 MinIO로 검증 (TASK-11)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.attachment;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -117,8 +126,7 @@ class AttachmentConfirmTest {
 		String bearer = fixtures.bearer(fixtures.user());
 		JsonNode wrongType = uploads.presigned(bearer, "image/png", 10);
 		String typeKey = wrongType.get("key").asString();
-		// 서명을 우회해 저장소에 직접 넣은 경우(예: 자격 증명 유출)를 흉내 낸다
-		s3.putObject(b -> b.bucket(BUCKET).key(typeKey).contentType("text/html"), RequestBody.fromBytes(UploadClient.bytes(10)));
+		s3.putObject(b -> b.bucket(BUCKET).key(typeKey).contentType("text/html"), RequestBody.fromBytes(UploadClient.bytes(10)));  // ---- 1
 		HttpResponse<String> typeResponse = uploads.confirm(bearer, wrongType.get("attachmentId").asLong());
 		assertThat(typeResponse.statusCode()).isEqualTo(400);
 		assertThat(error(typeResponse)).isEqualTo("attachment_mismatch");
@@ -157,3 +165,8 @@ class AttachmentConfirmTest {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 서명을 우회한 업로드 흉내
+//   설명: 정상 경로(presigned PUT)로는 발급 때와 다른 타입의 객체를 올릴 수 없다. 자격 증명 유출처럼 서명을 우회해 저장소에
+//   직접 넣은 경우에도 confirm 이 실제 객체의 타입·크기를 다시 보고 거절하는지 확인하려고 S3 클라이언트로 직접 넣는다.

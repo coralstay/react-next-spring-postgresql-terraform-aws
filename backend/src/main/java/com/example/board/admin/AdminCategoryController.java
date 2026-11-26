@@ -1,3 +1,13 @@
+// ---
+// title: AdminCategoryController
+// description: 관리자 카테고리 생성·수정·삭제 API(/admin/categories) 컨트롤러
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 관리자 카테고리 API (TASK-12#3). 응답 모양은 공개 `GET /api/categories` 의 항목과 같다.
 package com.example.board.admin;
 
 import jakarta.validation.Valid;
@@ -15,7 +25,6 @@ import org.springframework.web.bind.annotation.RestController;
 import com.example.board.auth.AuthUser;
 import com.example.board.category.CategoryController.CategoryResponse;
 
-/** 관리자 카테고리 API (TASK-12#3). 응답 모양은 공개 {@code GET /api/categories} 의 항목과 같다. */
 @RestController
 public class AdminCategoryController {
 

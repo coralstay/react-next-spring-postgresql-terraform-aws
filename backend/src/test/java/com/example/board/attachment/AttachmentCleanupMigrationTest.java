@@ -1,3 +1,12 @@
+// ---
+// title: AttachmentCleanupMigrationTest
+// description: V15 마이그레이션이 글에 붙지 않은 확정 첨부(detached_at 없음)에만 detached_at = 배포 시각을 채워 즉시 삭제를 막고(PENDING·붙은 첨부·이미 뗀 시각이 있는 첨부는 그대로) 정리 시작 시각을 남기는지 빈 DB로 검증 (TASK-26)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.attachment;
 
 import static org.assertj.core.api.Assertions.assertThat;

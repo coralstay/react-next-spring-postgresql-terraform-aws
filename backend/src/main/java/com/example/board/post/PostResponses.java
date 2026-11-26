@@ -1,3 +1,13 @@
+// ---
+// title: PostResponses
+// description: 게시글 목록 항목·상세 응답 레코드와 태그 이름 정렬·본문 excerpt(200 code point) 생성
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 게시글 API 응답 모양 (TASK-8#2).
 package com.example.board.post;
 
 import java.time.Instant;
@@ -9,7 +19,6 @@ import com.example.board.category.Category;
 import com.example.board.tag.Tag;
 import com.example.board.user.User;
 
-/** 게시글 API 응답 모양 (TASK-8#2). */
 public final class PostResponses {
 
 	/** 목록 excerpt 최대 길이(code point). */

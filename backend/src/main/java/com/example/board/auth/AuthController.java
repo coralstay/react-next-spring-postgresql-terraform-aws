@@ -1,3 +1,13 @@
+// ---
+// title: AuthController
+// description: 세션(쿠키+CSRF)과 JWT(Bearer) 클라이언트를 같은 엔드포인트로 받는 인증 API(가입·로그인·로그아웃·refresh·me)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 인증 API (`/api/auth/*`). 같은 엔드포인트가 세션(쿠키 + CSRF)과 JWT(Bearer) 클라이언트를 모두 받는다 (decision-5).
 package com.example.board.auth;
 
 import java.util.Map;
@@ -34,9 +44,6 @@ import com.example.board.user.UserIdentityRepository;
 import com.example.board.user.UserRepository;
 import com.example.board.user.UserStatus;
 
-/**
- * 인증 API ({@code /api/auth/*}). 같은 엔드포인트가 세션(쿠키 + CSRF)과 JWT(Bearer) 클라이언트를 모두 받는다 (decision-5).
- */
 @RestController
 public class AuthController {
 
@@ -89,8 +96,7 @@ public class AuthController {
 			return summary(user);
 		}
 		catch (DataIntegrityViolationException ex) {
-			// 동시 가입 경쟁에서 진 쪽 (B1): UNIQUE(provider, subject) 위반만 409 로 바꾼다.
-			if (String.valueOf(ex.getMostSpecificCause().getMessage()).contains(IDENTITY_UNIQUE)) {
+			if (String.valueOf(ex.getMostSpecificCause().getMessage()).contains(IDENTITY_UNIQUE)) {  // ---- 1
 				throw LocalAccountService.emailTaken();
 			}
 			throw ex;
@@ -123,8 +129,7 @@ public class AuthController {
 			return tokens.issueForLogin(user);
 		}
 		if (BearerRequests.isBearer(request)) {
-			// Bearer 요청은 세션을 쓰지 않으므로(decision-5) 세션 로그인을 할 수 없다.
-			throw new ApiException(HttpStatus.BAD_REQUEST, "bad_request", "Bearer 요청은 ?token=jwt 로 로그인하세요");
+			throw new ApiException(HttpStatus.BAD_REQUEST, "bad_request", "Bearer 요청은 ?token=jwt 로 로그인하세요");  // ---- 2
 		}
 		sessionLogin.login(user, request, response);
 		return summary(user);
@@ -202,3 +207,12 @@ public class AuthController {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 동시 가입 경쟁에서 진 쪽은 409
+//   설명: 동시 가입 경쟁에서 진 쪽 (B1): UNIQUE(provider, subject) 위반만 409(email_taken)로 바꾼다. 다른 무결성 위반은 그대로 다시 던진다.
+//   관련: LocalAccountService#signup, user_identities_provider_subject_uk
+//   개념: UNIQUE 제약, 경쟁 조건
+// 2 Bearer 요청은 세션 로그인 불가
+//   설명: Bearer 요청은 세션을 쓰지 않으므로(decision-5) 세션 로그인을 할 수 없다. ?token=jwt 로 로그인하라고 400 을 돌려준다.
+//   관련: decision-5, BearerRequests

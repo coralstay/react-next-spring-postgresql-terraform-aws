@@ -1,3 +1,12 @@
+// ---
+// title: RoleFreshnessTest
+// description: 역할을 세션·토큰 발급 시점 값이 아니라 요청마다 DB 최신 값으로 판정하는지 강등·승격으로 검증하고, 지워진 계정은 401인지 확인 (TASK-24)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.security;
 
 import static org.assertj.core.api.Assertions.assertThat;

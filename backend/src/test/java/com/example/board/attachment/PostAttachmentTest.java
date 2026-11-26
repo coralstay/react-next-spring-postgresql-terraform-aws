@@ -1,3 +1,12 @@
+// ---
+// title: PostAttachmentTest
+// description: 글 작성·수정의 attachmentIds로 확정 첨부를 연결·교체하고, 남의 첨부 403(ADMIN 포함)·미확정·다른 글에 붙은·없는 첨부 400(위치는 attachmentIds[i])·글당 10개 초과 400을 검증하는 통합 테스트 (TASK-11, TASK-31)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.attachment;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -133,8 +142,7 @@ class PostAttachmentTest {
 		assertThat(attachmentIds(AuthClient.json(cleared))).isEmpty();
 		assertThat(postIdOf(b)).isNull();
 
-		// 연결 해제된 첨부는 다시 (다른 글에도) 붙일 수 있다
-		assertThat(create(bearer, a, b).statusCode()).isEqualTo(201);
+		assertThat(create(bearer, a, b).statusCode()).isEqualTo(201);  // ---- 1
 	}
 
 	@Test
@@ -231,8 +239,7 @@ class PostAttachmentTest {
 		assertThat(error(unknown)).isEqualTo("unknown_attachment");
 		assertThat(linkFields(unknown).propertyNames()).as("중복을 세어 요청 배열의 위치").containsExactly("attachmentIds[2]");
 		assertThat(linkFields(unknown).get("attachmentIds[2]").asString()).contains("없는 첨부");
-		// 옛 클라이언트 호환: 메시지 끝의 id 는 그대로 둔다.
-		assertThat(AuthClient.json(unknown).get("message").asString()).endsWith(Long.toString(Long.MAX_VALUE));
+		assertThat(AuthClient.json(unknown).get("message").asString()).endsWith(Long.toString(Long.MAX_VALUE));  // ---- 2
 
 		long postId = postWithoutAttachments(bearer);
 		HttpResponse<String> patched = patch(bearer, postId, "{\"attachmentIds\":" + ids(ok, Long.MAX_VALUE) + "}");
@@ -272,3 +279,10 @@ class PostAttachmentTest {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 해제된 첨부는 다시 붙일 수 있다
+//   설명: 글에서 연결을 해제한 첨부는 post_id 가 비어 다시 고를 수 있는 상태가 된다. 그래서 다른 글(새 글)에 붙여도 201 이다.
+// 2 메시지 끝의 id 유지
+//   설명: 옛 클라이언트 호환을 위해 message 끝에 붙던 첨부 id 형식은 그대로 둔다. 새 클라이언트는 attachmentIds[n] 필드 오류로
+//   요청 배열의 위치를 안다.

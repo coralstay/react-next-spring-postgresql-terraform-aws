@@ -1,3 +1,16 @@
+// ---
+// title: PostService
+// description: 게시글 목록·상세·작성·수정·soft delete 를 가시성(B2)·소유권(B1)·레이트리밋·ADMIN 전용 카테고리 규칙으로 처리하는 서비스
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 게시글 조회·쓰기 (TASK-8). 빈 이름 `postService` 는 `@PreAuthorize` 식에서 쓴다.
+// 보이는 글(B2): 삭제(`deleted_at`)·숨김(`hidden_at`) 글은 ADMIN 이 아니면 목록에 없고 상세는 404 다.
+// 수정·삭제 인가(B1)는 컨트롤러의 `@PreAuthorize("@ownership.canModify(authentication, @postService.ownerOf(#id, authentication))")` 가 한다. `ownerOf` 가 먼저 404(없음·삭제됨·숨김+비ADMIN)를 판정하고, 그다음 작성자|ADMIN 이 아니면 403. 정지 계정·제한 세션·CSRF 는 보안 체인의 공통 필터가 이보다 앞에서 막는다.
+// ADMIN 전용 카테고리(`categories.admin_only`, 기본 시드 `notice`)로 쓰거나 옮기는 것은 ADMIN 만(403 `category_admin_only`).
 package com.example.board.post;
 
 import java.time.Clock;
@@ -27,18 +40,6 @@ import com.example.board.tag.TagService;
 import com.example.board.user.User;
 import com.example.board.user.UserRepository;
 
-/**
- * 게시글 조회·쓰기 (TASK-8). 빈 이름 {@code postService} 는 {@code @PreAuthorize} 식에서 쓴다.
- *
- * <p>보이는 글(B2): 삭제({@code deleted_at})·숨김({@code hidden_at}) 글은 ADMIN 이 아니면 목록에 없고 상세는 404 다.
- *
- * <p>수정·삭제 인가(B1)는 컨트롤러의 {@code @PreAuthorize("@ownership.canModify(authentication, @postService.ownerOf(#id,
- * authentication))")} 가 한다. {@link #ownerOf} 가 먼저 404(없음·삭제됨·숨김+비ADMIN)를 판정하고, 그다음 작성자|ADMIN 이 아니면
- * 403. 정지 계정·제한 세션·CSRF 는 보안 체인의 공통 필터가 이보다 앞에서 막는다.
- *
- * <p>ADMIN 전용 카테고리({@code categories.admin_only}, 기본 시드 {@code notice})로 쓰거나 옮기는 것은 ADMIN 만(403
- * {@code category_admin_only}).
- */
 @Service("postService")
 public class PostService {
 
@@ -93,8 +94,7 @@ public class PostService {
 		if (!ids.isEmpty()) {
 			Map<Long, Post> loaded = posts.fetchDetails(ids).stream()
 				.collect(Collectors.toMap(Post::getId, Function.identity()));
-			// 같은 영속성 컨텍스트라 페이지의 엔티티와 같은 인스턴스다. 순서는 페이지 쿼리를 따른다.
-			result = result.map(post -> loaded.getOrDefault(post.getId(), post));
+			result = result.map(post -> loaded.getOrDefault(post.getId(), post));  // ---- 1
 		}
 		return PageResponse.of(result, PostSummary::of);
 	}
@@ -173,8 +173,7 @@ public class PostService {
 	private Post modifiable(Long id, AuthUser editor) {
 		Post post = posts.findDetailById(id).filter(p -> isModifiableTarget(p, editor)).orElseThrow(PostService::notFound);
 		if (!canModify(post, editor)) {
-			// @PreAuthorize 를 거치지 않은 호출에 대한 방어. 보통은 여기까지 오지 않는다.
-			throw new ApiException(HttpStatus.FORBIDDEN, "forbidden", "권한이 없습니다");
+			throw new ApiException(HttpStatus.FORBIDDEN, "forbidden", "권한이 없습니다");  // ---- 2
 		}
 		return post;
 	}
@@ -216,3 +215,12 @@ public class PostService {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 페이지 순서를 지키며 상세 붙이기
+//   설명: fetchDetails 는 같은 영속성 컨텍스트라 페이지의 엔티티와 같은 인스턴스를 돌려준다. 순서는 페이지 쿼리를 따른다(N+1 방지).
+//   관련: PostRepository.fetchDetails
+// 2 이중 권한 확인
+//   설명: @PreAuthorize 를 거치지 않은 호출에 대한 방어. 보통은 여기까지 오지 않는다(컨트롤러의 @ownership 식이 먼저 막는다).
+//   관련: PostController.update/delete, ownerOf
+//   개념: 심층 방어

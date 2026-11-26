@@ -1,3 +1,12 @@
+// ---
+// title: CsrfTest
+// description: XSRF-TOKEN 쿠키 기반 CSRF 보호가 세션 쓰기에 적용되고(토큰 없음·불일치 403) Bearer 요청만 면제되며 잘못된 Bearer로는 우회할 수 없는지(401) 검증 (TASK-2)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.security;
 
 import static org.assertj.core.api.Assertions.assertThat;

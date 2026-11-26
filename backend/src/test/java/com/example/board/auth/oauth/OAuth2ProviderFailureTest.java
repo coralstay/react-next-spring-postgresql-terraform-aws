@@ -1,3 +1,12 @@
+// ---
+// title: OAuth2ProviderFailureTest
+// description: WireMock으로 토큰 오류·userinfo 장애·콜백 재사용 같은 제공자 쪽 실패를 재현해 ?error= 리다이렉트를 검증 (TASK-4)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth.oauth;
 
 import static org.assertj.core.api.Assertions.assertThat;

@@ -1,3 +1,12 @@
+// ---
+// title: OAuthFlow
+// description: 브라우저 대신 OAuth 로그인·연결 흐름을 실제 HTTP로 몰며 SESSION 쿠키를 갱신해 들고 다니는 테스트 헬퍼 (TASK-4)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.support;
 
 import java.net.URI;
@@ -68,8 +77,7 @@ public final class OAuthFlow {
 		HttpResponse<String> response = get(startPath);
 		String location = location(response);
 		if (location.startsWith(PUBLIC_BASE_URL + "/api/oauth2/authorization/")) {
-			// 연결 시작은 공개 주소 기준으로 앱의 인가 시작 경로로 다시 보낸다 → 브라우저처럼 따라간다.
-			response = get(location.substring((PUBLIC_BASE_URL + "/api").length()));
+			response = get(location.substring((PUBLIC_BASE_URL + "/api").length()));  // ---- 1
 			location = location(response);
 		}
 		return new Authorization(response, URI.create(location),
@@ -188,3 +196,8 @@ public final class OAuthFlow {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 연결 시작 리다이렉트 따라가기
+//   설명: 연결 시작은 공개 주소(PUBLIC_BASE_URL/api) 기준으로 앱의 인가 시작 경로로 다시 보낸다. 브라우저처럼 그 Location 을
+//   따라가되 /api 접두사를 떼고 앱에 직접 요청한다.

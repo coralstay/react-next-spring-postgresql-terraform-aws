@@ -1,3 +1,12 @@
+// ---
+// title: PhoneSendRegionTest
+// description: SMS 발송 허용 국가·휴대폰 유형 밖 번호가 발송 전에 400 phone_not_allowed이고 한도를 소모하지 않는지 검증 (TASK-22)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth.phone;
 
 import static org.assertj.core.api.Assertions.assertThat;

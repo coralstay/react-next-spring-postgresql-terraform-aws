@@ -1,3 +1,12 @@
+// ---
+// title: PresignQuotaTest
+// description: presign 사용자별 할당량(PENDING 20개 409, 시간당 60회 429 + Retry-After)이 동시 요청에도 정확하고, confirm·정리로 풀리며 거절된 presign은 세지 않는지 검증 (TASK-22)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.attachment;
 
 import static org.assertj.core.api.Assertions.assertThat;

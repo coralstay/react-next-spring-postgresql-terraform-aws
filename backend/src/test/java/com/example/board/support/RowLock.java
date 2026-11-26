@@ -1,3 +1,12 @@
+// ---
+// title: RowLock
+// description: 테스트 커넥션이 행을 잠가 두고 pg_stat_activity로 대기자를 확인한 뒤 풀어 경쟁 순서를 결정적으로 만드는 동시성 헬퍼 (TASK-23)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.support;
 
 import java.sql.Connection;

@@ -1,3 +1,12 @@
+// ---
+// title: PostLikeVisibilityLockTest
+// description: 좋아요의 가시성 확인이 글 행을 잠그고 읽어 숨김·삭제와 경쟁해도 404인지 RowLock으로 검증 (TASK-23)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.post;
 
 import static org.assertj.core.api.Assertions.assertThat;

@@ -1,3 +1,12 @@
+// ---
+// title: IntegrationTestSupportTest
+// description: '@IntegrationTest가 postgres:18 Testcontainer에 붙고 Flyway 스키마가 적용돼 있는지 검증 (TASK-2)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.support;
 
 import static org.assertj.core.api.Assertions.assertThat;

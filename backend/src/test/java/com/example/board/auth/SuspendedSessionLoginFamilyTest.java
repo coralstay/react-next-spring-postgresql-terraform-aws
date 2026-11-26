@@ -1,3 +1,12 @@
+// ---
+// title: SuspendedSessionLoginFamilyTest
+// description: 정지 계정의 세션·access 토큰이 남은 클라이언트도 다른 계정 로그인·가입·OTP 발송·검증·refresh 는 정지 필터에 막히지 않고, 같은 계정 재로그인은 로그인 계약(틀린 비밀번호 401, 맞으면 403 정지 문구)을 따르며, 현재 계정에 번호를 붙이는 OTP 연결(link=true 와 1·on·yes·퍼센트 인코딩 변형)은 403 suspended 로 막혀 번호가 연결되지 않는지 검증. ACTIVE 계정 연결은 그대로 되고 컨트롤러도 정지 principal 을 직접 거절한다 (TASK-24)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;

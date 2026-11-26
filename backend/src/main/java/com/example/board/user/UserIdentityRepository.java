@@ -1,3 +1,12 @@
+// ---
+// title: UserIdentityRepository
+// description: 로그인 수단(UserIdentity) 리포지토리 — 로그인 키 조회, 계정별 수단 목록·개수, 관리자 목록용 일괄 조회
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.user;
 
 import java.util.List;

@@ -1,3 +1,12 @@
+// ---
+// title: ParameterErrorTest
+// description: 쿼리·경로 파라미터 형식 오류와 없는 enum 값이 400 validation + fields인지 검증 (TASK-20)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.common;
 
 import static com.example.board.common.ErrorContractTest.assertContract;

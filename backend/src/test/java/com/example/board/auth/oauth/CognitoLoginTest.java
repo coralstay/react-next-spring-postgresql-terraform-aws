@@ -1,3 +1,12 @@
+// ---
+// title: CognitoLoginTest
+// description: Cognito Hosted UI 로그인 전체 흐름(인가 → 토큰 → id_token JWKS 검증 → userinfo → 세션)과 계정 연결·재로그인, 잘못된 iss·nonce·서명 거절을 WireMock으로 검증 (TASK-6)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth.oauth;
 
 import static org.assertj.core.api.Assertions.assertThat;

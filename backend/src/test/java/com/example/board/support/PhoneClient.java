@@ -1,3 +1,12 @@
+// ---
+// title: PhoneClient
+// description: 휴대폰 OTP API를 실제 HTTP로 부르고 메모리 SMS 수신함에서 인증번호를 꺼내는 테스트 헬퍼 (TASK-7)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.support;
 
 import java.net.http.HttpResponse;
@@ -39,8 +48,7 @@ public final class PhoneClient {
 
 	/** 겹치지 않는 국내 휴대폰 번호(국내 표기). E.164 는 {@link #e164(String)}. */
 	public static String uniquePhone() {
-		// 010-5xxx 대역은 libphonenumber 규칙상 일부가 무효라 3 으로 시작하게 만든다.
-		return String.format("010-3%03d-%04d", ThreadLocalRandom.current().nextInt(1000),
+		return String.format("010-3%03d-%04d", ThreadLocalRandom.current().nextInt(1000),  // ---- 1
 				SEQUENCE.incrementAndGet() % 10000);
 	}
 
@@ -124,3 +132,8 @@ public final class PhoneClient {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 010-3 대역으로 고정
+//   설명: 010-5xxx 대역은 libphonenumber 규칙상 일부가 무효라, 무작위 번호가 가끔 invalid_phone 으로 거절되지 않게 둘째 묶음을 3 으로 시작하게 만든다.
+//   개념: libphonenumber

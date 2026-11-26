@@ -1,3 +1,13 @@
+// ---
+// title: CommentController
+// description: 글별 댓글 목록(공개)·작성·soft delete(작성자 또는 ADMIN) API 컨트롤러
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 댓글 API (TASK-9#1). 목록은 공개(SecurityConfig permitAll), 작성·삭제는 인증 + (세션이면) CSRF, 정지·제한 세션은 공통 필터가 막는다.
 package com.example.board.comment;
 
 import java.net.URI;
@@ -22,10 +32,6 @@ import com.example.board.auth.AuthUser;
 import com.example.board.common.PageResponse;
 import com.example.board.common.Paging;
 
-/**
- * 댓글 API (TASK-9#1). 목록은 공개(SecurityConfig permitAll), 작성·삭제는 인증 + (세션이면) CSRF, 정지·제한 세션은 공통 필터가
- * 막는다.
- */
 @RestController
 public class CommentController {
 

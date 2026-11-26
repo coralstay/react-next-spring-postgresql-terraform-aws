@@ -1,3 +1,12 @@
+// ---
+// title: AdminSuspendSessionFailureTest
+// description: 정지 커밋 뒤 세션 삭제가 실패해도 정지는 유지되고 관리자에게 200 + session_revoke_failed 경고가 가는지 임시 트리거로 검증 (TASK-27)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.admin;
 
 import static org.assertj.core.api.Assertions.assertThat;

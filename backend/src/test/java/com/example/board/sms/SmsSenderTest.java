@@ -1,3 +1,12 @@
+// ---
+// title: SmsSenderTest
+// description: app.sms.provider에 따른 SmsSender 구현(콘솔·메모리·End User Messaging) 선택과 모르는 값 기동 실패, 운영 모드 콘솔의 인증번호 숨김, End User Messaging 요청·SDK 오류 감싸기를 검증 (TASK-7, TASK-21)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.sms;
 
 import static org.assertj.core.api.Assertions.assertThat;

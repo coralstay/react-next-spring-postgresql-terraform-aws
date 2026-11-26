@@ -1,3 +1,12 @@
+// ---
+// title: AdminCategorySortOrderTest
+// description: 카테고리 sortOrder 0~10000 범위 검증과 생략 시 맨 뒤 배치가 상한·int 오버플로 없이 동작하는지 검증 (TASK-27)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.admin;
 
 import static org.assertj.core.api.Assertions.assertThat;

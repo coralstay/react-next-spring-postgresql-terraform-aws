@@ -1,3 +1,12 @@
+// ---
+// title: AuthClient
+// description: 인증 API(가입·로그인·refresh 등)를 실제 HTTP로 부르고 테스트마다 다른 클라이언트 IP를 보내는 테스트 헬퍼 (TASK-3)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.support;
 
 import java.net.http.HttpResponse;

@@ -1,3 +1,12 @@
+// ---
+// title: BoardFixtures
+// description: 글·카테고리를 SQL로 직접 만들고 테스트마다 고유 카테고리를 주는 게시판 테스트 픽스처 (TASK-8)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.support;
 
 import java.sql.Timestamp;

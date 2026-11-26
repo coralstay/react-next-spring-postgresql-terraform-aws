@@ -1,3 +1,12 @@
+// ---
+// title: PhoneVerifySessionOrderTest
+// description: OTP 세션 로그인 도중 실패하면 넣은 인증을 걷어 내고 챌린지 소모를 되돌리는 불변식을 검증 (TASK-25)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth.phone;
 
 import static org.assertj.core.api.Assertions.assertThat;

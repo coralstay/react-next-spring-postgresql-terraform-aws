@@ -1,3 +1,19 @@
+// ---
+// title: PendingAttachmentCleanup
+// description: pending-ttl 이 지난 미확정(PENDING) 첨부 행을 조건부로 지우고 객체는 best-effort 로 지우는 ShedLock 스케줄 작업
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 미확정 첨부 정리 (TASK-11#4). `pending-ttl`(기본 24시간)보다 오래된 PENDING 행을 지운다. 객체 삭제는 best-effort 다 — 실패해도
+// 보통은 S3 lifecycle(status=pending 태그 1일 만료)이 지운다. 단 confirm 이 태그를 지운 뒤 확정(markConfirmed)에 실패해 PENDING 으로 남은
+// 첨부는 객체에 태그가 없어 lifecycle 도 지우지 않는다 — 그래서 삭제 실패는 키를 WARN 으로 남기고 손으로 지우라고 적는다(어느 경우인지 태그를
+// 다시 읽어 가리지 않는다). 확정된 첨부는 건드리지 않는다.
+// 순서 (TASK-26#2, BE-33): 행을 먼저 조건부로 지우고(`status = PENDING` 이고 아직 만료, 한 행씩), 실제로 지운 행의 객체만 지운다.
+// 대상을 고른 뒤 confirm 이 먼저 확정한 행은 남고 그 객체도 건드리지 않는다 → CONFIRMED 첨부는 항상 객체가 있다(B1). 반대로 행을 지운 뒤
+// confirm 이 확정하려 하면 0행이라 confirm 쪽이 객체를 지운다.
 package com.example.board.attachment;
 
 import java.time.Clock;
@@ -12,16 +28,6 @@ import org.springframework.stereotype.Component;
 
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 
-/**
- * 미확정 첨부 정리 (TASK-11#4). {@code pending-ttl}(기본 24시간)보다 오래된 PENDING 행을 지운다. 객체 삭제는 best-effort 다 — 실패해도
- * 보통은 S3 lifecycle(status=pending 태그 1일 만료)이 지운다. 단 confirm 이 태그를 지운 뒤 확정(markConfirmed)에 실패해 PENDING 으로 남은
- * 첨부는 객체에 태그가 없어 lifecycle 도 지우지 않는다 — 그래서 삭제 실패는 키를 WARN 으로 남기고 손으로 지우라고 적는다(어느 경우인지 태그를
- * 다시 읽어 가리지 않는다). 확정된 첨부는 건드리지 않는다.
- *
- * <p>순서 (TASK-26#2, BE-33): 행을 먼저 조건부로 지우고({@code status = PENDING} 이고 아직 만료, 한 행씩), 실제로 지운 행의 객체만 지운다.
- * 대상을 고른 뒤 confirm 이 먼저 확정한 행은 남고 그 객체도 건드리지 않는다 → CONFIRMED 첨부는 항상 객체가 있다(B1). 반대로 행을 지운 뒤
- * confirm 이 확정하려 하면 0행이라 confirm 쪽이 객체를 지운다.
- */
 @Component
 public class PendingAttachmentCleanup {
 
@@ -78,7 +84,7 @@ public class PendingAttachmentCleanup {
 							properties.cleanupMaxDuration());
 					break sweep;
 				}
-				if (attachments.deleteExpiredPending(attachment.getId(), cutoff) == 1) {
+				if (attachments.deleteExpiredPending(attachment.getId(), cutoff) == 1) {  // ---- 1
 					removed++;
 					if (storage.available()) {
 						deleteQuietly(attachment.getS3Key());
@@ -108,3 +114,9 @@ public class PendingAttachmentCleanup {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 행 먼저 조건부 삭제
+//   설명: 아직 만료된 PENDING 일 때만 행을 지우고(1행) 그 객체만 지운다. 그사이 confirm 이 확정한 행은 0행이라 객체도 남는다.
+//   관련: TASK-26#2, BE-33, AttachmentService.confirm
+//   개념: 불변식(CONFIRMED 행은 객체가 있다)

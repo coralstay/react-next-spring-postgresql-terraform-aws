@@ -1,3 +1,12 @@
+// ---
+// title: OAuth2CallbackFailureTest
+// description: 브라우저 OAuth 흐름이 핸들러 예외·state 불일치·제공자 오류 등 어떤 실패에도 프론트 콜백으로 302 하는지 검증 (TASK-25)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth.oauth;
 
 import static org.assertj.core.api.Assertions.assertThat;

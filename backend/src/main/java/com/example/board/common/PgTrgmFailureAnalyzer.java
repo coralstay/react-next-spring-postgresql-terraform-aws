@@ -1,3 +1,17 @@
+// ---
+// title: PgTrgmFailureAnalyzer
+// description: V8 마이그레이션의 pg_trgm 확장 생성 실패를 원인과 조치가 담긴 기동 실패 보고서로 바꾸는 FailureAnalyzer
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] V8 의 `CREATE EXTENSION pg_trgm` 실패를 알기 쉬운 기동 실패 보고서로 바꾼다 (TASK-21#5, doc-2 BE-12).
+// `META-INF/spring.factories` 로 등록한다.
+// pg_trgm 은 PostgreSQL 13+ 에서 trusted 확장이라 슈퍼유저가 아니어도 현재 DB 에 CREATE 권한이 있으면 만들 수 있다(DB
+// 소유자, RDS 마스터 사용자). 앱 DB 사용자에게 그 권한이 없거나, contrib 이 없는 PostgreSQL 이면 V8 이 실패한다. 이미 적용된
+// 마이그레이션의 체크섬을 바꾸지 않도록 V8 파일은 고치지 않고, 원인과 조치를 이 보고서와 문서(docs/first-deploy.md)로 알린다.
 package com.example.board.common;
 
 import java.sql.SQLException;
@@ -7,14 +21,6 @@ import java.util.Set;
 import org.springframework.boot.diagnostics.FailureAnalysis;
 import org.springframework.boot.diagnostics.FailureAnalyzer;
 
-/**
- * V8 의 {@code CREATE EXTENSION pg_trgm} 실패를 알기 쉬운 기동 실패 보고서로 바꾼다 (TASK-21#5, doc-2 BE-12).
- * {@code META-INF/spring.factories} 로 등록한다.
- *
- * <p>pg_trgm 은 PostgreSQL 13+ 에서 trusted 확장이라 슈퍼유저가 아니어도 <b>현재 DB 에 CREATE 권한</b>이 있으면 만들 수 있다(DB
- * 소유자, RDS 마스터 사용자). 앱 DB 사용자에게 그 권한이 없거나, contrib 이 없는 PostgreSQL 이면 V8 이 실패한다. 이미 적용된
- * 마이그레이션의 체크섬을 바꾸지 않도록 V8 파일은 고치지 않고, 원인과 조치를 이 보고서와 문서(docs/first-deploy.md)로 알린다.
- */
 public class PgTrgmFailureAnalyzer implements FailureAnalyzer {
 
 	static final String EXTENSION = "pg_trgm";

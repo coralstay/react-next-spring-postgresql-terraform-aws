@@ -1,3 +1,14 @@
+// ---
+// title: Category
+// description: 게시판 카테고리 엔티티로, slug·이름·정렬 순서와 ADMIN 만 글을 쓸 수 있는 adminOnly 여부를 담는다
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 게시판 카테고리 (TASK-8#1). `adminOnly` 카테고리(기본 시드: `notice` 공지)는 ADMIN 만 글을 쓰거나 글을 옮겨 올 수 있다.
+// 관리 API(생성·수정·삭제)는 `AdminCategoryController` (TASK-12#3).
 package com.example.board.category;
 
 import java.time.Instant;
@@ -13,10 +24,6 @@ import jakarta.persistence.Table;
 import com.example.board.common.ClockEntityListener;
 import com.example.board.common.Timestamped;
 
-/**
- * 게시판 카테고리 (TASK-8#1). {@code adminOnly} 카테고리(기본 시드: {@code notice} 공지)는 ADMIN 만 글을 쓰거나 글을 옮겨 올 수
- * 있다. 관리 API(생성·수정·삭제)는 {@code AdminCategoryController} (TASK-12#3).
- */
 @Entity
 @EntityListeners(ClockEntityListener.class)
 @Table(name = "categories")

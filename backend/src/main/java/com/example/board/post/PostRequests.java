@@ -1,3 +1,13 @@
+// ---
+// title: PostRequests
+// description: 게시글 작성·부분 수정 요청 레코드와 제목·본문·태그·첨부 수 Bean Validation 규칙
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 게시글 쓰기 요청 (TASK-8#3).
 package com.example.board.post;
 
 import java.util.List;
@@ -8,7 +18,6 @@ import jakarta.validation.constraints.Size;
 
 import com.example.board.attachment.AttachmentService;
 
-/** 게시글 쓰기 요청 (TASK-8#3). */
 public final class PostRequests {
 
 	/** 글당 첨부 수 상한 (TASK-11). */

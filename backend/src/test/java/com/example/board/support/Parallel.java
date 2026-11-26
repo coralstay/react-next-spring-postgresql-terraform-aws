@@ -1,3 +1,12 @@
+// ---
+// title: Parallel
+// description: 같은 작업을 n개 스레드에서 시작 게이트로 한꺼번에 풀어 돌리고 결과를 모으는 동시성 테스트 헬퍼 (TASK-22)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.support;
 
 import java.util.ArrayList;

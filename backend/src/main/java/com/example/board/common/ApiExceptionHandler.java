@@ -1,3 +1,17 @@
+// ---
+// title: ApiExceptionHandler
+// description: 컨트롤러 예외(MVC 표준 예외·DB 무결성·낙관적 잠금·레이트리밋·입력 검증)를 보안 체인과 같은 JSON 오류 모양으로 바꾸는 전역 예외 처리기
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 컨트롤러 오류를 JSON 으로 바꾼다. 모양은 보안 체인의 401/403 과 같다(`status, error, message`, `ApiErrors`).
+// 입력 검증 실패는 `fields`(필드명 → 메시지)를 더한다.
+// TASK-20#1 (BE-1): `ResponseEntityExceptionHandler` 를 상속해 Spring MVC 표준 예외(405·415·406·404·
+// ResponseStatusException 등)도 Boot 기본 모양 대신 같은 모양과 snake_case 코드로 낸다. 처리되지 않은 예외는 500
+// `internal_error` 이고 서버 로그에만 원인을 남긴다(B1). MVC 밖(필터·컨테이너) 오류는 `ApiErrorController` 가 맡는다.
 package com.example.board.common;
 
 import java.util.LinkedHashMap;
@@ -37,14 +51,6 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.exc.MismatchedInputException;
 import tools.jackson.databind.exc.UnrecognizedPropertyException;
 
-/**
- * 컨트롤러 오류를 JSON 으로 바꾼다. 모양은 보안 체인의 401/403 과 같다({@code status, error, message}, {@link ApiErrors}).
- * 입력 검증 실패는 {@code fields}(필드명 → 메시지)를 더한다.
- *
- * <p>TASK-20#1 (BE-1): {@link ResponseEntityExceptionHandler} 를 상속해 Spring MVC 표준 예외(405·415·406·404·
- * ResponseStatusException 등)도 Boot 기본 모양 대신 같은 모양과 snake_case 코드로 낸다. 처리되지 않은 예외는 500
- * {@code internal_error} 이고 서버 로그에만 원인을 남긴다(B1). MVC 밖(필터·컨테이너) 오류는 {@link ApiErrorController} 가 맡는다.
- */
 @RestControllerAdvice
 public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
@@ -105,10 +111,9 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 	 */
 	@ExceptionHandler(Exception.class)
 	ResponseEntity<Object> handleUnexpected(Exception ex, WebRequest request) throws Exception {
-		// @ExceptionHandler(Exception.class) 는 원인 기반 매칭을 막으므로 원인 사슬을 직접 본다 (TASK-20 L1).
-		for (Throwable cause = ex; cause != null; cause = cause.getCause() == cause ? null : cause.getCause()) {
+		for (Throwable cause = ex; cause != null; cause = cause.getCause() == cause ? null : cause.getCause()) {  // ---- 1
 			if (cause instanceof AccessDeniedException || cause instanceof AuthenticationException) {
-				throw ex;
+				throw ex;  // ---- 2
 			}
 			if (cause instanceof RateLimitedException limited) {
 				return handle(limited);
@@ -294,3 +299,10 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 원인 사슬 직접 탐색
+//   설명: @ExceptionHandler(Exception.class) 는 원인 기반 매칭을 막으므로 원인 사슬을 직접 본다. 자기 자신을 원인으로 가리키는 예외에서 멈춘다.
+//   관련: TASK-20 L1
+// 2 인증·인가 예외는 보안 체인으로
+//   설명: @PreAuthorize 거부 같은 인증·인가 예외는 다시 던져 ExceptionTranslationFilter 가 401/403 으로 바꾸게 한다.

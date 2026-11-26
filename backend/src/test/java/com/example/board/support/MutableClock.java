@@ -1,3 +1,12 @@
+// ---
+// title: MutableClock
+// description: 실제 시각에 조절 가능한 오프셋을 더해 만료·레이트리밋을 sleep 없이 시험하게 하는 테스트용 Clock (TASK-7)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.support;
 
 import java.time.Clock;

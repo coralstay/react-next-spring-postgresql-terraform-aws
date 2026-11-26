@@ -1,3 +1,18 @@
+// ---
+// title: OtpRateLimiter
+// description: OTP 발송 한도(번호 쿨다운·일일, IP 시간당)를 otp_challenges.created_at 슬라이딩 창으로 세고 advisory lock 으로 직렬화해 429 를 던지는 레이트리밋
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 발송 레이트리밋 (TASK-7#4, B3). 별도 카운터 없이 otp_challenges 의 created_at 을 센다 → DB 하나를 보므로 인스턴스가 여러 개여도
+// 같은 한도다. 창은 모두 슬라이딩(지금부터 거꾸로).
+// - 번호: 직전 발송 후 `phoneCooldown`(60초) 안이면 거절, 24시간 동안 `phoneDailyLimit`(10)회.
+// - IP: 1시간 동안 `ipHourlyLimit`(20)회.
+// "세고 → 넣기" 사이의 경쟁은 트랜잭션 범위 advisory lock(번호, 그다음 IP 순서 — 순서가 같아 교착이 없다)으로 직렬화한다.
+// 반드시 발급 트랜잭션 안에서 부른다(잠금은 커밋 때 풀린다).
 package com.example.board.auth.phone;
 
 import java.time.Duration;
@@ -10,17 +25,6 @@ import org.springframework.stereotype.Component;
 
 import com.example.board.common.RateLimitedException;
 
-/**
- * 발송 레이트리밋 (TASK-7#4, B3). 별도 카운터 없이 otp_challenges 의 created_at 을 센다 → DB 하나를 보므로 인스턴스가 여러 개여도
- * 같은 한도다. 창은 모두 슬라이딩(지금부터 거꾸로).
- *
- * <ul>
- * <li>번호: 직전 발송 후 {@code phoneCooldown}(60초) 안이면 거절, 24시간 동안 {@code phoneDailyLimit}(10)회.</li>
- * <li>IP: 1시간 동안 {@code ipHourlyLimit}(20)회.</li>
- * </ul>
- * "세고 → 넣기" 사이의 경쟁은 트랜잭션 범위 advisory lock(번호, 그다음 IP 순서 — 순서가 같아 교착이 없다)으로 직렬화한다.
- * 반드시 발급 트랜잭션 안에서 부른다(잠금은 커밋 때 풀린다).
- */
 @Component
 public class OtpRateLimiter {
 

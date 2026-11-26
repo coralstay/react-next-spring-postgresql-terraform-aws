@@ -1,3 +1,12 @@
+// ---
+// title: AttachmentFlowTest
+// description: MinIO로 presign → presigned PUT → confirm → 글 연결 → 상세까지 첨부 전체 흐름과, 프론트 origin만 허용하고 다른 origin은 거부하는 브라우저 CORS preflight를 검증 (TASK-11, TASK-26)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.attachment;
 
 import static org.assertj.core.api.Assertions.assertThat;

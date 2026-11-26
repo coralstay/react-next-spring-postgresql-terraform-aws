@@ -1,3 +1,13 @@
+// ---
+// title: PostController
+// description: 게시글 목록·상세·작성·수정·삭제 REST API — 검색어 검증, 상세 조회 시 조회수 집계(실패해도 200)를 맡는 컨트롤러
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 게시글 API (TASK-8). 목록·상세는 공개(익명 가능, SecurityConfig permitAll). 쓰기는 인증 필요(세션이면 CSRF), 정지 계정·제한 세션은 보안 체인의 공통 필터가 403 으로 막는다.
 package com.example.board.post;
 
 import java.net.URI;
@@ -33,10 +43,6 @@ import com.example.board.post.PostResponses.PostDetail;
 import com.example.board.post.PostResponses.PostSummary;
 import com.example.board.tag.TagNames;
 
-/**
- * 게시글 API (TASK-8). 목록·상세는 공개(익명 가능, SecurityConfig permitAll). 쓰기는 인증 필요(세션이면 CSRF), 정지 계정·제한 세션은
- * 보안 체인의 공통 필터가 403 으로 막는다.
- */
 @RestController
 public class PostController {
 

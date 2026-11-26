@@ -1,3 +1,12 @@
+// ---
+// title: HealthEndpointTest
+// description: 백엔드가 PostgreSQL에 붙어 /api/actuator/health가 UP이고 Flyway 베이스라인이 적용됐는지 검증 (TASK-1)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board;
 
 import static org.assertj.core.api.Assertions.assertThat;

@@ -1,3 +1,12 @@
+// ---
+// title: ProductionSafetyCheckTest
+// description: 운영 모드 판정과 공개된 dev 비밀값·같은/저엔트로피 비밀값·비보안 쿠키·기본 DB 비밀번호·IP 헤더 누락·aws 아닌 SMS에서 기동을 막는 안전 검사를 검증하고 로컬 http는 허용하는지 확인 (TASK-21)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -162,8 +171,7 @@ class ProductionSafetyCheckTest {
 			.hasMessageContaining("OTP_HASH_KEY")
 			.hasMessageContaining("COOKIE_SECURE")
 			.hasMessageContaining("DB_PASSWORD")
-			// 비밀값 자체는 메시지(로그)에 싣지 않는다
-			.hasMessageNotContaining(DEV_JWT)
+			.hasMessageNotContaining(DEV_JWT)  // ---- 1
 			.hasMessageNotContaining(DEV_OTP);
 	}
 
@@ -199,11 +207,10 @@ class ProductionSafetyCheckTest {
 	@Test
 	@DisplayName("TASK-21#1 TASK-21#B1 실제 애플리케이션도 운영 모드 + 기본 설정(dev 비밀값)이면 DB 에 붙기 전에 기동을 멈춘다")
 	void realApplicationRefusesToStart() {
-		// 명령행 인자는 env(개발자 .env 를 make 가 export)보다 우선한다. 나머지는 application.properties 기본값(dev 값)이다.
 		SpringApplicationBuilder app = new SpringApplicationBuilder(BoardApplication.class).web(WebApplicationType.NONE)
 			.logStartupInfo(false);
 
-		assertThatThrownBy(() -> app.run("--app.security.production-mode=auto", "--app.public-base-url=https://board.example.com",
+		assertThatThrownBy(() -> app.run("--app.security.production-mode=auto", "--app.public-base-url=https://board.example.com",  // ---- 2
 				"--app.jwt.secret=" + DEV_JWT, "--app.otp.hash-key=" + DEV_OTP, "--app.security.cookie-secure=false",
 				"--spring.datasource.password=board", "--spring.datasource.url=jdbc:postgresql://127.0.0.1:1/none"))
 			.isInstanceOf(IllegalStateException.class)
@@ -255,8 +262,7 @@ class ProductionSafetyCheckTest {
 	@DisplayName("TASK-21#1 TASK-21#B1 env 로 들어온 값도 본다: application.properties 의 ${JWT_SECRET} 자리표시자, APP_JWT_SECRET 같은 완화 바인딩")
 	void readsEnvironmentVariables() {
 		ApplicationContextRunner runner = new ApplicationContextRunner().withUserConfiguration(ProductionSafetyCheck.class)
-			// application.properties 와 같은 자리표시자
-			.withPropertyValues("app.public-base-url=${PUBLIC_BASE_URL:http://localhost:3000}",
+			.withPropertyValues("app.public-base-url=${PUBLIC_BASE_URL:http://localhost:3000}",  // ---- 3
 					"app.jwt.secret=${JWT_SECRET:" + DEV_JWT + "}", "app.security.cookie-secure=${COOKIE_SECURE:false}");
 
 		runner.withInitializer(ctx -> ctx.getEnvironment().getPropertySources().addFirst(new SystemEnvironmentPropertySource(
@@ -267,11 +273,23 @@ class ProductionSafetyCheckTest {
 				.hasMessageContaining("JWT_SECRET")
 				.hasMessageContaining("OTP_HASH_KEY")
 				.hasMessageNotContaining("COOKIE_SECURE"));
-		// 완화 바인딩: 자리표시자 없이 APP_JWT_SECRET·APP_SECURITY_PRODUCTION_MODE 만으로도
 		new ApplicationContextRunner().withUserConfiguration(ProductionSafetyCheck.class)
-			.withInitializer(ctx -> ctx.getEnvironment().getPropertySources().addFirst(new SystemEnvironmentPropertySource(
+			.withInitializer(ctx -> ctx.getEnvironment().getPropertySources().addFirst(new SystemEnvironmentPropertySource(  // ---- 4
 					"systemEnvironment", Map.of("APP_SECURITY_PRODUCTION_MODE", "true", "APP_JWT_SECRET", DEV_JWT))))
 			.run(ctx -> assertThat(ctx).hasFailed().getFailure().hasMessageContaining("JWT_SECRET"));
 	}
 
 }
+
+// ======== 노트 ========
+// 1 비밀값은 메시지에 싣지 않는다
+//   설명: 실패 메시지는 로그에 남으므로 어떤 키가 문제인지만 적고 비밀값 자체(dev JWT·OTP 키)는 담지 않는다.
+// 2 명령행 인자로 설정을 고정
+//   설명: 명령행 인자는 env(make 가 export 한 개발자 .env)보다 우선하므로 개발자 환경과 상관없이 같은 값으로 시험한다. 여기 없는
+//   설정은 application.properties 기본값(dev 값)이다. DB URL 은 닿지 않는 127.0.0.1:1 이라 검사가 DB 연결 전에 멈춰야 통과한다.
+// 3 application.properties 와 같은 자리표시자
+//   설명: 실제 application.properties 처럼 ${...:기본값} 자리표시자로 값을 정의하고, 이어지는 env 가 자리표시자를 채운다. 검사가
+//   자리표시자를 거쳐 env 에서 온 값을 보는지 확인한다.
+// 4 완화 바인딩만으로도
+//   설명: 자리표시자 없이 APP_JWT_SECRET·APP_SECURITY_PRODUCTION_MODE 환경 변수만 있어도 Spring 완화 바인딩으로
+//   app.jwt.secret·app.security.production-mode 가 되어 검사에 걸린다.

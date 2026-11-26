@@ -1,3 +1,12 @@
+// ---
+// title: AdminSecurityMatrixTest
+// description: /api/admin/** 가 ADMIN만 통과(익명 401·비ADMIN 403)하고, ADMIN이어도 세션 쓰기의 CSRF 검사와 step-up 필요 토큰의 쓰기 403은 그대로인지 보는 관리자 API 권한 매트릭스 (TASK-12)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.admin;
 
 import static org.assertj.core.api.Assertions.assertThat;

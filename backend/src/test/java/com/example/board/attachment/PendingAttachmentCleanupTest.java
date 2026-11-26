@@ -1,3 +1,12 @@
+// ---
+// title: PendingAttachmentCleanupTest
+// description: 24시간 넘은 PENDING 첨부를 행·객체째 지우고 확정·최근 첨부는 남기며, 태그가 지워진 채 객체 삭제에 실패하면 수동 삭제 WARN, 실행당 건수 예산·주기 실행을 지키는 미확정 정리 작업을 검증 (TASK-11, TASK-26)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.attachment;
 
 import static org.assertj.core.api.Assertions.assertThat;

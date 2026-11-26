@@ -1,3 +1,13 @@
+// ---
+// title: IdentityController
+// description: 내 로그인 수단 목록·해제와 OAuth 계정 연결 시작(/api/me/identities) API
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 내 로그인 수단 관리 (`/api/me/identities`). 인증 필요(보안 체인 기본 규칙).
 package com.example.board.auth.identity;
 
 import java.net.URI;
@@ -25,7 +35,6 @@ import com.example.board.common.ApiException;
 import com.example.board.security.BearerRequests;
 import com.example.board.security.StepUpRequiredException;
 
-/** 내 로그인 수단 관리 ({@code /api/me/identities}). 인증 필요(보안 체인 기본 규칙). */
 @RestController
 public class IdentityController {
 
@@ -76,8 +85,7 @@ public class IdentityController {
 			throw new ApiException(HttpStatus.BAD_REQUEST, "bad_request", "계정 연결은 브라우저 세션으로만 시작할 수 있습니다");
 		}
 		if (user.stepUpRequired()) {
-			// 제한 세션(TASK-7 B4)이 새 수단을 붙여 그 수단으로 step-up 하는 우회를 막는다. GET 이라 쓰기 필터가 보지 않는다.
-			throw StepUpRequiredException.apiException();
+			throw StepUpRequiredException.apiException();  // ---- 1
 		}
 		String registrationId = provider.toLowerCase(Locale.ROOT);
 		if (registrations.findByRegistrationId(registrationId) == null) {
@@ -90,3 +98,10 @@ public class IdentityController {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 제한 세션은 계정 연결을 시작할 수 없다
+//   설명: 제한 세션(TASK-7 B4)이 새 수단을 붙여 그 수단으로 step-up 하는 우회를 막는다. GET 이라 쓰기 필터(StepUpRequiredWriteFilter)가 보지 않으므로 여기서 직접
+//   막는다.
+//   관련: TASK-7, StepUpRequiredException, StepUpController
+//   개념: step-up, 우회 차단

@@ -1,3 +1,12 @@
+// ---
+// title: KakaoUserInfoMapperTest
+// description: Kakao 등록 기본값과 사용자 정보 매핑(숫자 id → subject, 미동의·미검증 이메일은 버림, 닉네임 대체값, id 없으면 실패)을 검증 (TASK-5)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth.oauth;
 
 import static org.assertj.core.api.Assertions.assertThat;

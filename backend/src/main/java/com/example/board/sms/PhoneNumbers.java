@@ -1,3 +1,14 @@
+// ---
+// title: PhoneNumbers
+// description: libphonenumber 로 휴대폰 번호를 E.164 로 정규화하고, 허용 국가 휴대폰만 SMS 발송 대상으로 인정하며 로그용 마스킹을 제공
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 휴대폰 번호를 E.164(`+821012345678`)로 정규화한다 (libphonenumber). `+` 없이 들어온 번호는 기본 지역(KR)으로 해석한다. 숫자·공백·`+ - ( ) .` 외의 문자가 있거나 유효한 번호가 아니면 400 `invalid_phone`.
+// SMS 발송 대상(`sendable`, TASK-22#4, doc-2 BE-25): 허용 국가(`app.sms.allowed-regions`, 기본 KR)의 휴대폰 (MOBILE·FIXED_LINE_OR_MOBILE)만. 그 밖(다른 나라, 유선·인터넷전화·대표번호·수신자부담 등)은 400 `phone_not_allowed` — 고가 국제 번호로 SMS 비용을 빼 가는 pumping 을 막는다.
 package com.example.board.sms;
 
 import java.util.Locale;
@@ -12,14 +23,6 @@ import com.google.i18n.phonenumbers.PhoneNumberUtil;
 import com.google.i18n.phonenumbers.PhoneNumberUtil.PhoneNumberType;
 import com.google.i18n.phonenumbers.Phonenumber.PhoneNumber;
 
-/**
- * 휴대폰 번호를 E.164({@code +821012345678})로 정규화한다 (libphonenumber). {@code +} 없이 들어온 번호는 기본 지역(KR)으로
- * 해석한다. 숫자·공백·{@code + - ( ) .} 외의 문자가 있거나 유효한 번호가 아니면 400 {@code invalid_phone}.
- *
- * <p>SMS 발송 대상({@link #sendable}, TASK-22#4, doc-2 BE-25): 허용 국가({@code app.sms.allowed-regions}, 기본 KR)의 휴대폰
- * (MOBILE·FIXED_LINE_OR_MOBILE)만. 그 밖(다른 나라, 유선·인터넷전화·대표번호·수신자부담 등)은 400 {@code phone_not_allowed} —
- * 고가 국제 번호로 SMS 비용을 빼 가는 pumping 을 막는다.
- */
 public final class PhoneNumbers {
 
 	public static final String INVALID_PHONE = "invalid_phone";

@@ -1,3 +1,12 @@
+// ---
+// title: PhoneVerifyRecoveryTest
+// description: OTP 확인 뒤 계정 처리가 DB 오류로 실패하면 챌린지가 되돌려져 같은 인증번호로 다시 확인할 수 있는지 검증 (TASK-25)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth.phone;
 
 import static org.assertj.core.api.Assertions.assertThat;

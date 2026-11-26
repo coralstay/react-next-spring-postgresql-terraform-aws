@@ -1,3 +1,13 @@
+// ---
+// title: PostSort
+// description: 게시글 목록 정렬(latest·popular) enum과 부분 인덱스 순서에 맞춘 Sort, 잘못된 값 400 파싱
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 목록 정렬: `latest`(기본), `popular`(TASK-9#4). 대소문자 무시, 그 밖의 값은 400.
 package com.example.board.post;
 
 import java.util.Locale;
@@ -6,7 +16,6 @@ import org.springframework.data.domain.Sort;
 
 import com.example.board.common.ApiErrors;
 
-/** 목록 정렬: {@code latest}(기본), {@code popular}(TASK-9#4). 대소문자 무시, 그 밖의 값은 400. */
 public enum PostSort {
 
 	/** 최신순: (created_at DESC, id DESC). 부분 인덱스 posts_visible_latest_ix 와 같은 순서. */

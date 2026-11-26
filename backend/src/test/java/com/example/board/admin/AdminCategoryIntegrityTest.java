@@ -1,3 +1,12 @@
+// ---
+// title: AdminCategoryIntegrityTest
+// description: 카테고리 저장 중 DB 무결성 위반을 임시 트리거로 재현해 slug 유니크만 409 slug_taken이고 나머지는 공통 오류 매핑을 따르는지 검증 (TASK-20)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.admin;
 
 import static com.example.board.support.AuthClient.quote;

@@ -1,3 +1,12 @@
+// ---
+// title: NaverUserInfoMapperTest
+// description: Naver 등록 기본값과 response로 감싼 프로필 응답 매핑(닉네임 → 이름 대체, 둘 다 없으면 null, 이메일 미동의, id 없으면 실패)을 검증 (TASK-5)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth.oauth;
 
 import static org.assertj.core.api.Assertions.assertThat;

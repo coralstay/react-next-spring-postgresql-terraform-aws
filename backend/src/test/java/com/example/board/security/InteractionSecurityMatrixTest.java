@@ -1,3 +1,12 @@
+// ---
+// title: InteractionSecurityMatrixTest
+// description: 댓글·좋아요의 익명·세션·Bearer·정지·step-up 권한과 401·403 거절을 매트릭스로 검증 (TASK-9)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.security;
 
 import static org.assertj.core.api.Assertions.assertThat;

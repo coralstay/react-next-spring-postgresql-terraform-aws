@@ -1,3 +1,12 @@
+// ---
+// title: PostViewFailureTest
+// description: 조회수 집계가 DB 오류로 실패해도 상세는 200이고 WARN만 남는지 임시 트리거로 검증 (TASK-27)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.post;
 
 import static org.assertj.core.api.Assertions.assertThat;

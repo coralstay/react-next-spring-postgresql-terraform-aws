@@ -1,10 +1,19 @@
+// ---
+// title: AttachmentRequests
+// description: 첨부 presign 요청 레코드(contentType·size·선택 filename)와 기본 검증
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 첨부 요청 (TASK-11).
 package com.example.board.attachment;
 
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
-/** 첨부 요청 (TASK-11). */
 public final class AttachmentRequests {
 
 	private AttachmentRequests() {

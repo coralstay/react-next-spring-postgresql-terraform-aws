@@ -1,3 +1,12 @@
+// ---
+// title: AdminBootstrapTest
+// description: ADMIN_EMAIL의 LOCAL 계정이 가입이 아니라 기동 시에만 ADMIN으로 승격되고, 소셜 identity·빈 설정·이미 ADMIN이 있을 때·같은 이메일로 다시 가입한 계정은 승격하지 않는지 검증 (TASK-3, TASK-21)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -104,8 +113,7 @@ class AdminBootstrapTest {
 			.send()
 			.statusCode()).as("가입 직후 ADMIN API 403").isEqualTo(403);
 
-		// 운영 절차: 운영자가 계정 소유를 확인한 뒤 재시작(재배포) → 기동 시 승격
-		bootstrap.run(new DefaultApplicationArguments());
+		bootstrap.run(new DefaultApplicationArguments());  // ---- 1
 
 		Long userId = identities.findWithUserByProviderAndSubject(AuthProvider.LOCAL, IntegrationTest.ADMIN_EMAIL.toLowerCase())
 			.orElseThrow()
@@ -184,8 +192,7 @@ class AdminBootstrapTest {
 		String email = auth.signedUp();
 		runAtStartup(email);
 		assertThat(role(email)).isEqualTo("ADMIN");
-		// 첫 관리자가 LOCAL 로그인을 해제(identity 삭제, 자격 증명은 cascade) → 이메일이 다시 비었다
-		jdbc.update("delete from user_identities where provider = 'LOCAL' and subject = ?", email);
+		jdbc.update("delete from user_identities where provider = 'LOCAL' and subject = ?", email);  // ---- 2
 
 		assertThat(auth.signup(email, AuthClient.PASSWORD, "squatter").statusCode()).isEqualTo(201);
 		runAtStartup(email);
@@ -194,3 +201,11 @@ class AdminBootstrapTest {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 운영 절차대로 재시작 승격
+//   설명: 운영에서는 운영자가 계정 소유를 확인한 뒤 재시작(재배포)하면 기동 시 승격된다. 테스트는 컨텍스트를 다시 띄우지 않고
+//   그 기동 훅을 직접 실행해 재현한다.
+// 2 LOCAL 로그인 해제 흉내
+//   설명: 첫 관리자가 LOCAL 로그인을 해제한 상황을 identity 행 삭제로 만든다(자격 증명은 cascade 로 함께 지워진다). 이제 그
+//   이메일이 비어 다른 사람이 같은 이메일로 가입할 수 있다.

@@ -1,3 +1,12 @@
+// ---
+// title: DbErrorsTest
+// description: DB 예외를 SQLState·예외 타입으로 409 lock_timeout·503 db_timeout·db_unavailable 로 분류하고, 제약 위반·일반 예외는 분류하지 않으며, transaction_timeout 뒤 롤백 실패(08003)도 db_timeout 으로 보는지 검증하는 단위 테스트 (TASK-23)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.common;
 
 import static org.assertj.core.api.Assertions.assertThat;

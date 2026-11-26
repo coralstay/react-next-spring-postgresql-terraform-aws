@@ -1,3 +1,12 @@
+// ---
+// title: ErrorContractTest
+// description: 프레임워크·컨트롤러 밖 오류(405·415·406·404·500)도 {status, error, message} snake_case 계약을 따르고 내부 정보를 숨기는지 검증 (TASK-20)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.common;
 
 import static org.assertj.core.api.Assertions.assertThat;

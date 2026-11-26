@@ -1,3 +1,12 @@
+// ---
+// title: DbTimeoutDefaultsTest
+// description: DB 세션 타임아웃 기본값이 풀의 모든 커넥션에 걸리고 Flyway는 자기 커넥션을 쓰며 응답 예산 30초 안인지 검증 (TASK-23)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.common;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -50,8 +59,7 @@ class DbTimeoutDefaultsTest {
 		HikariDataSource hikari = dataSource.unwrap(HikariDataSource.class);
 		List<Connection> borrowed = new ArrayList<>();
 		try {
-			// 풀 크기만큼 동시에 빌려야 풀 안의 물리 커넥션을 빠짐없이 본다
-			for (int i = 0; i < hikari.getMaximumPoolSize(); i++) {
+			for (int i = 0; i < hikari.getMaximumPoolSize(); i++) {  // ---- 1
 				borrowed.add(dataSource.getConnection());
 			}
 			for (Connection connection : borrowed) {
@@ -76,8 +84,7 @@ class DbTimeoutDefaultsTest {
 			assertThat(show(connection, "statement_timeout")).isEqualTo("0");
 			assertThat(show(connection, "transaction_timeout")).isEqualTo("0");
 			assertThat(show(connection, "lock_timeout")).isEqualTo("5s");
-			// pgjdbc socketTimeout 은 네트워크 타임아웃으로 보인다(0 = 없음)
-			assertThat(connection.getNetworkTimeout()).isZero();
+			assertThat(connection.getNetworkTimeout()).isZero();  // ---- 2
 		}
 	}
 
@@ -101,10 +108,8 @@ class DbTimeoutDefaultsTest {
 		Duration budget = Duration.ofSeconds(30);
 		assertThat(connection).isLessThanOrEqualTo(Duration.ofSeconds(5));
 		assertThat(hikari.getValidationTimeout()).isLessThan(hikari.getConnectionTimeout());
-		// 느리지만 살아 있는 DB(트랜잭션이 상한까지 간 뒤 마지막 문장이 소켓에서 끊기는 최악)
-		assertThat(connection.plus(transaction).plus(socket)).isLessThan(budget);
-		// 응답 없는 DB
-		assertThat(connection.plus(socket).plus(connection)).isLessThan(budget);
+		assertThat(connection.plus(transaction).plus(socket)).isLessThan(budget);  // ---- 3
+		assertThat(connection.plus(socket).plus(connection)).isLessThan(budget);  // ---- 4
 		assertThat(statement).isPositive().isLessThan(socket).isLessThan(transaction);
 		assertThat(Long.parseLong(driver.getProperty("connectTimeout"))).isPositive();
 	}
@@ -116,3 +121,14 @@ class DbTimeoutDefaultsTest {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 풀 크기만큼 동시에 빌린다
+//   설명: 하나씩 빌리고 돌려주면 같은 커넥션만 다시 나올 수 있다. 풀 크기만큼 동시에 빌려야 풀 안의 물리 커넥션을 빠짐없이 본다.
+// 2 socketTimeout 확인 방법
+//   설명: pgjdbc 의 socketTimeout 설정은 JDBC getNetworkTimeout 으로 읽힌다(0 = 없음). 그래서 Flyway 커넥션에 소켓 타임아웃이
+//   없는지를 이 값으로 확인한다.
+// 3 최악 1: 느리지만 살아 있는 DB
+//   설명: 커넥션 획득 + 트랜잭션이 상한까지 간 뒤 마지막 문장이 소켓에서 끊기는 경우다. 이 합이 30초 응답 예산 안이어야 한다.
+// 4 최악 2: 응답 없는 DB
+//   설명: 커넥션 획득 대기 + 소켓 타임아웃 + 다시 커넥션 획득 대기의 합이다. 응답 없는 DB 에서도 30초 예산 안에 오류로 끝나야 한다.

@@ -1,3 +1,12 @@
+// ---
+// title: SchedulerLockTest
+// description: ShedLock 분산 락으로 같은 스케줄 작업이 겹쳐 돌지 않고 모든 @Scheduled 작업에 락이 있는지 검증 (TASK-26)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.common;
 
 import static org.assertj.core.api.Assertions.assertThat;

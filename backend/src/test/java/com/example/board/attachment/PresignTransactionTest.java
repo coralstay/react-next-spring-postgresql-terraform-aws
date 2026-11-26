@@ -1,3 +1,12 @@
+// ---
+// title: PresignTransactionTest
+// description: presign 서명을 DB 트랜잭션 밖에서 하고 서명 실패 시 503과 함께 PENDING 행을 남기지 않는지 검증 (TASK-26)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.attachment;
 
 import static org.assertj.core.api.Assertions.assertThat;

@@ -1,3 +1,23 @@
+// ---
+// title: AdminUserService
+// description: 관리자 사용자 검색·정지·정지 해제·세션 끊기를 처리하고, 정지는 토큰 폐기와 커밋 뒤 세션 삭제로 즉시 효과를 내는 서비스
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 관리자 사용자 관리 (TASK-12#1).
+// 정지는 즉시 효과가 있어야 한다. 한 트랜잭션에서 (1) status=SUSPENDED, (2) 그 사용자의 refresh 토큰 전부(모든 family) 폐기,
+// (3) 감사 로그를 커밋하고, 커밋 뒤에 (4) Spring Session JDBC 에서 그 사용자의 세션을 모두 지운다. 세션은 principal name 인덱스
+// (`SPRING_SESSION.PRINCIPAL_NAME`)로 찾는다. 이 값은 Spring Session 이 세션의 SecurityContext 에서
+// `Authentication#getName()` 으로 뽑는데, `com.example.board.auth.AuthUserAuthentication` 의 이름이 사용자 id 라
+// 세션 로그인·소셜 로그인·OTP 로그인 모두 `String.valueOf(userId)` 로 색인된다.
+// 세션 삭제를 커밋 뒤에 하는 이유: 롤백될 수 있는 정지 때문에 세션을 먼저 지우지 않기 위해서다. 커밋과 삭제 사이의 짧은 틈에도
+// 쓰기는 `SuspendedUserWriteFilter`(DB 최신 status)가 막고, 로그인은 status 를 보고 403 이다. 이미 발급된 access JWT 는
+// 만료(15분)까지 읽기만 된다(쓰기는 같은 필터가 403).
+// B2: 자기 자신은 정지할 수 없다(409 `cannot_suspend_self`). 다른 ADMIN 도 정지할 수 없다(409
+// `cannot_suspend_admin`) — 관리자끼리 서로 잠그는 것을 막고, 역할 변경 API 가 없으므로(범위 밖) ADMIN 정지는 DB 작업으로만 한다.
 package com.example.board.admin;
 
 import java.time.Clock;
@@ -36,22 +56,6 @@ import com.example.board.user.UserStatus;
 
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 
-/**
- * 관리자 사용자 관리 (TASK-12#1).
- *
- * <p>정지는 즉시 효과가 있어야 한다. 한 트랜잭션에서 (1) status=SUSPENDED, (2) 그 사용자의 refresh 토큰 전부(모든 family) 폐기,
- * (3) 감사 로그를 커밋하고, 커밋 뒤에 (4) Spring Session JDBC 에서 그 사용자의 세션을 모두 지운다. 세션은 principal name 인덱스
- * ({@code SPRING_SESSION.PRINCIPAL_NAME})로 찾는다. 이 값은 Spring Session 이 세션의 SecurityContext 에서
- * {@code Authentication#getName()} 으로 뽑는데, {@link com.example.board.auth.AuthUserAuthentication} 의 이름이 사용자 id 라
- * 세션 로그인·소셜 로그인·OTP 로그인 모두 {@code String.valueOf(userId)} 로 색인된다.
- *
- * <p>세션 삭제를 커밋 뒤에 하는 이유: 롤백될 수 있는 정지 때문에 세션을 먼저 지우지 않기 위해서다. 커밋과 삭제 사이의 짧은 틈에도
- * 쓰기는 {@code SuspendedUserWriteFilter}(DB 최신 status)가 막고, 로그인은 status 를 보고 403 이다. 이미 발급된 access JWT 는
- * 만료(15분)까지 읽기만 된다(쓰기는 같은 필터가 403).
- *
- * <p>B2: 자기 자신은 정지할 수 없다(409 {@code cannot_suspend_self}). 다른 ADMIN 도 정지할 수 없다(409
- * {@code cannot_suspend_admin}) — 관리자끼리 서로 잠그는 것을 막고, 역할 변경 API 가 없으므로(범위 밖) ADMIN 정지는 DB 작업으로만 한다.
- */
 @Service
 public class AdminUserService {
 
@@ -188,7 +192,7 @@ public class AdminUserService {
 		if (admin.id().equals(userId)) {
 			throw new ApiException(HttpStatus.CONFLICT, CANNOT_SUSPEND_SELF, "자기 자신은 정지할 수 없습니다");
 		}
-		AdminUserResponse response = tx.execute(ignored -> {
+		AdminUserResponse response = tx.execute(ignored -> {  // ---- 1
 			User user = users.findByIdForUpdate(userId).orElseThrow(AdminUserService::notFound);
 			if (user.isAdmin()) {
 				throw new ApiException(HttpStatus.CONFLICT, CANNOT_SUSPEND_ADMIN, "관리자 계정은 정지할 수 없습니다");
@@ -200,7 +204,7 @@ public class AdminUserService {
 			return toResponse(users.saveAndFlush(user));
 		});
 		try {
-			int deleted = sessions.deleteAll(userId);
+			int deleted = sessions.deleteAll(userId);  // ---- 2
 			log.info("정지 사용자 세션 삭제: user=" + userId + " 세션=" + deleted);
 			return new SuspendResponse(response, List.of());
 		}
@@ -265,3 +269,15 @@ public class AdminUserService {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 정지 트랜잭션 경계
+//   설명: 상태 변경(SUSPENDED)·refresh 토큰 전부 폐기·감사 로그를 한 트랜잭션으로 커밋한다. 사용자 행은
+//   findByIdForUpdate 로 잠가 동시 정지·해제가 엇갈리지 않게 한다. 자기 자신은 트랜잭션 전에, 다른 ADMIN 은 잠근 뒤 409 로 막는다.
+//   관련: TASK-12#1, B2
+//   개념: 행 잠금(SELECT ... FOR UPDATE), 원자성
+// 2 커밋 뒤 세션 삭제
+//   설명: 롤백될 수 있는 정지 때문에 세션을 먼저 지우지 않으려고 커밋 뒤에 Spring Session 을 지운다. 실패해도 정지는 되돌리지 않고
+//   WARN 로그 + warnings 로 알린다(재시도는 다시 정지 또는 revokeSessions).
+//   관련: TASK-27#3, BE-38, SuspendedUserWriteFilter
+//   개념: 커밋 후 부수 효과

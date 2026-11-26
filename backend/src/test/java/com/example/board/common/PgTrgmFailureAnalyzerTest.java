@@ -1,3 +1,12 @@
+// ---
+// title: PgTrgmFailureAnalyzerTest
+// description: pg_trgm 확장 생성 권한이 없을 때 기동 실패 분석기가 원인과 조치를 알려 주는지 권한 없는 DB 사용자로 검증 (TASK-21)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.common;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -51,9 +60,8 @@ class PgTrgmFailureAnalyzerTest {
 		jdbc.execute("CREATE DATABASE " + database);
 		jdbc.execute("CREATE ROLE " + role + " LOGIN PASSWORD '" + password + "'");
 		String url = postgres.getJdbcUrl().replaceFirst("/[^/?]+(\\?|$)", "/" + database + "$1");
-		// 테이블은 만들 수 있지만(public 스키마 권한) DB 에 CREATE 권한은 없다 → trusted 확장(pg_trgm)도 만들 수 없다
 		new JdbcTemplate(new DriverManagerDataSource(url, postgres.getUsername(), postgres.getPassword()))
-			.execute("GRANT USAGE, CREATE ON SCHEMA public TO " + role);
+			.execute("GRANT USAGE, CREATE ON SCHEMA public TO " + role);  // ---- 1
 
 		Throwable failure = catchThrowable(() -> Flyway.configure()
 			.dataSource(url, role, password)
@@ -105,3 +113,8 @@ class PgTrgmFailureAnalyzerTest {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 스키마 권한만 주고 DB CREATE 는 뺀다
+//   설명: public 스키마에 USAGE·CREATE 를 줘 테이블은 만들 수 있지만 DB 에 CREATE 권한은 없다. trusted 확장(pg_trgm)도 DB
+//   CREATE 권한이 있어야 만들 수 있으므로 확장 생성이 실패하는 상황이 된다.

@@ -1,3 +1,12 @@
+// ---
+// title: LocalAccountServiceTest
+// description: LocalAccountService가 없는 이메일에도 더미 BCrypt 비교로 응답 시간을 맞추고 이메일을 소문자로 정규화하는지 검증 (TASK-3)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth.local;
 
 import static org.assertj.core.api.Assertions.assertThat;

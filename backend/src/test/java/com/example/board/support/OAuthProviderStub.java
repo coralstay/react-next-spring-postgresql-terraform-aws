@@ -1,3 +1,12 @@
+// ---
+// title: OAuthProviderStub
+// description: Google·GitHub·Naver·Kakao·Cognito 제공자의 토큰·userinfo·JWKS를 흉내 내는 WireMock stub과 앱 설정 덮어쓰기 (TASK-4)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.support;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;

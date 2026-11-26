@@ -1,3 +1,12 @@
+// ---
+// title: TagCleanupRaceTest
+// description: 미사용 태그 정리와 같은 태그를 쓰는 글 저장의 경쟁(SKIP LOCKED·재생성)을 RowLock으로 검증 (TASK-27)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.retention;
 
 import static org.assertj.core.api.Assertions.assertThat;

@@ -1,3 +1,13 @@
+// ---
+// title: CategoryController
+// description: 카테고리 목록을 정렬 순서대로 돌려주는 공개 GET /categories 컨트롤러
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 카테고리 목록 (TASK-8#4). 공개. 관리(생성·수정·삭제)는 `AdminCategoryController` (TASK-12#3).
 package com.example.board.category;
 
 import java.util.List;
@@ -5,7 +15,6 @@ import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 카테고리 목록 (TASK-8#4). 공개. 관리(생성·수정·삭제)는 {@code AdminCategoryController} (TASK-12#3). */
 @RestController
 public class CategoryController {
 

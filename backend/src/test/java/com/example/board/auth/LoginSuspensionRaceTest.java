@@ -1,3 +1,12 @@
+// ---
+// title: LoginSuspensionRaceTest
+// description: 정지와 동시에 진행된 JWT·세션 로그인과 refresh 로테이션이 살아 있는 세션·refresh를 남기지 않는지 RowLock으로 순서를 고정해 검증 (TASK-24)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -42,8 +51,7 @@ import com.example.board.support.RowLock;
 @TestPropertySource(properties = { "app.db.lock-timeout=" + RowLock.LOCK_TIMEOUT, "app.db.statement-timeout=" + RowLock.LOCK_TIMEOUT,
 		"app.db.transaction-timeout=" + RowLock.TRANSACTION_TIMEOUT,
 		"spring.datasource.hikari.data-source-properties.socketTimeout=" + RowLock.SOCKET_TIMEOUT_SECONDS,
-		// 만료 세션 정리 크론(매분 0초, DELETE FROM SPRING_SESSION ...)이 spring_session 잠금 대기자로 잡히지 않게 끈다.
-		"spring.session.jdbc.cleanup-cron=-" })
+		"spring.session.jdbc.cleanup-cron=-" })  // ---- 1
 class LoginSuspensionRaceTest {
 
 	@LocalServerPort
@@ -127,10 +135,8 @@ class LoginSuspensionRaceTest {
 				.csrf(csrf)
 				.json(AuthClient.loginBody(email, AuthClient.PASSWORD))
 				.send());
-			// 로그인 요청의 세션 저장(INSERT INTO SPRING_SESSION ...)만 센다.
-			sessionTable.awaitWaiters(1, "insert\\s+into\\s+spring_session");
-			// 로그인은 status 확인을 마치고 세션 저장에서 기다린다. 그 사이 정지(커밋 → 세션 삭제)가 끝까지 실행된다.
-			adminUsers.suspend(admin, id, "TASK-24#3 race");
+			sessionTable.awaitWaiters(1, "insert\\s+into\\s+spring_session");  // ---- 2
+			adminUsers.suspend(admin, id, "TASK-24#3 race");  // ---- 3
 		}
 		HttpResponse<String> response = login.get(30, TimeUnit.SECONDS);
 		String session = "SESSION=" + Api.cookie(response, "SESSION").orElseThrow();
@@ -149,17 +155,13 @@ class LoginSuspensionRaceTest {
 		ExecutorService two = Executors.newFixedThreadPool(2);
 		Future<HttpResponse<String>> rotation;
 		try (RowLock suspension = RowLock.hold(dataSource, "select id from users where id = ? for no key update", id)) {
-			// 정지 트랜잭션(AdminUserService.suspend: 사용자 행 PESSIMISTIC_WRITE = FOR NO KEY UPDATE → status 변경 → refresh 전부 폐기)을
-			// 커밋하지 않고 쥔다.
-			suspension.execute("update users set status = 'SUSPENDED' where id = ?", id);
+			suspension.execute("update users set status = 'SUSPENDED' where id = ?", id);  // ---- 4
 			Future<?> revokeAll;
 			try (RowLock tokenRow = RowLock.hold(dataSource,
 					"select id from refresh_tokens where token_hash = ? for update", TokenService.hash(refreshToken))) {
-				// 로테이션을 먼저 출발시키고(고치기 전: 토큰 행 앞에서, 고친 뒤: 사용자 행 앞에서 기다린다),
-				rotation = two.submit(() -> auth.refresh(refreshToken));
+				rotation = two.submit(() -> auth.refresh(refreshToken));  // ---- 5
 				suspension.awaitWaiters(1, "users|refresh_tokens");
-				// 정지의 "refresh 전부 폐기" 문장이 로테이션의 새 토큰 커밋보다 먼저 시작되게 한다(토큰 행 앞에서 기다린다).
-				revokeAll = two.submit(() -> suspension
+				revokeAll = two.submit(() -> suspension  // ---- 6
 					.execute("update refresh_tokens set revoked_at = now() where user_id = ? and revoked_at is null", id));
 				suspension.awaitWaiters(2, "users|refresh_tokens");
 			}
@@ -177,3 +179,23 @@ class LoginSuspensionRaceTest {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 세션 정리 크론 끄기
+//   설명: 만료 세션 정리 크론(매분 0초, DELETE FROM SPRING_SESSION ...)이 돌면 spring_session 잠금 대기자로 잡혀 awaitWaiters 가
+//   센 대기자가 어긋난다. 그래서 cleanup-cron 을 "-" 로 꺼 둔다.
+// 2 세션 INSERT 대기만 센다
+//   설명: 정규식으로 로그인 요청의 세션 저장(INSERT INTO SPRING_SESSION ...)만 대기자로 센다. 다른 문장이 표 잠금을 기다려도
+//   로그인이 세션 저장 지점에 도착한 것으로 착각하지 않는다.
+// 3 로그인이 멈춘 사이 정지
+//   설명: 로그인은 status 확인을 마치고 세션 저장에서 표 잠금에 막혀 있다. 그 사이 정지(커밋 → 세션 삭제)를 끝까지 실행해,
+//   확인과 저장 사이에 정지된 계정의 세션이 남는지 본다.
+// 4 정지 트랜잭션을 쥔다
+//   설명: AdminUserService.suspend 의 순서(사용자 행 PESSIMISTIC_WRITE = FOR NO KEY UPDATE → status 변경 → refresh 전부 폐기)를
+//   이 커넥션에서 재현하고 커밋하지 않은 채 쥐고 있는다.
+// 5 로테이션을 먼저 출발
+//   설명: 로테이션을 먼저 보낸다. 고치기 전에는 토큰 행 앞에서, 고친 뒤에는 사용자 행 앞에서 기다리므로 어느 쪽이든 대기자
+//   1 이 될 때까지 기다린다.
+// 6 폐기 문장이 먼저 시작
+//   설명: 정지의 "refresh 전부 폐기" 문장이 로테이션의 새 토큰 커밋보다 먼저 시작되게 한다. 이 문장도 토큰 행 앞에서 기다리므로
+//   대기자가 2 가 된 뒤 토큰 행 잠금을 푼다.

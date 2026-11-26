@@ -1,3 +1,17 @@
+// ---
+// title: S3UploadStorage
+// description: S3(또는 MinIO)로 presigned PUT 발급·HeadObject·태그 제거·삭제를 하고 SDK 오류를 503 으로 바꿔 로그를 남기는 첨부 저장소
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] S3(또는 MinIO) 저장소 (TASK-11).
+// S3 오류(TASK-26#1, BE-32): SDK 예외(403·5xx 같은 서비스 오류, 연결·타임아웃 같은 클라이언트 오류)는 503
+// `StorageUnavailableException` 으로 바꾸고 WARN 로그 한 줄을 남긴다 — 작업·키·HTTP 상태·AWS 오류 코드·request id·예외 클래스 사슬.
+// 예외 메시지·presigned URL·자격 증명은 남기지 않는다(TASK-25 로그 방식). 키(`uploads/{userId}/{uuid}.{ext}`)는 사용자 id 외의 개인정보가
+// 없어 남긴다.
 package com.example.board.attachment;
 
 import java.time.Duration;
@@ -22,14 +36,6 @@ import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.PresignedPutObjectRequest;
 
-/**
- * S3(또는 MinIO) 저장소 (TASK-11).
- *
- * <p>S3 오류(TASK-26#1, BE-32): SDK 예외(403·5xx 같은 서비스 오류, 연결·타임아웃 같은 클라이언트 오류)는 503
- * {@link StorageUnavailableException} 으로 바꾸고 WARN 로그 한 줄을 남긴다 — 작업·키·HTTP 상태·AWS 오류 코드·request id·예외 클래스 사슬.
- * 예외 메시지·presigned URL·자격 증명은 남기지 않는다(TASK-25 로그 방식). 키({@code uploads/{userId}/{uuid}.{ext}})는 사용자 id 외의 개인정보가
- * 없어 남긴다.
- */
 final class S3UploadStorage implements UploadStorage {
 
 	private static final Logger log = LoggerFactory.getLogger(S3UploadStorage.class);
@@ -113,7 +119,7 @@ final class S3UploadStorage implements UploadStorage {
 			return action.get();
 		}
 		catch (SdkException ex) {
-			log.warn("첨부 저장소 오류 op={} key={}{} causes={}", operation, key, service(ex), causes(ex));
+			log.warn("첨부 저장소 오류 op={} key={}{} causes={}", operation, key, service(ex), causes(ex));  // ---- 1
 			throw new StorageUnavailableException(ex);
 		}
 	}
@@ -144,3 +150,9 @@ final class S3UploadStorage implements UploadStorage {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 S3 오류 로그와 503 변환
+//   설명: 모든 S3 호출은 call() 을 거친다. SdkException 은 작업·키·상태·오류 코드·request id·예외 클래스 사슬만 WARN 으로 남기고
+//   (메시지 원문·presigned URL·자격 증명은 남기지 않는다) 503 StorageUnavailableException 으로 바꾼다.
+//   관련: TASK-26#1, BE-32, TASK-25

@@ -1,16 +1,20 @@
+// ---
+// title: OAuth2Redirects
+// description: OAuth 로그인·계정 연결이 끝난 뒤 브라우저를 돌려보낼 프론트 절대 URL(?status=ok·?linked=·?error=)을 공개 주소 기준으로 만든다
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] OAuth 흐름이 끝난 뒤 브라우저를 돌려보낼 프론트 URL (모두 공개 주소 기준 절대 URL).
+// - 로그인 성공 `{login}?status=ok`, 실패 `{login}?error=코드`
+// - 연결 성공 `{link}?linked=제공자`, 실패 `{link}?error=코드`
+// 기본 경로는 `/auth/callback/` 와 `/account/` (Next static export 의 trailingSlash). 화면은 TASK-13.
 package com.example.board.auth.oauth;
 
 import org.springframework.web.util.UriComponentsBuilder;
 
-/**
- * OAuth 흐름이 끝난 뒤 브라우저를 돌려보낼 프론트 URL (모두 공개 주소 기준 절대 URL).
- *
- * <ul>
- * <li>로그인 성공 {@code {login}?status=ok}, 실패 {@code {login}?error=코드}</li>
- * <li>연결 성공 {@code {link}?linked=제공자}, 실패 {@code {link}?error=코드}</li>
- * </ul>
- * 기본 경로는 {@code /auth/callback/} 와 {@code /account/} (Next static export 의 trailingSlash). 화면은 TASK-13.
- */
 public final class OAuth2Redirects {
 
 	private final PublicUrls urls;

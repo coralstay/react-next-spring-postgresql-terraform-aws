@@ -1,3 +1,19 @@
+// ---
+// title: SessionLogin
+// description: 폼 로그인 필터 대신 API 컨트롤러가 직접 하는 웹 세션 로그인·로그아웃(세션 ID 교체·SecurityContext 저장·CSRF 토큰 교체)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 웹 세션 로그인·로그아웃 (decision-5). 폼 로그인 필터 대신 API 컨트롤러가 직접 하므로, 스프링 시큐리티가
+// 폼 로그인에서 해 주던 일을 여기서 같은 순서로 한다.
+// 1. 세션 고정 방지: 기존 세션이 있으면 ID 를 바꾼다(`changeSessionId`). Spring Session JDBC 도 지원한다.
+// 2. `AuthUserAuthentication` 을 SecurityContext 에 넣고 `SecurityContextRepository` 빈으로 세션에 저장한다.
+//    (세션이 없으면 이때 만들어지고 `SESSION` 쿠키가 나간다.)
+// 3. CSRF 토큰 교체: 로그인 전 토큰을 버리고 새 토큰을 XSRF-TOKEN 쿠키로 내려준다(`CsrfAuthenticationStrategy` 와 같은
+//    목적). SPA 는 로그인 응답 뒤 쿠키를 다시 읽으면 된다.
 package com.example.board.auth;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -14,18 +30,6 @@ import org.springframework.stereotype.Component;
 
 import com.example.board.user.User;
 
-/**
- * 웹 세션 로그인·로그아웃 (decision-5). 폼 로그인 필터 대신 API 컨트롤러가 직접 하므로, 스프링 시큐리티가
- * 폼 로그인에서 해 주던 일을 여기서 같은 순서로 한다.
- *
- * <ol>
- * <li>세션 고정 방지: 기존 세션이 있으면 ID 를 바꾼다({@code changeSessionId}). Spring Session JDBC 도 지원한다.</li>
- * <li>{@link AuthUserAuthentication} 을 SecurityContext 에 넣고 {@link SecurityContextRepository} 빈으로 세션에 저장한다.
- * (세션이 없으면 이때 만들어지고 {@code SESSION} 쿠키가 나간다.)</li>
- * <li>CSRF 토큰 교체: 로그인 전 토큰을 버리고 새 토큰을 XSRF-TOKEN 쿠키로 내려준다({@code CsrfAuthenticationStrategy} 와 같은
- * 목적). SPA 는 로그인 응답 뒤 쿠키를 다시 읽으면 된다.</li>
- * </ol>
- */
 @Component
 public class SessionLogin {
 
@@ -56,14 +60,14 @@ public class SessionLogin {
 	 */
 	public void login(User user, boolean stepUpRequired, HttpServletRequest request, HttpServletResponse response) {
 		if (request.getSession(false) != null) {
-			request.changeSessionId();
+			request.changeSessionId();  // ---- 1
 		}
 		SecurityContext context = holder.createEmptyContext();
 		context.setAuthentication(AuthUserAuthentication.of(AuthUser.from(user, stepUpRequired)));
 		holder.setContext(context);
-		contextRepository.saveContext(context, request, response);
+		contextRepository.saveContext(context, request, response);  // ---- 2
 		request.setAttribute(LOGGED_IN_USER_ID, user.getId());
-		csrfTokens.saveToken(csrfTokens.generateToken(request), request, response);
+		csrfTokens.saveToken(csrfTokens.generateToken(request), request, response);  // ---- 3
 	}
 
 	/**
@@ -101,3 +105,14 @@ public class SessionLogin {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 세션 고정 방지
+//   설명: 기존 세션이 있으면 로그인 때 세션 ID 를 바꾼다. 설계 메모의 순서 1번이다.
+//   관련: decision-5
+//   개념: 세션 고정(session fixation)
+// 2 SecurityContext 를 세션에 저장
+//   설명: 폼 로그인 필터가 하던 저장을 직접 한다. 세션이 없으면 이때 만들어지고 SESSION 쿠키가 나간다. 순서 2번이다.
+// 3 로그인 뒤 CSRF 토큰 교체
+//   설명: 로그인 전 토큰을 버리고 새 토큰을 XSRF-TOKEN 쿠키로 내려준다. 순서 3번이다.
+//   관련: CsrfAuthenticationStrategy

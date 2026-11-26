@@ -1,3 +1,12 @@
+// ---
+// title: AdminPostApiTest
+// description: 관리자 글 숨김·숨김 해제(멱등)·삭제 복구와 복구 뒤 작성자 재수정, 없는 글 404, 사유가 남는 감사 로그와 그 조회 API(페이지 크기 검증)를 검증하는 통합 테스트 (TASK-12)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.admin;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -105,7 +114,6 @@ class AdminPostApiTest {
 
 		assertThat(publicList()).doesNotContain(post);
 		assertThat(publicDetail(post)).isEqualTo(404);
-		// ADMIN 은 여전히 상세를 본다
 		assertThat(api.get("/posts/" + post).bearer(adminBearer).send().statusCode()).isEqualTo(200);
 
 		JsonNode visible = ok(post, "unhide");

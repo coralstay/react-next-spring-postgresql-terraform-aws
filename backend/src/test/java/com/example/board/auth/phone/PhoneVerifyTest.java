@@ -1,3 +1,12 @@
+// ---
+// title: PhoneVerifyTest
+// description: OTP 검증으로 PHONE identity 로그인·가입·토큰 발급·계정 연결을 하는 /api/auth/phone/verify를 검증 — 틀린·없는 코드 401, 정지 403, CSRF 403, 남의 번호 연결 409, 비로그인 연결 401, 잘못된 파라미터 400 (TASK-7)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth.phone;
 
 import static org.assertj.core.api.Assertions.assertThat;

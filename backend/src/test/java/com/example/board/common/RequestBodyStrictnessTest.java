@@ -1,3 +1,12 @@
+// ---
+// title: RequestBodyStrictnessTest
+// description: 요청 본문의 알 수 없는 필드(오타 PATCH 포함)·타입 오류가 400 validation + fields 경로, 깨진 JSON은 400 bad_request이고 프론트 본문 모양과 전역 JsonMapper는 그대로인지 검증 (TASK-20)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.common;
 
 import static com.example.board.common.ErrorContractTest.assertContract;
@@ -157,10 +166,8 @@ class RequestBodyStrictnessTest {
 						"{\"contentType\":\"image/png\",\"size\":10,\"filename\":\"a.png\"}"));
 		bodies.forEach((type, json) -> assertThatCode(() -> jsonMapper.readValue(json, type)).as(type.getName())
 			.doesNotThrowAnyException());
-		// 빈 사유 본문 {} 도 그대로
 		assertThatCode(() -> jsonMapper.readValue("{}", AdminRequests.ReasonRequest.class)).doesNotThrowAnyException();
-		// MVC 매퍼 자체가 알 수 없는 필드를 거부하는지(위 검사가 의미 있는지)
-		assertThatCode(() -> jsonMapper.readValue("{\"content\":\"c\",\"x\":1}", CommentRequest.class))
+		assertThatCode(() -> jsonMapper.readValue("{\"content\":\"c\",\"x\":1}", CommentRequest.class))  // ---- 1
 			.isInstanceOf(tools.jackson.databind.exc.UnrecognizedPropertyException.class);
 	}
 
@@ -176,3 +183,8 @@ class RequestBodyStrictnessTest {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 검사가 의미 있는지 확인
+//   설명: 위 검사들이 의미 있으려면 MVC 매퍼 자체가 알 수 없는 필드를 거부해야 한다. 알 수 없는 필드 x 가 든 본문이
+//   UnrecognizedPropertyException 으로 실패하는지 본다.

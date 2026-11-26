@@ -1,3 +1,12 @@
+// ---
+// title: TestFixturesConfiguration
+// description: 테스트 컨트롤러·인증 헬퍼·OAuth 제공자 stub 등 통합 테스트 전용 픽스처를 등록하는 설정
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.support;
 
 import org.springframework.beans.factory.annotation.Qualifier;

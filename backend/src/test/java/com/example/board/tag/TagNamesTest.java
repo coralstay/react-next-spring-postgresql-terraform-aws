@@ -1,3 +1,12 @@
+// ---
+// title: TagNamesTest
+// description: 태그 이름 정규화(소문자·trim·공백 한 칸·최대 30자·빈 값 거부)를 검증하는 단위 테스트 (TASK-8)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.tag;
 
 import static org.assertj.core.api.Assertions.assertThat;

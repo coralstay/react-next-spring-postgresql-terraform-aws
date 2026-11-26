@@ -1,3 +1,13 @@
+// ---
+// title: SmsConfiguration
+// description: app.sms.provider(console·memory·aws)로 SmsSender 구현을 고르고 타임아웃을 건 AWS SMS 클라이언트와 PhoneNumbers 빈을 만드는 설정
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] `app.sms.provider` 로 `SmsSender` 구현을 고른다 (TASK-7#1). AWS 클라이언트는 aws 일 때만 만든다.
 package com.example.board.sms;
 
 import org.springframework.beans.factory.ObjectProvider;
@@ -14,7 +24,6 @@ import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.pinpointsmsvoicev2.PinpointSmsVoiceV2Client;
 import software.amazon.awssdk.services.pinpointsmsvoicev2.PinpointSmsVoiceV2ClientBuilder;
 
-/** {@code app.sms.provider} 로 {@link SmsSender} 구현을 고른다 (TASK-7#1). AWS 클라이언트는 aws 일 때만 만든다. */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(SmsProperties.class)
 public class SmsConfiguration {
@@ -25,8 +34,7 @@ public class SmsConfiguration {
 		return switch (properties.provider()) {
 			case "memory" -> new InMemorySmsSender();
 			case "aws" -> new EndUserMessagingSmsSender(client.getObject(), properties.aws());
-			// 운영 모드에서는 인증번호 원문을 로그에 남기지 않는다(TASK-21#4 B3). 보통은 기동 검사가 먼저 막는다
-			default -> new ConsoleSmsSender(!ProductionMode.isProduction(environment));
+			default -> new ConsoleSmsSender(!ProductionMode.isProduction(environment));  // ---- 1
 		};
 	}
 
@@ -60,3 +68,9 @@ public class SmsConfiguration {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 console 기본값과 운영 모드
+//   설명: 운영 모드에서는 인증번호 원문을 로그에 남기지 않는다(revealMessage=false). 보통은 기동 검사(ProductionSafetyCheck 의
+//   SMS_PROVIDER 검사)가 먼저 막는다.
+//   관련: TASK-21#4 B3, ConsoleSmsSender, ProductionSafetyCheck

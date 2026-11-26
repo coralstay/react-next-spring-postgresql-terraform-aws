@@ -1,3 +1,19 @@
+// ---
+// title: DbErrors
+// description: DB 장애·락·타임아웃 예외를 SQLState·연결 예외 타입으로 분류해 409 lock_timeout·503 db_timeout·503 db_unavailable API 오류로 바꾸는 분류기
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] DB 장애·락·타임아웃 예외를 API 오류로 바꾼다 (TASK-23#1, BE-3). `ApiExceptionHandler`(MVC 안)와 `DbFailureFilter`
+// (필터·Spring Session 등 MVC 밖)가 같이 쓴다. 원인 사슬의 SQLState 를 먼저 보고, 없으면 연결 실패 예외 타입을 본다.
+// - 55P03(lock_not_available: lock_timeout)·40P01(교착): 409 `lock_timeout` — 경쟁이라 다시 시도하면 된다.
+// - 57014(query_canceled: statement_timeout)·25P04(transaction_timeout — 서버가 세션을 끝낸다): 503 `db_timeout`. 25P04 뒤의
+//   롤백이 끊긴 커넥션에서 실패해 원래 오류가 가려져도(`DbSessionTimeoutOverride` 가 이 요청에 표시해 둔다) `db_timeout`.
+// - 08xxx(연결)·57P01~03(서버 종료·기동 중)·53xxx(자원 부족), 커넥션 풀 대기 초과, 트랜잭션 시작 실패, 끊긴 커넥션의 롤백·커밋
+//   실패: 503 `db_unavailable`.
 package com.example.board.common;
 
 import java.sql.SQLException;
@@ -11,17 +27,6 @@ import org.springframework.jdbc.CannotGetJdbcConnectionException;
 import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.transaction.TransactionSystemException;
 
-/**
- * DB 장애·락·타임아웃 예외를 API 오류로 바꾼다 (TASK-23#1, BE-3). {@link ApiExceptionHandler}(MVC 안)와 {@link DbFailureFilter}
- * (필터·Spring Session 등 MVC 밖)가 같이 쓴다. 원인 사슬의 SQLState 를 먼저 보고, 없으면 연결 실패 예외 타입을 본다.
- * <ul>
- * <li>55P03(lock_not_available: lock_timeout)·40P01(교착): 409 {@code lock_timeout} — 경쟁이라 다시 시도하면 된다.</li>
- * <li>57014(query_canceled: statement_timeout)·25P04(transaction_timeout — 서버가 세션을 끝낸다): 503 {@code db_timeout}. 25P04 뒤의
- * 롤백이 끊긴 커넥션에서 실패해 원래 오류가 가려져도({@link DbSessionTimeoutOverride} 가 이 요청에 표시해 둔다) {@code db_timeout}.</li>
- * <li>08xxx(연결)·57P01~03(서버 종료·기동 중)·53xxx(자원 부족), 커넥션 풀 대기 초과, 트랜잭션 시작 실패, 끊긴 커넥션의 롤백·커밋
- * 실패: 503 {@code db_unavailable}.</li>
- * </ul>
- */
 public final class DbErrors {
 
 	public static final String DB_UNAVAILABLE = "db_unavailable";
@@ -50,8 +55,7 @@ public final class DbErrors {
 		ApiException classified = classifyCause(ex);
 		if (classified != null && DB_UNAVAILABLE.equals(classified.getError())
 				&& Boolean.TRUE.equals(SESSION_TIMED_OUT.get())) {
-			// 25P04 로 끊긴 커넥션의 롤백 실패가 원래 오류를 가렸다
-			return timeout();
+			return timeout();  // ---- 1
 		}
 		return classified;
 	}
@@ -76,14 +80,12 @@ public final class DbErrors {
 					|| cause instanceof DataAccessResourceFailureException) {
 				return unavailable();
 			}
-			// 트랜잭션 끝(롤백·커밋)에서 커넥션이 이미 끊겨 있으면 원래 예외(소켓 타임아웃 등)가 이 예외로 덮인다
-			if ((cause instanceof org.hibernate.TransactionException || cause instanceof TransactionSystemException)
+			if ((cause instanceof org.hibernate.TransactionException || cause instanceof TransactionSystemException)  // ---- 2
 					&& cause.getCause() instanceof SQLException) {
 				return unavailable();
 			}
 			if (cause instanceof SQLException) {
-				// SQLState 가 있는 다른 SQL 오류(제약 위반 등)는 여기서 다루지 않는다
-				break;
+				break;  // ---- 3
 			}
 		}
 		return null;
@@ -104,3 +106,13 @@ public final class DbErrors {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 세션 타임아웃 표시가 연결 실패를 덮어씀
+//   설명: 25P04 로 끊긴 커넥션의 롤백 실패가 원래 오류를 가렸다. 이 요청에 세션 타임아웃 표시가 있으면 db_unavailable 대신 db_timeout 으로 낸다.
+//   관련: TASK-23#1, DbSessionTimeoutOverride
+//   개념: ThreadLocal
+// 2 트랜잭션 끝의 예외 덮어쓰기
+//   설명: 트랜잭션 끝(롤백·커밋)에서 커넥션이 이미 끊겨 있으면 원래 예외(소켓 타임아웃 등)가 이 예외로 덮인다. 그래서 db_unavailable 로 본다.
+// 3 다른 SQL 오류는 다루지 않음
+//   설명: SQLState 가 있는 다른 SQL 오류(제약 위반 등)는 여기서 다루지 않는다(무결성 위반은 ApiExceptionHandler 가 따로 처리).

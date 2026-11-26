@@ -1,3 +1,13 @@
+// ---
+// title: DisabledUploadStorage
+// description: 업로드 버킷이 설정되지 않았을 때 앱은 띄우고 업로드 작업만 503 uploads_unavailable 로 거절하는 저장소
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 버킷이 설정되지 않았을 때(TASK-11#1). 앱은 뜨고, 업로드 작업은 503 `uploads_unavailable`.
 package com.example.board.attachment;
 
 import java.time.Duration;
@@ -7,7 +17,6 @@ import org.springframework.http.HttpStatus;
 
 import com.example.board.common.ApiException;
 
-/** 버킷이 설정되지 않았을 때(TASK-11#1). 앱은 뜨고, 업로드 작업은 503 {@code uploads_unavailable}. */
 final class DisabledUploadStorage implements UploadStorage {
 
 	static final String UNAVAILABLE = "uploads_unavailable";

@@ -1,3 +1,15 @@
+// ---
+// title: AdminCategoryService
+// description: 관리자 카테고리 생성·수정·삭제를 감사 로그와 함께 처리하는 서비스. slug 중복(동시 생성 경쟁 포함)은 409 slug_taken, 없는 id 는 404 category_not_found, 순서를 비우면 맨 뒤(상한에서 멈춤)에 둔다
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 관리자 카테고리 관리 (TASK-12#3).
+// - slug 중복은 409 `slug_taken`: 먼저 존재 여부를 보고, 동시에 같은 slug 를 만드는 경쟁은 `categories_slug_uk` 유니크 위반을 같은 409 로 바꾼다.
+// - 삭제하면 그 카테고리의 글은 FK `ON DELETE SET NULL` 로 "카테고리 없음"이 된다(글은 남는다).
 package com.example.board.admin;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -12,11 +24,6 @@ import com.example.board.category.CategoryRepository;
 import com.example.board.common.ApiException;
 import com.example.board.common.SqlErrors;
 
-/**
- * 관리자 카테고리 관리 (TASK-12#3). slug 중복은 409 {@code slug_taken}: 먼저 존재 여부를 보고, 동시에 같은 slug 를 만드는 경쟁은
- * {@code categories_slug_uk} 유니크 위반을 같은 409 로 바꾼다. 삭제하면 그 카테고리의 글은 FK {@code ON DELETE SET NULL} 로
- * "카테고리 없음"이 된다(글은 남는다).
- */
 @Service
 public class AdminCategoryService {
 

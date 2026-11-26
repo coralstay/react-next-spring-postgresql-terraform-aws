@@ -1,3 +1,12 @@
+// ---
+// title: Api
+// description: 실제 포트로 쿠키·헤더를 손으로 붙여 요청하고 리다이렉트를 따라가지 않는 통합 테스트용 HTTP 클라이언트
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.support;
 
 import java.io.IOException;

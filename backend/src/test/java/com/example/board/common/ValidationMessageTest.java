@@ -1,3 +1,12 @@
+// ---
+// title: ValidationMessageTest
+// description: src/main의 모든 Bean Validation 제약이 한국어 message를 명시하는지 리플렉션 스캔으로 검증하고, 검사기가 message 없음·영어 제약을 잡아내는지(거부 사례) 확인 (TASK-28)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.common;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -49,8 +58,7 @@ class ValidationMessageTest {
 		for (Class<?> type : mainClasses()) {
 			check(type, found, offenders);
 		}
-		// 스캔이 실제로 DTO 제약을 보고 있는지(경로가 바뀌어 0개를 훑고 통과하는 일이 없게).
-		assertThat(found).hasSizeGreaterThan(20)
+		assertThat(found).hasSizeGreaterThan(20)  // ---- 1
 			.anyMatch(where -> where.contains("SignupRequest"))
 			.anyMatch(where -> where.contains("PostRequests$Create"));
 		assertThat(offenders).isEmpty();
@@ -62,8 +70,7 @@ class ValidationMessageTest {
 		List<String> found = new ArrayList<>();
 		List<String> offenders = new ArrayList<>();
 		check(Fixture.class, found, offenders);
-		// 레코드 컴포넌트의 제약은 필드·생성자 파라미터·접근자에도 복사되므로 위치별로 여러 번 잡힌다.
-		assertThat(offenders).noneMatch(o -> o.contains("korean"))
+		assertThat(offenders).noneMatch(o -> o.contains("korean"))  // ---- 2
 			.anyMatch(o -> o.contains("missing") && o.contains("NotBlank"))
 			.anyMatch(o -> o.contains("english") && o.contains("Size"))
 			.anyMatch(o -> o.contains("items") && o.contains("NotBlank"));
@@ -187,3 +194,11 @@ class ValidationMessageTest {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 스캔이 비지 않았는지
+//   설명: 클래스 경로가 바뀌어 스캔이 0개를 훑고 통과하는 일이 없게, 실제로 DTO 제약(20개 넘게, SignupRequest·
+//   PostRequests$Create 포함)을 찾았는지 본다.
+// 2 위치별 중복 검출
+//   설명: 레코드 컴포넌트의 제약은 필드·생성자 파라미터·접근자에도 복사되므로 같은 제약이 위치별로 여러 번 잡힌다. 그래서
+//   개수 대신 anyMatch·noneMatch 로 본다.

@@ -1,3 +1,12 @@
+// ---
+// title: OAuth2ClientRegistrationsTest
+// description: 설정된 OAuth 제공자만 등록하고(Google은 OIDC, 엔드포인트 덮어쓰기) redirect-uri를 공개 주소 기준으로 만들며, 공개 주소가 절대 URL이 아니면 기동 실패하는지 검증 (TASK-4)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth.oauth;
 
 import static org.assertj.core.api.Assertions.assertThat;

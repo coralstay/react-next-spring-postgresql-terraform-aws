@@ -1,3 +1,12 @@
+// ---
+// title: OAuth2FailureLogTest
+// description: OAuth 실패와 매퍼 예외 원인이 WARN에 남고 인가 코드·state·토큰·이메일·제공자 원문은 남지 않는지 검증 (TASK-25)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth.oauth;
 
 import static org.assertj.core.api.Assertions.assertThat;

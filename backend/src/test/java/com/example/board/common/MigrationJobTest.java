@@ -1,3 +1,12 @@
+// ---
+// title: MigrationJobTest
+// description: Flyway 마이그레이션 Job(MigrationJob)의 migrate·await 명령과 종료 코드(시간 초과 1·사용 오류 2 실패 포함)를 빈 DB로 검증하고, k8s 프로필만 기동 시 마이그레이션을 끄는지 확인 (TASK-36)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.common;
 
 import static org.assertj.core.api.Assertions.assertThat;

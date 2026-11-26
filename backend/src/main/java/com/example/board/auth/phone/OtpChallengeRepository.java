@@ -1,3 +1,12 @@
+// ---
+// title: OtpChallengeRepository
+// description: OTP 챌린지 저장소 — 검증용 FOR UPDATE 조회와 계정 처리 실패 시 소모 되돌리기(release) 쿼리
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth.phone;
 
 import java.util.Optional;

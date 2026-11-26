@@ -1,3 +1,12 @@
+// ---
+// title: CorruptSessionTest
+// description: 역직렬화할 수 없는 세션을 500이 아니라 세션 없음으로 다뤄 지우고 익명으로 계속하는지 검증 (TASK-24)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.security;
 
 import static org.assertj.core.api.Assertions.assertThat;

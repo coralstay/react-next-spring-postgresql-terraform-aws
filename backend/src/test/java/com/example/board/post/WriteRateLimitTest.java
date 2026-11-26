@@ -1,3 +1,12 @@
+// ---
+// title: WriteRateLimitTest
+// description: 글·댓글 작성 사용자별 한도(429 + Retry-After)를 ADMIN 포함, 실패 작성 제외로 테스트 시계와 함께 검증 (TASK-22)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.post;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -106,8 +115,7 @@ class WriteRateLimitTest {
 			}
 		}
 
-		// 첫 글은 10*61초 전 → 1시간 - 610초 뒤에 풀린다
-		long expected = Duration.ofHours(1).minusSeconds(610).toSeconds();
+		long expected = Duration.ofHours(1).minusSeconds(610).toSeconds();  // ---- 1
 		assertRateLimited(post(user, category), expected - 5, expected + 1);
 		clock.advance(Duration.ofSeconds(expected + 1));
 		assertThat(post(user, category).statusCode()).isEqualTo(201);
@@ -157,3 +165,8 @@ class WriteRateLimitTest {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 풀리는 시각 계산
+//   설명: 30개를 쓰는 동안 시계가 3개마다 61초씩 10번(610초) 갔으므로 첫 글은 610초 전이다. 첫 글이 1시간 창을 벗어나는 것은
+//   1시간 - 610초 뒤라 Retry-After 를 그 값 근처(하한 5초, 상한 1초 여유)로 본다.

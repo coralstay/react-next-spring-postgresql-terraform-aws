@@ -1,3 +1,13 @@
+// ---
+// title: AttachmentService
+// description: 이미지 첨부의 presign 발급·업로드 확정·글 연결 교체를 처리하며 업로드 본문은 앱을 거치지 않게 하는 서비스
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 이미지 첨부 (TASK-11). 업로드 본문은 앱을 거치지 않는다: presign(서명된 PUT URL) → 클라이언트가 S3 에 직접 PUT → confirm.
 package com.example.board.attachment;
 
 import java.time.Clock;
@@ -29,9 +39,6 @@ import com.example.board.common.ApiException;
 import com.example.board.common.RateLimitProperties;
 import com.example.board.common.RateLimiter;
 
-/**
- * 이미지 첨부 (TASK-11). 업로드 본문은 앱을 거치지 않는다: presign(서명된 PUT URL) → 클라이언트가 S3 에 직접 PUT → confirm.
- */
 @Service
 public class AttachmentService {
 
@@ -120,7 +127,7 @@ public class AttachmentService {
 			throw DisabledUploadStorage.unavailable();
 		}
 		String key = UploadProperties.KEY_PREFIX + user.id() + "/" + UUID.randomUUID() + "." + extension;
-		PresignedUpload upload = storage.presignPut(key, contentType, size, properties.presignTtl());
+		PresignedUpload upload = storage.presignPut(key, contentType, size, properties.presignTtl());  // ---- 1
 		Attachment attachment = tx.execute(status -> {
 			rateLimiter.hit(new RateLimiter.Rule(PRESIGN, String.valueOf(user.id()), rateLimits.presign()));
 			if (attachments.countByOwnerIdAndStatus(user.id(), AttachmentStatus.PENDING) >= rateLimits
@@ -168,7 +175,7 @@ public class AttachmentService {
 			throw new ApiException(HttpStatus.BAD_REQUEST, MISMATCH, "업로드된 파일이 요청한 타입·크기와 다릅니다");
 		}
 		storage.clearPendingTag(key);
-		if (attachments.markConfirmed(id, clock.instant(), pendingCutoff()) == 0) {
+		if (attachments.markConfirmed(id, clock.instant(), pendingCutoff()) == 0) {  // ---- 2
 			Attachment current = attachments.findById(id).orElse(null);
 			if (current != null && current.isConfirmed()) {
 				return AttachmentView.of(current, properties);
@@ -203,7 +210,7 @@ public class AttachmentService {
 	public void replaceLinks(Long postId, Long postOwnerId, AuthUser editor, List<Long> requestedIds) {
 		Set<Long> ids = new LinkedHashSet<>(requestedIds);
 		Map<Long, Attachment> requested = ids.isEmpty() ? Map.of()
-				: attachments.findAllForUpdate(ids).stream().collect(Collectors.toMap(Attachment::getId, Function.identity()));
+				: attachments.findAllForUpdate(ids).stream().collect(Collectors.toMap(Attachment::getId, Function.identity()));  // ---- 3
 		for (Long id : ids) {
 			Attachment attachment = requested.get(id);
 			if (attachment == null) {
@@ -275,3 +282,18 @@ public class AttachmentService {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 트랜잭션 밖 서명
+//   설명: 서명은 SDK 자격 증명 조회(운영은 IMDS 네트워크 호출일 수 있다)를 하므로 DB 커넥션을 잡기 전에 한다. 이어지는
+//   트랜잭션에서 레이트리밋 기록·미확정 개수 확인·행 저장을 같은 사용자 잠금 안에서 해 동시 presign 으로 한도를 넘기지 못한다.
+//   관련: TASK-26#3, BE-35, TASK-22#3
+// 2 조건부 확정과 경쟁
+//   설명: 0행이면 다시 읽어 동시 confirm 이 먼저 확정했으면 200, 아니면(정리가 행을 지웠거나 만료) 태그 없는 객체가 영구 고아로
+//   남지 않게 지우고 410. 정리 작업은 행을 먼저 지우고 객체를 지우므로 어느 쪽이 이겨도 CONFIRMED 행은 객체가 있다.
+//   관련: TASK-26#2, BE-33, PendingAttachmentCleanup
+//   개념: 낙관적 조건부 UPDATE
+// 3 연결 전 행 잠금
+//   설명: 요청한 첨부 행을 id 순으로 FOR UPDATE 잠가 같은 첨부를 두 글에 동시에 붙이지 못하게 하고 교착을 피한다.
+//   관련: TASK-11#2 B2, AttachmentRepository.findAllForUpdate
+//   개념: 비관적 잠금

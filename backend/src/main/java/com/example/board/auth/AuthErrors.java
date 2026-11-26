@@ -1,10 +1,19 @@
+// ---
+// title: AuthErrors
+// description: 로그인 계열 엔드포인트가 같이 쓰는 403 suspended 오류(정지 계정의 로그인·쓰기) 모음
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 로그인 계열 엔드포인트가 같이 쓰는 오류 (docs/api.md 인증 절).
 package com.example.board.auth;
 
 import org.springframework.http.HttpStatus;
 
 import com.example.board.common.ApiException;
 
-/** 로그인 계열 엔드포인트가 같이 쓰는 오류 (docs/api.md 인증 절). */
 public final class AuthErrors {
 
 	public static final String SUSPENDED = "suspended";

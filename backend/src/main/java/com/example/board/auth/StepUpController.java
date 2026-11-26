@@ -1,3 +1,18 @@
+// ---
+// title: StepUpController
+// description: 휴대폰으로 로그인한 제한 세션·토큰을 같은 계정의 LOCAL 비밀번호로 다시 인증해 제한 없는 세션·토큰으로 바꾸는 step-up API
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 재활용 번호 보호의 step-up (TASK-7 B4). 휴대폰으로 로그인한 제한 세션·토큰을, 같은 계정의 기존 수단으로 다시 인증해 제한 없는
+// 세션·토큰으로 바꾼다.
+// - LOCAL: `POST /api/auth/step-up/local {password}` (여기).
+// - 소셜·Cognito: 같은 계정의 identity 로 OAuth 로그인(`/api/oauth2/authorization/{p}`)을 다시 하면 된다.
+//   IdentityResolver 가 같은 계정을 찾고 `SessionLogin` 이 제한 없는 새 세션을 만든다(별도 엔드포인트 없음).
+// 인증 필요(보안 체인 기본 규칙). 세션은 CSRF 검사 대상이고, 제한 쓰기 필터·정지 필터 순서상 정지 계정은 403 suspended 다.
 package com.example.board.auth;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -19,17 +34,6 @@ import com.example.board.user.UserIdentityRepository;
 import com.example.board.user.UserRepository;
 import com.example.board.user.UserStatus;
 
-/**
- * 재활용 번호 보호의 step-up (TASK-7 B4). 휴대폰으로 로그인한 제한 세션·토큰을, 같은 계정의 기존 수단으로 다시 인증해 제한 없는
- * 세션·토큰으로 바꾼다.
- *
- * <ul>
- * <li>LOCAL: {@code POST /api/auth/step-up/local {password}} (여기).</li>
- * <li>소셜·Cognito: 같은 계정의 identity 로 OAuth 로그인({@code /api/oauth2/authorization/{p}})을 다시 하면 된다.
- * IdentityResolver 가 같은 계정을 찾고 {@link SessionLogin} 이 제한 없는 새 세션을 만든다(별도 엔드포인트 없음).</li>
- * </ul>
- * 인증 필요(보안 체인 기본 규칙). 세션은 CSRF 검사 대상이고, 제한 쓰기 필터·정지 필터 순서상 정지 계정은 403 suspended 다.
- */
 @RestController
 public class StepUpController {
 
@@ -66,7 +70,7 @@ public class StepUpController {
 	@PostMapping("/auth/step-up/local")
 	public Object local(@Valid @RequestBody StepUpLocalRequest body, @AuthenticationPrincipal AuthUser principal,
 			HttpServletRequest request, HttpServletResponse response) {
-		if (!rateLimits.stepUp(principal.id(), () -> localAccounts.verifyPassword(principal.id(), body.password()))) {
+		if (!rateLimits.stepUp(principal.id(), () -> localAccounts.verifyPassword(principal.id(), body.password()))) {  // ---- 1
 			throw new ApiException(HttpStatus.BAD_REQUEST, STEP_UP_UNAVAILABLE,
 					"이 계정에는 비밀번호 로그인 수단이 없습니다. 연결된 다른 수단으로 다시 로그인하세요");
 		}
@@ -86,3 +90,10 @@ public class StepUpController {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 사용자별 실패 한도 안에서 비밀번호 확인
+//   설명: 레이트리밋이 먼저 사용자별 실패 횟수를 보고, 한도 안일 때만 비밀번호를 검사한다(TASK-22 B1). verifyPassword 가 false 면 LOCAL 수단이 없는 계정이라 400
+//   step_up_unavailable 이다.
+//   관련: AuthRateLimits#stepUp, LocalAccountService#verifyPassword, TASK-22
+//   개념: 레이트리밋

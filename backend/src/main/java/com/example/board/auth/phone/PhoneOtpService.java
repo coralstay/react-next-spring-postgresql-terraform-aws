@@ -1,3 +1,19 @@
+// ---
+// title: PhoneOtpService
+// description: 휴대폰 OTP 발급(정규화·한도 검사·해시 저장 후 SMS)·검증(행 잠금, 시도 횟수, 소멸)·소모 되돌리기를 하는 서비스
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 휴대폰 OTP 발급·검증 (TASK-7, decision-7).
+// - 발급: 번호를 E.164 로 정규화하고, 6자리 코드를 만들어 해시만 저장한 뒤(`OtpCodes`) SMS 로 보낸다. 계정 존재 여부와
+//   상관없이 같은 응답이다. 저장(커밋)한 뒤에 보낸다 — 발송이 실패해도 그 챌린지는 발송 한도에 포함된다(남용 방지).
+// - 검증: 챌린지 행을 잠그고(FOR UPDATE) 만료·소멸·시도 초과를 확인한 뒤 코드를 비교한다. 틀리면 attempts 를 올리고, 맞으면
+//   소멸시킨다. 실패 결과도 커밋해야 하므로 예외 대신 빈 값을 돌려준다(시도 횟수 증가가 롤백되지 않게).
+// - 소모 되돌리기(`release`, TASK-25#5 BE-22): 소모는 검증 트랜잭션에서 먼저 커밋되므로, 그 뒤 계정 처리가 실패하면 호출자가
+//   되돌린다. 그래야 사용자가 같은 인증번호로 다시 확인할 수 있다(새 발송·쿨다운·일일 한도를 쓰지 않는다).
 package com.example.board.auth.phone;
 
 import java.time.Clock;
@@ -18,18 +34,6 @@ import com.example.board.sms.PhoneNumbers;
 import com.example.board.sms.SmsDeliveryException;
 import com.example.board.sms.SmsSender;
 
-/**
- * 휴대폰 OTP 발급·검증 (TASK-7, decision-7).
- *
- * <ul>
- * <li>발급: 번호를 E.164 로 정규화하고, 6자리 코드를 만들어 해시만 저장한 뒤({@link OtpCodes}) SMS 로 보낸다. 계정 존재 여부와
- * 상관없이 같은 응답이다. 저장(커밋)한 뒤에 보낸다 — 발송이 실패해도 그 챌린지는 발송 한도에 포함된다(남용 방지).</li>
- * <li>검증: 챌린지 행을 잠그고(FOR UPDATE) 만료·소멸·시도 초과를 확인한 뒤 코드를 비교한다. 틀리면 attempts 를 올리고, 맞으면
- * 소멸시킨다. 실패 결과도 커밋해야 하므로 예외 대신 빈 값을 돌려준다(시도 횟수 증가가 롤백되지 않게).</li>
- * <li>소모 되돌리기({@link #release}, TASK-25#5 BE-22): 소모는 검증 트랜잭션에서 먼저 커밋되므로, 그 뒤 계정 처리가 실패하면 호출자가
- * 되돌린다. 그래야 사용자가 같은 인증번호로 다시 확인할 수 있다(새 발송·쿨다운·일일 한도를 쓰지 않는다).</li>
- * </ul>
- */
 @Service
 @EnableConfigurationProperties(OtpProperties.class)
 public class PhoneOtpService {

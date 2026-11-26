@@ -1,3 +1,12 @@
+// ---
+// title: PhoneVerifyAttemptsTest
+// description: OTP 검증 시도 5회 초과 시 챌린지 폐기가 동시 요청에도 정확한지 검증 (TASK-7)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth.phone;
 
 import static org.assertj.core.api.Assertions.assertThat;

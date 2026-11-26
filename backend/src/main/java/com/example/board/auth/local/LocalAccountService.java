@@ -1,3 +1,13 @@
+// ---
+// title: LocalAccountService
+// description: LOCAL(이메일/비밀번호) 계정 가입·인증과 step-up 비밀번호 확인 서비스(계정 존재 비노출 401, BCrypt 타이밍 균등화)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] LOCAL(이메일/비밀번호) 계정 가입·인증.
 package com.example.board.auth.local;
 
 import java.nio.charset.StandardCharsets;
@@ -15,7 +25,6 @@ import com.example.board.user.UserIdentity;
 import com.example.board.user.UserIdentityRepository;
 import com.example.board.user.UserRepository;
 
-/** LOCAL(이메일/비밀번호) 계정 가입·인증. */
 @Service
 public class LocalAccountService {
 
@@ -77,9 +86,8 @@ public class LocalAccountService {
 				Emails.normalize(email));
 		Optional<LocalCredential> credential = identity.flatMap(i -> credentials.findById(i.getId()));
 		String raw = password == null ? "" : password;
-		boolean matches = passwordEncoder.matches(raw, credential.map(LocalCredential::getPasswordHash).orElse(dummyHash));
-		// BCrypt 는 검증 때 72바이트를 넘는 입력을 잘라서 비교하므로, 가입 정책(72바이트 이하)을 넘는 입력은 틀린 것으로 본다.
-		boolean withinLimit = raw.getBytes(StandardCharsets.UTF_8).length <= PasswordPolicy.MAX_BYTES;
+		boolean matches = passwordEncoder.matches(raw, credential.map(LocalCredential::getPasswordHash).orElse(dummyHash));  // ---- 1
+		boolean withinLimit = raw.getBytes(StandardCharsets.UTF_8).length <= PasswordPolicy.MAX_BYTES;  // ---- 2
 		if (credential.isEmpty() || !matches || !withinLimit) {
 			throw invalidCredentials();
 		}
@@ -119,3 +127,13 @@ public class LocalAccountService {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 계정이 없어도 BCrypt 비교를 한다
+//   설명: 자격 증명이 없으면 더미 해시와 비교해, 응답 시간으로 계정 존재 여부가 드러나지 않게 한다(B2).
+//   관련: dummyHash 필드
+//   개념: 타이밍 균등화
+// 2 72바이트 초과 입력은 틀린 것
+//   설명: BCrypt 는 검증 때 72바이트를 넘는 입력을 잘라서 비교하므로, 가입 정책(72바이트 이하)을 넘는 입력은 틀린 것으로 본다.
+//   관련: PasswordPolicy.MAX_BYTES
+//   개념: BCrypt 72바이트 한계

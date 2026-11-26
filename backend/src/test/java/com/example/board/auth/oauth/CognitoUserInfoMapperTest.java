@@ -1,3 +1,12 @@
+// ---
+// title: CognitoUserInfoMapperTest
+// description: Cognito OIDC 등록·엔드포인트 생성(디스커버리 없음, 도메인 정규화)과 issuer·도메인 누락 시 기동 실패·미설정 시 미등록, email_verified(문자열 포함)·이름 대체 매핑을 검증 (TASK-6)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth.oauth;
 
 import static com.example.board.auth.oauth.OAuth2UserInfoMapperTest.oidcUser;

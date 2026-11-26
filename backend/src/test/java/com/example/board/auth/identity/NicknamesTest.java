@@ -1,3 +1,12 @@
+// ---
+// title: NicknamesTest
+// description: 새 소셜 계정 닉네임이 공백 정리·20자 자르기·userNNNN 대체로 가입 규칙을 만족하는지 검증하는 단위 테스트 (TASK-4)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;

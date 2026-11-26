@@ -1,3 +1,12 @@
+// ---
+// title: PhoneNumbersTest
+// description: 휴대폰 번호를 libphonenumber로 E.164 정규화하고 잘못된 번호 400 invalid_phone, 허용 국가·휴대폰 유형 밖 발송 대상 400 phone_not_allowed, 끝 4자리 마스킹을 검증 (TASK-7, TASK-22)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.sms;
 
 import static org.assertj.core.api.Assertions.assertThat;

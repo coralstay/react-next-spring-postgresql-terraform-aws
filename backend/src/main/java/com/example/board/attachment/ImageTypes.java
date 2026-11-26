@@ -1,10 +1,19 @@
+// ---
+// title: ImageTypes
+// description: 첨부 허용 이미지 타입(png·jpeg·webp·gif)과 5MB 상한, 타입별 확장자를 정하는 유틸
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 허용 이미지 타입 (TASK-11 B1): image/png·jpeg·webp·gif 만, 5MB 이하. 확장자는 타입에서 정한다(파일명은 믿지 않는다).
 package com.example.board.attachment;
 
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
-/** 허용 이미지 타입 (TASK-11 B1): image/png·jpeg·webp·gif 만, 5MB 이하. 확장자는 타입에서 정한다(파일명은 믿지 않는다). */
 public final class ImageTypes {
 
 	/** 5MB. */

@@ -1,3 +1,12 @@
+// ---
+// title: AttachmentPresignTest
+// description: 첨부 presign 발급(키·헤더·5분 URL)과 허용 이미지 타입·5MB 제한, 서명과 다른 크기·타입 업로드 403, 이미 올린 키 재업로드 412, 익명 401·세션 CSRF·정지 계정 403을 검증 (TASK-11, TASK-26)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.attachment;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -155,9 +164,8 @@ class AttachmentPresignTest {
 		assertThat(UploadClient.put(body, UploadClient.bytes(32)).statusCode()).isEqualTo(200);
 		assertThat(UploadClient.put(body, UploadClient.bytes(32)).statusCode()).isEqualTo(412);
 
-		// 서명한 헤더를 빼면 거부(S3 는 403 SignatureDoesNotMatch, MinIO 는 400) → 덮어쓰기 금지를 클라이언트가 끌 수 없다
 		JsonNode fresh = uploads.presigned(bearer, "image/png", 32);
-		assertThat(UploadClient.putWithout(fresh, UploadClient.bytes(32), "if-none-match").statusCode()).isIn(400, 403);
+		assertThat(UploadClient.putWithout(fresh, UploadClient.bytes(32), "if-none-match").statusCode()).isIn(400, 403);  // ---- 1
 		String freshKey = fresh.get("key").asString();
 		assertThat(s3.listObjectsV2(b -> b.bucket(TestcontainersConfiguration.UPLOADS_BUCKET).prefix(freshKey)).contents())
 			.isEmpty();
@@ -260,3 +268,8 @@ class AttachmentPresignTest {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 서명한 헤더를 빼면 거부
+//   설명: if-none-match 는 서명에 포함된 헤더라 클라이언트가 빼고 보내면 서명이 맞지 않아 거절된다(S3 는 403
+//   SignatureDoesNotMatch, MinIO 는 400). 그래서 덮어쓰기 금지를 클라이언트가 끌 수 없고, 상태 코드는 둘 다 허용한다.

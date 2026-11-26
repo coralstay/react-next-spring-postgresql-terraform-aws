@@ -1,3 +1,12 @@
+// ---
+// title: ErrorContractTestController
+// description: 오류 응답 계약 테스트용 /test/** 엔드포인트(예외·DB 오류·느린 쿼리 재현) — src/test 전용 (TASK-20)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.support;
 
 import java.io.IOException;
@@ -50,10 +59,9 @@ public class ErrorContractTestController {
 		switch (kind) {
 			case "unique" -> jdbc.update("INSERT INTO categories (slug, name) VALUES ('notice', ?)", SECRET);
 			case "unique-pii" -> {
-				// 유니크 위반 메시지에 키 값(Key (slug)=(...))이 담긴다 — 로그에 남으면 안 된다
 				String slug = "pii-" + System.nanoTime();
 				jdbc.update("INSERT INTO categories (slug, name) VALUES (?, 'x')", slug);
-				jdbc.update("INSERT INTO categories (slug, name) VALUES (?, 'x')", slug);
+				jdbc.update("INSERT INTO categories (slug, name) VALUES (?, 'x')", slug);  // ---- 1
 			}
 			case "fk" -> jdbc.update(
 					"INSERT INTO posts (author_id, title, content) VALUES (-424242, 't', 'c')");
@@ -141,3 +149,8 @@ public class ErrorContractTestController {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 유니크 위반에 키 값이 담긴다
+//   설명: 같은 slug 를 두 번 넣어 유니크 위반을 낸다. PostgreSQL 메시지에 키 값(Key (slug)=(...))이 담기므로, 그 값이 오류
+//   응답이나 로그에 남지 않는지 시험하는 데 쓴다.

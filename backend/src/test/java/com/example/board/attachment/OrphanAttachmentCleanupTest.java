@@ -1,3 +1,12 @@
+// ---
+// title: OrphanAttachmentCleanupTest
+// description: 글에서 뗀·붙지 않은·삭제된 글의 첨부가 유예 기간(7일) 뒤 행과 객체째 지워지고, 유예 안 다시 붙이기·관리자 복구·배포 전 삭제 글은 남으며, 실행당 건수·시간 예산과 주기 실행을 지키는지 검증 (TASK-26)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.attachment;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -74,8 +83,7 @@ class OrphanAttachmentCleanupTest {
 		api = new Api(port);
 		uploads = new UploadClient(api);
 		s3 = UploadClient.s3(minio);
-		// 배포(V15) 직후의 유예는 따로 시험한다(AttachmentCleanupMigrationTest·startGrace). 여기서는 오래전에 배포한 것으로 둔다
-		jdbc.update("update attachment_cleanup_start set started_at = ?", ago(Duration.ofDays(365)));
+		jdbc.update("update attachment_cleanup_start set started_at = ?", ago(Duration.ofDays(365)));  // ---- 1
 	}
 
 	@AfterEach
@@ -294,10 +302,9 @@ class OrphanAttachmentCleanupTest {
 	void durationBudgetPerRun() {
 		cleanup.cleanUp();
 		List<Long> stale = staleUnlinked(3);
-		// 시계를 읽을 때마다 4분: 시작 → 4분(1건) → 8분(2건) → 12분(10분 예산 넘음, 멈춤)
 		OrphanAttachmentCleanup budgeted = new OrphanAttachmentCleanup(attachmentRepository, storage,
 				CleanupBudgets.withBudget(properties, 1000, Duration.ofMinutes(10)),
-				CleanupBudgets.stepping(Duration.ofMinutes(4)));
+				CleanupBudgets.stepping(Duration.ofMinutes(4)));  // ---- 2
 
 		assertThat(budgeted.cleanUp()).isEqualTo(2);
 		assertThat(stale.stream().filter(this::rowExists).count()).isEqualTo(1);
@@ -315,3 +322,11 @@ class OrphanAttachmentCleanupTest {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 정리 시작 시각을 1년 전으로
+//   설명: V15 배포 직후의 정리 유예는 AttachmentCleanupMigrationTest·startGrace 에서 따로 시험한다. 여기서는
+//   attachment_cleanup_start 를 1년 전으로 돌려 오래전에 배포해 유예가 끝난 상태에서 시작한다.
+// 2 읽을 때마다 4분 가는 시계
+//   설명: stepping 시계는 읽을 때마다 4분씩 간다. 시작 → 4분(1건) → 8분(2건) → 12분에 10분 예산을 넘어 멈추므로 3건 중
+//   2건만 지우고, 남은 1건은 다음 실행이 지운다.

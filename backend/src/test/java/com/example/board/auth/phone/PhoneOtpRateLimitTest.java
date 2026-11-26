@@ -1,3 +1,12 @@
+// ---
+// title: PhoneOtpRateLimitTest
+// description: OTP 발송 레이트리밋(번호 1분 1회·24시간 10회, IP 1시간 20회)과 창이 지나면 풀림, 같은 번호 동시 발송 직렬화, 신뢰 헤더 IP 기록을 테스트 시계로 검증 (TASK-7)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth.phone;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -103,8 +112,7 @@ class PhoneOtpRateLimitTest {
 
 		HttpResponse<String> eleventh = phone.sendOtp(number);
 
-		// 첫 발송은 10*61초 전 → 24시간 - 610초 뒤에 풀린다
-		long expected = Duration.ofHours(24).minusSeconds(610).toSeconds();
+		long expected = Duration.ofHours(24).minusSeconds(610).toSeconds();  // ---- 1
 		assertRateLimited(eleventh, expected - 1, expected + 1);
 		clock.advance(Duration.ofSeconds(expected));
 		assertThat(phone.sendOtp(number).statusCode()).isEqualTo(202);
@@ -173,3 +181,8 @@ class PhoneOtpRateLimitTest {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 풀리는 시각 계산
+//   설명: 10번을 61초 간격으로 보냈으므로 첫 발송은 10*61=610초 전이다. 첫 발송이 24시간 창을 벗어나는 것은 24시간 - 610초
+//   뒤라 Retry-After 를 그 값 ±1초로 본다.

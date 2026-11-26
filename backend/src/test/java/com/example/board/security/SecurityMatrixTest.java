@@ -1,3 +1,12 @@
+// ---
+// title: SecurityMatrixTest
+// description: (익명·세션·Bearer) × (읽기·쓰기·남의 리소스·정지·CSRF 누락)의 기대 상태 코드(허용 및 401·403 거절)를 보는 기본 보안 매트릭스 (TASK-2)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.security;
 
 import static org.assertj.core.api.Assertions.assertThat;

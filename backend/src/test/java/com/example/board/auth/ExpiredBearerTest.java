@@ -1,3 +1,12 @@
+// ---
+// title: ExpiredBearerTest
+// description: 만료된 Bearer 헤더가 refresh·logout·공개 GET에서는 무시되고(남의 refresh는 폐기하지 않음) 보호된 API에서는 401이며, 서명이 틀린 토큰은 어디서나 401인지 검증 (TASK-24)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;

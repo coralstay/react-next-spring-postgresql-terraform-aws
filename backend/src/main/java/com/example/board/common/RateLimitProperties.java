@@ -1,3 +1,23 @@
+// ---
+// title: RateLimitProperties
+// description: app.rate-limit.* 의 한도별 max·window 와 미확정 첨부 상한을 기본값과 함께 묶는 레이트리밋 설정 레코드
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 공용 레이트리밋 설정 (`app.rate-limit.*`, TASK-22). 한도마다 `max`(창 안 최대 횟수)와 `window`(슬라이딩 창)를
+// 정한다. 빠진 값은 아래 기본값을 쓴다.
+// - loginAccount: 로그인 실패 — (계정(정규화 이메일), 클라이언트 IP) 조합별. 기본 15분 창 안 실패 5회 (TASK-22#1)
+// - loginIp: 로그인 실패 — 클라이언트 IP 별. 기본 1시간 30회
+// - signupIp: 가입 시도 — 클라이언트 IP 별. 기본 1시간 10회
+// - stepUp: step-up 비밀번호 실패 — 사용자별. 기본 15분 창 안 실패 5회 (B1)
+// - postMinute: 글 작성 — 사용자별. 기본 1분 3회 (TASK-22#2)
+// - postHour: 글 작성 — 사용자별. 기본 1시간 30회
+// - comment: 댓글 작성 — 사용자별. 기본 1분 10회
+// - presign: 첨부 presign — 사용자별. 기본 1시간 60회 (TASK-22#3)
+// - maxPendingAttachments: 사용자별 미확정(PENDING) 첨부 최대 개수. 기본 20. 넘으면 409 (시간이 아니라 confirm·정리로 풀린다)
 package com.example.board.common;
 
 import java.time.Duration;
@@ -6,20 +26,6 @@ import java.util.stream.Stream;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
-/**
- * 공용 레이트리밋 설정 ({@code app.rate-limit.*}, TASK-22). 한도마다 {@code max}(창 안 최대 횟수)와 {@code window}(슬라이딩 창)를
- * 정한다. 빠진 값은 아래 기본값을 쓴다.
- *
- * @param loginAccount 로그인 실패 — (계정(정규화 이메일), 클라이언트 IP) 조합별. 기본 15분 창 안 실패 5회 (TASK-22#1)
- * @param loginIp 로그인 실패 — 클라이언트 IP 별. 기본 1시간 30회
- * @param signupIp 가입 시도 — 클라이언트 IP 별. 기본 1시간 10회
- * @param stepUp step-up 비밀번호 실패 — 사용자별. 기본 15분 창 안 실패 5회 (B1)
- * @param postMinute 글 작성 — 사용자별. 기본 1분 3회 (TASK-22#2)
- * @param postHour 글 작성 — 사용자별. 기본 1시간 30회
- * @param comment 댓글 작성 — 사용자별. 기본 1분 10회
- * @param presign 첨부 presign — 사용자별. 기본 1시간 60회 (TASK-22#3)
- * @param maxPendingAttachments 사용자별 미확정(PENDING) 첨부 최대 개수. 기본 20. 넘으면 409 (시간이 아니라 confirm·정리로 풀린다)
- */
 @ConfigurationProperties("app.rate-limit")
 public record RateLimitProperties(Policy loginAccount, Policy loginIp, Policy signupIp, Policy stepUp,
 		Policy postMinute, Policy postHour, Policy comment, Policy presign, Integer maxPendingAttachments) {

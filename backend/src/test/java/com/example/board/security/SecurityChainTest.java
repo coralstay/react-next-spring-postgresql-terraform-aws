@@ -1,3 +1,12 @@
+// ---
+// title: SecurityChainTest
+// description: SecurityFilterChain 하나에서 Bearer면 JWT(무상태, 세션 무관), 아니면 Spring Session JDBC로 인증하고 미인증 401·권한 없음 403 JSON, 위조·만료 토큰은 세션이 있어도 401인지 검증 (TASK-2)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -149,9 +158,7 @@ class SecurityChainTest {
 	@Test
 	@DisplayName("TASK-2#2 세션 쿠키는 SESSION 이름에 HttpOnly·SameSite=Lax 다")
 	void sessionCookieAttributes() {
-		// 보안 체인은 Bearer 요청에서 세션을 쓰지 않지만, 애플리케이션 코드가 세션을 직접 만들면 Spring Session 이
-		// 쿠키를 내보낸다. 로그인 API(TASK-3) 전이라 이 테스트 엔드포인트로 그 쿠키 속성을 확인한다.
-		HttpResponse<String> response = api.get("/test/session/touch").bearer(fixtures.bearer(fixtures.user())).send();
+		HttpResponse<String> response = api.get("/test/session/touch").bearer(fixtures.bearer(fixtures.user())).send();  // ---- 1
 
 		assertThat(response.statusCode()).isEqualTo(200);
 		assertThat(Api.setCookie(response, "SESSION")).hasValueSatisfying(cookie -> assertThat(cookie)
@@ -169,3 +176,8 @@ class SecurityChainTest {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 테스트 엔드포인트로 세션 쿠키 확인
+//   설명: 보안 체인은 Bearer 요청에서 세션을 쓰지 않지만 애플리케이션 코드가 세션을 직접 만들면 Spring Session 이 쿠키를
+//   내보낸다. 로그인 API(TASK-3) 전에 쓴 테스트라 /test/session/touch 로 세션을 만들어 그 쿠키 속성을 본다.

@@ -1,3 +1,12 @@
+// ---
+// title: SignupTest
+// description: POST /api/auth/signup의 LOCAL 계정 생성과 입력 검증·경계값·JSON 아닌 본문 400, CSRF 요구, 자동 로그인 없음, 같은 이메일 중복 409(동시 가입 포함)를 검증 (TASK-3)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;

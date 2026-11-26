@@ -1,3 +1,12 @@
+// ---
+// title: CommentRepository
+// description: 글별 댓글 페이지(작성자 함께 로드)와 삭제 인가용 댓글+글 조회 JPA 리포지토리
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.comment;
 
 import java.util.Optional;

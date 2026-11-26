@@ -1,3 +1,26 @@
+// ---
+// title: OrphanAttachmentCleanup
+// description: 글에서 뗀 확정 첨부와 삭제된 글의 첨부를 유예 기간 뒤 행·S3 객체 순으로 지우는 ShedLock 스케줄 작업
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 글에 붙지 않은 확정 첨부와 삭제된 글의 첨부 정리 (TASK-26#4, BE-36). 지연 삭제 정책: 유예 기간(`app.uploads.orphan-grace-period`,
+// 기본 7일)이 지나면 행을 지우고 S3 객체를 지운다. 대상은
+// - 글 수정으로 뗀 첨부: 뗀 시각(`detached_at`)부터
+// - 확정만 하고 글에 붙이지 않은 첨부: 확정 시각부터
+// - 삭제된(soft delete) 글의 첨부: 글의 삭제 시각부터. 유예 안에 관리자가 복구하면 손대지 않으므로 이미지가 그대로다(B2). 유예 뒤 복구한 글에는 이미지가 없다
+// 숨김 글의 첨부는 대상이 아니다(숨김 해제가 흔하다). 배포 전 데이터도 배포 시각부터 유예한다(V15): 그 전에 뗀 첨부는 `detached_at` 을
+// 배포 시각으로 채웠고, 삭제 글 첨부는 정리 시작 시각(`attachment_cleanup_start`) + 유예 전에는 지우지 않는다.
+// 공개 URL(`/uploads/...`)은 CloudFront 가 S3 의 같은 키를 읽어 주므로 객체를 지우면 열리지 않는다. 단 엣지에 이미 캐시된 사본은
+// CloudFront 캐시 TTL(CachingOptimized 기본 24시간) 동안 더 나갈 수 있다(docs/api.md).
+// 순서: 행을 조건부로 먼저 지우고(그사이 다시 붙였거나 복구했으면 0행 — 건너뜀), 지운 행의 객체를 지운다 → CONFIRMED 첨부는 항상 객체가
+// 있다(TASK-26 B1). 객체 삭제가 실패하면(S3 장애) 그 객체는 태그가 없어 lifecycle 도 지우지 않으므로 키를 WARN 으로 남기고, 장애 중에 행만
+// 계속 지우지 않도록 이번 실행을 멈춘다.
+// 실행당 예산(`CleanupBudget`: `app.uploads.cleanup-max-items` 기본 5000건, `cleanup-max-duration` 기본 10분)을
+// 다 쓰면 멈추고 남은 것은 다음 실행이 한다 — 스케줄 락 lockAtMostFor(30분)를 넘겨 다른 인스턴스와 겹쳐 돌지 않게.
 package com.example.board.attachment;
 
 import java.time.Clock;
@@ -12,28 +35,6 @@ import org.springframework.stereotype.Component;
 
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 
-/**
- * 글에 붙지 않은 확정 첨부와 삭제된 글의 첨부 정리 (TASK-26#4, BE-36). 지연 삭제 정책: 유예 기간({@code app.uploads.orphan-grace-period},
- * 기본 7일)이 지나면 행을 지우고 S3 객체를 지운다. 대상은
- * <ul>
- * <li>글 수정으로 뗀 첨부: 뗀 시각({@code detached_at})부터</li>
- * <li>확정만 하고 글에 붙이지 않은 첨부: 확정 시각부터</li>
- * <li>삭제된(soft delete) 글의 첨부: 글의 삭제 시각부터. 유예 안에 관리자가 복구하면 손대지 않으므로 이미지가 그대로다(B2). 유예 뒤 복구한
- * 글에는 이미지가 없다</li>
- * </ul>
- * 숨김 글의 첨부는 대상이 아니다(숨김 해제가 흔하다). 배포 전 데이터도 배포 시각부터 유예한다(V15): 그 전에 뗀 첨부는 {@code detached_at} 을
- * 배포 시각으로 채웠고, 삭제 글 첨부는 정리 시작 시각({@code attachment_cleanup_start}) + 유예 전에는 지우지 않는다.
- *
- * <p>공개 URL({@code /uploads/...})은 CloudFront 가 S3 의 같은 키를 읽어 주므로 객체를 지우면 열리지 않는다. 단 엣지에 이미 캐시된 사본은
- * CloudFront 캐시 TTL(CachingOptimized 기본 24시간) 동안 더 나갈 수 있다(docs/api.md).
- *
- * <p>순서: 행을 조건부로 먼저 지우고(그사이 다시 붙였거나 복구했으면 0행 — 건너뜀), 지운 행의 객체를 지운다 → CONFIRMED 첨부는 항상 객체가
- * 있다(TASK-26 B1). 객체 삭제가 실패하면(S3 장애) 그 객체는 태그가 없어 lifecycle 도 지우지 않으므로 키를 WARN 으로 남기고, 장애 중에 행만
- * 계속 지우지 않도록 이번 실행을 멈춘다.
- *
- * <p>실행당 예산({@link CleanupBudget}: {@code app.uploads.cleanup-max-items} 기본 5000건, {@code cleanup-max-duration} 기본 10분)을
- * 다 쓰면 멈추고 남은 것은 다음 실행이 한다 — 스케줄 락 lockAtMostFor(30분)를 넘겨 다른 인스턴스와 겹쳐 돌지 않게.
- */
 @Component
 public class OrphanAttachmentCleanup {
 
@@ -112,7 +113,7 @@ public class OrphanAttachmentCleanup {
 					if (storageFailed || !budget.tryUse()) {
 						return;
 					}
-					if (attachments.deleteIfOrphanedBefore(attachment.getId(), cutoff) == 1) {
+					if (attachments.deleteIfOrphanedBefore(attachment.getId(), cutoff) == 1) {  // ---- 1
 						removed++;
 						deleteObject(attachment.getS3Key());
 					}
@@ -138,3 +139,10 @@ public class OrphanAttachmentCleanup {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 행 먼저, 객체는 나중
+//   설명: 행을 조건부로 지워 1행일 때만 객체를 지운다. 그사이 다시 붙였거나 글이 복구됐으면 0행이라 건너뛴다.
+//   CONFIRMED 첨부는 항상 객체가 있다는 불변식을 지킨다.
+//   관련: TASK-26 B1, AttachmentRepository.deleteIfOrphanedBefore
+//   개념: 불변식, 조건부 DELETE

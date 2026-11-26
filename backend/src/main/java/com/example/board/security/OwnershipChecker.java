@@ -1,3 +1,16 @@
+// ---
+// title: OwnershipChecker
+// description: 수정·삭제를 본인 또는 ADMIN 에게만 허용하는 @PreAuthorize 용 소유권 인가 빈(ownership)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 소유권 인가 (TASK-2 B4): 수정·삭제는 본인 또는 ADMIN 만. `@PreAuthorize` 에서 빈 이름 `ownership` 으로 쓴다.
+//   @PreAuthorize("@ownership.canModify(authentication, @postService.authorIdOf(#id))")
+//   @PreAuthorize("@ownership.canModify(authentication, #post)")   // #post 가 OwnedResource 일 때
+// SUSPENDED 사용자의 쓰기 차단(B3)은 여기서가 아니라 보안 체인의 `SuspendedUserWriteFilter` 가 모든 쓰기 요청에 대해 먼저 한다.
 package com.example.board.security;
 
 import org.springframework.security.core.Authentication;
@@ -5,16 +18,6 @@ import org.springframework.stereotype.Component;
 
 import com.example.board.auth.AuthUser;
 
-/**
- * 소유권 인가 (TASK-2 B4): 수정·삭제는 본인 또는 ADMIN 만. {@code @PreAuthorize} 에서 빈 이름 {@code ownership} 으로 쓴다.
- *
- * <pre>
- * &#64;PreAuthorize("@ownership.canModify(authentication, @postService.authorIdOf(#id))")
- * &#64;PreAuthorize("@ownership.canModify(authentication, #post)")   // #post 가 OwnedResource 일 때
- * </pre>
- *
- * SUSPENDED 사용자의 쓰기 차단(B3)은 여기서가 아니라 보안 체인의 {@link SuspendedUserWriteFilter} 가 모든 쓰기 요청에 대해 먼저 한다.
- */
 @Component("ownership")
 public class OwnershipChecker {
 

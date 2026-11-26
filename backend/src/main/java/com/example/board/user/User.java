@@ -1,3 +1,13 @@
+// ---
+// title: User
+// description: 통합 계정 JPA 엔티티 — 닉네임·이메일·휴대폰·역할·상태와 Clock 리스너로 채우는 생성/수정 시각
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 통합 계정 (decision-4). email/phone 은 표시·연락용이며 로그인 키가 아니다.
 package com.example.board.user;
 
 import java.time.Instant;
@@ -16,7 +26,6 @@ import jakarta.persistence.Table;
 import com.example.board.common.ClockEntityListener;
 import com.example.board.common.Timestamped;
 
-/** 통합 계정 (decision-4). email/phone 은 표시·연락용이며 로그인 키가 아니다. */
 @Entity
 @EntityListeners(ClockEntityListener.class)
 @Table(name = "users")

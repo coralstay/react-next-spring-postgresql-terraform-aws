@@ -1,3 +1,12 @@
+// ---
+// title: OAuth2LoginSuccessHandlerFailureTest
+// description: 성공 핸들러가 연결 플래그 조회 실패 시에도 server_error로 302 하고 세션의 기존 인증을 지우지 않는지 검증 (TASK-25)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth.oauth;
 
 import static org.assertj.core.api.Assertions.assertThat;

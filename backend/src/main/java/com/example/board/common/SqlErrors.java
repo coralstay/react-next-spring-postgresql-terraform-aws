@@ -1,3 +1,13 @@
+// ---
+// title: SqlErrors
+// description: 드라이버 클래스에 의존하지 않고 원인 사슬의 SQLException 에서 SQLState·위반 제약 이름을 꺼내는 도우미
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] DB 예외에서 SQLState 를 꺼낸다 (TASK-20#2). 드라이버 클래스에 의존하지 않도록 원인 사슬의 `SQLException` 만 본다.
 package com.example.board.common;
 
 import java.sql.SQLException;
@@ -6,7 +16,6 @@ import java.util.regex.Pattern;
 
 import org.hibernate.exception.ConstraintViolationException;
 
-/** DB 예외에서 SQLState 를 꺼낸다 (TASK-20#2). 드라이버 클래스에 의존하지 않도록 원인 사슬의 {@link SQLException} 만 본다. */
 public final class SqlErrors {
 
 	private SqlErrors() {

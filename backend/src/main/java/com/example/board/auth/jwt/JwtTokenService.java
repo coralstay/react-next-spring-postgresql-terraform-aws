@@ -1,3 +1,16 @@
+// ---
+// title: JwtTokenService
+// description: 자체 서명(HS256) access 토큰 발급·검증과 만료만 된 토큰 판별을 맡는 JWT 서비스
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 자체 서명(HS256) access 토큰 발급·검증 (decision-5). 보안 체인의 Resource Server 가 `decode` 와
+// `toAuthentication` 을 쓰고, 로그인 API(TASK-3)는 `issueAccessToken` 을 쓴다.
+// 클레임: `iss`, `sub`(user id), `iat`, `exp`, `jti`, `role`, `status`,
+// `token_type=access`, `step_up_required`(TASK-7 B4). refresh 토큰은 JWT 가 아니라 DB(refresh_tokens)에 해시로 둔다.
 package com.example.board.auth.jwt;
 
 import java.nio.charset.StandardCharsets;
@@ -34,13 +47,6 @@ import com.example.board.auth.AuthUserAuthentication;
 import com.example.board.user.Role;
 import com.example.board.user.UserStatus;
 
-/**
- * 자체 서명(HS256) access 토큰 발급·검증 (decision-5). 보안 체인의 Resource Server 가 {@link #decode} 와
- * {@link #toAuthentication} 을 쓰고, 로그인 API(TASK-3)는 {@link #issueAccessToken} 을 쓴다.
- *
- * <p>클레임: {@code iss}, {@code sub}(user id), {@code iat}, {@code exp}, {@code jti}, {@code role}, {@code status},
- * {@code token_type=access}, {@code step_up_required}(TASK-7 B4). refresh 토큰은 JWT 가 아니라 DB(refresh_tokens)에 해시로 둔다.
- */
 @Service
 public class JwtTokenService {
 
@@ -78,8 +84,7 @@ public class JwtTokenService {
 		SecretKey key = new SecretKeySpec(properties.secret().getBytes(StandardCharsets.UTF_8), "HmacSHA256");
 		this.encoder = NimbusJwtEncoder.withSecretKey(key).build();
 		this.decoder = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
-		// Spring Security 기본 검증기(typ=JWT·x5t 지문·만료)는 그대로 두고, 만료 판정만 Clock 빈을 쓰는 것으로 바꾼다
-		this.decoder.setJwtValidator(JwtValidators.createDefaultWithValidators(
+		this.decoder.setJwtValidator(JwtValidators.createDefaultWithValidators(  // ---- 1
 				new JwtIssuerValidator(properties.issuer()), timestampValidator(clock),
 				new JwtClaimValidator<String>(JwtClaimNames.SUB, sub -> sub != null && !sub.isBlank()),
 				new JwtClaimValidator<String>(CLAIM_TOKEN_TYPE, ACCESS::equals)));
@@ -127,8 +132,7 @@ public class JwtTokenService {
 			decoder.decode(token);
 			return Optional.empty();
 		}
-		catch (JwtException ex) {
-			// 아래에서 만료만 뺀 검증으로 다시 본다
+		catch (JwtException ex) {  // ---- 2
 		}
 		try {
 			Jwt jwt = ignoringExpiry.decode(token);
@@ -160,3 +164,13 @@ public class JwtTokenService {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 기본 검증기 유지, 만료 판정만 Clock 빈
+//   설명: Spring Security 기본 검증기(typ=JWT·x5t 지문·만료)는 그대로 두고, 만료 판정만 주입된 Clock 빈을 쓰는 것으로 바꾼다. 거기에
+//   발급자·sub·token_type=access 검증을 더한다.
+//   관련: TASK-23#6, ClockConfiguration
+//   개념: 주입된 시계
+// 2 정상 검증 실패 뒤 만료만 뺀 검증으로 재확인
+//   설명: 정상 검증이 실패하면 이 catch 에서 아무것도 하지 않고, 아래에서 만료만 뺀 검증기(ignoringExpiry)로 다시 본다. 그것도 통과하고 만료 시각이 지났을 때만 만료 토큰으로 인정한다.
+//   관련: TASK-24#1, AuthController#logout

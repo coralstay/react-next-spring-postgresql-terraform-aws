@@ -1,3 +1,12 @@
+// ---
+// title: BoardSchemaTest
+// description: 게시판 스키마(categories·posts·tags·post_tags)의 Flyway 생성·시드, 중복 삽입을 거부하는 UNIQUE·PK 제약과 JPA 매핑을 검증 (TASK-8)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.post;
 
 import static org.assertj.core.api.Assertions.assertThat;

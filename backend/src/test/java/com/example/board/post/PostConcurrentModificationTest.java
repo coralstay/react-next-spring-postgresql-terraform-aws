@@ -1,3 +1,12 @@
+// ---
+// title: PostConcurrentModificationTest
+// description: 글 낙관적 잠금으로 작성자 수정·삭제와 관리자 숨김이 겹칠 때 늦은 쪽이 409이고 먼저 커밋된 상태가 유지되는지 검증 (TASK-23)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.post;
 
 import static org.assertj.core.api.Assertions.assertThat;

@@ -1,3 +1,12 @@
+// ---
+// title: ClockBeanTest
+// description: 테스트 시계를 10년 앞으로 돌려 글·계정·토큰·카테고리 시각과 토큰 만료 판정이 모두 Clock 빈을 따르는지 검증 (TASK-23)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.common;
 
 import static org.assertj.core.api.Assertions.assertThat;

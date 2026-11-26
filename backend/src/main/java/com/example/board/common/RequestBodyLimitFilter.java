@@ -1,3 +1,21 @@
+// ---
+// title: RequestBodyLimitFilter
+// description: 요청 본문을 기본 64KB 로 제한해 Content-Length 초과·chunked 본문 초과·큰 form 본문을 413 payload_too_large JSON 으로 막는 필터
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 요청 본문 크기 상한 (TASK-23#2, BE-4). 기본 64KB(`app.request.max-body-size`). 가장 큰 정상 요청은 글 작성·수정(한글 제목 100자 +
+// 본문 20000자 ≈ 60KB, UTF-8 3바이트)이다. 첨부 이미지는 S3 presigned PUT 으로 올리므로 API 본문으로 오지 않는다.
+// - `Content-Length` 가 넘으면 본문을 읽지 않고 바로 413 `payload_too_large` JSON.
+// - 길이를 모르는(chunked) 본문은 읽는 만큼 센다. 넘는 순간 `TooLargeException` 을 던지고 `ApiExceptionHandler` 가
+//   같은 413 으로 바꾼다.
+// - chunked form 본문(`application/x-www-form-urlencoded`)은 컨테이너가 `getParameter` 때 이 스트림을 거치지 않고 직접
+//   읽는다(CSRF 필터의 `_csrf` 조회 등). 그래서 여기서 먼저 파싱하게 하고(상한은 `server.tomcat.max-http-form-post-size`),
+//   컨테이너가 너무 크다고 버렸으면 같은 413.
+// - multipart 는 파싱하지 않는다(`spring.servlet.multipart.enabled=false`) — 본문은 읽히지 않고 415 등으로 끝난다.
 package com.example.board.common;
 
 import java.io.BufferedReader;
@@ -20,19 +38,6 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import tools.jackson.databind.json.JsonMapper;
 
-/**
- * 요청 본문 크기 상한 (TASK-23#2, BE-4). 기본 64KB({@code app.request.max-body-size}). 가장 큰 정상 요청은 글 작성·수정(한글 제목 100자 +
- * 본문 20000자 ≈ 60KB, UTF-8 3바이트)이다. 첨부 이미지는 S3 presigned PUT 으로 올리므로 API 본문으로 오지 않는다.
- * <ul>
- * <li>{@code Content-Length} 가 넘으면 본문을 읽지 않고 바로 413 {@code payload_too_large} JSON.</li>
- * <li>길이를 모르는(chunked) 본문은 읽는 만큼 센다. 넘는 순간 {@link TooLargeException} 을 던지고 {@link ApiExceptionHandler} 가
- * 같은 413 으로 바꾼다.</li>
- * <li>chunked form 본문({@code application/x-www-form-urlencoded})은 컨테이너가 {@code getParameter} 때 이 스트림을 거치지 않고 직접
- * 읽는다(CSRF 필터의 {@code _csrf} 조회 등). 그래서 여기서 먼저 파싱하게 하고(상한은 {@code server.tomcat.max-http-form-post-size}),
- * 컨테이너가 너무 크다고 버렸으면 같은 413.</li>
- * <li>multipart 는 파싱하지 않는다({@code spring.servlet.multipart.enabled=false}) — 본문은 읽히지 않고 415 등으로 끝난다.</li>
- * </ul>
- */
 public class RequestBodyLimitFilter extends OncePerRequestFilter {
 
 	/** Tomcat 이 파라미터 파싱에 실패한 이유를 싣는 요청 속성(Globals.PARAMETER_PARSE_FAILED_REASON_ATTR). */
@@ -51,11 +56,11 @@ public class RequestBodyLimitFilter extends OncePerRequestFilter {
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
 			throws ServletException, IOException {
 		long length = request.getContentLengthLong();
-		if (length > maxBytes || (length < 0 && isForm(request) && formTooLarge(request))) {
+		if (length > maxBytes || (length < 0 && isForm(request) && formTooLarge(request))) {  // ---- 1
 			tooLarge(response);
 			return;
 		}
-		chain.doFilter(length < 0 ? new LimitedRequest(request, maxBytes) : request, response);
+		chain.doFilter(length < 0 ? new LimitedRequest(request, maxBytes) : request, response);  // ---- 2
 	}
 
 	private static boolean isForm(HttpServletRequest request) {
@@ -73,7 +78,7 @@ public class RequestBodyLimitFilter extends OncePerRequestFilter {
 
 	/** 컨테이너가 form 본문을 상한(max-http-form-post-size)까지만 읽고 버렸는가. 파라미터는 여기서 한 번 파싱된다(뒤에서는 캐시를 쓴다). */
 	private static boolean formTooLarge(HttpServletRequest request) {
-		request.getParameterMap();
+		request.getParameterMap();  // ---- 3
 		return "POST_TOO_LARGE".equals(String.valueOf(request.getAttribute(PARSE_FAILED_REASON)));
 	}
 
@@ -180,3 +185,14 @@ public class RequestBodyLimitFilter extends OncePerRequestFilter {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 길이를 아는 본문·chunked form 본문 즉시 거절
+//   설명: Content-Length 가 상한을 넘으면 본문을 읽지 않고 바로 413. 길이를 모르는 form 본문은 컨테이너가 이 스트림을 거치지 않고 읽으므로 여기서 먼저 파싱해 확인한다.
+//   관련: TASK-23#2
+// 2 길이를 모르는 본문은 읽는 만큼 세기
+//   설명: chunked 본문은 LimitedRequest 로 감싸 읽는 만큼 센다. 넘는 순간 TooLargeException 을 던지고 ApiExceptionHandler 가 같은 413 으로 바꾼다.
+//   관련: ApiExceptionHandler
+// 3 form 파라미터 선파싱
+//   설명: 컨테이너가 form 본문을 max-http-form-post-size 까지만 읽고 버렸는지 Tomcat 의 파싱 실패 이유 속성(POST_TOO_LARGE)으로 판단한다. 파라미터는 여기서 한 번 파싱되고 뒤에서는 캐시를 쓴다.
+//   개념: server.tomcat.max-http-form-post-size

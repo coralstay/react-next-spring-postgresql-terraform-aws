@@ -1,3 +1,15 @@
+// ---
+// title: ClockConfiguration
+// description: 만료·한도 판정·엔티티 시각·JWT 가 모두 쓰는 앱의 유일한 Clock 빈을 마이크로초 단위로 절삭해 제공하는 설정
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 앱의 유일한 시계 (TASK-23#6, BE-7). 만료·한도 판정, 엔티티 생성·수정 시각(`ClockEntityListener`), 글 시각, JWT 발급·검증, 연결
+// 플래그 만료가 모두 이 빈을 쓴다. 시스템 시계를 직접 읽는 곳은 여기뿐이다(ClockUsageTest 가 검사). 테스트는 조절 가능한 시계로 바꿔
+// sleep 없이 확인한다.
 package com.example.board.common;
 
 import java.time.Clock;
@@ -6,11 +18,6 @@ import java.time.Duration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/**
- * 앱의 유일한 시계 (TASK-23#6, BE-7). 만료·한도 판정, 엔티티 생성·수정 시각({@link ClockEntityListener}), 글 시각, JWT 발급·검증, 연결
- * 플래그 만료가 모두 이 빈을 쓴다. 시스템 시계를 직접 읽는 곳은 여기뿐이다(ClockUsageTest 가 검사). 테스트는 조절 가능한 시계로 바꿔
- * sleep 없이 확인한다.
- */
 @Configuration(proxyBeanMethods = false)
 public class ClockConfiguration {
 

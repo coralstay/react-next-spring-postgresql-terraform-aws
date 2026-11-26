@@ -1,3 +1,12 @@
+// ---
+// title: BoardApplicationScaffoldTest
+// description: BoardApplication이 @SpringBootApplication 진입점인지 보는 백엔드 스캐폴드 확인 테스트 (TASK-1)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board;
 
 import static org.assertj.core.api.Assertions.assertThat;

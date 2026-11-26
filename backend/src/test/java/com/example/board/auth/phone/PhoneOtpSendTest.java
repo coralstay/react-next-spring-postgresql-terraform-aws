@@ -1,3 +1,12 @@
+// ---
+// title: PhoneOtpSendTest
+// description: OTP 발송 API가 해시만 저장하고 SMS를 보내며 계정 존재 여부를 드러내지 않고, CSRF 없으면 403·잘못된 번호 400(SMS 없음)인지 검증 (TASK-7)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth.phone;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -91,8 +100,7 @@ class PhoneOtpSendTest {
 		Duration ttl = Duration.between(((Timestamp) row.get("created_at")).toInstant(),
 				((Timestamp) row.get("expires_at")).toInstant());
 		assertThat(ttl).isEqualTo(Duration.ofMinutes(3));
-		// 원문 코드는 DB 어디에도 없다
-		assertThat(jdbc.queryForObject("select count(*) from otp_challenges where code_hash = ? or phone = ?",
+		assertThat(jdbc.queryForObject("select count(*) from otp_challenges where code_hash = ? or phone = ?",  // ---- 1
 				Long.class, code, code)).isZero();
 	}
 
@@ -136,3 +144,7 @@ class PhoneOtpSendTest {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 원문 코드는 저장하지 않는다
+//   설명: DB 에는 코드의 해시만 둔다. code_hash 나 phone 열에 원문 코드가 그대로 들어간 행이 없는지 본다.

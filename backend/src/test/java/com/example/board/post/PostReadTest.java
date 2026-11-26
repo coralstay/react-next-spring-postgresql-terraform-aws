@@ -1,3 +1,12 @@
+// ---
+// title: PostReadTest
+// description: 공개 글 목록·상세의 필터·정렬·페이지 응답·excerpt, 페이지 파라미터 400·없는 글 404, 삭제·숨김 글 제외(ADMIN은 표시와 함께 봄), 쿼리 수 상한을 검증 (TASK-8)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.post;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -157,8 +166,7 @@ class PostReadTest {
 
 			assertThat(page.get("items")).hasSize(6);
 			page.get("items").forEach(item -> assertThat(item.get("tags")).hasSize(2));
-			// 페이지 조회 + count + 작성자·카테고리·태그 일괄 조회 (+ 카테고리 조회 여유)
-			assertThat(statements).isLessThanOrEqualTo(5);
+			assertThat(statements).isLessThanOrEqualTo(5);  // ---- 1
 		}
 		finally {
 			statistics.setStatisticsEnabled(enabled);
@@ -259,3 +267,8 @@ class PostReadTest {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 쿼리 수 상한 5
+//   설명: 페이지 조회 + count + 작성자·카테고리·태그 일괄 조회에 카테고리 조회 여유 1을 더한 값이다. 글마다 작성자·태그를
+//   따로 읽는 N+1 이면 6개 글에서 이 상한을 넘는다.

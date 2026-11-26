@@ -1,3 +1,15 @@
+// ---
+// title: ClientIpResolver
+// description: CloudFront-Viewer-Address 같은 신뢰 헤더에서 클라이언트 IP 를 뽑고, 없으면 remote address 로 돌아가며 1분에 한 번 경고
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 요청한 클라이언트의 IP (발송 레이트리밋·기록용, TASK-7#4).
+// 운영은 CloudFront → EC2 라 remote address 가 CloudFront 엣지의 IP 다. 그래서 `app.client-ip.header` 에 신뢰 헤더를 설정하면(운영: `CloudFront-Viewer-Address`) 그 값의 IP 부분을 쓴다. 이 헤더는 `ip:port` 꼴이고(IPv6 는 괄호 없이 `2001:db8::1:443`) CloudFront 가 직접 채우므로 뷰어가 위조할 수 없다 — 단 오리진 요청 정책이 이 헤더를 넘겨야 하고(TASK-16), EC2 가 CloudFront 를 거치지 않는 요청을 받지 않아야 한다(보안 그룹을 CloudFront prefix list 로 제한).
+// 헤더가 없거나 형식이 맞지 않으면 remote address 로 돌아가고 WARN 을 남긴다(1분에 한 번, TASK-21#2). 운영 모드에서 헤더를 설정하지 않으면 기동하지 않는다(`ProductionSafetyCheck`). 클라이언트가 마음대로 넣을 수 있는 `X-Forwarded-For` 의 첫 값은 어떤 경우에도 쓰지 않는다.
 package com.example.board.security;
 
 import java.time.Clock;
@@ -13,18 +25,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-/**
- * 요청한 클라이언트의 IP (발송 레이트리밋·기록용, TASK-7#4).
- *
- * <p>운영은 CloudFront → EC2 라 remote address 가 CloudFront 엣지의 IP 다. 그래서 {@code app.client-ip.header} 에 신뢰 헤더를
- * 설정하면(운영: {@code CloudFront-Viewer-Address}) 그 값의 IP 부분을 쓴다. 이 헤더는 {@code ip:port} 꼴이고(IPv6 는 괄호 없이
- * {@code 2001:db8::1:443}) CloudFront 가 직접 채우므로 뷰어가 위조할 수 없다 — 단 오리진 요청 정책이 이 헤더를 넘겨야 하고(TASK-16),
- * EC2 가 CloudFront 를 거치지 않는 요청을 받지 않아야 한다(보안 그룹을 CloudFront prefix list 로 제한).
- *
- * <p>헤더가 없거나 형식이 맞지 않으면 remote address 로 돌아가고 WARN 을 남긴다(1분에 한 번, TASK-21#2). 운영 모드에서 헤더를
- * 설정하지 않으면 기동하지 않는다({@link ProductionSafetyCheck}). 클라이언트가 마음대로 넣을 수 있는 {@code X-Forwarded-For} 의 첫
- * 값은 어떤 경우에도 쓰지 않는다.
- */
 @Component
 public class ClientIpResolver {
 

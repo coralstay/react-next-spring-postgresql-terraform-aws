@@ -1,3 +1,12 @@
+// ---
+// title: PostQuery
+// description: 게시글 목록 조회 조건(카테고리·태그·숨김 포함·정렬·검색어) 레코드와 검색어 길이 한도
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.post;
 
 /**

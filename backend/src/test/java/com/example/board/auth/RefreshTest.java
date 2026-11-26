@@ -1,3 +1,12 @@
+// ---
+// title: RefreshTest
+// description: refresh 토큰 로테이션(CSRF 불필요)과 모르는·만료·폐기 토큰 401·빈 값 400, 재사용·동시 refresh 감지 시 family 전체 폐기, 정지 계정 403, 새 토큰의 최신 역할 반영을 검증 (TASK-3)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -92,7 +101,6 @@ class RefreshTest {
 		assertThat(me.statusCode()).isEqualTo(200);
 		assertThat(AuthClient.json(me).get("id").asLong()).isEqualTo(userId(email));
 
-		// 새 토큰으로 다시 로테이션할 수 있다
 		assertThat(auth.refresh(next).statusCode()).isEqualTo(200);
 	}
 

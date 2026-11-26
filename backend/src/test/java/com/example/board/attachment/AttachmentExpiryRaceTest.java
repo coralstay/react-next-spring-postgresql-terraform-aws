@@ -1,3 +1,12 @@
+// ---
+// title: AttachmentExpiryRaceTest
+// description: pending-ttl 만료 confirm의 410과 confirm·정리 작업이 겹칠 때도 CONFIRMED 첨부에 항상 객체가 있는지 검증 (TASK-26)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.attachment;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -212,8 +221,7 @@ class AttachmentExpiryRaceTest {
 		String secondKey = second.get("key").asString();
 		age(firstId, Duration.ofHours(25));
 		age(secondId, Duration.ofHours(25));
-		// 첫 객체를 지우는 시점(둘 다 대상으로 고른 뒤)에 둘째 첨부의 confirm 이 커밋됐다고 친다
-		probe.before(Op.DELETE, k -> {
+		probe.before(Op.DELETE, k -> {  // ---- 1
 			if (k.equals(firstKey)) {
 				jdbc.update("update attachments set status = 'CONFIRMED', confirmed_at = now() where id = ?", secondId);
 			}
@@ -229,3 +237,8 @@ class AttachmentExpiryRaceTest {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 삭제 도중 confirm 커밋 흉내
+//   설명: 정리가 두 첨부를 모두 대상으로 고른 뒤 첫 객체를 지우는 순간에 둘째 첨부의 confirm 이 커밋된 상황을 만든다. probe 가
+//   첫 키의 DELETE 직전에 둘째 행을 CONFIRMED 로 바꾸므로, 정리가 둘째를 지우기 전에 상태를 다시 확인해야 둘째 행과 객체가 남는다.

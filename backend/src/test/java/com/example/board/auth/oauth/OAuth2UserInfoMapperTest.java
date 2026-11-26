@@ -1,3 +1,12 @@
+// ---
+// title: OAuth2UserInfoMapperTest
+// description: Google(OIDC sub)·GitHub(숫자 id) 사용자 정보 매퍼의 subject·이메일·이름 대체 규칙을 검증하는 단위 테스트 (TASK-4)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth.oauth;
 
 import static org.assertj.core.api.Assertions.assertThat;

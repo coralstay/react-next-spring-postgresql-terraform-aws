@@ -1,3 +1,13 @@
+// ---
+// title: OAuth2LoginConfig
+// description: 소셜 로그인 빈 구성 — 제공자는 OAuth2UserInfoMapper 빈과 app.oauth2.registrations.<id>.* 설정으로 붙는다
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 소셜 로그인 빈 (TASK-4). 제공자는 `OAuth2UserInfoMapper` 빈 + `app.oauth2.registrations.<id>.*` 설정으로 붙는다.
 package com.example.board.auth.oauth;
 
 import java.time.Clock;
@@ -15,7 +25,6 @@ import com.example.board.auth.SessionLogin;
 import com.example.board.auth.identity.IdentityResolver;
 import com.example.board.user.UserRepository;
 
-/** 소셜 로그인 빈 (TASK-4). 제공자는 {@link OAuth2UserInfoMapper} 빈 + {@code app.oauth2.registrations.<id>.*} 설정으로 붙는다. */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties({ OAuth2Properties.class, OAuth2HttpProperties.class })
 public class OAuth2LoginConfig {

@@ -1,3 +1,12 @@
+// ---
+// title: AccountSchemaTest
+// description: '통합 계정 스키마(users 1:N user_identities 등)의 Flyway 생성·새 계정 기본값과 JPA 매핑, (provider, subject) 중복 저장 거부를 검증 (TASK-2)'
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.user;
 
 import static org.assertj.core.api.Assertions.assertThat;

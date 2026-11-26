@@ -1,3 +1,13 @@
+// ---
+// title: Post
+// description: 게시글 JPA 엔티티 — 작성자·카테고리·태그·soft delete·관리자 숨김·좋아요/조회수 카운터·낙관적 잠금 버전을 매핑
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 게시글 (TASK-8#1). 삭제는 soft delete(`deletedAt`), 관리자 숨김은 `hiddenAt`. 둘 중 하나라도 있으면 ADMIN 이 아닌 사용자에게는 없는 글이다(B2).
 package com.example.board.post;
 
 import java.time.Instant;
@@ -25,10 +35,6 @@ import com.example.board.security.OwnedResource;
 import com.example.board.tag.Tag;
 import com.example.board.user.User;
 
-/**
- * 게시글 (TASK-8#1). 삭제는 soft delete({@code deletedAt}), 관리자 숨김은 {@code hiddenAt}. 둘 중 하나라도 있으면 ADMIN 이 아닌
- * 사용자에게는 없는 글이다(B2).
- */
 @Entity
 @Table(name = "posts")
 public class Post implements OwnedResource {

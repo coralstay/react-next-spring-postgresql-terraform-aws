@@ -1,3 +1,12 @@
+// ---
+// title: MeTest
+// description: GET /api/auth/me가 세션·Bearer 모두 DB 최신 상태(정지·연결 수단)의 현재 사용자를 돌려주고 익명·지워진 계정은 401인지 검증 (TASK-3)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;

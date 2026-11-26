@@ -1,3 +1,12 @@
+// ---
+// title: OAuth2LoginTest
+// description: Google OIDC·GitHub oauth2Login의 인가 시작·성공 세션 생성과, 제공자 거부·state 없음·id_token 서명/nonce 불일치·정지 계정·미설정 제공자의 실패 리다이렉트, 기본 로그인 페이지 없음·API 401을 WireMock 제공자로 검증 (TASK-4, TASK-21)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth.oauth;
 
 import static org.assertj.core.api.Assertions.assertThat;

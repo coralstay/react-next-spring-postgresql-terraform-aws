@@ -1,3 +1,12 @@
+// ---
+// title: RetentionPropertiesTest
+// description: 보존 정리 설정(app.retention.*)의 기본값과 잘못된 값의 기동 실패를 검증 (TASK-27)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.retention;
 
 import static org.assertj.core.api.Assertions.assertThat;

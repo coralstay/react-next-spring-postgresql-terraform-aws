@@ -1,3 +1,12 @@
+// ---
+// title: OtpChallengeLifecycleTest
+// description: OTP 챌린지가 3분 안에만 검증되고 한 번 성공하면 소멸하며 없는 id는 실패하는지 서비스 수준에서 시계를 움직여 검증 (TASK-7)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth.phone;
 
 import static org.assertj.core.api.Assertions.assertThat;

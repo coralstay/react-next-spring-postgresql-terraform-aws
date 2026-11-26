@@ -1,3 +1,12 @@
+// ---
+// title: InputIntegrityTest
+// description: 문자열 입력의 NUL·제어문자(탭·개행·CR은 허용)와 남은 무결성 위반이 500이 아니라 400·409가 되고(NOT NULL·CHECK만 500) 로그에 값이 남지 않는지 검증 (TASK-20)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.common;
 
 import static com.example.board.common.ErrorContractTest.assertContract;

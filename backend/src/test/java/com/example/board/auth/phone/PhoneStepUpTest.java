@@ -1,3 +1,12 @@
+// ---
+// title: PhoneStepUpTest
+// description: 다른 로그인 수단이 있는 계정에 PHONE으로 로그인하면 세션·토큰이 제한돼 쓰기·수단 연결/해제가 403 step_up_required이고, 비밀번호(틀리면 401)·Bearer·소셜 재로그인 step-up으로 풀리는 재활용 번호 보호를 검증 (TASK-7)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth.phone;
 
 import static org.assertj.core.api.Assertions.assertThat;

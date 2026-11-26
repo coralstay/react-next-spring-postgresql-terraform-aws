@@ -1,3 +1,12 @@
+// ---
+// title: AttachmentRepository
+// description: 첨부 확정·글 연결 잠금·만료 PENDING 및 고아 첨부 정리 쿼리를 모은 JPA 리포지토리
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.attachment;
 
 import java.time.Instant;

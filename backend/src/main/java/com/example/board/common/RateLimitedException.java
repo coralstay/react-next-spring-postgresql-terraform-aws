@@ -1,8 +1,16 @@
+// ---
+// title: RateLimitedException
+// description: 요청 한도 초과 시 429 rate_limited 와 Retry-After(초, 최소 1) 헤더로 응답하게 하는 API 예외
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.common;
 
 import org.springframework.http.HttpStatus;
 
-/** 요청 한도 초과. 429 {@code rate_limited} + {@code Retry-After}(초) 헤더로 응답한다. */
 public class RateLimitedException extends ApiException {
 
 	private static final long serialVersionUID = 1L;

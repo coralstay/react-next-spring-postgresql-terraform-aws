@@ -1,3 +1,12 @@
+// ---
+// title: PostLikeTest
+// description: 좋아요·취소 API와 사용자당 1회(멱등·동시 요청)·like_count 정합성, 없는·삭제·숨김 글 404·익명 401·CSRF·정지/step-up 403을 검증 (TASK-9)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.post;
 
 import static org.assertj.core.api.Assertions.assertThat;

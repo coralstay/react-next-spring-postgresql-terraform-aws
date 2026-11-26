@@ -1,3 +1,12 @@
+// ---
+// title: IdentitiesApiTest
+// description: 내 로그인 수단 목록 조회(익명 401)와 해제 API를 검증 — 남의·없는 id 404, 마지막 수단 409, LOCAL 해제 시 비밀번호 삭제, 세션 CSRF 403·정지 계정 403 (TASK-4)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;

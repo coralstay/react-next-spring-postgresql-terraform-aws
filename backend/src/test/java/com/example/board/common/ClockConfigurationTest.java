@@ -1,3 +1,12 @@
+// ---
+// title: ClockConfigurationTest
+// description: 앱·운영·테스트 시계가 PostgreSQL timestamptz와 같은 마이크로초 단위로 절삭되는지 검증 (TASK-19)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.common;
 
 import static org.assertj.core.api.Assertions.assertThat;

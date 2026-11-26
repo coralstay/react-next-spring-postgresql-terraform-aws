@@ -1,3 +1,13 @@
+// ---
+// title: JsonSecurityErrorHandler
+// description: 401·403(CSRF·step-up·정지·권한 없음)을 리다이렉트 없이 JSON 오류 본문으로 응답하는 보안 진입점·거부 핸들러
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 401/403 을 JSON 으로 응답한다. 로그인 페이지 리다이렉트는 없다(SPA·비브라우저 클라이언트 공용 API). 401 에는 RFC 6750 `WWW-Authenticate: Bearer ...` 헤더도 붙는다.
 package com.example.board.security;
 
 import java.io.IOException;
@@ -15,10 +25,6 @@ import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.csrf.CsrfException;
 
-/**
- * 401/403 을 JSON 으로 응답한다. 로그인 페이지 리다이렉트는 없다(SPA·비브라우저 클라이언트 공용 API).
- * 401 에는 RFC 6750 {@code WWW-Authenticate: Bearer ...} 헤더도 붙는다.
- */
 public final class JsonSecurityErrorHandler implements AuthenticationEntryPoint, AccessDeniedHandler {
 
 	private final BearerTokenAuthenticationEntryPoint bearerEntryPoint = new BearerTokenAuthenticationEntryPoint();

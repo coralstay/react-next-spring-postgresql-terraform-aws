@@ -1,3 +1,12 @@
+// ---
+// title: AuthorizationTest
+// description: 역할·상태·OwnershipChecker 기반 공통 인가를 검증 — 본인·ADMIN은 수정·삭제, 남은 403, 정지 사용자는 발급 뒤 정지여도 쓰기 403(읽기는 허용), @PreAuthorize 역할 검사 (TASK-2)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.security;
 
 import static org.assertj.core.api.Assertions.assertThat;

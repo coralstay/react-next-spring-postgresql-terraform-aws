@@ -1,3 +1,13 @@
+// ---
+// title: OtpChallenge
+// description: 휴대폰 OTP 챌린지 한 건(otp_challenges) — 코드 해시·만료·시도 횟수·소멸 시각을 들고 사용 가능 여부(B1·B2)를 판정하는 엔티티
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 휴대폰 OTP 챌린지 한 건 (otp_challenges). id 는 앱이 만든 UUID 라 `Persistable` 로 새 행임을 알린다.
 package com.example.board.auth.phone;
 
 import java.time.Instant;
@@ -14,7 +24,6 @@ import jakarta.persistence.Transient;
 
 import org.springframework.data.domain.Persistable;
 
-/** 휴대폰 OTP 챌린지 한 건 (otp_challenges). id 는 앱이 만든 UUID 라 {@link Persistable} 로 새 행임을 알린다. */
 @Entity
 @Table(name = "otp_challenges")
 public class OtpChallenge implements Persistable<UUID> {

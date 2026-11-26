@@ -1,3 +1,12 @@
+// ---
+// title: JwtTokenServiceTest
+// description: 자체 서명 JWT access 토큰의 발급·검증과 다른 발급자·typ가 JWT 아닌 토큰·짧은 HMAC 키 거부, 만료만 된 토큰을 골라내는 expiredOnly를 검증하는 단위 테스트 (TASK-2, TASK-23, TASK-24)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth.jwt;
 
 import static org.assertj.core.api.Assertions.assertThat;

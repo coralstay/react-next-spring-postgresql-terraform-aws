@@ -1,3 +1,22 @@
+// ---
+// title: KakaoUserInfoMapper
+// description: Kakao OAuth2 로그인 등록(client_secret_post, 쉼표 scope)과 /v2/user/me 응답을 OAuth2UserInfo 로 바꾸는 매퍼
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] Kakao 로그인 (OAuth2; Kakao 의 OIDC 는 쓰지 않는다). 사용자 정보(`/v2/user/me`):
+// `{"id":123,"properties":{"nickname":..},"kakao_account":{"profile":{"nickname":..},"email":..,"is_email_valid":..,"is_email_verified":..}}`.
+// - subject: 숫자 `id` 를 문자열로.
+// - email: 선택 동의 항목이라 없을 수 있다(B1: 그래도 계정을 만든다, email null). `is_email_valid` 와
+//   `is_email_verified` 가 모두 true 일 때만 쓰고 그때는 검증됨. 아니면 identity 에도 기록하지 않는다.
+// - displayName: `kakao_account.profile.nickname` → `properties.nickname`.
+// - 클라이언트 인증: 토큰 엔드포인트가 form 파라미터 `client_secret` 을 받으므로 `client_secret_post`. 콘솔의
+//   "Client Secret" 을 켜 두는 것을 전제로 한다(기본 켜짐).
+// - scope: Kakao 는 동의 항목 ID 를 쉼표로 구분한다. 스프링은 scope 를 공백으로 이어 붙이므로 쉼표로 이은 한 덩어리를 둔다.
+//   콘솔 동의 항목에 닉네임(필수 또는 선택)과 카카오계정 이메일(선택)이 설정돼 있어야 한다(없으면 KOE205).
 package com.example.board.auth.oauth;
 
 import java.util.Map;
@@ -10,21 +29,6 @@ import org.springframework.stereotype.Component;
 
 import com.example.board.user.AuthProvider;
 
-/**
- * Kakao 로그인 (OAuth2; Kakao 의 OIDC 는 쓰지 않는다). 사용자 정보({@code /v2/user/me}):
- * {@code {"id":123,"properties":{"nickname":..},"kakao_account":{"profile":{"nickname":..},"email":..,"is_email_valid":..,"is_email_verified":..}}}.
- *
- * <ul>
- * <li>subject: 숫자 {@code id} 를 문자열로.</li>
- * <li>email: 선택 동의 항목이라 없을 수 있다(B1: 그래도 계정을 만든다, email null). {@code is_email_valid} 와
- * {@code is_email_verified} 가 모두 true 일 때만 쓰고 그때는 검증됨. 아니면 identity 에도 기록하지 않는다.</li>
- * <li>displayName: {@code kakao_account.profile.nickname} → {@code properties.nickname}.</li>
- * <li>클라이언트 인증: 토큰 엔드포인트가 form 파라미터 {@code client_secret} 을 받으므로 {@code client_secret_post}. 콘솔의
- * "Client Secret" 을 켜 두는 것을 전제로 한다(기본 켜짐).</li>
- * <li>scope: Kakao 는 동의 항목 ID 를 <b>쉼표</b>로 구분한다. 스프링은 scope 를 공백으로 이어 붙이므로 쉼표로 이은 한 덩어리를 둔다.
- * 콘솔 동의 항목에 닉네임(필수 또는 선택)과 카카오계정 이메일(선택)이 설정돼 있어야 한다(없으면 KOE205).</li>
- * </ul>
- */
 @Component
 public class KakaoUserInfoMapper implements OAuth2UserInfoMapper {
 

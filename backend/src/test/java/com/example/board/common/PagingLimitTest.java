@@ -1,3 +1,12 @@
+// ---
+// title: PagingLimitTest
+// description: page × size 오프셋 상한 10,000을 글·댓글·관리자 목록에서 오버플로 없이 400으로 막는지 검증 (TASK-23)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.common;
 
 import static org.assertj.core.api.Assertions.assertThat;

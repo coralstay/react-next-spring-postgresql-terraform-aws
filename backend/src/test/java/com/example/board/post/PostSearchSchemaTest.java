@@ -1,3 +1,12 @@
+// ---
+// title: PostSearchSchemaTest
+// description: 검색 스키마(search_tsv 생성 컬럼 + GIN, pg_trgm 인덱스)를 검증 (TASK-10)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.post;
 
 import static org.assertj.core.api.Assertions.assertThat;

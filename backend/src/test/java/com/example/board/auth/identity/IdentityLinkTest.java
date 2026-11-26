@@ -1,3 +1,12 @@
+// ---
+// title: IdentityLinkTest
+// description: 로그인 상태에서 시작한 소셜 계정 연결이 콜백에서 현재 계정에 identity를 붙이고, 익명 401·Bearer 400·모르는 제공자 404·다른 계정 identity·세션 변경·제공자 거부·정지 계정은 오류 리다이렉트로 막는지 OAuth 흐름으로 검증 (TASK-4)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -191,9 +200,8 @@ class IdentityLinkTest {
 		User alice = fixtures.user();
 		OAuthFlow flow = flow(fixtures.sessionCookie(alice));
 		Authorization authorization = flow.authorize("/me/identities/link/google");
-		// 같은 브라우저 세션이 다른 계정(bob)으로 로그인한다 (세션 ID 는 바뀌지만 세션 속성은 유지된다)
 		String bob = auth.signedUp();
-		HttpResponse<String> login = api.post("/auth/login")
+		HttpResponse<String> login = api.post("/auth/login")  // ---- 1
 			.cookie(flow.session())
 			.csrf(auth.csrfToken())
 			.json(AuthClient.loginBody(bob, AuthClient.PASSWORD))
@@ -251,3 +259,8 @@ class IdentityLinkTest {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 같은 브라우저에서 다른 계정 로그인
+//   설명: 연결을 시작한 브라우저 세션(flow.session())으로 bob 이 로그인한다. 로그인은 세션 ID 를 바꾸지만 세션 속성(연결
+//   플래그)은 유지되므로, 플래그를 만든 사용자와 지금 사용자가 다른 상황이 된다.

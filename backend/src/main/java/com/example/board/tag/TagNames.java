@@ -1,3 +1,13 @@
+// ---
+// title: TagNames
+// description: 태그 이름 정규화(NFC·trim·공백 접기·소문자)와 길이 검증, 검색 접두어용 느슨한 정규화
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 태그 이름 정규화 (TASK-8 B3): 유니코드 NFC → 앞뒤 공백 제거 → 안쪽 연속 공백을 한 칸으로 → 소문자(Locale.ROOT). 결과가 비었거나 30자(code point)를 넘으면 400 `invalid_tag`.
 package com.example.board.tag;
 
 import java.text.Normalizer;
@@ -8,10 +18,6 @@ import org.springframework.http.HttpStatus;
 
 import com.example.board.common.ApiException;
 
-/**
- * 태그 이름 정규화 (TASK-8 B3): 유니코드 NFC → 앞뒤 공백 제거 → 안쪽 연속 공백을 한 칸으로 → 소문자(Locale.ROOT).
- * 결과가 비었거나 {@value #MAX_LENGTH}자(code point)를 넘으면 400 {@code invalid_tag}.
- */
 public final class TagNames {
 
 	public static final int MAX_LENGTH = 30;

@@ -1,3 +1,12 @@
+// ---
+// title: PostPopularSortTest
+// description: sort=popular의 좋아요 순·동점 최신순(같은 시각이면 id) 정렬, 삭제·숨김 글 제외와 부분 인덱스 존재를 검증 (TASK-9)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.post;
 
 import static org.assertj.core.api.Assertions.assertThat;

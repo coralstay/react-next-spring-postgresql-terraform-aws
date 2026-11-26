@@ -1,3 +1,15 @@
+// ---
+// title: UploadConfiguration
+// description: app.uploads.bucket 유무에 따라 S3 저장소(타임아웃·자격 증명 설정 포함) 또는 비활성 저장소를 빈으로 만드는 설정
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 첨부 저장소 (TASK-11#1). `app.uploads.bucket` 이 있으면 S3 저장소, 없으면 비활성 저장소(앱은 그대로 뜨고 업로드는 503).
+// S3 클라이언트는 이 빈 안에서만 만든다(다른 빈으로 노출하지 않는다 — 버킷이 없을 때 S3 클라이언트가 생기지 않게). 기동 시 네트워크를
+// 쓰지 않는다. 자격 증명은 `access-key` 가 있으면 정적 값(로컬 MinIO), 없으면 SDK 기본 체인(EC2 인스턴스 프로파일)이다.
 package com.example.board.attachment;
 
 import java.net.URI;
@@ -19,12 +31,6 @@ import software.amazon.awssdk.services.s3.S3ClientBuilder;
 import software.amazon.awssdk.services.s3.S3Configuration;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
-/**
- * 첨부 저장소 (TASK-11#1). {@code app.uploads.bucket} 이 있으면 S3 저장소, 없으면 비활성 저장소(앱은 그대로 뜨고 업로드는 503).
- *
- * <p>S3 클라이언트는 이 빈 안에서만 만든다(다른 빈으로 노출하지 않는다 — 버킷이 없을 때 S3 클라이언트가 생기지 않게). 기동 시 네트워크를
- * 쓰지 않는다. 자격 증명은 {@code access-key} 가 있으면 정적 값(로컬 MinIO), 없으면 SDK 기본 체인(EC2 인스턴스 프로파일)이다.
- */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(UploadProperties.class)
 public class UploadConfiguration {
@@ -67,8 +73,7 @@ public class UploadConfiguration {
 			.overrideConfiguration(override -> override.apiCallTimeout(properties.apiCallTimeout())
 				.apiCallAttemptTimeout(properties.apiCallAttemptTimeout()))
 			.serviceConfiguration(serviceConfiguration(properties))
-			// 체크섬은 필요할 때만(S3 호환 저장소와 맞추기 쉽게). 업로드 본문은 앱을 거치지 않는다.
-			.requestChecksumCalculation(RequestChecksumCalculation.WHEN_REQUIRED)
+			.requestChecksumCalculation(RequestChecksumCalculation.WHEN_REQUIRED)  // ---- 1
 			.responseChecksumValidation(ResponseChecksumValidation.WHEN_REQUIRED);
 		if (!properties.endpoint().isBlank()) {
 			client.endpointOverride(URI.create(properties.endpoint()));
@@ -109,3 +114,9 @@ public class UploadConfiguration {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 체크섬은 필요할 때만
+//   설명: SDK 기본값(WHEN_SUPPORTED)은 요청마다 체크섬을 붙이고 응답을 검증해 MinIO 같은 S3 호환 저장소와 어긋날 수 있다.
+//   그래서 API 가 요구할 때만 계산·검증한다. 업로드 본문은 브라우저가 presigned URL 로 직접 보내 앱을 거치지 않으므로 잃는 검증도 없다.
+//   개념: S3 호환 저장소(MinIO)

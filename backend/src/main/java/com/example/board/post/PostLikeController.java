@@ -1,3 +1,13 @@
+// ---
+// title: PostLikeController
+// description: 글 좋아요 추가·취소 API(POST/DELETE /posts/{id}/like, 멱등 200)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 좋아요 API (TASK-9#2). 인증 필요(세션이면 CSRF), 정지·제한 세션은 공통 필터가 막는다. 둘 다 멱등이고 200.
 package com.example.board.post;
 
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -9,7 +19,6 @@ import org.springframework.web.bind.annotation.RestController;
 import com.example.board.auth.AuthUser;
 import com.example.board.post.PostLikeService.LikeResponse;
 
-/** 좋아요 API (TASK-9#2). 인증 필요(세션이면 CSRF), 정지·제한 세션은 공통 필터가 막는다. 둘 다 멱등이고 200. */
 @RestController
 public class PostLikeController {
 

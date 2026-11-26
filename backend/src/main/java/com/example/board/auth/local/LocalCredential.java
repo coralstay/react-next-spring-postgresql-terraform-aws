@@ -1,3 +1,14 @@
+// ---
+// title: LocalCredential
+// description: LOCAL identity 의 비밀번호 해시 엔티티(local_credentials, DelegatingPasswordEncoder 형식만 저장)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] LOCAL identity 의 비밀번호 (local_credentials). 해시는 `DelegatingPasswordEncoder` 형식(`{bcrypt}...`)만 저장한다
+// (TASK-3 B4).
 package com.example.board.auth.local;
 
 import java.time.Instant;
@@ -12,10 +23,6 @@ import jakarta.persistence.Table;
 import com.example.board.common.ClockEntityListener;
 import com.example.board.common.Timestamped;
 
-/**
- * LOCAL identity 의 비밀번호 (local_credentials). 해시는 {@code DelegatingPasswordEncoder} 형식({@code {bcrypt}...})만 저장한다
- * (TASK-3 B4).
- */
 @Entity
 @EntityListeners(ClockEntityListener.class)
 @Table(name = "local_credentials")

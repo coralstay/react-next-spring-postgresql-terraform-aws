@@ -1,3 +1,12 @@
+// ---
+// title: KakaoAccountCreationTest
+// description: 이메일 동의 없는 Kakao 사용자도 email null로 계정이 생기는지 검증 (TASK-5)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.auth.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;

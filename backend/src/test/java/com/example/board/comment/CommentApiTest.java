@@ -1,3 +1,12 @@
+// ---
+// title: CommentApiTest
+// description: 댓글 목록·작성·삭제(작성자|ADMIN, 자리표시 남김)와 검증 400·익명 401·CSRF·남의 댓글 403·없는 글/댓글 404, 삭제·숨김 글의 댓글 금지와 목록 404를 검증 (TASK-9)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.comment;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -266,7 +275,6 @@ class CommentApiTest {
 		assertThat(placeholder.get("content").isNull()).isTrue();
 		assertThat(placeholder.get("author").isNull()).isTrue();
 		assertThat(placeholder.get("editable").asBoolean()).isFalse();
-		// soft delete: 행은 남는다
 		assertThat(jdbc.queryForObject("select deleted_at is not null from comments where id = ?", Boolean.class, gone))
 			.isTrue();
 	}

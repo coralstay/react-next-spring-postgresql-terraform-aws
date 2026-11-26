@@ -1,3 +1,12 @@
+// ---
+// title: SmsClientTimeoutTest
+// description: End User Messaging SMS 클라이언트의 호출 타임아웃 기본값·검증과 무응답 서버에서 503 sms_unavailable로 끝나는지 검증 (TASK-25)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.sms;
 
 import static org.assertj.core.api.Assertions.assertThat;

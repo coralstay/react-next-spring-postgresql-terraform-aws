@@ -1,3 +1,12 @@
+// ---
+// title: AdminUserApiTest
+// description: 관리자 사용자 목록 검색·필터·페이지(잘못된 파라미터 400)와 정지·해제의 즉시 효과(세션 삭제·refresh 거부·감사 로그), 자기 자신·다른 ADMIN 정지 409, 없는 사용자 404·긴 사유 400을 검증하는 통합 테스트 (TASK-12)
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
 package com.example.board.admin;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -126,13 +135,12 @@ class AdminUserApiTest {
 
 		assertThat(ids(list("?q=alice-" + tag + "@example"))).containsExactly(alice.getId());
 
-		// 전화번호: 저장된 E.164 의 부분 문자열, 또는 하이픈·앞자리 0 이 붙은 국내 표기
 		String phoneTag = String.valueOf(System.nanoTime() % 100000000L);
 		String phone = "+8210" + String.format("%08d", Long.parseLong(phoneTag));
 		User carol = account(BoardFixtures.unique("carol"), null, phone, AuthProvider.PHONE);
 		String local = "010" + phone.substring(5);
 		assertThat(ids(list("?q=" + phone.substring(3)))).contains(carol.getId());
-		assertThat(ids(list("?q=" + local.substring(0, 3) + "-" + local.substring(3, 7) + "-" + local.substring(7))))
+		assertThat(ids(list("?q=" + local.substring(0, 3) + "-" + local.substring(3, 7) + "-" + local.substring(7))))  // ---- 1
 			.contains(carol.getId());
 	}
 
@@ -167,11 +175,9 @@ class AdminUserApiTest {
 		JsonNode tokens = auth.tokens(email);
 		long userId = AuthClient.json(api.get("/auth/me").cookie(session).send()).get("id").asLong();
 
-		// 세션은 principal name(= 사용자 id)으로 색인돼 있어야 정지 시 찾아 지울 수 있다
-		assertThat(jdbc.queryForObject("select count(*) from spring_session where principal_name = ?", Long.class,
+		assertThat(jdbc.queryForObject("select count(*) from spring_session where principal_name = ?", Long.class,  // ---- 2
 				String.valueOf(userId))).isEqualTo(2);
 
-		// 다른 사용자의 세션은 영향받지 않는다
 		String bystander = auth.sessionCookie(auth.signedUp());
 
 		HttpResponse<String> response = suspend(userId, "스팸");
@@ -255,3 +261,11 @@ class AdminUserApiTest {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 전화번호 검색의 두 표기
+//   설명: q 는 저장된 E.164(+8210...)의 부분 문자열로도, 하이픈과 앞자리 0 이 붙은 국내 표기(010-xxxx-xxxx)로도 같은 사용자를
+//   찾는다. 바로 위 줄이 부분 문자열, 이 줄이 국내 표기 경우다.
+// 2 세션의 principal name 색인
+//   설명: 정지가 그 사용자의 세션을 찾아 지우려면 spring_session.principal_name 에 사용자 id 가 있어야 한다. 그래서 정지 전에
+//   두 세션이 그 id 로 색인됐는지 먼저 본다. 아래 bystander 는 정지가 다른 사용자 세션을 건드리지 않음을 보는 대조군이다.

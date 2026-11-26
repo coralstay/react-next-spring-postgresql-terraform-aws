@@ -1,3 +1,13 @@
+// ---
+// title: IdentityService
+// description: 내 로그인 수단 조회·해제 서비스 — 계정 행을 잠그고 세어 마지막 수단 해제를 409 로 막는다
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] 내 로그인 수단 조회·해제 (TASK-4#4).
 package com.example.board.auth.identity;
 
 import java.util.List;
@@ -13,7 +23,6 @@ import com.example.board.user.UserIdentity;
 import com.example.board.user.UserIdentityRepository;
 import com.example.board.user.UserRepository;
 
-/** 내 로그인 수단 조회·해제 (TASK-4#4). */
 @Service
 public class IdentityService {
 
@@ -51,7 +60,7 @@ public class IdentityService {
 	 */
 	@Transactional
 	public void unlink(Long userId, Long identityId) {
-		users.findByIdForUpdate(userId).orElseThrow(IdentityService::notFound);
+		users.findByIdForUpdate(userId).orElseThrow(IdentityService::notFound);  // ---- 1
 		UserIdentity identity = identities.findById(identityId)
 			.filter(i -> i.getUser().getId().equals(userId))
 			.orElseThrow(IdentityService::notFound);
@@ -69,3 +78,9 @@ public class IdentityService {
 	}
 
 }
+
+// ======== 노트 ========
+// 1 계정 행을 먼저 잠근다
+//   설명: 같은 계정의 동시 해제 두 건이 둘 다 "아직 2개" 를 보고 지나가지 않도록 계정 행을 FOR UPDATE 로 잠근 뒤 센다(B3). 계정이 없으면 identity 가 없을 때와 같은 404 다.
+//   관련: TASK-4, UserRepository#findByIdForUpdate
+//   개념: 비관적 잠금, 불변식(로그인 수단 최소 1개)
