@@ -1,6 +1,15 @@
 #!/usr/bin/env bash
+# ---
+# title: platform_test
+# description: infra/platform 실배포 스택 테스트 — 파일 배치·backend·SSH 없는 접속, 데이터 볼륨 스크립트(빈 장치만 포맷·blkid 오류·볼륨 없음 실패·k3s 드롭인), 노드 준비 판정, 관리형 리소스·외부 모듈·aws 밖 provider 거부, 문서를 검증
+# authors: [coralstay]
+# license: AGPL-3.0-only
+# status: draft
+# created_date: '2026-11-06'
+# updated_date: '2026-11-06'
+# ---
 # shellcheck disable=SC2016 # sh -c '...' 안의 $ 는 하위 셸에서 풀린다
-# AWS 실배포 플랫폼 스택(infra/platform, TASK-65) 테스트. scripts/test.sh 가 호출한다.
+# [설계 메모] AWS 실배포 플랫폼 스택(infra/platform, TASK-65) 테스트. scripts/test.sh 가 호출한다.
 # Terraform 동작은 tests/platform.tftest.hcl(mock_provider)이 보고, 여기서는 파일 배치·설정 파일·노드 스크립트를 본다.
 # 실제 AWS·장치는 부르지 않는다(노드 스크립트는 PATH 앞에 둔 가짜 blkid·mkfs.xfs·mount 로 부른다).
 set -uo pipefail
@@ -80,8 +89,7 @@ cat >"$FAKE/systemctl" <<'SH'
 #!/usr/bin/env bash
 echo "systemctl $*" >>"$DV_STATE/calls.log"
 SH
-# SELinux: FAKE_SELINUX=0 이면 꺼진 것처럼. semanage 는 fcontext -a 를 $DV_STATE/fcontext 에 적고 -l 로 보여 준다
-cat >"$FAKE/selinuxenabled" <<'SH'
+cat >"$FAKE/selinuxenabled" <<'SH'  # ---- 1
 #!/usr/bin/env bash
 [ "${FAKE_SELINUX:-1}" = 1 ]
 SH
@@ -104,8 +112,7 @@ echo "xfs_growfs $*" >>"$DV_STATE/calls.log"
 SH
 chmod +x "$FAKE"/*
 
-# dv_run <blkid 종료 코드> <장치 링크 만들기 0|1> — 새 임시 루트에서 스크립트 main 을 부른다. 결과는 DV_RC·DV_STATE
-dv_run() {
+dv_run() {  # ---- 2
   DV_STATE="$(cd "$(mktemp -d "$TMP/s.XXXX")" && pwd -P)"; export DV_STATE
   mkdir -p "$DV_STATE/by-id" "$DV_STATE/systemd" "$DV_STATE/data"; : >"$DV_STATE/fstab"; : >"$DV_STATE/calls.log"
   [ "$2" = 1 ] && { : >"$DV_STATE/nvme1n1"; ln -s "$DV_STATE/nvme1n1" "$DV_STATE/by-id/nvme-Amazon_Elastic_Block_Store_vol0abc123def4567890"; }
@@ -113,7 +120,7 @@ dv_run() {
   PATH="$FAKE:$PATH" FAKE_BLKID_RC="$1" BY_ID_DIR="$DV_STATE/by-id" FSTAB="$DV_STATE/fstab" SYSTEMD_DIR="$DV_STATE/systemd" \
     WAIT_TRIES=2 WAIT_SECS=0 bash -c '
       DATA_VOLUME_LIB=1 . "$1"
-      is_block() { [ -e "$1" ]; }   # 테스트에서는 보통 파일을 블록 장치로 본다
+      is_block() { [ -e "$1" ]; }  # ---- 3
       main vol-0abc123def4567890 "$DV_STATE/data" k3s.service' _ "$DV" >"$DV_STATE/out" 2>&1 || DV_RC=$?
 }
 dv_called() { grep -qF -- "$1" "$DV_STATE/calls.log" || { echo "호출 없음: $1"; cat "$DV_STATE/calls.log" "$DV_STATE/out"; return 1; }; }
@@ -213,8 +220,7 @@ t_dv_selinux_off() {
 check "TASK-65#3 SELinux 가 꺼져 있으면 레이블을 건너뛴다" t_dv_selinux_off
 t_dv_reload_after_fstab() {
   dv_run 2 1
-  # fstab 줄을 더한 뒤 mount 전에 daemon-reload(systemd 가 새 mount 유닛을 알게)
-  awk '/^mkfs.xfs/{m=1} m && /^systemctl daemon-reload/{r=1} r && /^mount /{ok=1} END{exit !ok}' "$DV_STATE/calls.log" || { cat "$DV_STATE/calls.log"; return 1; }
+  awk '/^mkfs.xfs/{m=1} m && /^systemctl daemon-reload/{r=1} r && /^mount /{ok=1} END{exit !ok}' "$DV_STATE/calls.log" || { cat "$DV_STATE/calls.log"; return 1; }  # ---- 4
 }
 check "TASK-65#3 fstab 에 줄을 더하면 mount 전에 systemctl daemon-reload" t_dv_reload_after_fstab
 if command -v shellcheck >/dev/null 2>&1; then
@@ -235,8 +241,7 @@ cat >"$FAKE/timeout" <<'SH'
 shift; exec "$@"
 SH
 chmod +x "$FAKE"/*
-# nr_run <cloud-init 종료 코드> <상태> <표식 만들기 0|1>
-nr_run() {
+nr_run() {  # ---- 5
   DV_STATE="$(cd "$(mktemp -d "$TMP/r.XXXX")" && pwd -P)"; export DV_STATE; : >"$DV_STATE/calls.log"
   [ "$3" = 1 ] && echo "0123abc" >"$DV_STATE/bootstrap.done"
   NR_RC=0
@@ -267,9 +272,7 @@ done
 # 모두 허용 목록 안이어야 한다(EC2·VPC·IAM·EBS·DLM 스냅샷·Budgets·Cognito). 금지 목록(NAT·ALB/NLB·CloudFront·RDS·MSK·ECR·CloudWatch 알람)은 따로 본다
 B3_ALLOWED='^aws_(vpc|subnet|internet_gateway|route|route_table|route_table_association|security_group|vpc_security_group_(ingress|egress)_rule|instance|eip|ebs_volume|volume_attachment|iam_role|iam_role_policy|iam_role_policy_attachment|iam_instance_profile|dlm_lifecycle_policy|budgets_budget|cognito_[a-z_]+)$'
 B3_FORBIDDEN='^aws_(nat_gateway|lb|alb|elb|lb_listener|lb_target_group|cloudfront_[a-z_]+|db_instance|rds_[a-z_]+|msk_[a-z_]+|ecr_[a-z_]+|cloudwatch_metric_alarm|cloudwatch_composite_alarm|elasticache_[a-z_]+|mq_broker|opensearch_domain)$'
-# b3_scan <스택 디렉터리> — 스택과 그것이 부르는 로컬 모듈(재귀)에서: "resource <종류>", "module <source>", "provider <source|이름>".
-# 로컬이 아닌 모듈(레지스트리·git)은 안을 볼 수 없으니 그 자체로 실패시킨다. provider 는 hashicorp/aws 만
-b3_scan() {
+b3_scan() {  # ---- 6
   local seen=" " queue=("$1") d src
   while [ ${#queue[@]} -gt 0 ]; do
     d="$(cd "${queue[0]}" && pwd -P)"; queue=("${queue[@]:1}")
@@ -314,8 +317,7 @@ t_b3_red() {
   ! b3_check "$d/platform" >/dev/null 2>&1 || { echo "알람을 못 잡았다"; return 1; }
 }
 check "TASK-65#B3 검사는 부르는 모듈 안의 NAT·스택의 CloudWatch 알람을 잡는다(red)" t_b3_red
-# b3_red_case <설명> <스택 main.tf 에 덧붙일 HCL> — 깨끗한 사본에 덧붙이면 b3_check 가 실패해야 한다
-b3_red_case() {
+b3_red_case() {  # ---- 7
   local d; d="$(mktemp -d "$TMP/b3.XXXX")"
   cp -R "$P" "$d/platform"; mkdir -p "$d/main"; cp -R infra/main/modules "$d/main/"
   rm -rf "$d/platform/.terraform" "$d"/platform/modules/*/.terraform
@@ -354,8 +356,7 @@ check "TASK-65#7 README 에 '## AWS 실배포 설계' 절" sh -c 'grep -q "^## A
 for w in "<!--dot:platform-aws-->" "decision-11" "t4g.large" "스팟" "EIP" "합계" "apply 하지 않는" "TASK-52" "infra/platform" "enable_lb_node" "user_data_replace_on_change" "board-node-ready" "docs/terraform-state.md" "sslip.io" "WAF"; do
   check "TASK-65#7 'AWS 실배포 설계' 절에 '$w'" sh -c "$(declare -f readme_sec); readme_sec | grep -qF -- '$w'"
 done
-# 리뷰 반영: IMDS·스팟 요청·LB 우회·IPv6 를 TASK-52 항목으로, 데이터 볼륨 보호·노드 이름·SELinux 를 설명에
-for w in "169.254.169.254" "NetworkPolicy" "cancel-spot-instance-requests" "send-proxy" "node_name" "prevent_destroy" "SELinux" "xfs_growfs" "IPv6 가 없다"; do
+for w in "169.254.169.254" "NetworkPolicy" "cancel-spot-instance-requests" "send-proxy" "node_name" "prevent_destroy" "SELinux" "xfs_growfs" "IPv6 가 없다"; do  # ---- 8
   check "TASK-65#7 'AWS 실배포 설계' 절에 '$w'" sh -c "$(declare -f readme_sec); readme_sec | grep -qF -- '$w'"
 done
 check "TASK-65#7 IPv6 로 닿는다고 쓰지 않는다(network 에 IPv6 가 없다)" sh -c "$(declare -f readme_sec); ! readme_sec | grep -qF '80·443(IPv4·IPv6)만'"
@@ -365,3 +366,24 @@ check "TASK-65#7 구성 표에 infra/platform" sh -c 'grep -F "| \`infra/\`" REA
 
 echo "platform tests: ${passes} passed, ${failures} failed"
 [ "$failures" -eq 0 ]
+
+# ======== 노트 ========
+# 1 가짜 SELinux 명령
+#   설명: FAKE_SELINUX=0 이면 selinuxenabled 가 꺼진 것처럼 답한다. semanage 는 fcontext -a 를 $DV_STATE/fcontext 에 적고 -l 로 보여 줘서
+#   다시 돌렸을 때 규칙을 중복으로 더하는지 검사할 수 있다.
+# 2 dv_run <blkid 종료 코드> <장치 링크 만들기 0|1>
+#   설명: 새 임시 루트에서 data-volume.sh 의 main 을 부른다. 결과는 DV_RC·DV_STATE 에 남는다.
+# 3 블록 장치 판정 대역
+#   설명: 진짜 블록 장치를 만들 수 없으므로 테스트에서는 존재하는 파일이면 블록 장치로 본다. 장치 링크가 없는 경우(볼륨 미연결)는 파일을 만들지 않아 그대로 재현된다.
+# 4 daemon-reload 순서
+#   설명: fstab 줄을 더한 뒤 mount 전에 systemctl daemon-reload 가 있어야 systemd 가 새 mount 유닛을 안다. 호출 기록의 순서로 확인한다.
+# 5 nr_run <cloud-init 종료 코드> <상태> <표식 만들기 0|1>
+#   설명: 가짜 cloud-init 으로 node-ready.sh 를 돌린다. 세 번째 인자가 1 이면 user_data 끝 표식 파일을 만들어 "끝까지 돌았다"를 흉내 낸다.
+# 6 b3_scan <스택 디렉터리>
+#   설명: 스택과 그것이 부르는 로컬 모듈(재귀)에서 "resource <종류>", "module <source>", "provider <source|이름>" 을 모은다.
+#   로컬이 아닌 모듈(레지스트리·git)은 안을 볼 수 없으니 그 자체로 실패시킨다. provider 는 hashicorp/aws 만 허용한다.
+# 7 b3_red_case <설명> <덧붙일 HCL>
+#   설명: 깨끗한 스택 사본의 main.tf 에 HCL 을 덧붙이면 b3_check 가 실패해야 한다. 검사기가 실제로 금지 항목을 잡는지(red) 보인다.
+# 8 README 실배포 설계 낱말
+#   설명: 리뷰 반영으로 IMDS·스팟 요청·LB 우회·IPv6 를 TASK-52 항목으로, 데이터 볼륨 보호·노드 이름·SELinux 를 설명에 넣었다. 그 낱말이 절에 있는지 본다.
+#   관련: TASK-52

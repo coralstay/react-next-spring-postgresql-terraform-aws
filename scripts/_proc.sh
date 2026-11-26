@@ -1,4 +1,14 @@
 #!/usr/bin/env bash
+# ---
+# title: _proc
+# description: e2e 백그라운드 프로세스를 프로세스 그룹 단위로 띄우고 TERM 후 시간 초과 시 KILL 로 정리하는 공통 함수 — 남긴 그룹은 기록 파일로 다음 실행이 끄되 시작 시각이 다르면(PID 재사용) 건드리지 않는다
+# authors: [coralstay]
+# license: AGPL-3.0-only
+# status: draft
+# created_date: '2026-11-06'
+# updated_date: '2026-11-06'
+# ---
+# [설계 메모]
 # 백그라운드 프로세스를 프로세스 그룹 단위로 띄우고 끄는 함수 (TASK-35#2, OPS-39). source 해서 쓴다(scripts/e2e.sh).
 #   proc_start <명령|함수> [인자...]   자기 프로세스 그룹(set -m)으로 백그라운드 실행. PGID(= PID)를 PROC_LAST 와 PROC_PIDS 에 둔다.
 #                                     리다이렉션은 호출에 붙인다: proc_start java -jar x.jar >>log 2>&1
@@ -15,9 +25,7 @@ PROC_STOP_TIMEOUT="${PROC_STOP_TIMEOUT:-10}"
 _proc_log() { echo "==> $*" >&2; }
 
 proc_start() {
-  # set -m(작업 제어) 상태에서 띄운 백그라운드 작업은 자기 프로세스 그룹의 리더가 된다(PGID = PID).
-  # 터미널의 Ctrl-C(SIGINT)도 이 그룹에는 가지 않는다 — 정리는 proc_stop 이 한다.
-  set -m
+  set -m  # ---- 1
   "$@" &
   PROC_LAST=$!
   set +m
@@ -31,8 +39,7 @@ proc_stop() {
   [ -n "$pgid" ] || return 0
   if _proc_alive "$pgid"; then
     kill -TERM -- "-$pgid" 2>/dev/null || true
-    # 0.2초 간격으로 timeout 초까지 기다린다
-    while _proc_alive "$pgid" && [ "$waited" -lt $((timeout * 5)) ]; do
+    while _proc_alive "$pgid" && [ "$waited" -lt $((timeout * 5)) ]; do  # ---- 2
       sleep 0.2
       waited=$((waited + 1))
     done
@@ -42,8 +49,7 @@ proc_stop() {
       while _proc_alive "$pgid"; do sleep 0.1; done
     fi
   fi
-  # 이 셸의 자식이면 거둔다(좀비·"Terminated" 알림 정리). 끈 그룹은 목록에서 뺀다(나중에 같은 번호가 재사용돼도 건드리지 않게)
-  wait "$pgid" 2>/dev/null || true
+  wait "$pgid" 2>/dev/null || true  # ---- 3
   local keep=() p
   for p in "${PROC_PIDS[@]:-}"; do [ -z "$p" ] || [ "$p" = "$pgid" ] || keep+=("$p"); done
   if [ "${#keep[@]}" -gt 0 ]; then PROC_PIDS=("${keep[@]}"); else PROC_PIDS=(); fi
@@ -84,3 +90,12 @@ proc_stop_recorded() {
   done <"$file"
   rm -f "$file"
 }
+
+# ======== 노트 ========
+# 1 set -m 으로 그룹 리더
+#   설명: 작업 제어 상태에서 띄운 백그라운드 작업은 자기 프로세스 그룹의 리더가 된다(PGID = PID).
+#   터미널의 Ctrl-C(SIGINT)도 이 그룹에는 가지 않는다 — 정리는 proc_stop 이 한다.
+# 2 TERM 뒤 대기
+#   설명: 0.2초 간격으로 최대 timeout 초까지 그룹이 사라지기를 기다린다. 그래도 남으면 KILL 로 올리고 다 사라질 때까지 기다린다.
+# 3 wait 와 목록 정리
+#   설명: 이 셸의 자식이면 거둬서 좀비와 "Terminated" 알림을 없앤다. 끈 그룹은 목록에서 뺀다 — 나중에 같은 번호가 재사용돼도 건드리지 않게.

@@ -1,3 +1,12 @@
+---
+title: docs/api
+description: 백엔드 Spring Boot API 레퍼런스 — 오류 응답·레이트리밋, 인증·인가 모델, LOCAL·휴대폰 OTP·소셜 로그인과 계정 연결, 게시판·댓글·좋아요·조회수·검색·이미지 첨부·관리자·보존 기간 정리의 엔드포인트 규칙
+authors: [coralstay]
+license: AGPL-3.0-only
+status: draft
+created_date: '2026-11-06'
+updated_date: '2026-11-06'
+---
 # 백엔드 API 레퍼런스
 
 Spring Boot API의 상세 규칙이다. 모든 경로는 `/api` 아래에 있다(`server.servlet.context-path=/api`). 오류는 JSON `{"status","error","message"}`이다.

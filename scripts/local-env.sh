@@ -1,4 +1,14 @@
 #!/usr/bin/env bash
+# ---
+# title: local-env
+# description: 로컬 실행 타깃이 읽는 루트 env 파일을 셸 문법으로 읽어 이미 정의된 변수는 덮지 않는 export 문으로 출력한다 — 파일이 없으면 아무것도 내지 않고, 문법 오류면 실패
+# authors: [coralstay]
+# license: AGPL-3.0-only
+# status: draft
+# created_date: '2026-11-06'
+# updated_date: '2026-11-06'
+# ---
+# [설계 메모]
 # 로컬 실행 타깃이 읽는 루트 env 파일(example.env 를 복사한 것)을 export 문으로 바꿔 출력한다 (TASK-35#4, OPS-41).
 #   Makefile 의 LOCAL_ENV 가 `eval "$(./scripts/local-env.sh <파일>)"` 로 쓴다(dev-db, dev-storage, dev-db-down, backend-run, frontend-dev).
 #   - 이미 정의된 변수(환경변수, make 명령줄 변수 — make 가 레시피 환경으로 export 한다)는 덮지 않는다. 빈 값으로 정의된 것도 그대로 둔다.
@@ -12,8 +22,7 @@ file="${1:-.env}"
 [ -f "$file" ] || exit 0
 case "$file" in /*) ;; *) file="./$file" ;; esac
 
-# 이미 정의된(환경에 있는) 변수 — 이 스크립트가 만든 변수와 섞이지 않게 맨 먼저 읽는다
-preset=$'\n'"$(compgen -e)"$'\n'
+preset=$'\n'"$(compgen -e)"$'\n'  # ---- 1
 keys="$(sed -nE 's/^[[:space:]]*(export[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)=.*/\2/p' "$file" | awk '!seen[$0]++')"
 
 out="$(
@@ -27,3 +36,7 @@ out="$(
   done
 )" || { echo "local-env: $file 을 읽지 못했다(셸 문법 — 값에 공백·특수문자가 있으면 따옴표로 감싼다)" >&2; exit 1; }
 printf '%s\n' "$out"
+
+# ======== 노트 ========
+# 1 이미 정의된 변수 목록
+#   설명: env 파일을 읽기 전에 환경에 있는 변수 이름을 먼저 모은다. 파일을 source 한 뒤에 모으면 파일이 만든 변수와 섞여 무엇을 덮지 말아야 할지 알 수 없다.

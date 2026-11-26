@@ -1,5 +1,14 @@
 #!/usr/bin/env bash
-# Rocky 개발 VM(UTM, board-rocky9.8-…) 공통 함수 (TASK-64, 이름·신원 확인 TASK-69). source 해서 쓴다(scripts/vm.sh·test.sh·test-integration.sh·_k3d.sh).
+# ---
+# title: _vm
+# description: Rocky 개발 VM(UTM) 공통 함수 — 이름 조합, 사전 검사·신원 확인(다르면 거부), IP 조회, 맥 명령의 VM 위임(잠금·rsync·worktree), 암호 있는 키로 VM 생성
+# authors: [coralstay]
+# license: AGPL-3.0-only
+# status: draft
+# created_date: '2026-11-06'
+# updated_date: '2026-11-18'
+# ---
+# [설계 메모] Rocky 개발 VM(UTM, board-rocky9.8-…) 공통 함수 (TASK-64, 이름·신원 확인 TASK-69). source 해서 쓴다(scripts/vm.sh·test.sh·test-integration.sh·_k3d.sh).
 # 맥에는 컨테이너 런타임이 없다(Docker 삭제, doc-4). 컨테이너·k8s·테스트는 UTM 의 Rocky Linux 9 VM 안(Podman)에서 돈다.
 #   vm_preflight            사전 검사(B2): VM 이 켜져 있는지(꺼져 있으면 켜지 않고 make vm-start 안내 후 실패), ssh 가 되고 게스트
 #                           hostname 이 우리 VM 인지(vm_verify_identity, TASK-69#B1 — 다르거나 못 읽으면 아무것도 돌리지 않고 실패),
@@ -35,8 +44,7 @@ VM_SSH_CONFIG_FILE="$HOME/.ssh/config.d/$VM_SSH_HOST"
 VM_KNOWN_HOSTS="$HOME/.ssh/known_hosts.$VM_SSH_HOST"
 VM_USER="${VM_USER:-rocky}"
 VM_GUEST_REPO="/repo"
-# VirtioFS 태그(share)를 마운트하는 곳 — 그 안의 저장소 디렉터리를 /repo 로 bind 한다(deploy/rocky/install.sh dev_share_setup)
-VM_GUEST_SHARE_STAGE="/mnt/share"
+VM_GUEST_SHARE_STAGE="/mnt/share"  # ---- 1
 UTMCTL="${UTMCTL:-/Applications/UTM.app/Contents/MacOS/utmctl}"
 VM_CACHE_DIR="${VM_CACHE_DIR:-$HOME/.cache/$VM_SSH_HOST}"
 VM_DHCP_LEASES="${VM_DHCP_LEASES:-/var/db/dhcpd_leases}"
@@ -45,15 +53,11 @@ VM_SSH_KEY="${VM_SSH_KEY:-$HOME/.ssh/${VM_SSH_HOST}_ed25519}"
 VM_APPLESCRIPT="$VM_ROOT/deploy/dev-vm/create-vm.applescript"
 VM_INSTALL_SCRIPT="$VM_ROOT/deploy/rocky/install.sh"
 VM_BUDGETS_FILE="${K3D_BUDGETS_FILE:-$VM_ROOT/deploy/k8s/budgets.txt}"
-# VM 안 실행 잠금 — 동시에 두 실행이 돌면 뒤 실행의 rsync --delete 가 앞 실행의 gradle 아래에서 /repo 를 바꾼다
-VM_LOCK_FILE="${VM_LOCK_FILE:-/tmp/board-repo-test.lock}"
+VM_LOCK_FILE="${VM_LOCK_FILE:-/tmp/board-repo-test.lock}"  # ---- 2
 VM_CLOUD_INIT_TIMEOUT="${VM_CLOUD_INIT_TIMEOUT:-1200}"
-# 공유를 나중에 붙였을 때 VM 로컬 bind 를 설정하는 명령(cloud-init runcmd 와 같은 인자 — VM 안 /usr/local/sbin 에 남아 있다)
-VM_REINSTALL_CMD="sudo /usr/local/sbin/rocky-install.sh --profile dev --user $VM_USER --share-tag share --share-path $VM_GUEST_REPO"
+VM_REINSTALL_CMD="sudo /usr/local/sbin/rocky-install.sh --profile dev --user $VM_USER --share-tag share --share-path $VM_GUEST_REPO"  # ---- 3
 
-# Rocky Linux 9 aarch64 GenericCloud(cloud-init 내장). 버전 디렉터리(9.8)로 고정하고, 다음 마이너가 나와 vault 로 옮겨지면 거기서 받는다.
-# sha256 은 Rocky 의 CHECKSUM 파일 값이다 — 받은 뒤 이 값과 비교하고, CHECKSUM 에도 이 값이 있는지 본다.
-VM_IMAGE_URL_DEFAULT="https://dl.rockylinux.org/pub/rocky/9.8/images/aarch64/Rocky-9-GenericCloud-Base-9.8-20260525.0.aarch64.qcow2"
+VM_IMAGE_URL_DEFAULT="https://dl.rockylinux.org/pub/rocky/9.8/images/aarch64/Rocky-9-GenericCloud-Base-9.8-20260525.0.aarch64.qcow2"  # ---- 4
 VM_IMAGE_SHA256_DEFAULT="24692a444f1f0b8bb95375c38c8b43f8099a115347623691be2c330b40c8a1fe"
 VM_IMAGE_URL="${VM_IMAGE_URL:-$VM_IMAGE_URL_DEFAULT}"
 VM_IMAGE_SHA256="${VM_IMAGE_SHA256:-$VM_IMAGE_SHA256_DEFAULT}"
@@ -66,25 +70,21 @@ vm_warn() { echo "WARNING: $*" >&2; }
 vm_err() { echo "ERROR: $*" >&2; }
 vm_die() { vm_err "$@"; exit 1; }
 
-# hostname 은 DNS 이름 한 마디(63자 이내, 영소문자·숫자·하이픈)여야 cloud-init·DHCP 가 그대로 쓴다
-if [ "${#VM_HOSTNAME}" -gt 63 ] || ! [[ "$VM_HOSTNAME" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?$ ]]; then
+if [ "${#VM_HOSTNAME}" -gt 63 ] || ! [[ "$VM_HOSTNAME" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?$ ]]; then  # ---- 5
   vm_die "게스트 hostname '$VM_HOSTNAME'(${#VM_HOSTNAME}자)을 쓸 수 없다 — 63자 이내 영소문자·숫자·하이픈이어야 한다. VM_SERVICE 를 줄인다"
 fi
 
 vm_host_os() { echo "${VM_HOST_OS:-$(uname -s)}"; }
-# 맥에서 VM 을 쓰는 경우(VM_PROXY=0 이면 쓰지 않는다 — 다른 컨테이너 런타임이 있는 맥 등)
-vm_on_mac() { [ "$(vm_host_os)" = Darwin ] && [ "${VM_PROXY:-1}" != 0 ]; }
+vm_on_mac() { [ "$(vm_host_os)" = Darwin ] && [ "${VM_PROXY:-1}" != 0 ]; }  # ---- 6
 
 vm_budget() { awk -v k="$1" '$1 == k { print $2; exit }' "$VM_BUDGETS_FILE" 2>/dev/null; }
 
-# 공유 디렉터리(맥 쪽) — make vm-create 때 기록한 값. 없으면 이 저장소
-vm_share_dir() {
+vm_share_dir() {  # ---- 7
   if [ -n "${VM_SHARE_DIR:-}" ]; then echo "$VM_SHARE_DIR"; return; fi
   cat "$VM_CACHE_DIR/share-dir" 2>/dev/null || echo "$VM_ROOT"
 }
 
-# 상태: started | stopped | starting | paused | ... | absent(VM 없음 또는 UTM 없음)
-vm_state() {
+vm_state() {  # ---- 8
   local s
   [ -x "$UTMCTL" ] || { echo absent; return 0; }
   if s="$("$UTMCTL" status --hide "$VM_NAME" 2>/dev/null)" && [ -n "$s" ]; then
@@ -111,11 +111,9 @@ vm_ip() {
   printf '%s' "$ip"
 }
 
-# keepalive: 연결이 끊기면 1분 안에 알아챈다(오래 걸리는 cloud-init 대기 등이 끝없이 매달리지 않게)
-vm_ssh() { ssh -o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 "$VM_SSH_HOST" "$@"; }
+vm_ssh() { ssh -o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 "$VM_SSH_HOST" "$@"; }  # ---- 9
 
-# 이 VM 키가 ssh-agent 에 올라 있는지(지문 비교). 키 공개키가 없으면 판단하지 않는다(0)
-vm_key_in_agent() {
+vm_key_in_agent() {  # ---- 10
   local fp
   [ -f "$VM_SSH_KEY.pub" ] || return 0
   fp="$(ssh-keygen -lf "$VM_SSH_KEY.pub" 2>/dev/null | awk '{ print $2 }')"
@@ -162,11 +160,9 @@ $(vm_ssh_fail_hint "$err")"
   fi
 }
 
-# ~/ 로 줄여 쓴다(ssh 설정·안내 문구)
-vm_tilde() { case "$1" in "$HOME"/*) printf '~%s' "${1#"$HOME"}" ;; *) printf '%s' "$1" ;; esac; }
+vm_tilde() { case "$1" in "$HOME"/*) printf '~%s' "${1#"$HOME"}" ;; *) printf '%s' "$1" ;; esac; }  # ---- 11
 
-# 맥 여유 메모리(MiB): vm_stat 의 free + inactive + speculative 페이지
-vm_mac_free_mib() {
+vm_mac_free_mib() {  # ---- 12
   vm_stat 2>/dev/null | awk '
     /page size of/ { for (i = 1; i <= NF; i++) if ($i == "of") ps = $(i + 1) }
     /^Pages (free|inactive|speculative):/ { gsub(/\./, "", $NF); n += $NF }
@@ -211,8 +207,7 @@ vm_preflight() {
   fi
 }
 
-# 셸 한 단어로 인용(작은따옴표)
-vm_q() { printf "'%s'" "${1//\'/\'\\\'\'}"; }
+vm_q() { printf "'%s'" "${1//\'/\'\\\'\'}"; }  # ---- 13
 
 # 저장소를 VM 에 맞춘다(TASK-64#5): /repo 가 VirtioFS 공유(UTM 창에서 직접 붙인 경우)면 그대로 쓰고, 아니면 rsync(ssh)로 작업 트리
 # (커밋 안 된 변경·.git 포함)를 VM 로컬 디렉터리에 맞춘다(--delete: 지운 파일도). 플랫폼이 다른 산출물(node_modules·빌드·.terraform)은
@@ -224,19 +219,13 @@ VM_SYNC_EXCLUDES=(
   --exclude=.terraform/ --exclude=/.claude/worktrees/ --exclude=/.env --exclude=/.env.* --exclude=/deploy/*.local.txt
   --exclude=.DS_Store
 )
-# VM 로컬 bind 로 덮는 디렉터리(deploy/rocky/install.sh 와 같은 목록)
-VM_OVERLAY_DIRS="frontend/node_modules backend/build backend/.gradle"
+VM_OVERLAY_DIRS="frontend/node_modules backend/build backend/.gradle"  # ---- 14
 
-# /repo 는 /mnt/share 안 저장소 디렉터리의 bind 다(findmnt: SOURCE share[/<폴더>], FSTYPE virtiofs). stat -f 는 virtiofs 를 fuseblk 로
-# 보고해서 쓰지 않는다(2026-10-29 실측)
-vm_repo_is_virtiofs() {
+vm_repo_is_virtiofs() {  # ---- 15
   vm_ssh "[ \"\$(findmnt -n -o FSTYPE -M $(vm_q "$VM_GUEST_REPO"))\" = virtiofs ]" 2>/dev/null
 }
 
-# rsync 방식으로 갈 때 VM 쪽 상태를 본다. 공유가 /mnt/share 에만 붙어 있으면(VM 을 만든 뒤에 붙였거나, 공유 안에서 저장소를 고를 수
-# 없어 설치 스크립트가 bind 하지 못했다 — 하위 디렉터리 여럿) rsync 로 계속하되 재실행 명령을 안내한다. /repo 를 쓸 수 없으면(공유가
-# 빠진 뒤 root 소유 마운트 지점만 남았다) rsync 가 권한 오류로 실패하기 전에 이유와 해결을 알리고 멈춘다.
-vm_check_share_unbound() {
+vm_check_share_unbound() {  # ---- 16
   if vm_ssh "mountpoint -q $(vm_q "$VM_GUEST_SHARE_STAGE")" 2>/dev/null; then
     vm_warn "VM $VM_GUEST_SHARE_STAGE 에 VirtioFS 공유가 붙어 있는데 $VM_GUEST_REPO 로 bind 되지 않았다(VM 을 만든 뒤 공유를 붙였거나,
   공유 안에서 저장소를 고를 수 없다 — 저장소 폴더 하나만 공유한다) — 이번에는 rsync 로 맞춘다.
@@ -247,8 +236,7 @@ vm_check_share_unbound() {
   해결(한 번, 다시 돌려도 된다): ssh $VM_SSH_HOST $VM_REINSTALL_CMD"
 }
 
-# VirtioFS 공유를 VM 을 만든 뒤에 붙이면 install.sh 의 bind 덮기가 설정되지 않은 채다 — 맥의 node_modules(darwin)·빌드 산출물과 섞인다
-vm_check_overlays() {
+vm_check_overlays() {  # ---- 17
   local missing
   missing="$(vm_ssh "cd $(vm_q "$VM_GUEST_REPO") && for d in $VM_OVERLAY_DIRS; do [ -d \"\${d%%/*}\" ] || continue; mountpoint -q \"\$d\" || echo \"\$d\"; done" 2>/dev/null || true)"
   [ -z "$missing" ] && return 0
@@ -260,11 +248,10 @@ vm_check_overlays() {
 vm_sync_repo() {
   local src="$1" dest="$2"
   vm_log "저장소 동기화: $src/ → $VM_SSH_HOST:$dest/ (rsync, 작업 트리 그대로)"
-  # VM 쪽 rsync 도 같은 잠금을 잡는다(-n: 다른 실행이 잡고 있으면 기다리지 않고 실패) — 실행 중인 테스트 아래에서 파일을 바꾸지 않게
   rsync -a --delete "${VM_SYNC_EXCLUDES[@]}" -e "ssh -o BatchMode=yes" \
     --rsync-path="mkdir -p $(vm_q "$dest") && flock -n $(vm_q "$VM_LOCK_FILE") rsync" \
     "$src/" "$VM_SSH_HOST:$dest/" \
-    || vm_die "rsync 로 저장소를 VM($VM_SSH_HOST:$dest)에 맞추지 못했다 — ssh $VM_SSH_HOST 가 되는지, VM 디스크 여유, 다른 실행이 잠금($VM_LOCK_FILE)을 잡고 있지 않은지 본다"
+    || vm_die "rsync 로 저장소를 VM($VM_SSH_HOST:$dest)에 맞추지 못했다 — ssh $VM_SSH_HOST 가 되는지, VM 디스크 여유, 다른 실행이 잠금($VM_LOCK_FILE)을 잡고 있지 않은지 본다"  # ---- 18
 }
 
 vm_lock_busy_msg() {
@@ -272,8 +259,7 @@ vm_lock_busy_msg() {
   해결: 끝날 때까지 기다린 뒤 다시. 남은 프로세스 보기: ssh $VM_SSH_HOST 'ps -eo pid,etime,args --forest' (필요하면 kill)"
 }
 
-# 잠금이 비어 있는지 먼저 본다(rsync 전에 — 잡혀 있으면 아무것도 바꾸지 않고 실패)
-vm_check_lock() {
+vm_check_lock() {  # ---- 19
   local rc=0
   vm_ssh "flock -n -E 75 $(vm_q "$VM_LOCK_FILE") true" 2>/dev/null || rc=$?
   case "$rc" in
@@ -283,11 +269,7 @@ vm_check_lock() {
   esac
 }
 
-# git worktree: worktree 의 .git 은 "gitdir: <맥 절대 경로>/.git/worktrees/<이름>" 파일이고, 그 디렉터리의 gitdir 도 맥 경로를 가리킨다.
-# 파일을 고치는 대신 VM 에 같은 맥 경로를 /repo 로 가는 심볼릭 링크로 만든다(VirtioFS 공유에서도 맥 파일을 건드리지 않고 된다).
-# rsync 방식이면 공통 .git 도 VM 의 같은 상대 위치에 맞춘다(저장소 본체 동기화는 .claude/worktrees 를 빼서 서로 지우지 않는다).
-# $3=virtiofs 면 링크만.
-vm_prepare_worktree() {
+vm_prepare_worktree() {  # ---- 20
   local here="$1" share="$2" mode="${3:-rsync}" gd_raw gd cd_raw common
   [ -f "$here/.git" ] || return 0
   gd_raw="$(sed -n 's/^gitdir: //p' "$here/.git" | head -n1)"
@@ -313,11 +295,7 @@ vm_prepare_worktree() {
   vm_sync_repo "$common" "$VM_GUEST_REPO${common#"$share"}"
 }
 
-# VM 안에서 돌 셸 스크립트(sshd 가 사용자 셸 bash -c 로 돌린다). 가상 터미널(ssh -tt)을 쓰지 않아 stdout/stderr·줄바꿈이 그대로다.
-#  - 잠금: fd 9 로 $VM_LOCK_FILE 을 -n 으로 잡는다. 잡혀 있으면 75 로 바로 실패. 명령에는 fd 9 를 넘기지 않는다(오래 사는 자식이 잠금을 쥐지 않게)
-#  - 감시: 명령은 setsid 로 새 프로세스 그룹. 부모(sshd)가 바뀌면 = ssh 가 끊겼으면(호출자 취소·시간 초과) 그룹 전체에 TERM(10초 뒤 KILL).
-#    Ctrl-C(ssh -t)·TERM·HUP 도 그룹에 전한다. 끝나면 명령의 종료 코드로 끝난다
-vm_remote_script() {
+vm_remote_script() {  # ---- 21
   local dir="$1" cmd="$2"
   cat <<EOF
 exec 9>>$(vm_q "$VM_LOCK_FILE") || exit 1
@@ -414,8 +392,7 @@ vm_wait_ip() {
   done
 }
 
-# utmctl start 는 UTM 이 디스크·ISO 를 열지 못해도 0 으로 끝날 때가 있다 — 상태가 started 가 될 때까지만 짧게 기다린다
-vm_start_checked() {
+vm_start_checked() {  # ---- 22
   local deadline
   "$UTMCTL" start --hide "$VM_NAME" || true
   deadline=$(( $(date +%s) + ${VM_START_TIMEOUT:-60} ))
@@ -425,8 +402,7 @@ vm_start_checked() {
   done
 }
 
-# 마지막 ssh 오류는 VM_SSH_ERR 에 남긴다(진단용)
-VM_SSH_ERR=""
+VM_SSH_ERR=""  # ---- 23
 vm_wait_ssh() {
   local deadline errf rc=1
   deadline=$(( $(date +%s) + VM_WAIT_TIMEOUT ))
@@ -467,8 +443,7 @@ vm_fetch_image() {
   local name file sums
   name="$(basename "$VM_IMAGE_URL")"; file="$VM_CACHE_DIR/$name"
   mkdir -p "$VM_CACHE_DIR"
-  # Rocky 의 CHECKSUM 에 고정값이 있는지(고정값을 잘못 적지 않았는지). 오프라인이면 캐시의 고정값 비교만 한다
-  if sums="$(curl -fsSL --retry 3 "$VM_IMAGE_URL.CHECKSUM" 2>/dev/null || curl -fsSL --retry 3 "$(vm_vault_url).CHECKSUM" 2>/dev/null)"; then
+  if sums="$(curl -fsSL --retry 3 "$VM_IMAGE_URL.CHECKSUM" 2>/dev/null || curl -fsSL --retry 3 "$(vm_vault_url).CHECKSUM" 2>/dev/null)"; then  # ---- 24
     grep -qF "= $VM_IMAGE_SHA256" <<<"$sums" \
       || vm_die "Rocky CHECKSUM($VM_IMAGE_URL.CHECKSUM)에 고정 sha256($VM_IMAGE_SHA256)이 없다 — 이미지 고정값을 확인한다"
   else
@@ -489,8 +464,7 @@ vm_fetch_image() {
   vm_log "이미지 sha256 확인: $VM_IMAGE_SHA256"
   printf '%s' "$file"
 }
-# pub/rocky/9.8 → vault/rocky/9.8 (다음 마이너가 나오면 옮겨진다)
-vm_vault_url() { printf '%s' "${VM_IMAGE_URL/\/pub\/rocky\//\/vault\/rocky\/}"; }
+vm_vault_url() { printf '%s' "${VM_IMAGE_URL/\/pub\/rocky\//\/vault\/rocky\/}"; }  # ---- 25
 
 vm_render_seed() {
   local dir="$1" pub b64 uid
@@ -501,8 +475,7 @@ vm_render_seed() {
 instance-id: $VM_NAME-$(date +%Y%m%d%H%M%S)
 local-hostname: $VM_HOSTNAME
 EOF
-  # uid 는 맥 사용자와 같게 — VirtioFS 공유의 파일 주인이 맥 uid 로 보여서, 같아야 VM 안에서 저장소에 쓸 수 있다
-  cat >"$dir/user-data" <<EOF
+  cat >"$dir/user-data" <<EOF  # ---- 26
 #cloud-config
 # make vm-create 가 만든다(TASK-64#2). 설치는 deploy/rocky/install.sh(AWS Rocky EC2 와 공유)를 seed 에 그대로 넣어 돌린다.
 hostname: $VM_HOSTNAME
@@ -527,8 +500,7 @@ runcmd:
 EOF
 }
 
-# 터미널(암호 입력)이 있는지 — 테스트는 VM_ASSUME_TTY(1/0)로 정한다
-vm_is_tty() {
+vm_is_tty() {  # ---- 27
   case "${VM_ASSUME_TTY:-}" in 1) return 0 ;; 0) return 1 ;; esac
   [ -t 0 ] && [ -t 1 ]
 }
@@ -545,14 +517,11 @@ vm_make_key() {
   mkdir -p "$(dirname "$VM_SSH_KEY")"; chmod 700 "$(dirname "$VM_SSH_KEY")"
   vm_log "VM 전용 SSH 키를 만든다: $VM_SSH_KEY — ssh-keygen 이 암호를 묻는다(비워 두지 않는다)"
   ssh-keygen -t ed25519 -C "$VM_NAME" -f "$VM_SSH_KEY" || { rm -f "$VM_SSH_KEY" "$VM_SSH_KEY.pub"; vm_die "SSH 키를 만들지 못했다: $gen"; }
-  # 빈 암호로 열리면 암호 없는 키다 — 지운다
-  if ssh-keygen -y -P "" -f "$VM_SSH_KEY" >/dev/null 2>&1; then
+  if ssh-keygen -y -P "" -f "$VM_SSH_KEY" >/dev/null 2>&1; then  # ---- 28
     rm -f "$VM_SSH_KEY" "$VM_SSH_KEY.pub"
     vm_die "SSH 키를 빈 암호로 만들었다 — 암호 없는 VM 키는 쓰지 않는다(지웠다). 암호를 넣어 다시 make vm-create"
   fi
-  # 뒤의 ssh(BatchMode — 암호를 묻지 않는다)가 키를 쓰려면 암호가 키체인·agent 에 있어야 한다 — 한 번 더 암호를 물어 저장한다.
-  # 못 하면 멈춘다(그대로 가면 VM 을 만든 뒤 ssh 대기에서 실패한다). 키는 암호가 있으니 남긴다
-  vm_log "전용 SSH 키를 만들었다: $VM_SSH_KEY. 암호를 맥 키체인에 저장한다(ssh 설정의 UseKeychain 이 쓴다): $add"
+  vm_log "전용 SSH 키를 만들었다: $VM_SSH_KEY. 암호를 맥 키체인에 저장한다(ssh 설정의 UseKeychain 이 쓴다): $add"  # ---- 29
   ssh-add --apple-use-keychain "$VM_SSH_KEY" \
     || vm_die "키 암호를 키체인에 저장하지 못했다(ssh-add) — 스크립트의 ssh 가 키를 쓸 수 없어 VM 을 만들지 않는다. 키($VM_SSH_KEY)는 남겼다.
   해결: $add 를 직접 돌린 뒤 다시 make vm-create"
@@ -609,10 +578,8 @@ EOF
   vm_start_checked
   vm_connect
   vm_log "cloud-init 완료 대기(설치 로그: VM 안 /var/log/cloud-init-output.log)"
-  # cloud-init status 는 VM 안 root 만 읽을 수 있다(/run/cloud-init) — VM 안 사용자의 NOPASSWD 권한으로(맥이 아니다)
-  # VM 안 timeout 으로 제한한다(기본 20분) — 설치가 멈춰도 끝없이 기다리지 않는다. 연결이 끊기면 vm_ssh keepalive 가 알아챈다
   local ci_rc=0
-  vm_ssh sudo -n timeout "$VM_CLOUD_INIT_TIMEOUT" cloud-init status --wait >/dev/null || ci_rc=$?
+  vm_ssh sudo -n timeout "$VM_CLOUD_INIT_TIMEOUT" cloud-init status --wait >/dev/null || ci_rc=$?  # ---- 30
   if [ "$ci_rc" = 124 ]; then
     vm_ssh sudo -n cloud-init status --long >&2 || true
     vm_die "cloud-init 이 $((VM_CLOUD_INIT_TIMEOUT / 60))분 안에 끝나지 않았다(시간 초과) — VM 안 /var/log/cloud-init-output.log 에서 멈춘 단계를 본다.
@@ -623,3 +590,80 @@ EOF
   fi
   vm_log "완료: ssh $VM_SSH_HOST · make vm-status · make test(맥에서 실행해도 VM 안에서 돈다)"
 }
+
+# ======== 노트 ========
+# 1 VM_GUEST_SHARE_STAGE
+#   설명: VirtioFS 태그(share)를 여기에 마운트하고, 그 안의 저장소 디렉터리를 /repo 로 bind 한다(deploy/rocky/install.sh dev_share_setup).
+#   공유 루트 배치가 백엔드마다 달라 바로 /repo 에 붙이지 않는다.
+# 2 VM 안 실행 잠금
+#   설명: 두 실행이 동시에 돌면 뒤 실행의 rsync --delete 가 앞 실행의 gradle 아래에서 /repo 를 바꾼다. 그래서 rsync 와 원격 명령이 같은 파일을 잡는다.
+# 3 VM_REINSTALL_CMD
+#   설명: 공유를 나중에 붙였을 때 VM 로컬 bind 를 설정하는 명령이다. cloud-init runcmd 와 같은 인자이고 설치 스크립트는 VM 안 /usr/local/sbin 에 남아 있다.
+# 4 고정 이미지
+#   설명: Rocky Linux 9 aarch64 GenericCloud(cloud-init 내장). 버전 디렉터리(9.8)로 고정하고, 다음 마이너가 나와 vault 로 옮겨지면 거기서 받는다.
+#   sha256 은 Rocky 의 CHECKSUM 파일 값이다 — 받은 뒤 이 값과 비교하고, CHECKSUM 에도 이 값이 있는지 본다.
+# 5 hostname 형식 검사
+#   설명: DNS 이름 한 마디(63자 이내, 영소문자·숫자·하이픈)여야 cloud-init·DHCP 가 그대로 쓴다. 서비스·버전을 길게 바꿔 넘으면 source 때 바로 실패한다.
+# 6 vm_on_mac
+#   설명: 맥이고 VM_PROXY 가 0 이 아닐 때만 참이다. 다른 컨테이너 런타임이 있는 맥은 VM_PROXY=0 으로 VM 을 쓰지 않는다.
+# 7 vm_share_dir
+#   설명: 맥 쪽 공유 디렉터리다. VM_SHARE_DIR 이 우선이고, 없으면 make vm-create 때 캐시에 기록한 값, 그것도 없으면 이 저장소다.
+#   VM 안 상대 경로는 이 디렉터리 기준으로 계산한다.
+# 8 vm_state
+#   설명: started | stopped | starting | paused | ... | absent 중 하나를 낸다. VM 이 없거나 utmctl(UTM)이 없으면 absent 다.
+# 9 vm_ssh keepalive
+#   설명: ServerAlive 15초 × 4 로 연결이 끊기면 1분 안에 알아챈다. 오래 걸리는 cloud-init 대기 등이 끝없이 매달리지 않게 한다. BatchMode 라 암호를 묻지 않는다.
+# 10 vm_key_in_agent
+#   설명: 이 VM 키의 지문이 ssh-add -l 에 있는지 본다. 공개키 파일이 없으면 판단할 수 없으므로 참(0)으로 두어 엉뚱한 ssh-add 안내를 하지 않는다.
+# 11 vm_tilde
+#   설명: $HOME 아래 경로를 ~/ 로 줄인다. ssh 설정에 쓰는 경로와 안내 문구가 사용자마다 다른 절대 경로를 담지 않게 한다.
+# 12 vm_mac_free_mib
+#   설명: vm_stat 의 free + inactive + speculative 페이지를 페이지 크기로 곱해 MiB 로 낸다. inactive 도 곧 돌려받을 수 있어 여유로 센다.
+# 13 vm_q
+#   설명: 작은따옴표로 감싸 셸 한 단어로 인용한다. 안의 ' 는 '\'' 로 바꿔 ssh 원격 명령에 경로를 안전하게 싣는다.
+# 14 VM_OVERLAY_DIRS
+#   설명: VM 로컬 bind 로 덮는 디렉터리다. deploy/rocky/install.sh 와 같은 목록이어야 하고, rsync 도 이것들을 동기화에서 뺀다.
+# 15 vm_repo_is_virtiofs
+#   설명: /repo 는 /mnt/share 안 저장소 디렉터리의 bind 라 findmnt 에 SOURCE share[/<폴더>], FSTYPE virtiofs 로 보인다.
+#   stat -f 는 virtiofs 를 fuseblk 로 보고해서 쓰지 않는다(2026-10-29 실측).
+# 16 vm_check_share_unbound
+#   설명: rsync 방식으로 갈 때 VM 쪽 상태를 본다. 공유가 /mnt/share 에만 붙어 있으면(VM 을 만든 뒤에 붙였거나, 하위 디렉터리가 여럿이라
+#   설치 스크립트가 bind 하지 못했다) rsync 로 계속하되 재실행 명령을 안내한다. /repo 를 쓸 수 없으면(공유가 빠진 뒤 root 소유 마운트 지점만
+#   남았다) rsync 가 권한 오류로 실패하기 전에 이유와 해결을 알리고 멈춘다.
+# 17 vm_check_overlays
+#   설명: VM 을 만든 뒤 VirtioFS 공유를 붙이면 install.sh 의 bind 덮기가 없어 맥의 node_modules(darwin)·빌드 산출물과 섞인다.
+#   빠진 덮기를 경고하고 재실행 명령을 알려 주되 실행은 계속한다.
+# 18 rsync 의 VM 쪽 잠금
+#   설명: --rsync-path 로 VM 쪽 rsync 도 같은 잠금을 -n 으로 잡는다. 다른 실행이 잡고 있으면 기다리지 않고 실패해, 실행 중인 테스트 아래에서 파일을 바꾸지 않는다.
+# 19 vm_check_lock
+#   설명: rsync 전에 잠금이 비어 있는지 먼저 본다. 잡혀 있으면(75) 아무것도 바꾸지 않고 실패하고, 0·75 가 아닌 코드(파일을 못 연다 등)도 실패로 본다.
+# 20 vm_prepare_worktree
+#   설명: worktree 의 .git 은 "gitdir: <맥 절대 경로>/.git/worktrees/<이름>" 파일이고, 그 디렉터리의 gitdir 도 맥 경로를 가리킨다.
+#   파일을 고치는 대신 VM 에 같은 맥 경로를 /repo 로 가는 심볼릭 링크로 만든다(VirtioFS 공유에서도 맥 파일을 건드리지 않고 된다).
+#   rsync 방식이면 공통 .git 도 VM 의 같은 상대 위치에 맞춘다(저장소 본체 동기화는 .claude/worktrees 를 빼서 서로 지우지 않는다).
+#   $3=virtiofs 면 링크만 만든다.
+# 21 vm_remote_script
+#   설명: sshd 가 사용자 셸 bash -c 로 돌릴 스크립트를 만든다. 가상 터미널(ssh -tt)을 쓰지 않아 stdout/stderr·줄바꿈이 그대로다.
+#    - 잠금: fd 9 로 $VM_LOCK_FILE 을 -n 으로 잡는다. 잡혀 있으면 75 로 바로 실패. 명령에는 fd 9 를 넘기지 않는다(오래 사는 자식이 잠금을 쥐지 않게)
+#    - 감시: 명령은 setsid 로 새 프로세스 그룹. 부모(sshd)가 바뀌면 = ssh 가 끊겼으면(호출자 취소·시간 초과) 그룹 전체에 TERM(10초 뒤 KILL).
+#      Ctrl-C(ssh -t)·TERM·HUP 도 그룹에 전한다. 끝나면 명령의 종료 코드로 끝난다
+# 22 vm_start_checked
+#   설명: utmctl start 는 UTM 이 디스크·ISO 를 열지 못해도 0 으로 끝날 때가 있다. 상태가 started 가 될 때까지만 짧게 기다리고, 아니면 UTM 오류를 보라고 실패한다.
+# 23 VM_SSH_ERR
+#   설명: vm_wait_ssh 가 마지막 ssh 표준 오류를 여기 남긴다. 호출자가 vm_ssh_fail_hint 로 키 암호·부팅 같은 원인별 안내를 고를 때 쓴다.
+# 24 CHECKSUM 대조
+#   설명: Rocky 의 CHECKSUM 에 고정값이 있는지 본다 — 고정값을 잘못 적었으면 여기서 드러난다. pub 이 없으면 vault 를 보고, 오프라인이면 캐시의 고정값 비교만 한다.
+# 25 vm_vault_url
+#   설명: pub/rocky/9.8 → vault/rocky/9.8 로 바꾼다. 다음 마이너가 나오면 옛 버전 이미지는 vault 로 옮겨진다.
+# 26 cloud-init user-data
+#   설명: 사용자 uid 를 맥 사용자와 같게 둔다. VirtioFS 공유의 파일 주인이 맥 uid 로 보여서, 같아야 VM 안에서 저장소에 쓸 수 있다.
+# 27 vm_is_tty
+#   설명: 키 암호를 물을 터미널(stdin·stdout)이 있는지 본다. 커밋 훅처럼 터미널이 없으면 키를 만들지 않는다. 테스트는 VM_ASSUME_TTY(1/0)로 정한다.
+# 28 빈 암호 검사
+#   설명: ssh-keygen -y -P "" 가 성공하면 암호 없는 키다. 그런 키는 쓰지 않으므로 지우고 실패한다(TASK-69#B2).
+# 29 키체인 저장
+#   설명: 뒤의 ssh 는 BatchMode(암호를 묻지 않는다)라 암호가 키체인·agent 에 있어야 키를 쓴다. 그래서 한 번 더 암호를 물어 저장한다.
+#   못 하면 멈춘다(그대로 가면 VM 을 만든 뒤 ssh 대기에서 실패한다). 키는 암호가 있으니 남긴다.
+# 30 cloud-init 완료 대기
+#   설명: cloud-init status 는 VM 안 root 만 읽을 수 있어(/run/cloud-init) VM 안 사용자의 NOPASSWD 권한으로 부른다(맥 권한이 아니다).
+#   VM 안 timeout 으로 제한한다(기본 20분) — 설치가 멈춰도 끝없이 기다리지 않는다. 연결이 끊기면 vm_ssh keepalive 가 알아챈다.

@@ -1,4 +1,13 @@
-# SonarQube Community Build 로컬 (TASK-67). Rocky 개발 VM 안 Podman 으로만 띄운다: make sonar-up·sonar-down·sonar-status (scripts/sonar.sh).
+# ---
+# title: compose
+# description: 개발 VM 의 Podman 으로만 띄우는 로컬 SonarQube Community Build 와 전용 PostgreSQL compose 정의
+# authors: [coralstay]
+# license: AGPL-3.0-only
+# status: draft
+# created_date: '2026-11-06'
+# updated_date: '2026-11-18'
+# ---
+# [설계 메모] SonarQube Community Build 로컬 (TASK-67). Rocky 개발 VM 안 Podman 으로만 띄운다: make sonar-up·sonar-down·sonar-status (scripts/sonar.sh).
 # 단독 모드(B1): k3s·make test 와 같이 띄우지 않는다 — scripts/_sonar.sh 사전 검사가 막는다. 메모리 예산은 deploy/k8s/budgets.txt(sonar).
 # 이미지는 태그@sha256(멀티 아키텍처 인덱스 — VM arm64·CI amd64 같은 값)로 고정한다. 올릴 때는 .github/workflows/sonar.yml 도 같이 바꾼다
 # (scripts/test/sonar_test.sh 가 비교한다).
@@ -35,16 +44,13 @@ services:
       SONAR_WEB_JAVAOPTS: "-Xmx384m -Xms128m -XX:+UseSerialGC"
       SONAR_CE_JAVAOPTS: "-Xmx384m -Xms128m -XX:+UseSerialGC"
       SONAR_SEARCH_JAVAOPTS: "-Xmx384m -Xms384m"
-      # 텔레메트리 끔
-      SONAR_TELEMETRY_ENABLE: "false"
+      SONAR_TELEMETRY_ENABLE: "false"  # ---- 1
     # Elasticsearch(내장)가 요구한다. VM 커널 값은 install.sh dev 가 맞춘다(vm.max_map_count·fs.file-max, TASK-67#3)
     ulimits:
       nofile:
         soft: 131072
         hard: 131072
-    # VM 루프백에만 연다 — 처음 기동 뒤 자격 증명을 바꾸기 전(admin/admin)에도 VM 밖에서 붙지 못한다(TASK-67 리뷰).
-    # 맥 브라우저·IDE 는 ssh 터널: ssh -N -L 9000:localhost:9000 board-rocky9.8 → http://localhost:9000. 스캐너는 --network host 로 붙는다
-    ports:
+    ports:  # ---- 2
       - "127.0.0.1:9000:9000"
     volumes:
       - sonarqube_data:/opt/sonarqube/data
@@ -57,3 +63,11 @@ volumes:
   sonarqube_data:
   sonarqube_extensions:
   sonarqube_logs:
+
+# ======== 노트 ========
+# 1 텔레메트리 끔
+#   설명: SonarQube 텔레메트리 전송을 끈다. 로컬 분석용 서버라 사용 통계를 밖으로 보낼 이유가 없고, VM 에서 외부로 나가는 연결도 줄인다
+# 2 VM 루프백에만 연다
+#   설명: 처음 기동 뒤 자격 증명을 바꾸기 전(admin/admin)에도 VM 밖에서 붙지 못한다.
+#   맥 브라우저·IDE 는 ssh 터널: ssh -N -L 9000:localhost:9000 board-rocky9.8 → http://localhost:9000. 스캐너는 --network host 로 붙는다
+#   관련: TASK-67 리뷰

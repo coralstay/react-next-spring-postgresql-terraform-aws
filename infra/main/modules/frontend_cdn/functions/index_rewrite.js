@@ -1,4 +1,13 @@
-// CloudFront Function (cloudfront-js-2.0). 기본 동작(web S3 버킷)의 viewer-request·viewer-response 에 같은 함수를 건다 — /api/*, /uploads/* 에는 붙이지 않는다.
+// ---
+// title: index_rewrite
+// description: 정적 export 프론트용 CloudFront Function — 페이지 경로를 index.html 로 바꾸고 없는 페이지는 /404.html 과 404 상태로 돌린다
+// authors: [coralstay]
+// license: AGPL-3.0-only
+// status: draft
+// created_date: '2026-11-06'
+// updated_date: '2026-11-06'
+// ---
+// [설계 메모] CloudFront Function (cloudfront-js-2.0). 기본 동작(web S3 버킷)의 viewer-request·viewer-response 에 같은 함수를 건다 — /api/*, /uploads/* 에는 붙이지 않는다.
 //
 // viewer-request (TASK-16#3, TASK-34#2)
 //   Next static export(trailingSlash)는 페이지를 <경로>/index.html 로 만든다. OAC(REST) 오리진은 하위 index 를 붙여 주지 않으므로 여기서 붙인다.
@@ -31,8 +40,7 @@ function passThrough(uri) {
   return uri === "/api" || uri.startsWith("/api/") || uri.startsWith("/uploads/");
 }
 
-// 페이지 경로면 "/x/" 꼴로, 파일이면 null. ".../index.html" 은 그 디렉터리 페이지로 본다.
-function pageOf(uri) {
+function pageOf(uri) {  // ---- 1
   if (uri.endsWith("/")) return uri;
   var slash = uri.lastIndexOf("/");
   var last = uri.substring(slash + 1);
@@ -66,3 +74,7 @@ function handler(event) {
   }
   return request;
 }
+
+// ======== 노트 ========
+// 1 페이지 경로 판정
+//   설명: PAGES 는 trailingSlash 꼴("/x/")이라 /x·/x/·/x/index.html 을 모두 "/x/" 로 맞춰야 같은 페이지로 비교된다. 마지막 경로 조각에 '.' 이 있으면 파일로 보고 null 을 돌려줘 페이지 판정(404 대체)에서 뺀다.

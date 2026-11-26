@@ -1,4 +1,14 @@
 #!/usr/bin/env bash
+# ---
+# title: install
+# description: 개발 VM 과 AWS Rocky EC2 가 함께 쓰는 Rocky Linux 9 aarch64 호스트 설치(root, 다시 돌려도 됨) — server 는 Podman 사용자 소켓·공통 패키지, dev 는 고정 버전·sha256 도구·SonarQube 커널 값·저장소 공유(VirtioFS → /repo bind)까지, SELinux 가 enforcing 이 아니면 실패
+# authors: [coralstay]
+# license: AGPL-3.0-only
+# status: draft
+# created_date: '2026-11-06'
+# updated_date: '2026-11-18'
+# ---
+# [설계 메모]
 # Rocky Linux 9 호스트 설치 (TASK-64#2). 개발 VM(board-rocky9.8 — make vm-create 의 cloud-init 이 seed 에 넣어 돌린다)과
 # AWS Rocky EC2(TASK-52, user-data)가 같은 스크립트를 쓴다. root 로 실행한다. 다시 돌려도 된다(설치된 고정 버전은 건너뛴다).
 #   --profile server   Podman(사용자 소켓)·git·make·rsync·jq 등 공통 — 운영 호스트
@@ -41,50 +51,35 @@ STAMP_DIR="/usr/local/lib/rocky-install"
 log() { echo "==> [install] $*" >&2; }
 die() { echo "ERROR: [install] $*" >&2; exit 1; }
 
-# ---------------------------------------------------------------- 저장소 공유(dev) — 함수는 vm_test.sh 가 가짜 mount 로 부르게 여기 둔다
-SHARE_STAGE="/mnt/share"; FSTAB="/etc/fstab"
+SHARE_STAGE="/mnt/share"; FSTAB="/etc/fstab"  # ---- 1
 SHARE_CONTEXT="context=system_u:object_r:container_file_t:s0"
 SHARE_OVERLAYS="frontend/node_modules backend/build backend/.gradle"
-# fstab 편집: awk -v 는 \040 같은 이스케이프를 풀어 버려서 값은 ENVIRON 으로 넘긴다
-fstab_write() { cat "$FSTAB.tmp" >"$FSTAB" && rm -f "$FSTAB.tmp"; }
+fstab_write() { cat "$FSTAB.tmp" >"$FSTAB" && rm -f "$FSTAB.tmp"; }  # ---- 2
 fstab_add() { grep -qF " $2 " "$FSTAB" || echo "$1 $2 $3 $4 0 0" >>"$FSTAB"; }
-# 마운트 위치가 SHARE_PATH 인 줄(옛 virtiofs 줄 포함)을 $1 로 바꾸고, 그 아래 덮기 줄보다 앞에 둔다(손으로 mount -a 해도 순서가 맞게)
-fstab_set_repo() {
+fstab_set_repo() {  # ---- 3
   L="$1" P="$SHARE_PATH" awk '$2 == ENVIRON["P"] { next }
     !done && index($2, ENVIRON["P"] "/") == 1 { print ENVIRON["L"]; done = 1 } { print } END { if (!done) print ENVIRON["L"] }' "$FSTAB" >"$FSTAB.tmp" && fstab_write
 }
-# fstab 필드 이스케이프(\ → \134, 공백 → \040, 탭 → \011)
-fstab_esc() { local v="${1//\\/\\134}"; v="${v// /\\040}"; printf '%s' "${v//$'\t'/\\011}"; }
-# 공유 안의 저장소 위치(공유 루트 기준 상대 경로, 루트면 빈 문자열): 루트에 .git·Makefile 이 있으면 루트(QEMU 백엔드), 아니면 하위
-# 디렉터리가 하나뿐이고 그 안에 .git·Makefile 이 있을 때 그것(Apple Virtualization 백엔드 — 디렉터리 공유를 "여러 디렉터리 공유"로
-# 내보내 태그 루트 아래에 고른 맥 폴더 이름의 디렉터리가 하나 생긴다, 2026-10-29 실측). 이름에 줄바꿈이 있으면 거부(fstab 에 못 쓴다)
-share_rel() {
+fstab_esc() { local v="${1//\\/\\134}"; v="${v// /\\040}"; printf '%s' "${v//$'\t'/\\011}"; }  # ---- 4
+share_rel() {  # ---- 5
   local d n=0 only=""
   if [ -e "$1/.git" ] || [ -f "$1/Makefile" ]; then return 0; fi
   for d in "$1"/*; do [ -d "$d" ] && { n=$((n + 1)); only="${d##*/}"; }; done
   [ "$n" = 1 ] && { [ -e "$1/$only/.git" ] || [ -f "$1/$only/Makefile" ]; } && [ "$only" = "${only//$'\n'/}" ] && printf '/%s' "$only"
 }
-# 덮기 bind 를 fstab 대로 다시 붙인다(umount -R 이 일부만 내렸을 때 — 산출물이 맥 공유로 새지 않게)
-share_remount_overlays() { local d; for d in $SHARE_OVERLAYS; do grep -qF " $SHARE_PATH/$d " "$FSTAB" && ! mountpoint -q "$SHARE_PATH/$d" && mount "$SHARE_PATH/$d" 2>/dev/null; done; return 0; }
-# VirtioFS 태그를 SHARE_STAGE 에 마운트하고 저장소 디렉터리를 SHARE_PATH 로 bind, 그 아래 플랫폼별 산출물은 VM 로컬 디렉터리($1)로 덮는다.
-# context=container_file_t: SELinux 레이블이 없는 공유 파일을 Podman 볼륨으로 써도 거부되지 않게. 다시 돌려도 된다.
-# 순서: 공유 안을 먼저 보고(저장소를 못 고르면 아무것도 바꾸지 않고 실패) → SHARE_PATH 를 내리고(실패하면 fstab 그대로 두고 실패) → fstab → 마운트.
-dev_share_setup() {
+share_remount_overlays() { local d; for d in $SHARE_OVERLAYS; do grep -qF " $SHARE_PATH/$d " "$FSTAB" && ! mountpoint -q "$SHARE_PATH/$d" && mount "$SHARE_PATH/$d" 2>/dev/null; done; return 0; }  # ---- 6
+dev_share_setup() {  # ---- 7
   local overlay="$1" old=0 probe="" staged=0 rel line d src
   awk -v p="$SHARE_PATH" '$2 == p && $3 == "virtiofs" { f = 1 } END { exit !f }' "$FSTAB" && old=1
   mkdir -p "$SHARE_STAGE"; mountpoint -q "$SHARE_PATH" || mkdir -p "$SHARE_PATH"
-  # 1) 공유 안 보기: 옛 배치(태그를 SHARE_PATH 에 바로 마운트)로 붙어 있으면 거기서, 아니면 SHARE_STAGE 에 마운트해서
-  if [ "$old" = 1 ] && mountpoint -q "$SHARE_PATH"; then
+  if [ "$old" = 1 ] && mountpoint -q "$SHARE_PATH"; then  # ---- 8
     probe="$SHARE_PATH"
   elif mountpoint -q "$SHARE_STAGE"; then
     probe="$SHARE_STAGE"
   elif mount -t virtiofs -o "$SHARE_CONTEXT" "$SHARE_TAG" "$SHARE_STAGE" 2>/dev/null; then
     probe="$SHARE_STAGE"; staged=1
   else
-    # 공유는 선택이다: UTM 창에서 디렉터리를 직접 붙였을 때만 마운트된다. 없으면 SHARE_PATH 는 VM 로컬 디렉터리이고, 맥의 make test 가
-    # rsync 로 작업 트리를 맞춘다(scripts/_vm.sh vm_sync_repo) — 그래서 사용자 소유로 둔다. 태그 줄은 남겨 나중에 붙인 공유가
-    # 부팅 때 SHARE_STAGE 에 마운트되게 한다(맥의 make test 가 보고 이 스크립트 재실행을 안내한다)
-    log "공유 디렉터리(VirtioFS 태그 $SHARE_TAG)가 없다 — $SHARE_PATH 는 VM 로컬(맥의 make test 가 rsync 로 맞춘다)"
+    log "공유 디렉터리(VirtioFS 태그 $SHARE_TAG)가 없다 — $SHARE_PATH 는 VM 로컬(맥의 make test 가 rsync 로 맞춘다)"  # ---- 9
     [ "$old" = 0 ] || fstab_del_old
     fstab_add "$SHARE_TAG" "$SHARE_STAGE" virtiofs "rw,nofail,$SHARE_CONTEXT"
     systemctl daemon-reload
@@ -98,8 +93,7 @@ dev_share_setup() {
   아무것도 바꾸지 않았다. 해결: UTM 창의 공유 디렉터리를 저장소 폴더 하나로 고치고 VM 을 다시 켠 뒤 다시 돌린다"
   fi
   line="$(fstab_esc "$SHARE_STAGE$rel") $SHARE_PATH none bind,nofail,x-systemd.requires-mounts-for=$SHARE_STAGE 0 0"
-  # 2) SHARE_PATH 가 옛 마운트·다른 폴더의 bind 면 내린다. 일부만 내려가면(EBUSY) 덮기를 다시 붙이고 fstab 은 그대로 둔 채 실패
-  if mountpoint -q "$SHARE_PATH" && ! grep -qxF "$line" "$FSTAB"; then
+  if mountpoint -q "$SHARE_PATH" && ! grep -qxF "$line" "$FSTAB"; then  # ---- 10
     if ! umount -R "$SHARE_PATH"; then
       share_remount_overlays
       die "$SHARE_PATH 를 내리지 못했다(쓰는 프로세스가 있다 — sudo fuser -vm $SHARE_PATH). fstab 은 바꾸지 않았다. 끝낸 뒤 다시 돌린다"
@@ -107,19 +101,15 @@ dev_share_setup() {
   fi
   [ "$staged" = 1 ] || mountpoint -q "$SHARE_STAGE" || mount -t virtiofs -o "$SHARE_CONTEXT" "$SHARE_TAG" "$SHARE_STAGE" \
     || die "공유($SHARE_TAG)를 $SHARE_STAGE 에 마운트하지 못했다"
-  # 3) fstab: 태그 → SHARE_STAGE, 저장소 bind 는 덮기 줄 앞(옛 virtiofs 줄·다른 폴더 줄은 바꾼다)
-  fstab_add "$SHARE_TAG" "$SHARE_STAGE" virtiofs "rw,nofail,$SHARE_CONTEXT"
+  fstab_add "$SHARE_TAG" "$SHARE_STAGE" virtiofs "rw,nofail,$SHARE_CONTEXT"  # ---- 11
   grep -qxF "$line" "$FSTAB" || fstab_set_repo "$line"
   systemctl daemon-reload
-  # 4) 마운트. 아래 디렉터리는 사용자 소유로 둔다(공유가 나중에 빠져도 rsync — 사용자 권한 — 로 맞출 수 있게)
-  if ! mountpoint -q "$SHARE_PATH"; then
+  if ! mountpoint -q "$SHARE_PATH"; then  # ---- 12
     chown "$TARGET_USER:" "$SHARE_PATH"
     mount "$SHARE_PATH" || die "$SHARE_STAGE$rel → $SHARE_PATH bind 마운트 실패"
   fi
   log "저장소 공유: $SHARE_TAG($SHARE_STAGE$rel) → $SHARE_PATH"
-  # 플랫폼이 다른 산출물은 맥과 섞이지 않게 VM 로컬 디렉터리를 bind 로 덮는다: frontend/node_modules(네이티브 모듈 darwin ↔ linux),
-  # backend/build·backend/.gradle(맥 IDE 빌드와 동시 실행 충돌). 맥 쪽에는 빈 마운트 지점 디렉터리만 생긴다(gitignore 대상).
-  for d in $SHARE_OVERLAYS; do
+  for d in $SHARE_OVERLAYS; do  # ---- 13
     [ -d "$SHARE_PATH/${d%%/*}" ] || continue
     src="$overlay/${d//\//-}"
     runuser -u "$TARGET_USER" -- mkdir -p "$src" "$SHARE_PATH/$d"
@@ -128,8 +118,7 @@ dev_share_setup() {
     mountpoint -q "$SHARE_PATH/$d" || mount "$SHARE_PATH/$d" || die "$src → $SHARE_PATH/$d bind 마운트 실패"
   done
 }
-# 공유가 없을 때 옛 virtiofs 줄(SHARE_PATH)만 지운다(마운트돼 있지 않다)
-fstab_del_old() { P="$SHARE_PATH" awk '!($2 == ENVIRON["P"] && $3 == "virtiofs")' "$FSTAB" >"$FSTAB.tmp" && fstab_write; }
+fstab_del_old() { P="$SHARE_PATH" awk '!($2 == ENVIRON["P"] && $3 == "virtiofs")' "$FSTAB" >"$FSTAB.tmp" && fstab_write; }  # ---- 14
 # ---------------------------------------------------------------- SonarQube 커널 값(dev, TASK-67#3) — vm_test·sonar_test 가 가짜 sysctl 로 부른다
 # 내장 Elasticsearch 부트스트랩 검사: vm.max_map_count ≥ 262144(524288 로 둔다), fs.file-max ≥ 131072, nofile ≥ 131072.
 # fs.file-max 는 커널 기본이 더 크면(Rocky 9 는 사실상 무한) 낮추지 않는다 — 한 번 131072 로 썼으면 계속 쓴다(다시 돌려도 같은 결과).
@@ -144,8 +133,7 @@ sonar_kernel_setup() {
     if [ "$keep" = 1 ] || [ "$cur" -lt 131072 ]; then echo "fs.file-max = 131072"; fi
   } >"$f.tmp" && mv "$f.tmp" "$f"
   sysctl -p "$f" >/dev/null
-  # 로그인 세션(ssh — make sonar-* 가 도는 곳)의 열린 파일 수. 컨테이너는 compose 의 ulimits 로 따로 준다
-  printf '# deploy/rocky/install.sh 가 쓴다(TASK-67#3)\n%s soft nofile 131072\n%s hard nofile 131072\n' "$TARGET_USER" "$TARGET_USER" >"$l"
+  printf '# deploy/rocky/install.sh 가 쓴다(TASK-67#3)\n%s soft nofile 131072\n%s hard nofile 131072\n' "$TARGET_USER" "$TARGET_USER" >"$l"  # ---- 15
   log "SonarQube 커널 값: vm.max_map_count=$(sysctl -n vm.max_map_count), fs.file-max=$(sysctl -n fs.file-max), nofile 131072 ($TARGET_USER)"
 }
 [ "${ROCKY_INSTALL_LIB:-0}" = 1 ] && return 0
@@ -168,49 +156,39 @@ id "$TARGET_USER" >/dev/null 2>&1 || die "사용자가 없다: $TARGET_USER"
 . /etc/os-release
 [ "${ID:-}" = rocky ] && [ "${VERSION_ID%%.*}" = 9 ] || die "Rocky Linux 9 가 아니다: ${PRETTY_NAME:-?}"
 
-# SELinux: enforcing 유지(끄지 않는다)
-[ "$(getenforce)" = Enforcing ] || die "SELinux 가 Enforcing 이 아니다($(getenforce)) — 끄지 않는다. /etc/selinux/config 를 enforcing 으로 되돌리고 재부팅"
+[ "$(getenforce)" = Enforcing ] || die "SELinux 가 Enforcing 이 아니다($(getenforce)) — 끄지 않는다. /etc/selinux/config 를 enforcing 으로 되돌리고 재부팅"  # ---- 16
 log "SELinux: Enforcing"
 
 mkdir -p "$STAMP_DIR"
 installed() { [ -f "$STAMP_DIR/$1" ]; }
 mark() { : >"$STAMP_DIR/$1"; }
-# fetch <url> <sha256> <파일> — 받고 sha256 이 다르면 실패
-fetch() {
+fetch() {  # ---- 17
   curl -fsSL --retry 3 -o "$3" "$1"
   echo "$2  $3" | sha256sum -c - >/dev/null || { rm -f "$3"; die "sha256 불일치: $1"; }
 }
 
-# ---------------------------------------------------------------- 패키지(공통)
-log "dnf: podman·git·make·rsync 등"
+log "dnf: podman·git·make·rsync 등"  # ---- 18
 dnf -y -q install podman container-selinux git make rsync tar unzip xz jq python3 curl dnf-plugins-core
 
-# ---------------------------------------------------------------- Podman 사용자 소켓(Testcontainers·compose 가 DOCKER_HOST 로 쓴다)
-# 사용자 유닛 활성화는 심볼릭 링크로 한다(cloud-init 도중 사용자 매니저를 기다리지 않게). linger 라 부팅 때 사용자 매니저가 뜨며 소켓을 연다.
-uid="$(id -u "$TARGET_USER")"
+uid="$(id -u "$TARGET_USER")"  # ---- 19
 home="$(getent passwd "$TARGET_USER" | cut -d: -f6)"
 runuser -u "$TARGET_USER" -- mkdir -p "$home/.config/systemd/user/sockets.target.wants"
 runuser -u "$TARGET_USER" -- ln -sfn /usr/lib/systemd/user/podman.socket "$home/.config/systemd/user/sockets.target.wants/podman.socket"
-# API 서비스(소켓이 깨운다)는 기본으로 5초 유휴면 끝난다 — Testcontainers 가 붙잡은 연결이 끊겨 "Broken pipe" 로 컨테이너 시작이 실패했다
-# (2026-10-24 실측). 유휴 종료를 끈다(--time=0).
-runuser -u "$TARGET_USER" -- mkdir -p "$home/.config/systemd/user/podman.service.d"
+runuser -u "$TARGET_USER" -- mkdir -p "$home/.config/systemd/user/podman.service.d"  # ---- 20
 runuser -u "$TARGET_USER" -- tee "$home/.config/systemd/user/podman.service.d/no-idle-exit.conf" >/dev/null <<'EOF'
 # deploy/rocky/install.sh 가 쓴다(TASK-64#5)
 [Service]
 ExecStart=
 ExecStart=/usr/bin/podman $LOGGING system service --time=0
 EOF
-# rootless Podman 은 subuid·subgid 범위가 있어야 이미지 레이어의 여러 uid 를 풀 수 있다. useradd 는 uid < 1000(개발 VM 은 맥과 같은 uid,
-# 예: 501)이면 범위를 주지 않는다 — 없으면 겹치지 않는 범위를 준다.
-if ! grep -q "^$TARGET_USER:" /etc/subuid 2>/dev/null; then
+if ! grep -q "^$TARGET_USER:" /etc/subuid 2>/dev/null; then  # ---- 21
   start=$(( $(awk -F: '{ e = $2 + $3; if (e > m) m = e } END { print m + 0 }' /etc/subuid /etc/subgid 2>/dev/null) ))
   [ "$start" -ge 100000 ] || start=100000
   usermod --add-subuids "$start-$((start + 65535))" --add-subgids "$start-$((start + 65535))" "$TARGET_USER"
   log "subuid·subgid: $TARGET_USER $start-$((start + 65535))"
 fi
 loginctl enable-linger "$TARGET_USER"
-# 사용자 매니저(linger 로 뜬다)의 버스가 생길 때까지 잠깐 기다렸다가 소켓을 켠다
-for _ in $(seq 1 30); do [ -S "/run/user/$uid/bus" ] && break; sleep 1; done
+for _ in $(seq 1 30); do [ -S "/run/user/$uid/bus" ] && break; sleep 1; done  # ---- 22
 runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$uid" podman system migrate >/dev/null 2>&1 || true
 runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$uid" systemctl --user daemon-reload || true
 runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$uid" systemctl --user stop podman.service >/dev/null 2>&1 || true
@@ -218,8 +196,7 @@ runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$uid" systemctl --us
   || log "WARNING: 지금 podman.socket 을 켜지 못했다(사용자 매니저 기동 중) — linger 로 다음 부팅 때 켜진다"
 log "podman.socket 사용자 소켓: /run/user/$uid/podman/podman.sock ($TARGET_USER, linger)"
 
-# 로그인 셸 환경: Testcontainers 가 Podman 사용자 소켓을 쓰고, rootless 라 Ryuk 는 privileged 로(소켓을 마운트해야 한다)
-cat >/etc/profile.d/rocky-podman.sh <<'EOF'
+cat >/etc/profile.d/rocky-podman.sh <<'EOF'  # ---- 23
 # deploy/rocky/install.sh 가 쓴다(TASK-64#5). root 가 아닌 사용자는 rootless Podman 사용자 소켓을 Docker API 로 쓴다.
 if [ "$(id -u)" != 0 ]; then
   export DOCKER_HOST=unix:///run/user/$(id -u)/podman/podman.sock
@@ -233,8 +210,7 @@ EOF
 
 if [ "$PROFILE" = server ]; then log "완료(server)"; exit 0; fi
 
-# ---------------------------------------------------------------- 개발 도구(dev)
-log "dnf: clang·llvm·libbpf-devel·bpftool·kernel-devel·graphviz (CRB 사용)"
+log "dnf: clang·llvm·libbpf-devel·bpftool·kernel-devel·graphviz (CRB 사용)"  # ---- 24
 dnf config-manager --set-enabled crb
 dnf -y -q install clang llvm libbpf-devel bpftool graphviz
 dnf -y -q install "kernel-devel-$(uname -r)" || { log "kernel-devel-$(uname -r) 이 저장소에 없어 최신 kernel-devel 을 설치한다(eBPF CO-RE 는 BTF 를 쓴다)"; dnf -y -q install kernel-devel; }
@@ -322,9 +298,70 @@ if ! installed "compose-$COMPOSE_VERSION"; then
   mark "compose-$COMPOSE_VERSION"
 fi
 
-# ---------------------------------------------------------------- 저장소 공유(VirtioFS) + VM 로컬 빌드 디렉터리(dev) — 위 dev_share_setup
-# 공유가 마운트돼 있을 때만 bind 가 설정된다 — VM 을 만든 뒤(cloud-init 이 이미 돈 뒤) UTM 창에서 공유를 붙였다면 VM 을 다시 켜고 한 번 다시 돌린다:
-#   ssh board-rocky9.8 sudo /usr/local/sbin/rocky-install.sh --profile dev --user rocky --share-tag share --share-path /repo
-# (맥의 make test 가 bind 가 빠진 것을 알아보고 이 명령을 안내한다 — scripts/_vm.sh vm_check_overlays·vm_check_share_unbound)
-dev_share_setup "$home/.local/share/repo-overlay"
+dev_share_setup "$home/.local/share/repo-overlay"  # ---- 25
 log "완료(dev): 저장소 $SHARE_PATH, Podman 소켓 /run/user/$uid/podman/podman.sock"
+
+# ======== 노트 ========
+# 1 저장소 공유 함수(dev)
+#   설명: dev_share_setup 과 그 도우미를 인자 처리보다 위에 둔다. vm_test.sh 가 ROCKY_INSTALL_LIB=1 로 함수만 읽어 가짜 mount 로 부르기 때문이다.
+# 2 fstab 편집 방식
+#   설명: awk -v 는 \040 같은 이스케이프를 풀어 버려서 값은 ENVIRON 으로 넘긴다. 결과는 임시 파일에 쓴 뒤 cat 으로 덮어 원래 파일의 inode·권한을 지킨다.
+# 3 fstab_set_repo
+#   설명: 마운트 위치가 SHARE_PATH 인 줄(옛 virtiofs 줄 포함)을 $1 로 바꾸고, 그 아래 덮기 줄보다 앞에 둔다. 손으로 mount -a 해도 저장소 bind 가 먼저 붙는다.
+# 4 fstab_esc
+#   설명: fstab 필드 구분자와 겹치는 글자를 8진 이스케이프로 바꾼다(\ → \134, 공백 → \040, 탭 → \011). mount 가 다시 풀어 같은 경로를 붙인다.
+# 5 share_rel
+#   설명: 공유 안의 저장소 위치를 공유 루트 기준 상대 경로로 낸다(루트면 빈 문자열). 루트에 .git·Makefile 이 있으면 루트(QEMU 백엔드), 아니면
+#   하위 디렉터리가 하나뿐이고 그 안에 .git·Makefile 이 있을 때 그것(Apple Virtualization 백엔드 — 디렉터리 공유를 "여러 디렉터리 공유"로
+#   내보내 태그 루트 아래에 고른 맥 폴더 이름의 디렉터리가 하나 생긴다, 2026-10-29 실측). 이름에 줄바꿈이 있으면 거부한다(fstab 에 못 쓴다).
+# 6 share_remount_overlays
+#   설명: umount -R 이 일부만 내리고 실패했을 때 덮기 bind 를 fstab 대로 다시 붙인다. 그러지 않으면 VM 산출물이 맥 공유로 새어 나간다.
+# 7 dev_share_setup
+#   설명: VirtioFS 태그를 SHARE_STAGE 에 마운트하고 저장소 디렉터리를 SHARE_PATH 로 bind, 그 아래 플랫폼별 산출물은 VM 로컬 디렉터리($1)로 덮는다.
+#   context=container_file_t: SELinux 레이블이 없는 공유 파일을 Podman 볼륨으로 써도 거부되지 않게. 다시 돌려도 된다.
+#   순서: 공유 안을 먼저 보고(저장소를 못 고르면 아무것도 바꾸지 않고 실패) → SHARE_PATH 를 내리고(실패하면 fstab 그대로 두고 실패) → fstab → 마운트.
+# 8 1) 공유 안 보기
+#   설명: 옛 배치(태그를 SHARE_PATH 에 바로 마운트)로 붙어 있으면 거기서 보고, 아니면 SHARE_STAGE 에 마운트해서 본다.
+# 9 공유가 없을 때
+#   설명: 공유는 선택이다. UTM 창에서 디렉터리를 직접 붙였을 때만 마운트된다. 없으면 SHARE_PATH 는 VM 로컬 디렉터리이고, 맥의 make test 가
+#   rsync 로 작업 트리를 맞춘다(scripts/_vm.sh vm_sync_repo) — 그래서 사용자 소유로 둔다. 태그 줄은 남겨 나중에 붙인 공유가
+#   부팅 때 SHARE_STAGE 에 마운트되게 한다(맥의 make test 가 보고 이 스크립트 재실행을 안내한다).
+# 10 2) 옛 마운트 내리기
+#   설명: SHARE_PATH 가 옛 마운트이거나 다른 폴더의 bind 면 내린다. 일부만 내려가면(EBUSY) 덮기를 다시 붙이고 fstab 은 그대로 둔 채 실패한다.
+# 11 3) fstab
+#   설명: 태그 → SHARE_STAGE 줄을 더하고, 저장소 bind 는 덮기 줄 앞에 둔다(옛 virtiofs 줄·다른 폴더 줄은 바꾼다). 바꾼 뒤 daemon-reload 로 systemd 에 알린다.
+# 12 4) 마운트
+#   설명: 아래 마운트 지점 디렉터리는 사용자 소유로 둔다. 공유가 나중에 빠져도 사용자 권한 rsync 로 맞출 수 있어야 한다.
+# 13 VM 로컬 덮기
+#   설명: 플랫폼이 다른 산출물은 맥과 섞이지 않게 VM 로컬 디렉터리를 bind 로 덮는다: frontend/node_modules(네이티브 모듈 darwin ↔ linux),
+#   backend/build·backend/.gradle(맥 IDE 빌드와 동시 실행 충돌). 맥 쪽에는 빈 마운트 지점 디렉터리만 생긴다(gitignore 대상).
+# 14 fstab_del_old
+#   설명: 공유가 없을 때 옛 배치의 virtiofs 줄(SHARE_PATH)만 지운다. 그 줄은 마운트돼 있지 않으므로 내릴 것은 없다.
+# 15 로그인 세션의 열린 파일 수
+#   설명: make sonar-* 는 ssh 로그인 세션에서 돌므로 limits.d 로 그 사용자의 nofile 을 131072 로 올려 둔다. 컨테이너는 이 값을 물려받지 않아 compose 의 ulimits 로 따로 준다.
+# 16 SELinux 확인
+#   설명: enforcing 을 유지한다. 끄지 않고, enforcing 이 아니면 설치를 멈추고 되돌리는 법을 알린다(운영 EC2 와 같은 보안 조건으로 개발한다).
+# 17 fetch <url> <sha256> <파일>
+#   설명: 받은 파일의 sha256 이 고정값과 다르면 실패한다. 고정 버전 도구는 모두 이것으로 받는다.
+# 18 공통 패키지
+#   설명: server·dev 가 모두 쓰는 패키지다. container-selinux 는 enforcing 에서 Podman 볼륨 레이블에 필요하다.
+# 19 Podman 사용자 소켓
+#   설명: Testcontainers·compose 가 DOCKER_HOST 로 쓴다. 사용자 유닛 활성화는 심볼릭 링크로 한다(cloud-init 도중 사용자 매니저를 기다리지 않게).
+#   linger 라 부팅 때 사용자 매니저가 뜨며 소켓을 연다.
+# 20 유휴 종료 끄기
+#   설명: 소켓이 깨우는 API 서비스는 기본으로 5초 유휴면 끝난다. Testcontainers 가 붙잡은 연결이 끊겨 "Broken pipe" 로 컨테이너 시작이
+#   실패했다(2026-10-24 실측). 드롭인으로 --time=0 을 준다.
+# 21 subuid·subgid
+#   설명: rootless Podman 은 이 범위가 있어야 이미지 레이어의 여러 uid 를 풀 수 있다. useradd 는 uid < 1000(개발 VM 은 맥과 같은 uid,
+#   예: 501)이면 범위를 주지 않는다 — 없으면 기존 범위와 겹치지 않는 범위를 준다.
+# 22 사용자 버스 대기
+#   설명: linger 로 뜬 사용자 매니저의 버스가 생길 때까지 최대 30초 기다린 뒤 podman 을 맞춘다. 버스 없이 부르면 사용자 유닛 조작이 실패한다.
+# 23 로그인 셸 환경
+#   설명: Testcontainers 가 Podman 사용자 소켓을 쓰게 DOCKER_HOST 를 둔다. rootless 라 Ryuk 는 privileged 로 띄운다(소켓을 마운트해야 한다).
+# 24 개발 도구(dev)
+#   설명: server 프로필은 여기 앞에서 끝난다. eBPF 빌드에 쓰는 clang·llvm·libbpf-devel·bpftool·kernel-devel 은 CRB 저장소가 필요해 켠다.
+# 25 저장소 공유 설정(dev)
+#   설명: 위 dev_share_setup 을 VM 로컬 덮기 디렉터리와 함께 부른다.
+#   공유가 마운트돼 있을 때만 bind 가 설정된다 — VM 을 만든 뒤(cloud-init 이 이미 돈 뒤) UTM 창에서 공유를 붙였다면 VM 을 다시 켜고 한 번 다시 돌린다:
+#     ssh board-rocky9.8 sudo /usr/local/sbin/rocky-install.sh --profile dev --user rocky --share-tag share --share-path /repo
+#   (맥의 make test 가 bind 가 빠진 것을 알아보고 이 명령을 안내한다 — scripts/_vm.sh vm_check_overlays·vm_check_share_unbound)

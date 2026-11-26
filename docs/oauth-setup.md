@@ -1,3 +1,12 @@
+---
+title: oauth-setup
+description: Google·GitHub·Naver·Kakao·Cognito 콘솔에 콜백 URL 을 등록하고 client id·secret 을 SSM 에 넣는 절차
+authors: [coralstay]
+license: AGPL-3.0-only
+status: draft
+created_date: '2026-11-06'
+updated_date: '2026-11-06'
+---
 # 소셜 로그인 콘솔 설정 (TASK-18 AC#2)
 
 Google, GitHub, Naver, Kakao, Cognito의 콘솔에 콜백 URL을 등록하고 client id·secret을 SSM에 넣는 절차다.

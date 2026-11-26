@@ -1,3 +1,12 @@
+---
+title: first-deploy
+description: 빈 AWS 계정에 처음 배포하는 단계별 런북 — state 버킷·tfvars·main 스택 apply·시크릿·확인 항목
+authors: [coralstay]
+license: AGPL-3.0-only
+status: draft
+created_date: '2026-11-06'
+updated_date: '2026-11-06'
+---
 # 첫 배포 런북 (TASK-18)
 
 빈 AWS 계정(us-east-1)에 처음 배포할 때 쓰는 순서다. 위에서부터 한 단계씩 진행하고, 단계마다 **확인** 항목을 통과한 뒤 다음 단계로 넘어간다.

@@ -1,5 +1,14 @@
 #!/usr/bin/env bash
-# Rocky 개발 VM(UTM, $VM_NAME = board-rocky9.8-…) (TASK-64). make vm-* 가 부른다. 공통 함수·이름 규칙(TASK-69)은 scripts/_vm.sh.
+# ---
+# title: vm
+# description: make vm-* 진입점 — Rocky 개발 VM 생성(이미 있으면 거부)·시작·정지·상태·ssh·ssh 설정·사전 검사·VM 안 명령 실행. 시작·상태·ssh 는 게스트 hostname 이 다르면 실패하고, 상태는 게스트 버전이 이름과 다르면 경고
+# authors: [coralstay]
+# license: AGPL-3.0-only
+# status: draft
+# created_date: '2026-11-06'
+# updated_date: '2026-11-18'
+# ---
+# [설계 메모] Rocky 개발 VM(UTM, $VM_NAME = board-rocky9.8-…) (TASK-64). make vm-* 가 부른다. 공통 함수·이름 규칙(TASK-69)은 scripts/_vm.sh.
 #   create      이미지 받기(sha256)·raw 변환·seed ISO·AppleScript 로 UTM VM 생성 → 시작 → ssh 설정 → cloud-init 완료 대기.
 #               이미 있으면 거부한다. 맥 권한 창(UTM 자동화 허용)이 뜨는 유일한 단계 — 실행 전에 안내한다(B1)
 #   start       켜고(이미 켜져 있으면 그대로) IP 를 읽어 ~/.ssh/config.d/$VM_SSH_HOST 를 다시 쓰고 ssh 가 될 때까지 기다린 뒤

@@ -1,4 +1,13 @@
-# PostgreSQL (docker-compose 와 같은 postgres:18-alpine). 메모리 한도 256Mi: shared_buffers 64MB, 연결 40.
+# ---
+# title: postgres
+# description: k8s core 프로필의 PostgreSQL StatefulSet·Service — 메모리 256Mi 에 맞춘 설정
+# authors: [coralstay]
+# license: AGPL-3.0-only
+# status: draft
+# created_date: '2026-11-06'
+# updated_date: '2026-11-06'
+# ---
+# [설계 메모] PostgreSQL (docker-compose 와 같은 postgres:18-alpine). 메모리 한도 256Mi: shared_buffers 64MB, 연결 40.
 apiVersion: v1
 kind: Service
 metadata:
@@ -38,9 +47,8 @@ spec:
             - work_mem=4MB
             - -c
             - maintenance_work_mem=32MB
-            # 운영 compose 와 같이 오류 DETAIL·실패 문장을 로그에 남기지 않는다(개인정보, TASK-21)
             - -c
-            - log_error_verbosity=terse
+            - log_error_verbosity=terse  # ---- 1
             - -c
             - log_min_error_statement=panic
           env:
@@ -75,9 +83,8 @@ spec:
               cpu: "1"
               memory: 256Mi
           volumeMounts:
-            # postgres 18 이미지의 데이터 위치(docker-compose 와 같다)
             - name: data
-              mountPath: /var/lib/postgresql
+              mountPath: /var/lib/postgresql  # ---- 2
   volumeClaimTemplates:
     - metadata:
         name: data
@@ -86,3 +93,11 @@ spec:
         resources:
           requests:
             storage: 1Gi
+
+# ======== 노트 ========
+# 1 오류 로그에 개인정보를 남기지 않음
+#   설명: 운영 compose 와 같이 오류 DETAIL·실패 문장을 로그에 남기지 않는다(개인정보). terse 는 DETAIL·HINT 를 빼고,
+#   다음 줄 log_min_error_statement=panic 은 오류를 낸 SQL 문장을 사실상 기록하지 않게 한다.
+#   관련: TASK-21, deploy/docker-compose.prod.yml
+# 2 데이터 위치
+#   설명: postgres 18 이미지는 데이터를 /var/lib/postgresql 아래 버전별 디렉터리에 두므로 그 상위를 마운트한다(docker-compose 와 같다).

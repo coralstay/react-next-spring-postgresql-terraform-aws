@@ -1,4 +1,14 @@
 #!/usr/bin/env bash
+# ---
+# title: deploy-frontend
+# description: 정적 export 프론트를 빌드해(SKIP_BUILD 면 생략) 해시 자산(immutable)을 먼저, HTML 등(no-cache, --delete)을 나중에 S3 에 동기화하고 CloudFront 를 무효화하는 배포 스크립트 — 빌드 결과가 없으면 실패, DRY_RUN 이면 출력만
+# authors: [coralstay]
+# license: AGPL-3.0-only
+# status: draft
+# created_date: '2026-11-06'
+# updated_date: '2026-11-06'
+# ---
+# [설계 메모]
 # 프론트(정적 export)를 S3 에 올리고 CloudFront 캐시를 비운다 (TASK-17#2).
 #   1) npm ci && npm run build → frontend/out   (SKIP_BUILD=1 이면 건너뛴다)
 #   2) out/_next/static → Cache-Control "public, max-age=31536000, immutable" (파일명에 해시가 있다. 지우지 않는다:

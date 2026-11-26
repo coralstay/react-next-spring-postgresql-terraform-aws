@@ -1,4 +1,14 @@
 #!/usr/bin/env bash
+# ---
+# title: test-integration
+# description: 맥이면 개발 VM 으로 넘기고, 떠 있는 k3d 는 멈추고 SonarQube 가 떠 있으면 거부한 뒤 Testcontainers 백엔드 통합 테스트(gradle test)를 돌리는 스크립트(make test-integration)
+# authors: [coralstay]
+# license: AGPL-3.0-only
+# status: draft
+# created_date: '2026-11-06'
+# updated_date: '2026-11-06'
+# ---
+# [설계 메모]
 # 통합 테스트 (TASK-36#6): Testcontainers(PostgreSQL·MinIO)를 쓰는 백엔드 테스트만 돌린다. make test-integration 이 부른다.
 # 시작할 때 로컬 k3d 클러스터가 떠 있으면 멈추고 출력한다 — 8GB 에서 클러스터와 Testcontainers 를 같이 띄우지 않는다(make test 도 같다).
 # 나중에 통합 태그로 나눈 테스트(k3d 스모크 등)가 생기면 여기에 더한다.

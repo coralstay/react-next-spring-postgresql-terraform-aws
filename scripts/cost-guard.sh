@@ -1,4 +1,14 @@
 #!/usr/bin/env bash
+# ---
+# title: cost-guard
+# description: Infracost breakdown·diff JSON 의 (프로젝트별 또는 전체) 월 비용이 상한(기본 $30)을 넘으면 1, 파일·JSON·상한 형식 오류면 2 로 끝나는 비용 가드
+# authors: [coralstay]
+# license: AGPL-3.0-only
+# status: draft
+# created_date: '2026-11-06'
+# updated_date: '2026-11-06'
+# ---
+# [설계 메모]
 # 월 비용 상한 검사 (TASK-66#4, B1). Infracost breakdown·diff JSON 의 totalMonthlyCost 가 상한을 넘으면 실패한다.
 #   scripts/cost-guard.sh [--project <이름>] <JSON> [상한 USD]
 #     --project   그 프로젝트(.projects[].name)의 breakdown.totalMonthlyCost. 없으면 전체 합(.totalMonthlyCost)

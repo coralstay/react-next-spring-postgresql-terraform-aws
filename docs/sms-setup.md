@@ -1,3 +1,12 @@
+---
+title: sms-setup
+description: 휴대폰 OTP 발송용 AWS End User Messaging SMS 설정 절차 — 샌드박스 시험·한국 발신 경로·한도·비용
+authors: [coralstay]
+license: AGPL-3.0-only
+status: draft
+created_date: '2026-11-06'
+updated_date: '2026-11-06'
+---
 # 휴대폰 OTP SMS 설정 — AWS End User Messaging SMS (TASK-18 AC#3)
 
 운영에서 휴대폰 로그인 인증번호를 보내는 설정이다. 앱은 `SMS_PROVIDER=aws`이면 AWS End User Messaging SMS(API 이름 `pinpoint-sms-voice-v2`)의

@@ -1,6 +1,15 @@
 #!/usr/bin/env bash
-# SonarQube 로컬 (TASK-67). make sonar-up·sonar-down·sonar-status 가 부른다. 공통 함수는 scripts/_sonar.sh, 서비스는 deploy/sonar/compose.yaml.
-#   up               compose up -d → /api/system/status UP 대기 → 접속 주소(http://<VM IP>:9000)
+# ---
+# title: scripts/sonar
+# description: make sonar-* 진입점 — 개발 VM 의 SonarQube 를 단독 모드 사전 검사(충돌이면 거부) 뒤 기동하고 정지·상태·init·scan(게이트 실패면 non-zero)을 하며, refuse-if-running 으로 테스트 진입점을 막는다. 맥은 VM 에 위임
+# authors: [coralstay]
+# license: AGPL-3.0-only
+# status: draft
+# created_date: '2026-11-06'
+# updated_date: '2026-11-06'
+# ---
+# [설계 메모] SonarQube 로컬 (TASK-67). make sonar-up·sonar-down·sonar-status 가 부른다. 공통 함수는 scripts/_sonar.sh, 서비스는 deploy/sonar/compose.yaml.
+#   up               compose up -d → /api/system/status UP 대기 → 자격 증명 → 접속 안내(9000 은 VM 루프백 — 맥은 ssh 터널)
 #   down [--purge]   compose down(볼륨·분석 이력은 남긴다). --purge 는 볼륨과 VM 설정(~/.config/board-sonar)까지 지운다
 #   status           실행 여부·접속 주소·컨테이너 메모리
 #   scan             make sonar-scan(TASK-67#4): 백엔드 gradle(org.sonarqube + JaCoCo XML) → 프론트 vitest lcov + 스캐너 컨테이너.
@@ -26,8 +35,7 @@ case "$cmd" in
   *) usage ;;
 esac
 
-# VM 안 실행은 프록시가 잡은 잠금(/tmp/board-repo-test.lock) 안에서 돈다 — 사전 검사가 그 잠금을 "다른 실행"으로 보지 않게 알린다
-vm_proxy_if_mac "SONAR_LOCK_HELD=1 ./scripts/sonar.sh $(printf '%q ' "$@")"
+vm_proxy_if_mac "SONAR_LOCK_HELD=1 ./scripts/sonar.sh $(printf '%q ' "$@")"  # ---- 1
 
 cmd_up() {
   local rc=0; sonar_running || rc=$?
@@ -41,8 +49,7 @@ cmd_up() {
   sonar_log "SonarQube 기동(podman compose -p $SONAR_PROJECT, $SONAR_COMPOSE_FILE)"
   sonar_compose up -d
   sonar_wait_up
-  # 자격 증명을 맞추지 못하면 기본 admin/admin 인 채로 두지 않는다 — 멈추고 크게 실패한다
-  if ! (sonar_ensure_credentials); then
+  if ! (sonar_ensure_credentials); then  # ---- 2
     sonar_compose stop || true
     sonar_die "관리자 비밀번호·분석 토큰을 맞추지 못해 SonarQube 를 멈췄다(위 오류). 고친 뒤 다시 make sonar-up"
   fi
@@ -50,8 +57,7 @@ cmd_up() {
   sonar_log "UI 로그인: admin / 비밀번호는 출력하지 않는다 — 보기: ssh $VM_SSH_HOST cat ~/.config/board-sonar/admin-password"
 }
 
-# CI(sonar.yml): 기동 대기 → 자격 증명 → 래칫 품질 게이트
-cmd_init() {
+cmd_init() {  # ---- 3
   sonar_wait_up
   sonar_ensure_credentials
   sonar_ci_gates
@@ -64,8 +70,7 @@ cmd_scan() {
   [ -n "$token" ] || sonar_die "분석 토큰이 없다($SONAR_CONFIG_DIR/token). 해결: make sonar-up (처음 띄울 때 만든다)"
   [ "$(sonar_status_value)" = UP ] || sonar_die "SonarQube($SONAR_HOST_URL)가 떠 있지 않다. 해결: make sonar-up"
   cli="$(sonar_cli)"
-  # 남은 Gradle 데몬(make test 가 남긴다, 약 800MB)을 먼저 내리고 분석은 데몬 없이 — 5GB VM 에서 SonarQube 와 같이 돈다
-  (cd "$ROOT/backend" && ./gradlew --stop -q >/dev/null 2>&1) || true
+  (cd "$ROOT/backend" && ./gradlew --stop -q >/dev/null 2>&1) || true  # ---- 4
   sonar_log "백엔드(board-backend): gradle test + JaCoCo XML + sonar (게이트 대기)"
   (cd "$ROOT/backend" && SONAR_TOKEN="$token" SONAR_HOST_URL="$SONAR_HOST_URL" \
     ./gradlew --no-daemon -Pcoverage test jacocoTestReport sonar -Dsonar.qualitygate.wait=true --console=plain) || rc_b=$?
@@ -76,10 +81,9 @@ cmd_scan() {
     if ! "$cli" image inspect "$SONAR_SCANNER_IMAGE" >/dev/null 2>&1; then
       "$cli" build -t "$SONAR_SCANNER_IMAGE" -f "$ROOT/deploy/sonar/scanner/Containerfile" "$ROOT/deploy/sonar/scanner" || rc_f=1
     fi
-    # 저장소 전체를 붙인다(스캐너가 .git 으로 새 코드 줄을 가른다). 토큰은 이름만 넘겨 환경변수로(인자에 값이 없다)
     [ "$rc_f" != 0 ] || SONAR_TOKEN="$token" SONAR_HOST_URL="$SONAR_HOST_URL" "$cli" run --rm --network host --security-opt label=disable \
       -e SONAR_TOKEN -e SONAR_HOST_URL -v "$ROOT:/usr/src" -w /usr/src/frontend "$SONAR_SCANNER_IMAGE" \
-      -Dsonar.projectBaseDir=/usr/src/frontend -Dsonar.qualitygate.wait=true || rc_f=$?
+      -Dsonar.projectBaseDir=/usr/src/frontend -Dsonar.qualitygate.wait=true || rc_f=$?  # ---- 5
   fi
   echo "==> [sonar] 결과: board-backend $([ "$rc_b" = 0 ] && echo 통과 || echo "실패(rc=$rc_b)") · board-frontend $([ "$rc_f" = 0 ] && echo 통과 || echo "실패(rc=$rc_f)") — $SONAR_HOST_URL/projects" >&2
   [ "$rc_b" = 0 ] && [ "$rc_f" = 0 ]
@@ -117,3 +121,15 @@ case "$cmd" in
   scan) cmd_scan ;;
   init) cmd_init ;;
 esac
+
+# ======== 노트 ========
+# 1 SONAR_LOCK_HELD=1
+#   설명: 맥 프록시는 VM 안 잠금(/tmp/board-repo-test.lock)을 잡은 채 이 스크립트를 돌린다. 사전 검사가 그 잠금을 "다른 실행"으로 보고 거부하지 않게 알린다.
+# 2 자격 증명 실패면 정지
+#   설명: 관리자 비밀번호·토큰을 맞추지 못하면 기본 admin/admin 인 채로 두지 않는다. 컨테이너를 멈추고 크게 실패한다. 하위 셸로 불러 die 가 여기까지 오게 한다.
+# 3 cmd_init
+#   설명: CI(sonar.yml)용이다. 서비스 컨테이너가 뜰 때까지 기다린 뒤 자격 증명을 맞추고 래칫 품질 게이트를 만든다. 로컬 up 은 게이트를 만들지 않는다.
+# 4 Gradle 데몬 내리기
+#   설명: make test 가 남긴 데몬(약 800MB)을 먼저 내리고 분석은 --no-daemon 으로 돈다. 5GB VM 에서 SonarQube 와 같이 돌아야 하기 때문이다.
+# 5 스캐너 컨테이너 실행
+#   설명: 저장소 전체를 붙인다 — 스캐너가 .git 으로 새 코드 줄을 가른다. 토큰은 -e 에 이름만 넘겨 환경변수로 전달하므로 인자에 값이 없다.

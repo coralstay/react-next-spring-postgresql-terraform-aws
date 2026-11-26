@@ -1,0 +1,5 @@
+# 저장소 mailmap (TASK-68#1). git log --use-mailmap·source-header init 의 authors 가 이 파일로 정규 이름을 고른다.
+# 2026-11-06 새 출발 뒤로는 모든 커밋이 coralstay 라 옛 신원 묶음이 없다 — 전역 ~/.mailmap(git config mailmap.file)과 같은 상태다.
+# 다른 클론·CI 에는 전역 파일이 없으므로 정규 신원을 여기 한 줄로 고정해 둔다. 옛 이름이 생기면 아래 형식으로 묶는다.
+#   정규 이름 <정규 이메일>  옛 이름 <옛 이메일>
+coralstay <231006716+coralstay@users.noreply.github.com>

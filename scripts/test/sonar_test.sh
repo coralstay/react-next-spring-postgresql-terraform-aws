@@ -1,6 +1,15 @@
 #!/usr/bin/env bash
+# ---
+# title: sonar_test
+# description: SonarQube 로컬·CI 테스트 — 가짜 podman·curl 로 sonar.sh up·down·status·scan·init, k3s·k3d·잠금·Testcontainers·메모리 충돌 거부와 역방향 거부, 자격 증명·토큰 처리, 커널 값, CI 게이트 래칫을 검증
+# authors: [coralstay]
+# license: AGPL-3.0-only
+# status: draft
+# created_date: '2026-11-06'
+# updated_date: '2026-11-18'
+# ---
 # shellcheck disable=SC2016,SC2015 # sh -c '...' 안의 $ 는 하위 셸에서 풀린다, A && B || C 는 실패 출력용
-# SonarQube 로컬·CI 테스트 (TASK-67). scripts/test.sh 가 호출한다.
+# [설계 메모] SonarQube 로컬·CI 테스트 (TASK-67). scripts/test.sh 가 호출한다.
 # 진짜 SonarQube·Podman·UTM·ssh 는 부르지 않는다(PATH 앞에 둔 가짜 podman·curl·utmctl·ssh·systemctl·pgrep, 임시 HOME·설정 디렉터리).
 set -uo pipefail
 
@@ -45,10 +54,7 @@ fake_reset() { rm -rf "$FAKE_STATE" "$FAKE_HOME"; mkdir -p "$FAKE_STATE" "$FAKE_
 
 echo "sonar tests"
 
-# ---------------------------------------------------------------- 가짜 명령
-# 가짜 podman: compose up → state/sonar(실행 중), compose down → 지움. ps --filter label=… → 라벨별 id(FAKE_TC·FAKE_K3D, board-sonar 는 state)
-# stats → FAKE_STATS 줄. 그 밖(build·run·image exists)은 기록만, FAKE_PODMAN_RUN_RC 로 run 의 종료 코드
-cat >"$FAKE/bin/podman" <<'SH'
+cat >"$FAKE/bin/podman" <<'SH'  # ---- 1
 #!/usr/bin/env bash
 printf 'podman %s\n' "$*" >>"$FAKE_STATE/calls.log"
 case "$1" in
@@ -73,12 +79,7 @@ case "$1" in
 esac
 exit 0
 SH
-# 가짜 curl(SonarQube Web API): 경로만 기록한다(비밀값은 -K 설정 파일로 받으므로 인자에 없다).
-#  /api/system/status → FAKE_SONAR_STATUS(기본 UP)
-#  /api/authentication/validate → -K 의 user 가 관리자(state/adminpw, 기본 admin) 또는 토큰(state/token)과 맞으면 valid
-#  /api/users/change_password → previousPassword 가 맞으면 state/adminpw 를 password 로
-#  /api/user_tokens/generate → 새 토큰(state/token)을 JSON 으로
-cat >"$FAKE/bin/curl" <<'SH'
+cat >"$FAKE/bin/curl" <<'SH'  # ---- 2
 #!/usr/bin/env bash
 S="$FAKE_STATE"
 url=""; cfg=""; argv="$*"
@@ -113,8 +114,7 @@ case "$path" in
   *) : ;;
 esac
 SH
-# 맥 흉내용 가짜 utmctl·ssh·vm_stat(scripts/_vm.sh vm_proxy_if_mac)
-cat >"$FAKE/bin/utmctl" <<'SH'
+cat >"$FAKE/bin/utmctl" <<'SH'  # ---- 3
 #!/usr/bin/env bash
 case " $* " in *" status "*) echo started ;; esac
 SH
@@ -136,8 +136,7 @@ cat >"$FAKE/bin/vm_stat" <<'SH'
 #!/usr/bin/env bash
 printf 'Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free: 40000.\nPages inactive: 30000.\nPages speculative: 2000.\n'
 SH
-# 가짜 systemctl·pgrep(k3s 실행 여부): FAKE_K3S=1 이면 k3s 가 떠 있다
-cat >"$FAKE/bin/systemctl" <<'SH'
+cat >"$FAKE/bin/systemctl" <<'SH'  # ---- 4
 #!/usr/bin/env bash
 case " $* " in *" is-active "*" k3s "*) [ "${FAKE_K3S:-0}" = 1 ] && exit 0; exit 3 ;; esac
 exit 3
@@ -152,19 +151,16 @@ echo "192.168.64.77 10.88.0.1"
 SH
 chmod +x "$FAKE/bin/"*
 
-# 가짜 meminfo(MemAvailable). VM 5GB 의 실측과 비슷한 기본값
-MEMINFO="$TMP/meminfo"
+MEMINFO="$TMP/meminfo"  # ---- 5
 fake_meminfo() { printf 'MemTotal:        4760000 kB\nMemFree:          800000 kB\nMemAvailable:    %s kB\n' "$1" >"$MEMINFO"; }
 fake_meminfo 3500000
 LOCK="$TMP/board-repo-test.lock"
-# sonar_run <env...> <명령...>: 리눅스(VM 안) 흉내 — 가짜 PATH·임시 HOME·설정 디렉터리, 기다림은 짧게
-sonar_run() {
+sonar_run() {  # ---- 6
   env -u SONAR_TOKEN -u SONAR_HOST_URL -u SONAR_LOCK_HELD -u SONAR_CONFIG_DIR \
     PATH="$FAKE/bin:$PATH" HOME="$FAKE_HOME" VM_HOST_OS=Linux SONAR_CONTAINER_CLI=podman SONAR_MEMINFO="$MEMINFO" \
     VM_LOCK_FILE="$LOCK" SONAR_WAIT_TIMEOUT=3 SONAR_WAIT_INTERVAL=0 "$@"
 }
-# 맥 흉내(VM_HOST_OS=Darwin) — vm_proxy_if_mac 가 ssh board-rocky9.8 로 보낸다
-mac_run() {
+mac_run() {  # ---- 7
   env PATH="$FAKE/bin:$PATH" HOME="$FAKE_HOME" VM_HOST_OS=Darwin UTMCTL="$FAKE/bin/utmctl" VM_SHARE_DIR="$ROOT" \
     VM_CACHE_DIR="$FAKE_HOME/cache" "$@"
 }
@@ -186,12 +182,10 @@ if need_linter yq; then
   check "TASK-67#1 compose: SonarQube Community Build·postgres:18-alpine 를 태그@sha256 다이제스트로 고정" t_compose_images
   t_compose_ports() {
     [ "$(yq -r '.name' $C)" = board-sonar ] || { echo "프로젝트 이름(name)이 board-sonar 가 아니다"; return 1; }
-    # VM 루프백에만 연다 — 자격 증명을 바꾸기 전(admin/admin)에도 밖에서 붙지 못한다. 맥은 ssh 터널로(TASK-67 리뷰)
-    [ "$(yq -r '.services.sonarqube.ports | join(",")' $C)" = "127.0.0.1:9000:9000" ] || { echo "sonarqube 포트는 127.0.0.1:9000:9000 하나"; return 1; }
+    [ "$(yq -r '.services.sonarqube.ports | join(",")' $C)" = "127.0.0.1:9000:9000" ] || { echo "sonarqube 포트는 127.0.0.1:9000:9000 하나"; return 1; }  # ---- 8
     [ "$(yq -r '.services.db | has("ports")' $C)" = false ] || { echo "db 포트를 열면 안 된다"; return 1; }
-    # 데이터는 VM 로컬 이름 있는 볼륨(SELinux 레이블 문제 없음, sonar-down 은 지우지 않는다)
     local v; for v in sonarqube_data sonarqube_extensions sonar_db; do
-      [ "$(yq -r ".volumes | has(\"$v\")" $C)" = true ] || { echo "볼륨 $v 없음"; return 1; }
+      [ "$(yq -r ".volumes | has(\"$v\")" $C)" = true ] || { echo "볼륨 $v 없음"; return 1; }  # ---- 9
     done
     yq -r '.services.sonarqube.volumes[]' $C | grep -q '^sonarqube_data:/opt/sonarqube/data$' || { echo "sonarqube 데이터 볼륨"; return 1; }
     yq -r '.services.db.volumes[]' $C | grep -q '^sonar_db:/var/lib/postgresql$' || { echo "db 볼륨(postgres 18 은 /var/lib/postgresql)"; return 1; }
@@ -221,9 +215,8 @@ t_up_wait_timeout() {
 }
 check "TASK-67#1 sonar.sh up: 제한 시간 안에 UP 이 안 되면 마지막 상태와 로그 보는 법을 알리고 실패" t_up_wait_timeout
 t_up_exited() {
-  # Elasticsearch 부트스트랩 검사 실패 등으로 컨테이너가 끝나면 제한 시간(여기 60초)을 다 기다리지 않고 바로 실패한다
   fake_reset
-  run_capture sonar_run FAKE_SONAR_DOWN=1 FAKE_SONARQUBE_EXITED=1 SONAR_WAIT_TIMEOUT=60 timeout 20 "$S" up
+  run_capture sonar_run FAKE_SONAR_DOWN=1 FAKE_SONARQUBE_EXITED=1 SONAR_WAIT_TIMEOUT=60 timeout 20 "$S" up  # ---- 10
   [ "$RC" != 0 ] && [ "$RC" != 124 ] && has_text "멈췄다" && has_text "vm.max_map_count"
 }
 check "TASK-67#1 sonar.sh up: sonarqube 컨테이너가 끝나 버리면 기다리지 않고 로그·원인(vm.max_map_count)을 안내하고 실패" t_up_exited
@@ -302,11 +295,10 @@ t_b1_lock() {
 }
 check "TASK-67#2 TASK-67#B1 make test 잠금(/tmp/board-repo-test.lock)이 잡혀 있으면 실패" t_b1_lock
 t_lock_held_by_proxy() {
-  # 맥 → VM 프록시는 sonar.sh 를 그 잠금 안에서 돌린다(SONAR_LOCK_HELD=1) — 자기 잠금으로 거부하지 않는다
   fake_reset
   flock "$LOCK" sleep 30 & local holder=$!
   sleep 0.3
-  run_capture sonar_run SONAR_LOCK_HELD=1 "$S" up
+  run_capture sonar_run SONAR_LOCK_HELD=1 "$S" up  # ---- 11
   kill "$holder" 2>/dev/null; wait "$holder" 2>/dev/null
   rc_is 0
 }
@@ -344,8 +336,7 @@ t_b1_all_reasons() {
 }
 check "TASK-67#2 이유가 여럿이면 모두 출력한다" t_b1_all_reasons
 t_up_already_running() {
-  # 이미 떠 있으면 자기 메모리 때문에 거부하지 않는다(멱등)
-  fake_reset; echo running >"$FAKE_STATE/sonar"; fake_meminfo 900000
+  fake_reset; echo running >"$FAKE_STATE/sonar"; fake_meminfo 900000  # ---- 12
   run_capture sonar_run "$S" up
   fake_meminfo 3500000
   rc_is 0 && has_text "이미"
@@ -387,7 +378,6 @@ t_entrypoints_refuse() {
 check "TASK-67#2 TASK-67#B1 테스트 진입점(test.sh·test-integration.sh·backend-test·backend-build·e2e)은 SonarQube 가 떠 있으면 거부한다" t_entrypoints_refuse
 
 # ================================================================ TASK-67#3 install.sh dev: vm.max_map_count·fs.file-max·nofile (다시 돌려도 같은 결과)
-# ROCKY_INSTALL_LIB=1 로 함수만 읽고 임시 디렉터리·가짜 sysctl 로 부른다. KFILE_MAX: 커널이 지금 보고하는 fs.file-max
 SB="$TMP/sysctl"
 mkdir -p "$SB/bin"
 cat >"$SB/bin/sysctl" <<'SH'
@@ -403,7 +393,7 @@ esac
 SH
 chmod +x "$SB/bin/sysctl"
 sb_reset() { rm -rf "${SB:?}/etc" "$SB/calls.log"; mkdir -p "$SB/etc/sysctl.d" "$SB/etc/security/limits.d"; echo 65530 >"$SB/map-count"; echo "$1" >"$SB/file-max"; }
-inst_kernel() {
+inst_kernel() {  # ---- 13
   env PATH="$SB/bin:$PATH" FAKE_SB="$SB" ROCKY_INSTALL_LIB=1 bash -c '
     . deploy/rocky/install.sh
     SYSCTL_DIR="$FAKE_SB/etc/sysctl.d"; LIMITS_DIR="$FAKE_SB/etc/security/limits.d"; TARGET_USER=rocky
@@ -419,15 +409,13 @@ t_kernel_low_filemax() {
     || { echo "--- sysctl:"; cat "$SYSCTL_F"; return 1; }
   grep -qx 'rocky soft nofile 131072' "$LIMITS_F" && grep -qx 'rocky hard nofile 131072' "$LIMITS_F" || { cat "$LIMITS_F"; return 1; }
   [ "$(cat "$SB/map-count")" = 524288 ] && [ "$(cat "$SB/file-max")" = 131072 ] || { echo "적용(sysctl -p) 안 됨"; cat "$SB/calls.log"; return 1; }
-  # 다시 돌려도 같은 결과
-  cp "$SYSCTL_F" "$TMP/s1"; cp "$LIMITS_F" "$TMP/l1"
+  cp "$SYSCTL_F" "$TMP/s1"; cp "$LIMITS_F" "$TMP/l1"  # ---- 14
   run_capture inst_kernel
   rc_is 0 && diff "$TMP/s1" "$SYSCTL_F" && diff "$TMP/l1" "$LIMITS_F" && [ "$(cat "$SB/file-max")" = 131072 ]
 }
 check "TASK-67#3 install.sh dev: vm.max_map_count=524288·fs.file-max=131072·nofile 131072 를 쓰고 바로 적용, 다시 돌려도 같은 결과" t_kernel_low_filemax
 t_kernel_high_filemax() {
-  # 커널 기본 fs.file-max 가 이미 더 크면(Rocky 9: 9223372036854775807) 낮추지 않는다 — SonarQube 요구는 "131072 이상"
-  sb_reset 9223372036854775807
+  sb_reset 9223372036854775807  # ---- 15
   run_capture inst_kernel
   rc_is 0 && grep -qx 'vm.max_map_count = 524288' "$SYSCTL_F" && ! grep -q 'fs.file-max' "$SYSCTL_F" \
     && [ "$(cat "$SB/file-max")" = 9223372036854775807 ] || { cat "$SYSCTL_F"; return 1; }
@@ -454,9 +442,8 @@ t_b2_first_up() {
   [ -n "$tok" ] && [ "$tok" = "$(cat "$FAKE_STATE/token")" ] || { echo "토큰이 저장되지 않았다"; return 1; }
   [ "$(mode_of "$CFG_DIR")" = 700 ] && [ "$(mode_of "$CFG_DIR/admin-password")" = 600 ] && [ "$(mode_of "$CFG_DIR/token")" = 600 ] \
     || { echo "권한: dir $(mode_of "$CFG_DIR") pw $(mode_of "$CFG_DIR/admin-password") tok $(mode_of "$CFG_DIR/token")"; return 1; }
-  # 출력·curl 인자에 비밀값이 없다(설정은 -K 로 넘긴다)
   lacks_text "$pw" && lacks_text "$tok" && ! grep -qF "$pw" "$FAKE_STATE/argv.log" && ! grep -qF "$tok" "$FAKE_STATE/argv.log" \
-    || { echo "비밀값이 출력·인자에 보인다"; return 1; }
+    || { echo "비밀값이 출력·인자에 보인다"; return 1; }  # ---- 16
   called "curl /api/users/change_password" && called "curl /api/user_tokens/generate" && called "curl /api/new_code_periods/set" \
     && grep -q 'data-urlencode = "type=GLOBAL_ANALYSIS_TOKEN"' "$FAKE_STATE/curl-config.log" \
     && grep -q 'data-urlencode = "type=PREVIOUS_VERSION"' "$FAKE_STATE/curl-config.log" \
@@ -480,11 +467,10 @@ t_b2_token_regen() {
 }
 check "TASK-67#4 저장된 토큰이 무효면 새로 만든다" t_b2_token_regen
 t_b2_server_reset() {
-  # 볼륨이 새로 만들어져 서버가 admin/admin 으로 돌아갔으면 저장된 비밀번호로 다시 바꾼다
   fake_reset
   sonar_run "$S" up >/dev/null 2>&1
   local pw; pw="$(cat "$CFG_DIR/admin-password")"
-  rm -f "$FAKE_STATE/adminpw" "$FAKE_STATE/token"
+  rm -f "$FAKE_STATE/adminpw" "$FAKE_STATE/token"  # ---- 17
   run_capture sonar_run "$S" up
   rc_is 0 && [ "$(cat "$FAKE_STATE/adminpw")" = "$pw" ] && [ "$(cat "$CFG_DIR/token")" = "$(cat "$FAKE_STATE/token")" ]
 }
@@ -500,8 +486,7 @@ t_b2_not_in_repo() {
   ! grep -n 'SONAR_TOKEN' example.env || { echo "example.env 에 SONAR_TOKEN"; return 1; }
   grep -q 'SONAR_CONFIG_DIR:-$HOME/.config/board-sonar' "$L" || { echo "설정 디렉터리 기본값이 VM HOME 아래가 아니다"; return 1; }
   grep -qxF '.scannerwork/' .gitignore || { echo ".gitignore 에 .scannerwork"; return 1; }
-  # 맥 → VM 동기화는 맥 셸의 SONAR_TOKEN 을 넘기지 않는다(프록시 명령에 환경변수가 없다)
-  ! grep -n 'SONAR_TOKEN' "$S" | grep -q 'vm_proxy_if_mac'
+  ! grep -n 'SONAR_TOKEN' "$S" | grep -q 'vm_proxy_if_mac'  # ---- 18
 }
 check "TASK-67#B2 토큰은 저장소·.env 에 두지 않는다(설정 디렉터리는 VM HOME, .scannerwork 무시)" t_b2_not_in_repo
 t_b2_ci_mask() {
@@ -511,8 +496,7 @@ t_b2_ci_mask() {
 }
 check "TASK-67#4 sonar.sh init(CI): 기동 대기 + 비밀번호 교체·토큰(SONAR_CONFIG_DIR), GitHub Actions 에서는 값을 마스킹" t_b2_ci_mask
 
-# --- make sonar-scan: 임시 루트에 스크립트를 복사하고 gradlew·npm·frontend-deps 는 가짜로
-TR="$TMP/tr"
+TR="$TMP/tr"  # ---- 19
 mkdir -p "$TR/scripts" "$TR/backend" "$TR/frontend" "$TR/deploy/k8s" "$TR/bin"
 cp "$S" "$L" scripts/_vm.sh "$TR/scripts/"; cp -R deploy/sonar "$TR/deploy/"; cp deploy/k8s/budgets.txt "$TR/deploy/k8s/"
 cat >"$TR/backend/gradlew" <<'SH'
@@ -562,9 +546,8 @@ t_scan_server_down() {
 }
 check "TASK-67#4 SonarQube 가 떠 있지 않으면 실패" t_scan_server_down
 t_scan_env_token() {
-  # CI: SONAR_TOKEN 환경변수가 있으면 설정 파일 없이 쓴다
   fake_reset; echo running >"$FAKE_STATE/sonar"
-  run_capture scan_run SONAR_TOKEN=squ_FROMENV FAKE_IMAGE_EXISTS_RC=0
+  run_capture scan_run SONAR_TOKEN=squ_FROMENV FAKE_IMAGE_EXISTS_RC=0  # ---- 20
   rc_is 0 && called "token=set" && not_called "podman build"
 }
 check "TASK-67#4 SONAR_TOKEN 환경변수(CI)가 있으면 그것을 쓰고, 스캐너 이미지가 있으면 다시 빌드하지 않는다" t_scan_env_token
@@ -644,8 +627,7 @@ if command -v yq >/dev/null 2>&1; then
     [ "$(yq -r "$j.services.sonar-db.image" $W)" = "$(yq -r '.services.db.image' $C)" ] || { echo "db 이미지가 compose 와 다르다"; return 1; }
     [ "$(yq -r "$j.services.sonarqube.env.SONAR_JDBC_URL" $W)" = "jdbc:postgresql://sonar-db:5432/sonar" ] || { echo "JDBC URL"; return 1; }
     [ "$(yq -r "$j.services.sonarqube.ports[0]" $W)" = "9000:9000" ] || { echo "포트 9000"; return 1; }
-    # 러너의 vm.max_map_count 는 서비스가 뜨기 전에 바꿀 수 없다 — 내장 ES 부트스트랩 검사를 끈다(일회성 CI 서버)
-    [ "$(yq -r "$j.services.sonarqube.env.SONAR_ES_BOOTSTRAP_CHECKS_DISABLE" $W)" = true ] || { echo "ES 부트스트랩 검사"; return 1; }
+    [ "$(yq -r "$j.services.sonarqube.env.SONAR_ES_BOOTSTRAP_CHECKS_DISABLE" $W)" = true ] || { echo "ES 부트스트랩 검사"; return 1; }  # ---- 21
   }
   check "TASK-67#6 서비스 컨테이너: SonarQube·Postgres(로컬 compose 와 같은 다이제스트), 9000, ES 부트스트랩 검사 끔" t_wf_services
   t_wf_perms() {
@@ -671,25 +653,21 @@ if command -v yq >/dev/null 2>&1; then
   check "TASK-67#6 트리거: pull_request·workflow_dispatch" sh -c "[ \"\$(yq -r '.on | keys | sort | join(\",\")' $W)\" = pull_request,workflow_dispatch ]"
 fi
 
-# ================================================================ TASK-67 리뷰 반영
-# --- 자격 증명을 못 맞추면 SonarQube 를 멈춘다(기본 admin/admin 인 채로 두지 않는다)
-t_creds_fail_stops() {
+t_creds_fail_stops() {  # ---- 22
   fake_reset; echo "someone-else-Changed1!" >"$FAKE_STATE/adminpw"
   run_capture sonar_run "$S" up
   rc_is 1 && called "compose -p board-sonar -f $ROOT/$C stop" && has_text "멈췄다"
 }
 check "TASK-67#4 TASK-67#B2 관리자 비밀번호·토큰을 맞추지 못하면 SonarQube 컨테이너를 멈추고 크게 실패한다" t_creds_fail_stops
 t_creds_escape() {
-  # 사람이 적어 둔 비밀번호에 " \ 가 있어도 curl 설정(-K)이 깨지지 않는다
-  fake_reset; mkdir -p "$CFG_DIR"; local pw='pa"ss\wd-Aa1-long'
+  fake_reset; mkdir -p "$CFG_DIR"; local pw='pa"ss\wd-Aa1-long'  # ---- 23
   printf '%s' "$pw" >"$CFG_DIR/admin-password"; printf '%s' "$pw" >"$FAKE_STATE/adminpw"
   run_capture sonar_run "$S" up
   rc_is 0 && not_called "curl /api/users/change_password" && called "curl /api/user_tokens/generate" \
     && grep -qF 'user = "admin:pa\"ss\\wd-Aa1-long"' "$FAKE_STATE/curl-config.log"
 }
 check "TASK-67#4 curl 설정 값은 \\ 와 \" 를 이스케이프한다" t_creds_escape
-# --- 잠금·런타임 확인이 실패하면 "없음"으로 보지 않는다(실패 쪽으로 닫힌다)
-t_lock_check_error() {
+t_lock_check_error() {  # ---- 24
   fake_reset
   run_capture sonar_run VM_LOCK_FILE=/nonexistent-dir-board/x.lock "$S" up
   rc_is 1 && has_text "잠금" && has_text "확인하지 못했다" && not_called "compose -p board-sonar -f $ROOT/$C up"
@@ -707,8 +685,7 @@ t_ps_error_refuse() {
   rc_is 1 && has_text "확인하지 못했다" && has_text "make test"
 }
 check "TASK-67#2 TASK-67#B1 역방향: podman ps 가 실패하면 '안 떠 있음'으로 보지 않고 거부한다" t_ps_error_refuse
-# --- 맥에서 부른 역방향 검사(k3d 진입점 등)는 VM 안 Podman 을 본다
-t_refuse_mac() {
+t_refuse_mac() {  # ---- 25
   fake_reset
   run_capture mac_run FAKE_VM_SONAR=abc "$S" refuse-if-running "make k3d-up"
   rc_is 1 && has_text "make sonar-down" && has_text "make k3d-up" && called "com.docker.compose.project=board-sonar" || return 1
@@ -722,8 +699,7 @@ t_refuse_mac() {
 check "TASK-67#2 TASK-67#B1 맥: refuse-if-running 은 ssh 로 VM 안 SonarQube 를 확인한다(떠 있거나 확인 실패면 거부)" t_refuse_mac
 check "TASK-67#2 TASK-67#B1 k3d 진입점(up·profile·smoke)의 k3d_preflight 도 SonarQube 가 떠 있으면 거부한다" \
   grep -q 'scripts/sonar.sh" refuse-if-running' scripts/_k3d.sh
-# --- CI 품질 게이트 래칫: 전체 코드 조건(지금 기준선은 통과, 나빠지면 실패)
-t_ci_gate() {
+t_ci_gate() {  # ---- 26
   fake_reset
   run_capture sonar_run SONAR_CONFIG_DIR="$TMP/ci-gate" "$S" init
   rc_is 0 || return 1
@@ -732,18 +708,16 @@ t_ci_gate() {
   for line in 'name=board-ci-backend' 'name=board-ci-frontend' 'projectKey=board-backend' 'projectKey=board-frontend' 'gateName=board-ci-backend' 'gateName=board-ci-frontend'; do
     grep -qF "data-urlencode = \"$line\"" "$c" || { echo "설정에 $line 없음"; return 1; }
   done
-  # 조건: gateName·metric·op·error 가 한 요청에 — 백엔드 커버리지 < 88, 중복 > 3, 버그 > 6, 취약점 > 7 / 프론트 커버리지 < 92, 중복 > 3, 버그·취약점 > 0
-  awk '/^user = /{ if (r) print r; r="" } /^data-urlencode/{ sub(/^data-urlencode = "/, ""); sub(/"$/, ""); r = r " " $0 } END { if (r) print r }' "$c" >"$TMP/conds"
+  awk '/^user = /{ if (r) print r; r="" } /^data-urlencode/{ sub(/^data-urlencode = "/, ""); sub(/"$/, ""); r = r " " $0 } END { if (r) print r }' "$c" >"$TMP/conds"  # ---- 27
   for line in "gateName=board-ci-backend metric=coverage op=LT error=88" "gateName=board-ci-backend metric=duplicated_lines_density op=GT error=3" \
     "gateName=board-ci-backend metric=bugs op=GT error=6" "gateName=board-ci-backend metric=vulnerabilities op=GT error=7" \
     "gateName=board-ci-frontend metric=coverage op=LT error=92" "gateName=board-ci-frontend metric=duplicated_lines_density op=GT error=3" \
     "gateName=board-ci-frontend metric=bugs op=GT error=0" "gateName=board-ci-frontend metric=vulnerabilities op=GT error=0"; do
     grep -qF " $line" "$TMP/conds" || { echo "조건 없음: $line"; cat "$TMP/conds"; return 1; }
   done
-  # 다시 돌려도(게이트가 있으면) 만들지 않는다
   : >"$FAKE_STATE/calls.log"
   run_capture sonar_run SONAR_CONFIG_DIR="$TMP/ci-gate" "$S" init
-  rc_is 0 && not_called "curl /api/qualitygates/create"
+  rc_is 0 && not_called "curl /api/qualitygates/create"  # ---- 28
 }
 check "TASK-67#6 CI(sonar.sh init): 프로젝트별 품질 게이트(board-ci-backend·frontend)를 전체 코드 조건으로 만들어 지정 — 기준선 통과, 나빠지면 실패" t_ci_gate
 t_local_no_ci_gate() {
@@ -758,3 +732,71 @@ done
 
 echo "sonar tests: ${passes} passed, ${failures} failed"
 [ "$failures" -eq 0 ]
+
+# ======== 노트 ========
+# 1 가짜 podman
+#   설명: 진짜 컨테이너를 띄우지 않고 상태 파일로 흉내 낸다. compose up → state/sonar(실행 중), compose down → 지움.
+#   ps --filter label=… → 라벨별 id(FAKE_TC·FAKE_K3D, board-sonar 는 state), stats → FAKE_STATS 줄.
+#   그 밖(build·run·image exists)은 기록만 하고, FAKE_PODMAN_RUN_RC 로 run 의 종료 코드를 정한다.
+# 2 가짜 curl(SonarQube Web API)
+#   설명: 경로만 기록한다. 비밀값은 -K 설정 파일로 받으므로 인자에 없어야 하고, 테스트가 그것을 확인한다.
+#    /api/system/status → FAKE_SONAR_STATUS(기본 UP)
+#    /api/authentication/validate → -K 의 user 가 관리자(state/adminpw, 기본 admin) 또는 토큰(state/token)과 맞으면 valid
+#    /api/users/change_password → previousPassword 가 맞으면 state/adminpw 를 password 로
+#    /api/user_tokens/generate → 새 토큰(state/token)을 JSON 으로
+# 3 맥 흉내용 가짜 명령
+#   설명: utmctl·ssh·vm_stat 가짜로 scripts/_vm.sh 의 vm_proxy_if_mac 경로(사전 검사 → ssh 로 VM 에 보내기)를 진짜 VM 없이 돌린다.
+# 4 가짜 systemctl·pgrep
+#   설명: FAKE_K3S=1 이면 k3s 가 떠 있다고 답한다. sonar-up 이 k3s 와 메모리를 다투지 않게 거부하는 분기를 만든다.
+# 5 가짜 meminfo
+#   설명: MemAvailable 을 테스트마다 바꿔 메모리 예산 검사를 고른다. 기본값은 VM 5GB 의 실측과 비슷하다.
+# 6 sonar_run <env...> <명령...>
+#   설명: 리눅스(VM 안)를 흉내 낸다 — 가짜 PATH·임시 HOME·설정 디렉터리를 쓰고, 기다림은 짧게 줄인다.
+# 7 mac_run
+#   설명: VM_HOST_OS=Darwin 으로 맥을 흉내 내서, vm_proxy_if_mac 이 명령을 ssh board-rocky9.8 로 보내는지 본다.
+# 8 sonarqube 포트
+#   설명: 127.0.0.1 루프백에만 연다. 자격 증명을 바꾸기 전(admin/admin)에도 VM 밖에서 붙지 못하고, 맥은 ssh 터널로 접속한다(TASK-67 리뷰).
+#   관련: TASK-67
+# 9 이름 있는 볼륨
+#   설명: 데이터는 VM 로컬 이름 있는 볼륨에 둔다. 공유 디렉터리가 아니라 SELinux 레이블 문제가 없고, sonar-down 이 지우지 않아 분석 이력이 남는다.
+# 10 컨테이너 조기 종료
+#   설명: Elasticsearch 부트스트랩 검사 실패 등으로 컨테이너가 끝나면 제한 시간(여기 60초)을 다 기다리지 않고 바로 실패해야 한다.
+# 11 프록시가 잡은 잠금
+#   설명: 맥 → VM 프록시는 sonar.sh 를 make test 잠금 안에서 돌리고 SONAR_LOCK_HELD=1 을 붙인다. sonar.sh 가 자기 잠금 때문에 거부하면 안 된다.
+# 12 이미 떠 있음
+#   설명: 떠 있는 SonarQube 자신이 메모리를 쓰고 있으므로 메모리 검사를 하면 늘 거부된다. 메모리 검사 없이 상태만 맞춰 멱등이어야 한다.
+# 13 install.sh 함수만 불러 커널 설정 실행
+#   설명: ROCKY_INSTALL_LIB=1 로 install.sh 를 source 해 함수만 읽고, sysctl·limits 경로를 임시 디렉터리로, sysctl 을 가짜로 바꿔
+#   sonar_kernel_setup 만 부른다 — 진짜 커널 값과 /etc 를 건드리지 않는다. sb_reset 의 인자는 커널이 지금 보고하는 fs.file-max 다.
+# 14 커널 설정 재실행
+#   설명: 첫 실행의 sysctl·limits 파일을 복사해 두고 다시 돌린 결과와 비교한다. 줄이 늘거나 바뀌면 실패다.
+# 15 이미 큰 fs.file-max
+#   설명: Rocky 9 기본값(9223372036854775807)처럼 이미 더 크면 낮추지 않는다. SonarQube 요구는 "131072 이상"이기 때문이다.
+# 16 비밀값 노출 없음
+#   설명: 관리자 비밀번호·토큰이 출력과 curl 인자 기록 어디에도 없어야 한다. 설정은 -K 파일로만 넘긴다.
+# 17 서버 초기화 뒤 복구
+#   설명: 볼륨이 새로 만들어져 서버가 admin/admin 으로 돌아갔으면, 저장된 비밀번호로 다시 바꾸고 토큰을 새로 만든다.
+# 18 토큰을 VM 에 넘기지 않음
+#   설명: 맥 셸의 SONAR_TOKEN 이 프록시 명령에 실려 VM 으로 가면 안 된다. vm_proxy_if_mac 을 부르는 줄에 SONAR_TOKEN 이 없는지 본다.
+# 19 sonar-scan 임시 루트
+#   설명: 스크립트를 임시 루트에 복사하고 gradlew·npm·frontend-deps 는 가짜로 바꿔, 단계 순서와 게이트 실패 처리만 본다.
+# 20 CI 의 SONAR_TOKEN
+#   설명: 환경변수로 토큰이 있으면 설정 파일 없이 그것을 쓴다. 스캐너 이미지가 이미 있으면 다시 빌드하지 않는다.
+# 21 CI 서비스의 ES 부트스트랩 검사
+#   설명: 러너의 vm.max_map_count 는 서비스 컨테이너가 뜨기 전에 바꿀 수 없다. 일회성 CI 서버라 내장 ES 부트스트랩 검사를 끈다.
+# 22 자격 증명 실패면 정지
+#   설명: TASK-67 리뷰 반영. 관리자 비밀번호·토큰을 맞추지 못하면 SonarQube 를 멈춘다 — 기본 admin/admin 인 채로 띄워 두지 않는다.
+#   관련: TASK-67
+# 23 curl 설정 이스케이프
+#   설명: 사람이 적어 둔 비밀번호에 " 나 \ 가 있어도 curl -K 설정 줄이 깨지지 않게 이스케이프하는지 본다.
+# 24 잠금 확인 오류
+#   설명: 실패 쪽으로 닫힌다. flock 이 0(비었다)·75(잡혔다)가 아닌 코드로 끝나거나 podman ps 가 실패하면 "없음"으로 보지 않고 거부한다.
+# 25 맥의 역방향 검사
+#   설명: k3d 진입점 등이 맥에서 부른 refuse-if-running 은 맥이 아니라 ssh 로 VM 안 Podman 을 본다. 떠 있거나 확인이 실패하면 거부한다.
+# 26 CI 품질 게이트 래칫
+#   설명: 전체 코드 조건을 지금 기준선에 맞춰 둔다. 기준선은 통과하고, 조금이라도 나빠지면 CI 가 실패한다.
+# 27 게이트 조건
+#   설명: gateName·metric·op·error 가 한 요청에 들어 있어야 한다 — 백엔드 커버리지 < 88, 중복 > 3, 버그 > 6, 취약점 > 7 /
+#   프론트 커버리지 < 92, 중복 > 3, 버그·취약점 > 0.
+# 28 게이트 재실행
+#   설명: 게이트가 이미 있으면 다시 만들지 않는다. CI 가 매번 init 해도 오류 없이 같은 상태가 된다.

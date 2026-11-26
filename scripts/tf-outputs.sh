@@ -1,4 +1,14 @@
 #!/usr/bin/env bash
+# ---
+# title: tf-outputs
+# description: infra/main 의 terraform output 을 CI 리포 variables 와 같은 이름의 환경변수로 출력하거나(-- <명령> 이면 셸 값보다 우선해 export 하고 실행) 로컬 배포에 쓰게 한다. 필수 출력이 없으면(apply 전) 실패
+# authors: [coralstay]
+# license: AGPL-3.0-only
+# status: draft
+# created_date: '2026-11-06'
+# updated_date: '2026-11-06'
+# ---
+# [설계 메모]
 # 로컬 배포용: terraform output(infra/main)에서 배포 대상 값을 읽어 CI 리포 variables 와 같은 이름으로 내보낸다 (TASK-17#5).
 #   tf-outputs.sh              → export 줄 출력      eval "$(scripts/tf-outputs.sh)"
 #   tf-outputs.sh -- <명령...>  → 값을 export 하고 명령 실행 (make deploy* 가 이렇게 쓴다)
@@ -11,8 +21,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
 TF_DIR="${TF_DIR:-$ROOT/infra/main}"
 command -v jq >/dev/null || die "jq 가 필요하다"
 
-# 환경변수 이름 = terraform output 이름 (앞 5개는 필수)
-MAP=(
+MAP=(  # ---- 1
   AWS_REGION=region
   ECR_REPOSITORY_URL=ecr_repository_url
   WEB_BUCKET=web_bucket
@@ -48,3 +57,7 @@ if [ "${1:-}" = "--" ]; then
   exec "$@"
 fi
 printf '%s\n' "${lines[@]}"
+
+# ======== 노트 ========
+# 1 MAP
+#   설명: 환경변수 이름 = terraform output 이름이다. 앞 5개는 배포에 꼭 필요해 없으면 실패하고, 나머지는 없으면 스크립트 기본값을 쓴다.

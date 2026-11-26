@@ -1,4 +1,13 @@
-# 로컬 개발용: PostgreSQL + 첨부 저장소 MinIO(S3 호환, TASK-11)
+# ---
+# title: docker-compose
+# description: 로컬 개발용 PostgreSQL 과 첨부 저장소 MinIO(버킷 준비 포함) docker compose 정의
+# authors: [coralstay]
+# license: AGPL-3.0-only
+# status: draft
+# created_date: '2026-11-06'
+# updated_date: '2026-11-06'
+# ---
+# [설계 메모] 로컬 개발용: PostgreSQL + 첨부 저장소 MinIO(S3 호환, TASK-11)
 # 값은 셸 환경변수 또는 repo 루트의 env 파일(example.env 참고)로 덮어쓸 수 있다.
 services:
   postgres:
@@ -19,19 +28,15 @@ services:
       retries: 20
 
   # 첨부 이미지 저장소 (TASK-11#3). 앱은 S3 API(presigned PUT·HeadObject·태그)로 쓴다. 콘솔 http://localhost:9001
-  # Docker Hub 의 minio/minio 이미지는 더 이상 받을 수 없어 Chainguard 빌드를 digest 로 고정한다(테스트와 같은 이미지).
   minio:
-    image: cgr.dev/chainguard/minio@sha256:7df55d002b698e4494a131b848dd553361bbe58b7e19f62d9623c29af1ba9ccf
+    image: cgr.dev/chainguard/minio@sha256:7df55d002b698e4494a131b848dd553361bbe58b7e19f62d9623c29af1ba9ccf  # ---- 1
     container_name: board-minio
     command: ["server", "/data", "--console-address", ":9001"]
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
-      # 브라우저가 presigned URL 로 직접 PUT 하므로 프론트 개발 서버 origin 의 CORS 를 허용한다.
-      # MinIO 는 버킷 CORS API(PutBucketCors)를 구현하지 않아 서버 전역 설정으로 준다(운영 S3 는 Terraform uploads 모듈의 버킷 CORS).
-      MINIO_API_CORS_ALLOW_ORIGIN: ${PUBLIC_BASE_URL:-http://localhost:3000}
-      # healthcheck 의 mc ready 용 alias
-      MC_HOST_local: http://${MINIO_ROOT_USER:-minioadmin}:${MINIO_ROOT_PASSWORD:-minioadmin}@127.0.0.1:9000
+      MINIO_API_CORS_ALLOW_ORIGIN: ${PUBLIC_BASE_URL:-http://localhost:3000}  # ---- 2
+      MC_HOST_local: http://${MINIO_ROOT_USER:-minioadmin}:${MINIO_ROOT_PASSWORD:-minioadmin}@127.0.0.1:9000  # ---- 3
     ports:
       - "${MINIO_PORT:-9000}:9000"
       - "${MINIO_CONSOLE_PORT:-9001}:9001"
@@ -43,8 +48,7 @@ services:
       timeout: 3s
       retries: 20
 
-  # 한 번 돌고 끝나는 버킷 준비: 버킷 생성 + uploads/ 익명 읽기(로컬에서 첨부 url 로 이미지를 바로 보려고). 다시 돌려도 안전하다.
-  minio-init:
+  minio-init:  # ---- 4
     image: cgr.dev/chainguard/minio@sha256:7df55d002b698e4494a131b848dd553361bbe58b7e19f62d9623c29af1ba9ccf
     depends_on:
       minio:
@@ -60,3 +64,14 @@ services:
 volumes:
   pgdata:
   miniodata:
+
+# ======== 노트 ========
+# 1 MinIO 이미지 고정
+#   설명: Docker Hub 의 minio/minio 이미지는 더 이상 받을 수 없어 Chainguard 빌드를 digest 로 고정한다(테스트와 같은 이미지).
+# 2 서버 전역 CORS
+#   설명: 브라우저가 presigned URL 로 직접 PUT 하므로 프론트 개발 서버 origin 의 CORS 를 허용한다.
+#   MinIO 는 버킷 CORS API(PutBucketCors)를 구현하지 않아 서버 전역 설정으로 준다(운영 S3 는 Terraform uploads 모듈의 버킷 CORS).
+# 3 healthcheck 용 alias
+#   설명: healthcheck 의 mc ready 가 쓸 서버 주소를 MC_HOST_local 환경변수로 준다. 컨테이너 안 루프백(127.0.0.1:9000)이라 자격 증명이 밖으로 나가지 않는다.
+# 4 일회성 버킷 준비
+#   설명: 한 번 돌고 끝나는 버킷 준비: 버킷 생성 + uploads/ 익명 읽기(로컬에서 첨부 url 로 이미지를 바로 보려고). 다시 돌려도 안전하다.

@@ -1,3 +1,13 @@
+# ---
+# title: docker-compose.prod
+# description: 운영 EC2 에서 PostgreSQL(db)과 백엔드 API(api)를 CloudWatch 로그와 함께 띄우는 docker compose 정의
+# authors: [coralstay]
+# license: AGPL-3.0-only
+# status: draft
+# created_date: '2026-11-06'
+# updated_date: '2026-11-06'
+# ---
+# [설계 메모]
 # 운영 EC2 compose (TASK-17#1). deploy-backend.sh 가 send-command 로 /opt/board 에 써 두고 remote-deploy.sh 가 쓴다.
 # 보간 값(셸 환경, remote-deploy.sh 가 export): ECR_REPOSITORY_URL, IMAGE_TAG, AWS_REGION, LOG_GROUP, DEPLOY_DIR, DATA_DIR
 # 시크릿은 보간하지 않는다: render-env.sh 가 SSM 에서 만든 env 파일(권한 600)을 env_file 로만 넘긴다.
@@ -9,22 +19,18 @@ x-logging: &logging
   options: &logging-options
     awslogs-region: ${AWS_REGION:?AWS_REGION}
     awslogs-group: ${LOG_GROUP:-/board/prod}
-    # CloudWatch 가 느려도 앱이 멈추지 않게 버퍼에 쌓고 넘치면 버린다
-    mode: non-blocking
+    mode: non-blocking  # ---- 1
     max-buffer-size: 4m
 
 services:
   db:
     image: postgres:18-alpine
     restart: unless-stopped
-    # 서버 로그(CloudWatch db/ 스트림)에 오류 DETAIL·HINT·QUERY·CONTEXT(예: Key (email)=(...) — 개인정보)와 실패한 문장을 남기지 않는다(TASK-21)
-    command: ["postgres", "-c", "log_error_verbosity=terse", "-c", "log_min_error_statement=panic"]
+    command: ["postgres", "-c", "log_error_verbosity=terse", "-c", "log_min_error_statement=panic"]  # ---- 2
     env_file:
       - path: ${DEPLOY_DIR:-/opt/board}/db.env
         required: true
-    # postgres 18 이미지: PGDATA=/var/lib/postgresql/18/docker. 부모 /var/lib/postgresql 에 데이터 EBS 를 바인드한다
-    # (메이저 업그레이드 때 18/ 옆에 19/ 를 둘 수 있는 레이아웃)
-    volumes:
+    volumes:  # ---- 3
       - type: bind
         source: ${DATA_DIR:-/srv/pgdata}
         target: /var/lib/postgresql
@@ -50,13 +56,25 @@ services:
     env_file:
       - path: ${DEPLOY_DIR:-/opt/board}/app.env
         required: true
-    # CloudFront(/api/*) → EIP:8080. SG 가 CloudFront prefix list 만 연다
-    ports:
+    ports:  # ---- 4
       - "8080:8080"
-    # JVM 힙은 이 한도의 60%(Dockerfile JAVA_TOOL_OPTIONS). t4g.small 2GB = api 1.2G + db 512M + OS
-    mem_limit: 1200m
+    mem_limit: 1200m  # ---- 5
     logging:
       <<: *logging
       options:
         <<: *logging-options
         tag: "api/{{.Name}}"
+
+# ======== 노트 ========
+# 1 로그는 막지 않고 버린다
+#   설명: CloudWatch 가 느려도 앱이 멈추지 않게 버퍼에 쌓고 넘치면 버린다
+#   개념: awslogs non-blocking
+# 2 오류 로그에 개인정보를 남기지 않음
+#   설명: 서버 로그(CloudWatch db/ 스트림)에 오류 DETAIL·HINT·QUERY·CONTEXT(예: Key (email)=(...) — 개인정보)와 실패한 문장을 남기지 않는다
+#   관련: TASK-21
+# 3 데이터 EBS 바인드 위치
+#   설명: postgres 18 이미지: PGDATA=/var/lib/postgresql/18/docker. 부모 /var/lib/postgresql 에 데이터 EBS 를 바인드한다(메이저 업그레이드 때 18/ 옆에 19/ 를 둘 수 있는 레이아웃)
+# 4 CloudFront 만 들어오는 포트
+#   설명: CloudFront(/api/*) → EIP:8080. SG 가 CloudFront prefix list 만 열어, API 를 인터넷에 직접 드러내지 않고 CloudFront(HTTPS·캐시 정책)를 거쳐서만 들어오게 한다
+# 5 메모리 배분
+#   설명: JVM 힙은 이 한도의 60%(Dockerfile JAVA_TOOL_OPTIONS). t4g.small 2GB = api 1.2G + db 512M + OS

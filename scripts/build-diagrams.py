@@ -1,4 +1,13 @@
 #!/usr/bin/env python3
+# ---
+# title: build-diagrams
+# description: diagrams/*.dot 을 테마 색 토큰을 담은 SVG 로 렌더하고 문서의 <!--dot--> 블록을 갱신·검사하는 다이어그램 빌드 스크립트
+# authors: [coralstay]
+# license: AGPL-3.0-only
+# status: draft
+# created_date: '2026-11-06'
+# updated_date: '2026-11-06'
+# ---
 """diagrams/*.dot → docs/diagrams/<이름>.svg 렌더 + 문서의 <!--dot:이름--> 블록 갱신 (TASK-18#4).
 
 원본과 생성물
@@ -52,8 +61,7 @@ PIN = SRC / "render-env.txt"
 DIFF_LINES = 20  # --check 가 파일마다 보여 줄 diff 줄 수
 BUILD_MARK = 'data-generated-by="scripts/build-diagrams.py"'
 
-# 센티넬 → 토큰 이름. .dot 은 이 hex 만 쓴다(diagrams/README 주석 참고).
-TOKENS = {
+TOKENS = {  # ---- 1
     "#f00001": "ink",        # 글자
     "#f00002": "muted",      # 보조 글자·설명
     "#f00003": "line",       # 선·테두리
@@ -95,22 +103,19 @@ def finish(svg: str, name: str, alt: str) -> str:
     svg = re.sub(r"<\?xml[^>]*\?>\s*", "", svg)
     svg = re.sub(r"<!DOCTYPE[^>]*>\s*", "", svg, flags=re.S)
     svg = re.sub(r"<!--.*?-->\s*", "", svg, flags=re.S)
-    # 그래프 배경(흰 폴리곤)은 테마 배경으로. 옛 graphviz(Ubuntu 2.43 — CI)는 stroke="transparent" 로 쓴다
-    svg = re.sub(r'(<g id="graph0"[^>]*>\s*(?:<title>[^<]*</title>\s*)?<polygon) fill="white" stroke="(?:none|transparent)"',
+    svg = re.sub(r'(<g id="graph0"[^>]*>\s*(?:<title>[^<]*</title>\s*)?<polygon) fill="white" stroke="(?:none|transparent)"',  # ---- 2
                  r'\1 fill="#f0000f" stroke="none"', svg, count=1)
     unknown = set(re.findall(r"#f0[0-9a-f]{4}", svg, flags=re.I)) - set(TOKENS)
     if unknown:
         sys.exit(f"{name}: 알 수 없는 센티넬 색 {sorted(unknown)}")
     for sentinel, token in TOKENS.items():
         svg = re.sub(re.escape(sentinel), f"var(--d-{token})", svg, flags=re.I)
-    # 센티넬이 아닌 색이 남으면(.dot 에 직접 쓴 색) 테마를 못 따른다
-    stray = sorted(set(re.findall(r'(?:fill|stroke)="(#[0-9a-fA-F]{3,6}|white|black)"', svg)))
+    stray = sorted(set(re.findall(r'(?:fill|stroke)="(#[0-9a-fA-F]{3,6}|white|black)"', svg)))  # ---- 3
     if stray:
         sys.exit(f"{name}: 센티넬이 아닌 색 {stray} — diagrams/*.dot 에서 #f000xx 로 바꾼다")
     svg = re.sub(r' font-family="[^"]*"', "", svg)
 
-    # fill="var(...)" 같은 표현 속성 대신 style 로 옮긴다(var() 는 CSS 선언에서 확실히 동작한다)
-    def to_style(m: re.Match[str]) -> str:
+    def to_style(m: re.Match[str]) -> str:  # ---- 4
         tag = m.group(0)
         decls = [f"{k}:{v}" for k, v in re.findall(r' (fill|stroke)="(var\(--d-[\w-]+\))"', tag)]
         if not decls:
@@ -263,8 +268,7 @@ def main() -> int:
         if doc.exists():
             text = doc.read_text(encoding="utf-8")
             wanted[doc] = update_doc(text, doc, alts)
-    # 소스가 없어진 SVG 는 지운다
-    stale = [p for p in OUT.glob("*.svg") if p not in wanted] if OUT.exists() else []
+    stale = [p for p in OUT.glob("*.svg") if p not in wanted] if OUT.exists() else []  # ---- 5
 
     changed = [p for p, body in wanted.items() if not p.exists() or p.read_text(encoding="utf-8") != body]
     env, pin = current_env(), pinned_env()
@@ -313,3 +317,16 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
+# ======== 노트 ========
+# 1 TOKENS
+#   설명: 센티넬 hex → CSS 변수 토큰 이름 표다. .dot 은 이 hex 만 쓰고, 렌더 뒤 var(--d-<토큰>) 으로 바뀌어 SVG 의 <style> 이 라이트·다크 값을 준다.
+#   관련: diagrams/README.md
+# 2 그래프 배경
+#   설명: graphviz 가 그리는 흰 배경 폴리곤을 테마 배경색(#f0000f → --d-bg)으로 바꾼다. 옛 graphviz(Ubuntu 2.43 — CI)는 stroke="transparent" 로 써서 둘 다 받는다.
+# 3 센티넬 밖 색 거부
+#   설명: .dot 에 직접 쓴 색이 남으면 그 부분만 테마를 따르지 못한다. 그런 색이 있으면 렌더를 멈추고 고칠 곳을 알린다.
+# 4 to_style
+#   설명: fill="var(...)" 같은 표현 속성을 style 선언으로 옮긴다. var() 는 CSS 선언 안에서만 확실히 동작하고, 표현 속성에서는 브라우저마다 다르다.
+# 5 고아 SVG
+#   설명: 소스 .dot 이 없어진 SVG 는 갱신 때 지우고, --check 에서는 out of date 로 보고한다.

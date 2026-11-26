@@ -1,6 +1,15 @@
 #!/usr/bin/env bash
+# ---
+# title: cost_test
+# description: Infracost 비용 추정 테스트 — 가짜 명령으로 고정 설치(sha256 불일치·미지원 아키텍처 거부), usage 스팟 보정, cost.sh breakdown·diff(키 없으면 건너뜀·맥 VM 프록시), cost-guard 상한 초과·형식 오류 실패, cost 워크플로 키 범위를 검증
+# authors: [coralstay]
+# license: AGPL-3.0-only
+# status: draft
+# created_date: '2026-11-06'
+# updated_date: '2026-11-18'
+# ---
 # shellcheck disable=SC2016 # sh -c '...' 안의 $ 는 하위 셸에서 풀린다
-# 비용(Infracost, TASK-66) 테스트. scripts/test.sh 가 호출한다.
+# [설계 메모] 비용(Infracost, TASK-66) 테스트. scripts/test.sh 가 호출한다.
 # 오프라인: Infracost 가격 API·GitHub 는 부르지 않는다(PATH 앞에 둔 가짜 curl·infracost·uname, 샘플 breakdown JSON).
 set -uo pipefail
 
@@ -60,8 +69,7 @@ check "TASK-66#1 CI 설치 스크립트 버전·arm64 sha256 은 install.sh 와 
   [ -n \"\$v1\" ] && [ \"\$v1\" = \"\$v2\" ] && [ -n \"\$a1\" ] && [ \"\$a1\" = \"\$a2\" ] || { echo \"install=\$v1/\$a1 ci=\$v2/\$a2\"; exit 1; }
   grep -Eq '^INFRACOST_SHA256_AMD64=\"?[0-9a-f]{64}\"?' $C && grep -q 'sha256sum -c' $C"
 
-# 가짜 curl: -o <파일> 에 FAKE_TARBALL(없으면 쓰레기)을 쓰고 URL 을 기록한다. 가짜 uname -m 은 FAKE_ARCH
-cat >"$FAKE/bin/curl" <<'SH'
+cat >"$FAKE/bin/curl" <<'SH'  # ---- 1
 #!/usr/bin/env bash
 out=""; url=""
 while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift 2 ;; -*) shift ;; *) url="$1"; shift ;; esac; done
@@ -96,9 +104,8 @@ t_ci_install_skip_same() {
 }
 check "TASK-66#1 CI 설치: 같은 버전이 이미 있으면 받지 않고 건너뛴다" t_ci_install_skip_same
 t_ci_install_exact_version() {
-  # v0.10.47 이 v0.10.470 같은 다른 버전에 부분 일치하지 않는다 — 다르면 다시 받는다
   fake_reset; rm -rf "$TMP/dest"; mkdir -p "$TMP/dest"
-  printf '#!/bin/sh\necho "Infracost v%s0"\n' "$(iver $C)" >"$TMP/dest/infracost"; chmod +x "$TMP/dest/infracost"
+  printf '#!/bin/sh\necho "Infracost v%s0"\n' "$(iver $C)" >"$TMP/dest/infracost"; chmod +x "$TMP/dest/infracost"  # ---- 2
   ci_install env FAKE_ARCH=x86_64
   lacks_text "건너뛴다" && grep -q '^curl ' "$FAKE_STATE/calls.log"
 }
@@ -133,8 +140,7 @@ if need_linter yq; then
       [ "$v" = envs/prod.tfvars ] || { echo "$p var file: $v"; return 1; }
       [ -f "$(yqv ".projects[] | select(.name == \"$p\") | .path" $CFG)/$v" ] || { echo "$p: $v 없음"; return 1; }
     done
-    # usage 파일은 프로젝트마다 따로 — aws_data_transfer 같은 사용량 전용 리소스는 usage 파일을 쓰는 프로젝트마다 더해진다(이중 계산 방지)
-    u="$(yqv '.projects[] | select(.name == "platform") | .usage_file' $CFG)"; [ "$u" = "$USAGE" ] || { echo "platform usage_file: $u"; return 1; }
+    u="$(yqv '.projects[] | select(.name == "platform") | .usage_file' $CFG)"; [ "$u" = "$USAGE" ] || { echo "platform usage_file: $u"; return 1; }  # ---- 3
     u="$(yqv '.projects[] | select(.name == "main") | .usage_file' $CFG)"; [ "$u" = "$USAGE_MAIN" ] || { echo "main usage_file: $u"; return 1; }
   }
   check "TASK-66#2 $CFG: platform(infra/platform)·비교용 main(infra/main), envs/prod.tfvars, usage 파일은 프로젝트마다 따로" t_cfg_projects
@@ -152,18 +158,16 @@ if need_linter yq; then
     h="$(yqv ".resource_usage.\"$a\".monthly_hrs" $USAGE)"
     awk -v h="$h" 'BEGIN { exit !(h + 0 > 0 && h + 0 < 730) }' || { echo "$a monthly_hrs=$h (스팟 보정: 0 < h < 730)"; return 1; }
     [ "$(yqv ".resource_usage.\"$a\".operating_system" $USAGE)" = linux ] || return 1
-    # 주소가 실제 리소스: module "k3s_node" → modules/k3s_node 의 aws_instance "this"
-    grep -q '^module "k3s_node"' infra/platform/main.tf && grep -q '^resource "aws_instance" "this"' infra/platform/modules/k3s_node/main.tf
+    grep -q '^module "k3s_node"' infra/platform/main.tf && grep -q '^resource "aws_instance" "this"' infra/platform/modules/k3s_node/main.tf  # ---- 4
   }
   check "TASK-66#2 $USAGE: k3s 노드 monthly_hrs 스팟 보정(< 730), operating_system linux, 실제 리소스 주소" t_usage_spot
   t_usage_spot_formula() {
-    # 주석의 산식(730 × 스팟/온디맨드)과 값이 맞는다 — 단가를 바꾸면 값도 바꾼다
     local h s o
     h="$(yqv '.resource_usage."module.k3s_node.aws_instance.this".monthly_hrs' $USAGE)"
     s="$(sed -nE 's/^# *spot_usd_per_hour: *([0-9.]+).*/\1/p' $USAGE)"; o="$(sed -nE 's/^# *on_demand_usd_per_hour: *([0-9.]+).*/\1/p' $USAGE)"
     [ -n "$s" ] && [ -n "$o" ] || { echo "주석에 spot_usd_per_hour·on_demand_usd_per_hour 없음"; return 1; }
     awk -v h="$h" -v s="$s" -v o="$o" 'BEGIN { e = 730 * s / o; d = h - e; if (d < 0) d = -d; exit !(d <= 1) }' \
-      || { echo "monthly_hrs=$h ≠ 730×$s/$o"; return 1; }
+      || { echo "monthly_hrs=$h ≠ 730×$s/$o"; return 1; }  # ---- 5
   }
   check "TASK-66#2 $USAGE: monthly_hrs = 730 × 스팟/온디맨드 단가(주석 값, ±1h)" t_usage_spot_formula
   check "TASK-66#2 $USAGE: 데이터 전송량(aws_data_transfer, us-east-1)" sh -c "
@@ -214,9 +218,7 @@ check "TASK-66#4 scripts/test.sh 가 cost_test.sh 를 부른다(make test, 오�
 
 # ================================================================ TASK-66#3 TASK-66#B2 make cost·cost-diff (scripts/cost.sh) — 맥이면 VM 안, 키 없으면 경고 후 건너뜀
 CS=scripts/cost.sh
-# 가짜 infracost: 호출(인자·작업 디렉터리)을 기록. configure get api_key 는 FAKE_IC_KEY, breakdown·diff 는 --out-file 에
-# FAKE_BREAKDOWN·FAKE_DIFF 를 복사한다. breakdown 은 설정의 프로젝트 path·usage 파일이 없으면 실패한다(진짜처럼)
-IC="$FAKE/ic"
+IC="$FAKE/ic"  # ---- 6
 mkdir -p "$IC/bin"
 cat >"$IC/bin/infracost" <<'SH'
 #!/usr/bin/env bash
@@ -241,8 +243,7 @@ case "$1" in
 esac
 SH
 chmod +x "$IC/bin/infracost"
-# INFRACOST_API_KEY 는 지운다(러너·셸에 있어도 테스트가 키 없는 경로를 본다). 리눅스 경로(VM 안·CI)로 돌린다
-cost_run() {
+cost_run() {  # ---- 7
   fake_reset
   run_capture env -u INFRACOST_API_KEY -u COST_LIMIT_USD VM_HOST_OS=Linux PATH="$IC/bin:$PATH" \
     FAKE_BREAKDOWN="${FAKE_BREAKDOWN:-$ROOT/$FX/breakdown-under.json}" FAKE_DIFF="${FAKE_DIFF:-$ROOT/$FX/diff-two-projects.json}" "$@"
@@ -269,8 +270,7 @@ t_cost_key_not_printed() {
 }
 check "TASK-66#B2 키(저장된 값·환경변수)를 출력하지 않는다" t_cost_key_not_printed
 t_cost_no_key_in_repo() {
-  # 저장소(추적 파일)·example.env 에 키가 없다(Infracost 키는 ico- 로 시작). cost.sh 는 키를 저장하지 않는다(configure set 을 부르지 않는다)
-  ! git grep -nIE 'ico-[A-Za-z0-9]{20,}' -- . ':!scripts/test/cost_test.sh' || return 1
+  ! git grep -nIE 'ico-[A-Za-z0-9]{20,}' -- . ':!scripts/test/cost_test.sh' || return 1  # ---- 8
   ! grep -qE '^#? ?INFRACOST_API_KEY=' example.env || return 1
   ! grep -qE '"\$IC" +configure +set' $CS || return 1
   cost_run env FAKE_IC_KEY=k "$CS" breakdown
@@ -297,9 +297,7 @@ t_cost_out_dir() {
   rc_is 0 && [ -s "$TMP/out/breakdown.json" ]
 }
 check "TASK-66#3 COST_OUT_DIR 가 있으면 JSON 을 거기 남긴다(CI 가 쓴다)" t_cost_out_dir
-# 임시 git 저장소(얕은 CI 체크아웃에서도 돈다): c0 = infra 없음, c1 = infra/main 만(오늘의 main 처럼 infracost.yml·infra/platform 없음),
-# c2 = 지금 설정 + infra/platform. cost.sh·_vm.sh·cost-guard.sh 는 복사본
-GR="$TMP/gitrepo"
+GR="$TMP/gitrepo"  # ---- 9
 mkdir -p "$GR/scripts"
 cp scripts/cost.sh scripts/_vm.sh scripts/cost-guard.sh "$GR/scripts/"
 gr_git() { git -C "$GR" -c user.email=t@example.invalid -c user.name=t -c commit.gpgsign=false "$@"; }
@@ -312,8 +310,7 @@ cp infracost.yml infracost-usage.yml infracost-usage-main.yml "$GR/"
 gr_git add -A; gr_git commit -q -m c2
 t_cost_diff() {
   rm -rf "$TMP/out"
-  # 기준 c1: 설정 파일이 없던 ref → 지금 설정을 쓰되, 기준 트리에 없는 프로젝트(platform)는 빼고 main 만 breakdown
-  cost_run env INFRACOST_API_KEY=k COST_OUT_DIR="$TMP/out" "$GR/scripts/cost.sh" diff "$GR_C1"
+  cost_run env INFRACOST_API_KEY=k COST_OUT_DIR="$TMP/out" "$GR/scripts/cost.sh" diff "$GR_C1"  # ---- 10
   rc_is 0 || return 1
   grep -q '^projects main | cwd=' "$FAKE_STATE/calls.log" || { echo "기준 breakdown 이 main 만이 아니다"; cat "$FAKE_STATE/calls.log"; return 1; }
   has_text "infra/platform" && has_text "0" || return 1
@@ -324,8 +321,7 @@ t_cost_diff() {
 check "TASK-66#3 make cost-diff: 기준 ref 에 없는 프로젝트(infra/platform — 오늘의 main)는 빼고 breakdown, 지금과 infracost diff" t_cost_diff
 t_cost_diff_no_base_projects() {
   rm -rf "$TMP/out"
-  # 기준 c0: infra 가 아예 없다 → 기준 breakdown 없이 비용 0 인 base.json 으로 비교
-  cost_run env INFRACOST_API_KEY=k COST_OUT_DIR="$TMP/out" "$GR/scripts/cost.sh" diff "$GR_C0"
+  cost_run env INFRACOST_API_KEY=k COST_OUT_DIR="$TMP/out" "$GR/scripts/cost.sh" diff "$GR_C0"  # ---- 11
   rc_is 0 && has_text "기준 비용 0" || return 1
   ! grep -q "^infracost breakdown " "$FAKE_STATE/calls.log" || { echo "기준 breakdown 을 불렀다"; return 1; }
   [ "$(jq -r '.totalMonthlyCost' "$TMP/out/base.json")" = 0 ] && [ "$(jq -r '.projects | length' "$TMP/out/base.json")" = 0 ] \
@@ -340,17 +336,15 @@ check "TASK-66#3 make cost-diff: 없는 기준 ref 는 실패" t_cost_diff_bad_r
 t_cost_bad_cmd() { cost_run "$CS" nope; [ "$RC" = 2 ] && has_text "breakdown" && has_text "diff"; }
 check "TASK-66#3 모르는 하위 명령은 사용법과 함께 실패(2)" t_cost_bad_cmd
 t_cost_mac_proxy() {
-  # 맥(VM_HOST_OS=Darwin)이면 VM 으로 보낸다: 가짜 utmctl 이 꺼짐을 알리면 켜지 않고 make vm-start 를 안내하며 실패, infracost 는 안 부른다
-  printf '#!/usr/bin/env bash\n[ "$1" = status ] && echo stopped\n' >"$IC/utmctl"; chmod +x "$IC/utmctl"
+  printf '#!/usr/bin/env bash\n[ "$1" = status ] && echo stopped\n' >"$IC/utmctl"; chmod +x "$IC/utmctl"  # ---- 12
   fake_reset
   run_capture env -u INFRACOST_API_KEY VM_HOST_OS=Darwin UTMCTL="$IC/utmctl" PATH="$IC/bin:$PATH" "$CS" breakdown
   [ "$RC" != 0 ] && has_text "make vm-start" && [ ! -s "$FAKE_STATE/calls.log" ] && grep -q 'vm_proxy_if_mac' $CS
 }
 check "TASK-66#3 맥에서는 VM 안에서 돈다(vm_proxy_if_mac — 꺼져 있으면 make vm-start 안내 후 실패)" t_cost_mac_proxy
 t_cost_make() {
-  # 출력을 먼저 받는다(pipefail 에서 grep -q 가 일찍 끝나면 make 가 SIGPIPE 로 실패한다)
   local a b c d e f h
-  a="$(env -u COST_LIMIT_USD -u COST_LIMIT make -n cost)"; b="$(env -u COST_LIMIT_USD make -n cost COST_LIMIT=25)"
+  a="$(env -u COST_LIMIT_USD -u COST_LIMIT make -n cost)"; b="$(env -u COST_LIMIT_USD make -n cost COST_LIMIT=25)"  # ---- 13
   e="$(env COST_LIMIT_USD=22 make -n cost)"; f="$(env COST_LIMIT_USD=22 make -n cost COST_LIMIT=25)"
   c="$(make -n cost-diff)"; d="$(make -n cost-diff COST_BASE=dev)"; h="$(make help)"
   grep -qx '\./scripts/cost\.sh breakdown *' <<<"$a" || { echo "상한 없이 불러야 한다(cost-guard 기본 30): $a"; return 1; }
@@ -360,10 +354,9 @@ t_cost_make() {
 }
 check "TASK-66#3 make cost: 상한 COST_LIMIT > COST_LIMIT_USD(맥에서도 make 가 인자로 넘긴다) > 기본 30, make cost-diff(COST_BASE, 기본 main) + help" t_cost_make
 t_cost_mac_key_note() {
-  # 맥 셸의 INFRACOST_API_KEY 는 VM 으로 넘기지 않는다(ssh 인자·환경에 키를 싣지 않는다) — 그렇다고 알리고, 키 값은 출력하지 않는다
   fake_reset
   run_capture env INFRACOST_API_KEY=fake-mac-key-value VM_HOST_OS=Darwin UTMCTL="$IC/utmctl" PATH="$IC/bin:$PATH" "$CS" breakdown
-  has_text "넘기지 않는다" && has_text "infracost configure set api_key" && lacks_text "fake-mac-key-value" || return 1
+  has_text "넘기지 않는다" && has_text "infracost configure set api_key" && lacks_text "fake-mac-key-value" || return 1  # ---- 14
   cost_run "$CS" breakdown
   has_text "맥 셸의 INFRACOST_API_KEY"
 }
@@ -395,12 +388,10 @@ if need_linter yq; then
   check "TASK-66#5 권한 최소: contents: read + pull-requests: write 만" t_wf_perms
   t_wf_secret_skip() {
     local j='.jobs.cost'
-    # 키는 쓰는 단계(키 확인·cost diff·PR 코멘트)에만 env 로 준다 — job·워크플로 env 나 다른 단계(checkout·설치·guard)에는 없다
-    [ "$(yq -r '[.env, .jobs[].env] | map(select(. != null) | has("INFRACOST_API_KEY")) | any' $W)" = false ] || { echo "job·워크플로 env 에 키"; return 1; }
+    [ "$(yq -r '[.env, .jobs[].env] | map(select(. != null) | has("INFRACOST_API_KEY")) | any' $W)" = false ] || { echo "job·워크플로 env 에 키"; return 1; }  # ---- 15
     [ "$(yq -r "[$j.steps[] | select(.env.INFRACOST_API_KEY == \"\${{ secrets.INFRACOST_API_KEY }}\") | .name] | join(\",\")" $W)" \
       = "Check Infracost API key,Cost diff (base branch → PR),Comment on PR" ] || { echo "키를 받는 단계가 다르다"; yq -r "$j.steps[] | .name + \" \" + (.env.INFRACOST_API_KEY // \"-\")" $W; return 1; }
-    # 키 확인 단계(id: key)가 맨 앞이고, 나머지 단계는 모두 steps.key.outputs.present == 'true' 일 때만
-    [ "$(yq -r "$j.steps[0].id" $W)" = key ] || { echo "첫 단계가 키 확인이 아니다"; return 1; }
+    [ "$(yq -r "$j.steps[0].id" $W)" = key ] || { echo "첫 단계가 키 확인이 아니다"; return 1; }  # ---- 16
     yq -r "$j.steps[0].run" $W | grep -q '::warning' || { echo "키가 없을 때 경고가 없다"; return 1; }
     [ "$(yq -r "[$j.steps[1:][] | select(.if != \"steps.key.outputs.present == 'true'\")] | length" $W)" = 0 ] || { echo "조건 없는 단계가 있다"; return 1; }
   }
@@ -414,8 +405,7 @@ if need_linter yq; then
     if ! grep -q 'infracost comment github --path "$COST_OUT_DIR/diff.json"' <<<"$runs" || ! grep -q -- '--behavior update' <<<"$runs" \
       || ! grep -q -- '--pull-request "$PR_NUMBER"' <<<"$runs"; then echo "PR 코멘트 없음"; return 1; fi
     grep -q 'scripts/cost-guard.sh --project platform "$COST_OUT_DIR/diff.json"' <<<"$runs" || { echo "cost-guard 없음"; return 1; }
-    # 코멘트를 먼저 남기고 상한을 검사한다(초과해도 PR 에 표가 남게)
-    [ "$(grep -n 'infracost comment' <<<"$runs" | cut -d: -f1)" -lt "$(grep -n 'cost-guard.sh' <<<"$runs" | cut -d: -f1)" ]
+    [ "$(grep -n 'infracost comment' <<<"$runs" | cut -d: -f1)" -lt "$(grep -n 'cost-guard.sh' <<<"$runs" | cut -d: -f1)" ]  # ---- 17
   }
   check "TASK-66#5 단계: checkout(전체 이력) → 고정 설치 → cost.sh diff(origin/기준) → PR 코멘트(update) → cost-guard(platform)" t_wf_steps
 fi
@@ -429,3 +419,41 @@ done
 
 echo "cost tests: ${passes} passed, ${failures} failed"
 [ "$failures" -eq 0 ]
+
+# ======== 노트 ========
+# 1 가짜 curl·uname
+#   설명: curl 은 -o <파일> 에 FAKE_TARBALL(없으면 쓰레기)을 쓰고 URL 을 기록해 sha256 불일치 분기를 만든다. 가짜 uname -m 은 FAKE_ARCH 를 돌려 러너 아키텍처를 고른다.
+# 2 버전 부분 일치 금지
+#   설명: 설치된 v0.10.470 을 v0.10.47 로 잘못 보고 건너뛰면 안 된다. 버전 문자열이 정확히 같을 때만 건너뛰고, 다르면 다시 받는다.
+# 3 프로젝트별 usage 파일
+#   설명: aws_data_transfer 같은 사용량 전용 리소스는 usage 파일을 쓰는 프로젝트마다 더해진다. 파일을 따로 둬야 이중 계산이 없다.
+# 4 usage 주소 확인
+#   설명: usage 의 주소가 실제 리소스인지 본다 — module "k3s_node" → modules/k3s_node 의 aws_instance "this". 주소가 틀리면 보정이 조용히 무시된다.
+# 5 스팟 보정 산식
+#   설명: 주석의 산식(730 × 스팟/온디맨드 단가)과 monthly_hrs 값이 ±1h 안에서 맞아야 한다. 단가를 바꾸면 값도 같이 바꾸게 강제한다.
+# 6 가짜 infracost
+#   설명: 호출(인자·작업 디렉터리)을 기록한다. configure get api_key 는 FAKE_IC_KEY, breakdown·diff 는 --out-file 에
+#   FAKE_BREAKDOWN·FAKE_DIFF 를 복사한다. breakdown 은 설정의 프로젝트 path·usage 파일이 없으면 실패한다(진짜처럼).
+# 7 cost_run
+#   설명: 러너·셸에 INFRACOST_API_KEY·COST_LIMIT_USD 가 있어도 지워서 테스트가 정한 값만 보게 한다. VM_HOST_OS=Linux 로 VM 안·CI 경로를 돈다.
+# 8 키가 저장소에 없음
+#   설명: Infracost 키는 ico- 로 시작한다. 추적 파일·example.env 에 그런 값이 없고, cost.sh 가 configure set 을 불러 키를 저장하지도 않는지 본다.
+# 9 임시 git 저장소
+#   설명: 얕은 CI 체크아웃에서도 돌도록 직접 만든다. c0 = infra 없음, c1 = infra/main 만(infracost.yml·infra/platform 이 없던 main 처럼),
+#   c2 = 지금 설정 + infra/platform. cost.sh·_vm.sh·cost-guard.sh 는 복사본이다.
+# 10 기준 c1
+#   설명: 설정 파일이 없던 ref 다. 지금 설정을 쓰되 기준 트리에 없는 프로젝트(platform)는 빼고 main 만 breakdown 해야 diff 가 실패하지 않는다.
+# 11 기준 c0
+#   설명: infra 가 아예 없던 ref 다. 기준 breakdown 을 부르지 않고 비용 0 인 빈 base.json 과 비교한다.
+# 12 맥 프록시
+#   설명: VM_HOST_OS=Darwin 이면 VM 으로 보낸다. 가짜 utmctl 이 꺼짐을 알리면 켜지 않고 make vm-start 를 안내하며 실패하고, infracost 는 부르지 않는다.
+# 13 make -n 출력 먼저 받기
+#   설명: pipefail 아래에서 grep -q 가 일찍 끝나면 make 가 SIGPIPE 로 실패한다. 그래서 출력을 변수에 먼저 받고 검사한다.
+# 14 맥 셸의 키
+#   설명: INFRACOST_API_KEY 를 ssh 인자·환경에 실어 VM 으로 넘기지 않는다. 넘기지 않는다는 사실만 알리고 키 값은 출력하지 않는다.
+# 15 키를 받는 단계
+#   설명: 키는 쓰는 단계(키 확인·cost diff·PR 코멘트)에만 env 로 준다. job·워크플로 env 나 checkout·설치·guard 단계에 있으면 노출 범위가 넓어진다.
+# 16 키 확인이 맨 앞
+#   설명: 첫 단계(id: key)가 키 유무를 출력하고, 나머지 단계는 모두 steps.key.outputs.present == 'true' 일 때만 돈다. 포크 PR 처럼 키가 없으면 건너뛴다.
+# 17 코멘트 뒤에 상한 검사
+#   설명: PR 코멘트를 먼저 남기고 cost-guard 를 돌린다. 상한을 넘어 실패해도 PR 에 비용 표가 남아야 원인을 볼 수 있다.

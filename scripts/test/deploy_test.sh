@@ -1,5 +1,14 @@
 #!/usr/bin/env bash
-# 배포 스크립트·compose·워크플로 테스트 (TASK-17). scripts/test.sh 가 호출한다.
+# ---
+# title: deploy_test
+# description: 배포 스크립트·compose·워크플로 테스트 — DRY_RUN 출력과 가짜 aws·docker·terraform 으로 빌드·배포(헬스 실패 롤백)·프론트 업로드 순서·시크릿 마스킹과 잘못된 입력 거부·CI 설정·배포 스모크를 검증
+# authors: [coralstay]
+# license: AGPL-3.0-only
+# status: draft
+# created_date: '2026-11-06'
+# updated_date: '2026-11-06'
+# ---
+# [설계 메모] 배포 스크립트·compose·워크플로 테스트 (TASK-17). scripts/test.sh 가 호출한다.
 # 실제 AWS 는 부르지 않는다: DRY_RUN=1 출력 검사 + PATH 앞에 둔 가짜 aws·docker·terraform·curl·npm 으로만 검증한다.
 # 린터(shellcheck, actionlint)가 없으면 경고 후 건너뛴다(REQUIRE_LINTERS=1 이면 실패 — CI).
 set -uo pipefail
@@ -11,8 +20,7 @@ failures=0
 passes=0
 OUT=""
 
-# check <이름> <명령...> — 명령 출력은 실패할 때만 보인다
-check() {
+check() {  # ---- 1
   local name="$1"; shift
   local out
   if out="$("$@" 2>&1)"; then
@@ -23,12 +31,10 @@ check() {
   fi
 }
 
-# 직전 run_capture 출력에 줄이 그대로 있는지
-has_line() { grep -qxF -- "$1" <<<"$OUT" || { echo "missing line: $1"; echo "--- output:"; echo "$OUT"; return 1; }; }
+has_line() { grep -qxF -- "$1" <<<"$OUT" || { echo "missing line: $1"; echo "--- output:"; echo "$OUT"; return 1; }; }  # ---- 2
 has_text() { grep -qF -- "$1" <<<"$OUT" || { echo "missing text: $1"; echo "--- output:"; echo "$OUT"; return 1; }; }
 lacks_text() { ! grep -qF -- "$1" <<<"$OUT" || { echo "unexpected text: $1"; echo "--- output:"; echo "$OUT"; return 1; }; }
-# 명령을 돌려 OUT 에 stdout+stderr 를 담고 종료 코드를 RC 에 둔다
-run_capture() { OUT="$("$@" 2>&1)"; RC=$?; }
+run_capture() { OUT="$("$@" 2>&1)"; RC=$?; }  # ---- 3
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
@@ -42,8 +48,7 @@ need_linter() {
   return 1
 }
 
-# ---------------------------------------------------------------- 가짜 명령 (PATH 앞에 둔다)
-cat >"$FAKE/bin/aws" <<'SH'
+cat >"$FAKE/bin/aws" <<'SH'  # ---- 4
 #!/usr/bin/env bash
 # 가짜 aws: 인자를 로그에 남기고 서브커맨드별로 정해진 응답을 낸다
 set -u
@@ -115,8 +120,7 @@ SH
 chmod +x "$FAKE/bin/"*
 
 reset_fake() { rm -rf "${FAKE_STATE:?}"/*; }
-# 가짜 PATH 로 명령 실행
-with_fakes() { PATH="$FAKE/bin:$PATH" "$@"; }
+with_fakes() { PATH="$FAKE/bin:$PATH" "$@"; }  # ---- 5
 
 echo "deploy tests"
 
@@ -138,8 +142,7 @@ for f in scripts/build-backend.sh scripts/deploy-backend.sh deploy/remote-deploy
   check "TASK-17#1 $f 실행 가능" test -x "$f"
 done
 
-# build-backend: ECR 로그인 + buildx linux/arm64 → <repo>:<tag>, latest, push
-t_build_backend_dry() {
+t_build_backend_dry() {  # ---- 6
   run_capture env DRY_RUN=1 AWS_REGION=us-east-1 ECR_REPOSITORY_URL=123456789012.dkr.ecr.us-east-1.amazonaws.com/board-api IMAGE_TAG=abc123 ./scripts/build-backend.sh
   [ "$RC" = 0 ] || { echo "rc=$RC"; echo "$OUT"; return 1; }
   has_line "[dry-run] aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin 123456789012.dkr.ecr.us-east-1.amazonaws.com" &&
@@ -158,8 +161,7 @@ t_build_backend_default_tag() {
 }
 check "TASK-17#1 build-backend 기본 태그는 git short sha(12)" t_build_backend_default_tag
 
-# deploy-backend: DRY_RUN 은 send-command(AWS-RunShellScript, 인스턴스)와 원격 명령을 보이고 실행하지 않는다
-DEPLOY_ENV=(AWS_REGION=us-east-1 ECR_REPOSITORY_URL=123456789012.dkr.ecr.us-east-1.amazonaws.com/board-api INSTANCE_ID=i-0abc IMAGE_TAG=abc123)
+DEPLOY_ENV=(AWS_REGION=us-east-1 ECR_REPOSITORY_URL=123456789012.dkr.ecr.us-east-1.amazonaws.com/board-api INSTANCE_ID=i-0abc IMAGE_TAG=abc123)  # ---- 7
 t_deploy_backend_dry() {
   reset_fake
   run_capture with_fakes env DRY_RUN=1 "${DEPLOY_ENV[@]}" ./scripts/deploy-backend.sh
@@ -171,8 +173,7 @@ t_deploy_backend_dry() {
 }
 check "TASK-17#1 deploy-backend DRY_RUN: send-command(AWS-RunShellScript·인스턴스·태그), aws 미호출" t_deploy_backend_dry
 
-# 실제 경로(가짜 aws): 원격 명령은 compose·render-env·remote-deploy 를 base64 로 실어 /opt/board 에 쓰고 실행한다
-t_deploy_backend_success() {
+t_deploy_backend_success() {  # ---- 8
   reset_fake
   run_capture with_fakes env FAKE_STATUSES="Pending InProgress Success" POLL_INTERVAL=0 "${DEPLOY_ENV[@]}" ./scripts/deploy-backend.sh
   [ "$RC" = 0 ] || { echo "rc=$RC"; echo "$OUT"; return 1; }
@@ -180,9 +181,8 @@ t_deploy_backend_success() {
     grep -q "aws ssm send-command --region us-east-1 --instance-ids i-0abc --document-name AWS-RunShellScript" "$FAKE_STATE/calls.log" &&
     grep -q "aws ecr describe-images" "$FAKE_STATE/calls.log" &&
     [ "$(grep -c 'get-command-invocation' "$FAKE_STATE/calls.log")" = 3 ] || return 1
-  # 실린 파일을 풀어 원본과 같은지 확인
   local d="$TMP/remote"; rm -rf "$d"; mkdir -p "$d"
-  jq -r '.commands[]' "$FAKE_STATE/send-params.json" >"$d/cmds.sh"
+  jq -r '.commands[]' "$FAKE_STATE/send-params.json" >"$d/cmds.sh"  # ---- 9
   local f
   for f in docker-compose.prod.yml render-env.sh remote-deploy.sh; do
     grep -q "base64 -d > /opt/board/$f.tmp" "$d/cmds.sh" || { echo "no $f in commands"; cat "$d/cmds.sh"; return 1; }
@@ -204,8 +204,7 @@ t_deploy_backend_bad_tag() {
 }
 check "TASK-17#1 deploy-backend 는 이상한 태그 문자를 거부" t_deploy_backend_bad_tag
 
-# remote-deploy.sh (EC2 에서 실행): env 렌더 → ECR 로그인 → pull/up → 헬스 대기 → 실패 시 이전 태그로 롤백
-REMOTE_PARAMS="$TMP/params.json"
+REMOTE_PARAMS="$TMP/params.json"  # ---- 10
 cat >"$REMOTE_PARAMS" <<'JSON'
 {"Parameters":[
   {"Name":"/board/prod/DB_PASSWORD","Value":"pw"},
@@ -251,8 +250,7 @@ t_remote_first_fail() {
 }
 check "TASK-17#1 remote-deploy: 이전 태그가 없으면 롤백 없이 실패" t_remote_first_fail
 
-# deploy/docker-compose.prod.yml: dummy env 로 compose config 검증
-t_compose_config() {
+t_compose_config() {  # ---- 11
   local d="$TMP/compose"; mkdir -p "$d"
   echo 'MARKER_APP="1"' >"$d/app.env"; echo 'MARKER_DB="1"' >"$d/db.env"
   local json
@@ -276,8 +274,7 @@ t_compose_config() {
     and .services.db.environment.MARKER_DB == "1" and (.services.db.environment.MARKER_APP == null)
   ' <<<"$json" >/dev/null || { echo "$json"; return 1; }
 }
-# TASK-21 (계획 6): postgres 서버 로그(CloudWatch 로 간다)에 오류 DETAIL(키 값 = 개인정보)·실패 문장을 남기지 않는다
-t_compose_db_terse() {
+t_compose_db_terse() {  # ---- 12
   local d="$TMP/compose-terse"; mkdir -p "$d"; : >"$d/app.env"; : >"$d/db.env"
   local json
   json="$(DEPLOY_DIR="$d" ECR_REPOSITORY_URL=r/x IMAGE_TAG=t AWS_REGION=us-east-1 \
@@ -299,20 +296,17 @@ t_front_dry() {
   reset_fake
   run_capture with_fakes env DRY_RUN=1 SKIP_BUILD=1 "${FRONT_ENV[@]}" ./scripts/deploy-frontend.sh
   [ "$RC" = 0 ] || { echo "rc=$RC"; echo "$OUT"; return 1; }
-  # 1) 해시 붙은 정적 자산: 1년 immutable (지우지 않는다 — 열린 탭이 옛 청크를 받을 수 있게)
-  has_line "[dry-run] aws s3 sync $ROOT/frontend/out/_next/static s3://board-prod-web-x/_next/static --region us-east-1 --cache-control 'public, max-age=31536000, immutable'" &&
-    # 2) 나머지(HTML, RSC .txt 등): no-cache + --delete, _next/static 은 빼고
-    has_line "[dry-run] aws s3 sync $ROOT/frontend/out s3://board-prod-web-x --region us-east-1 --delete --exclude '_next/static/*' --cache-control no-cache" &&
+  has_line "[dry-run] aws s3 sync $ROOT/frontend/out/_next/static s3://board-prod-web-x/_next/static --region us-east-1 --cache-control 'public, max-age=31536000, immutable'" &&  # ---- 13
+    has_line "[dry-run] aws s3 sync $ROOT/frontend/out s3://board-prod-web-x --region us-east-1 --delete --exclude '_next/static/*' --cache-control no-cache" &&  # ---- 14
     has_line "[dry-run] aws cloudfront create-invalidation --distribution-id E123ABC --paths '/*'" &&
     lacks_text "npm" && ! test -s "$FAKE_STATE/calls.log"
 }
 check "TASK-17#2 deploy-frontend DRY_RUN: static immutable → 나머지 no-cache --delete → invalidation /*" t_front_dry
 t_front_order() {
   run_capture with_fakes env DRY_RUN=1 SKIP_BUILD=1 "${FRONT_ENV[@]}" ./scripts/deploy-frontend.sh
-  # 자산을 먼저 올리고 HTML 을 나중에 바꾼다 → 새 HTML 이 아직 없는 청크를 가리키는 순간이 없다
   local a b c
   a=$(grep -n "_next/static --region" <<<"$OUT" | cut -d: -f1); b=$(grep -n -- "--delete" <<<"$OUT" | cut -d: -f1); c=$(grep -n "create-invalidation" <<<"$OUT" | cut -d: -f1)
-  [ -n "$a" ] && [ -n "$b" ] && [ -n "$c" ] && [ "$a" -lt "$b" ] && [ "$b" -lt "$c" ]
+  [ -n "$a" ] && [ -n "$b" ] && [ -n "$c" ] && [ "$a" -lt "$b" ] && [ "$b" -lt "$c" ]  # ---- 15
 }
 check "TASK-17#2 deploy-frontend 순서: 정적 자산 → HTML → invalidation" t_front_order
 t_front_build() {
@@ -432,8 +426,7 @@ t_put_real() {
       and ($m["/board/prod/OTP_HASH_KEY"].Value | length >= 32)
       and ($m["/board/prod/DB_PASSWORD"] == null)
     ' "$put" >/dev/null || { cat "$put"; return 1; }
-  # 값은 명령줄(argv)이 아니라 --cli-input-json 파일로 넘긴다
-  ! grep -q -- "--value" "$FAKE_STATE/calls.log" && grep -q "put-parameter --region us-east-1 --cli-input-json file://" "$FAKE_STATE/calls.log"
+  ! grep -q -- "--value" "$FAKE_STATE/calls.log" && grep -q "put-parameter --region us-east-1 --cli-input-json file://" "$FAKE_STATE/calls.log"  # ---- 16
 }
 check "TASK-17#3 put-secrets 실제 경로(가짜 aws): 값은 cli-input-json 파일로, SSM 에 이미 있는 DB_PASSWORD 는 다시 만들지 않음" t_put_real
 t_put_warn_missing() {
@@ -450,8 +443,7 @@ check "TASK-17#3 put-secrets: 키 형식이 아닌 줄은 거부" t_put_bad_key
 t_put_usage() { run_capture with_fakes env DRY_RUN=1 ./scripts/put-secrets.sh; [ "$RC" != 0 ] && has_text "usage"; }
 check "TASK-17#3 put-secrets: 입력 파일 인자가 없으면 usage" t_put_usage
 
-# render-env: 까다로운 값($, ", \, ', 공백, #, 백틱, 줄바꿈)이 compose env_file 에서 그대로 읽히는지
-RENDER_PARAMS="$TMP/render-params.json"
+RENDER_PARAMS="$TMP/render-params.json"  # ---- 17
 cat >"$RENDER_PARAMS" <<'JSON'
 {"Parameters":[
   {"Name":"/board/prod/DB_PASSWORD","Type":"SecureString","Value":"pw$HOME \"dq\" \\back 'sq' `bt` # hash"},
@@ -472,7 +464,6 @@ t_render_env() {
   if [ "$(mode_of "$d/app.env")" != 0o600 ] || [ "$(mode_of "$d/db.env")" != 0o600 ]; then echo "mode"; return 1; fi
   local json
   json="$(DEPLOY_DIR="$d" ECR_REPOSITORY_URL=r/x IMAGE_TAG=t AWS_REGION=us-east-1 docker compose -f deploy/docker-compose.prod.yml config --format json)" || return 1
-  # compose config 는 $ 를 $$ 로 다시 이스케이프해 보인다
   jq -n --slurpfile p "$RENDER_PARAMS" --argjson c "$json" '
     ($p[0].Parameters | map({(.Name | sub("^/board/prod/"; "")): .Value}) | add) as $want
     | ($c.services.api.environment | map_values(gsub("\\$\\$"; "$"))) as $api
@@ -483,7 +474,7 @@ t_render_env() {
       and ($api | has("IGNORED") | not) and ($api | has("bad-key") | not)
       and $db.POSTGRES_PASSWORD == $want.DB_PASSWORD and $db.POSTGRES_USER == "board" and $db.POSTGRES_DB == "board"
       and ($db | has("JWT_SECRET") | not)
-  ' >/dev/null || { echo "$json" | jq '.services | map_values(.environment)'; return 1; }
+  ' >/dev/null || { echo "$json" | jq '.services | map_values(.environment)'; return 1; }  # ---- 18
 }
 if command -v docker >/dev/null 2>&1; then
   check "TASK-17#3 render-env: SSM → app.env·db.env(600), 특수문자 값이 compose 에서 그대로, DB_URL 기본값" t_render_env
@@ -518,7 +509,6 @@ check "TASK-17#4 $DEPLOY 존재" test -f "$DEPLOY"
 if need_linter actionlint; then
   check "TASK-17#4 actionlint (ci.yml, deploy.yml)" actionlint -shellcheck "$(command -v shellcheck || true)" "$CI" "$DEPLOY"
 fi
-# ci: PR + main 이 아닌 push + workflow_call(deploy 가 재사용), java 25·node 24·terraform, make test, 빌드
 check "TASK-17#4 ci: pull_request 트리거" grep -Eq '^  pull_request:' "$CI"
 check "TASK-17#4 ci: main 이 아닌 브랜치 push" sh -c "grep -A3 -E '^  push:' $CI | grep -q 'branches-ignore'"
 check "TASK-17#4 ci: workflow_call(deploy 가 재사용)" grep -Eq '^  workflow_call:' "$CI"
@@ -529,7 +519,6 @@ check "TASK-17#4 ci: make test (린터 필수)" sh -c "grep -q 'run: make test' 
 check "TASK-17#4 ci: actionlint 설치" grep -q 'download-actionlint.bash' "$CI"
 check "TASK-17#4 ci: 빌드(bootJar, 프론트 build)" sh -c "grep -q 'bootJar' $CI && grep -q 'npm run build' $CI"
 check "TASK-17#4 ci: 권한은 contents: read" grep -q 'contents: read' "$CI"
-# deploy: main push + 수동, OIDC, arm 러너, 직렬화, 같은 스크립트, environment 없음
 check "TASK-17#4 deploy: main push + workflow_dispatch" sh -c "grep -A2 -E '^  push:' $DEPLOY | grep -Eq 'branches: \\[main\\]' && grep -Eq '^  workflow_dispatch:' $DEPLOY"
 check "TASK-17#4 deploy: id-token: write" grep -q 'id-token: write' "$DEPLOY"
 check "TASK-17#4 deploy: concurrency deploy-prod, 취소 안 함" sh -c "grep -q 'group: deploy-prod' $DEPLOY && grep -q 'cancel-in-progress: false' $DEPLOY"
@@ -548,9 +537,8 @@ check "TASK-17#4 deploy: build-backend → deploy-backend → deploy-frontend �
 check "TASK-17#4 deploy: GitHub environment 를 쓰지 않는다(OIDC sub 가 바뀐다)" sh -c "! grep -Eq '^ +environment:' $DEPLOY"
 check "TASK-17#4 deploy: main 에서만 배포 job 실행" grep -q "if: github.ref == 'refs/heads/main'" "$DEPLOY"
 t_actions_pinned() {
-  # 모든 uses: 는 메이저 버전 태그(@vN)로 고정한다(로컬 ./ 재사용 워크플로 제외)
   local bad
-  bad="$(grep -hE '^\s*(- )?uses:' "$CI" "$DEPLOY" | grep -v 'uses: ./' | grep -Ev '@v[0-9]+$' || true)"
+  bad="$(grep -hE '^\s*(- )?uses:' "$CI" "$DEPLOY" | grep -v 'uses: ./' | grep -Ev '@v[0-9]+$' || true)"  # ---- 19
   [ -z "$bad" ] || { echo "$bad"; return 1; }
 }
 check "TASK-17#4 액션은 메이저 버전(@vN)으로 고정" t_actions_pinned
@@ -573,9 +561,8 @@ t_tf_outputs_print() {
 }
 check "TASK-17#5 tf-outputs: terraform output -json → export 줄(CI 리포 variables 와 같은 이름)" t_tf_outputs_print
 t_tf_outputs_exec() {
-  # 셸에 남은 다른 리전 값보다 terraform 값이 이긴다(엉뚱한 리전에 배포 방지)
   # shellcheck disable=SC2016 # 하위 셸에서 풀린다
-  run_capture with_fakes env AWS_REGION=ap-northeast-2 ./scripts/tf-outputs.sh -- sh -c 'echo "R=$AWS_REGION I=$INSTANCE_ID B=$WEB_BUCKET"'
+  run_capture with_fakes env AWS_REGION=ap-northeast-2 ./scripts/tf-outputs.sh -- sh -c 'echo "R=$AWS_REGION I=$INSTANCE_ID B=$WEB_BUCKET"'  # ---- 20
   [ "$RC" = 0 ] && has_line "R=us-east-1 I=i-0abc B=board-prod-web-x"
 }
 check "TASK-17#5 tf-outputs -- <명령>: 값을 export 하고 실행(terraform 값이 셸 값보다 우선)" t_tf_outputs_exec
@@ -612,9 +599,8 @@ t_make_put_secrets_dry() {
 }
 check "TASK-17#5 DRY_RUN=1 make put-secrets SECRETS_FILE=...: 마스킹된 put-parameter" t_make_put_secrets_dry
 
-# README 배포 절
 for w in "## 배포 (TASK-17)" "make put-secrets" "make deploy" "AWS_DEPLOY_ROLE_ARN" "ECR_REPOSITORY_URL" "WEB_BUCKET" "DISTRIBUTION_ID" "INSTANCE_ID" \
-  "current_tag" "environment" "DRY_RUN=1" "/board/prod" "--generate-missing"; do
+  "current_tag" "environment" "DRY_RUN=1" "/board/prod" "--generate-missing"; do  # ---- 21
   check "TASK-17#5 README 배포 절에 '$w'" grep -qF -- "$w" README.md
 done
 
@@ -625,8 +611,7 @@ check "TASK-18#1 smoke_test.sh 실행 가능" test -x "$SMOKE"
 check "TASK-18#1 make smoke 타깃은 smoke_test.sh 를 호출" sh -c 'make -n smoke | grep -q "scripts/test/smoke_test.sh"'
 check "TASK-18#1 make test(scripts/test.sh)는 실제 배포 스모크를 부르지 않는다" sh -c '! grep -q "smoke_test.sh" scripts/test.sh'
 run_capture env -u SMOKE_BASE_URL "$SMOKE"
-# rc_and_text <기대 종료 코드: 0|nonzero> <문자열> — 직전 run_capture 결과 검사
-rc_and_text() {
+rc_and_text() {  # ---- 22
   if [ "$1" = 0 ]; then [ "$RC" = 0 ] || { echo "rc=$RC"; echo "$OUT"; return 1; }
   else [ "$RC" != 0 ] || { echo "rc=0 (실패를 기대)"; echo "$OUT"; return 1; }; fi
   has_text "$2"
@@ -669,8 +654,7 @@ s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
 open(sys.argv[1], "w").write(str(s.server_address[1]))
 s.serve_forever()
 PY
-# smoke_against <망가뜨릴 항목|""> — 가짜 서버를 띄워 smoke_test.sh 를 돌리고 OUT·RC 를 남긴다
-smoke_against() {
+smoke_against() {  # ---- 23
   local portf="$TMP/smoke_port" pid port
   rm -f "$portf"
   FAKE_SMOKE_BROKEN="$1" python3 "$TMP/fake_site.py" "$portf" &
@@ -710,3 +694,54 @@ fi
 
 echo "deploy: $passes passed, $failures failed"
 [ "$failures" -eq 0 ]
+
+# ======== 노트 ========
+# 1 check <이름> <명령...>
+#   설명: 명령 출력은 실패할 때만 들여 써서 보인다. 통과한 검사는 한 줄만 남는다.
+# 2 has_line
+#   설명: 직전 run_capture 출력에 그 줄이 정확히(-x) 있는지 본다. DRY_RUN 명령 줄을 글자 그대로 비교할 때 쓴다.
+# 3 run_capture
+#   설명: 명령을 돌려 stdout+stderr 를 OUT 에, 종료 코드를 RC 에 담는다. 실패를 기대하는 검사도 set -e 없이 이어 간다.
+# 4 가짜 aws
+#   설명: 인자를 calls.log 에 남기고 서브커맨드별로 정해진 응답을 낸다. 진짜 AWS 를 부르지 않고 실제 경로(DRY_RUN 아님)를 검사할 수 있다.
+# 5 with_fakes
+#   설명: $FAKE/bin 을 PATH 맨 앞에 두고 명령을 돌린다. 실제 경로 검사만 이걸 쓰고, DRY_RUN 검사는 가짜 없이도 aws 를 부르지 않아야 한다.
+# 6 build-backend
+#   설명: DRY_RUN 출력으로 ECR 로그인 + buildx linux/arm64 → <repo>:<tag>·latest push 순서를 본다. 운영 EC2 가 Graviton 이라 arm64 다.
+# 7 deploy-backend DRY_RUN
+#   설명: send-command(AWS-RunShellScript, 인스턴스)와 원격 명령을 보여 주기만 하고 aws 를 부르지 않아야 한다.
+# 8 deploy-backend 실제 경로
+#   설명: 가짜 aws 로 돌린다. 원격 명령은 compose·render-env·remote-deploy 를 base64 로 실어 /opt/board 에 쓰고 실행하며,
+#   get-command-invocation 으로 Success 까지 폴링한다.
+# 9 실린 파일 복원
+#   설명: send-command 의 원격 명령에서 base64 로 실린 세 파일을 꺼내 풀고, 저장소의 원본과 바이트가 같은지 비교한다. 실행 제한 시간도 있어야 한다.
+# 10 remote-deploy.sh 픽스처
+#   설명: EC2 에서 도는 순서(env 렌더 → ECR 로그인 → pull/up → 헬스 대기 → 실패 시 이전 태그로 롤백)를 가짜 aws·docker·curl 로 돌린다.
+#   SSM 파라미터 응답은 이 JSON 파일에서 나온다.
+# 11 운영 compose 검증
+#   설명: deploy/docker-compose.prod.yml 을 dummy env 로 docker compose config 에 넣어 문법·변수 치환이 맞는지 본다.
+# 12 postgres 로그 최소화
+#   설명: TASK-21(계획 6). postgres 서버 로그는 CloudWatch 로 가므로 오류 DETAIL(키 값 = 개인정보)과 실패 문장을 남기지 않게 설정했는지 본다.
+#   관련: TASK-21
+# 13 정적 자산 업로드
+#   설명: 해시가 붙은 _next/static 은 1년 immutable 로 올리고 --delete 를 쓰지 않는다. 열린 탭이 옛 청크를 계속 받을 수 있어야 한다.
+# 14 나머지 업로드
+#   설명: HTML·RSC .txt 등은 no-cache 로 올리고 --delete 로 지운 파일을 정리하되, _next/static 은 빼서 13의 옛 청크를 지우지 않는다.
+# 15 업로드 순서
+#   설명: 자산을 먼저 올리고 HTML 을 나중에 바꿔야 새 HTML 이 아직 없는 청크를 가리키는 순간이 없다. 출력 줄 번호로 순서를 비교한다.
+# 16 SSM 값 전달
+#   설명: 값은 명령줄(argv)이 아니라 --cli-input-json 파일로 넘긴다. ps·셸 기록에 비밀값이 보이지 않게 하기 위해서다.
+# 17 render-env 의 까다로운 값
+#   설명: $, ", \, ', 공백, #, 백틱, 줄바꿈이 든 값이 compose env_file 에서 바뀌지 않고 그대로 읽히는지 compose config 로 확인한다.
+# 18 $ 의 재이스케이프
+#   설명: compose config 는 출력할 때 $ 를 $$ 로 다시 이스케이프하므로 $$ 를 $ 로 되돌린 뒤 비교한다. 키 형식이 아닌 줄·모르는 키는 빠지고, db 에는 DB 값만 가야 한다.
+# 19 액션 버전 고정
+#   설명: 모든 uses: 는 메이저 버전 태그(@vN)로 고정한다. 로컬 ./ 재사용 워크플로는 저장소 안 파일이라 제외한다.
+# 20 terraform 값 우선
+#   설명: 셸에 남은 AWS_REGION 같은 다른 값보다 terraform output 이 이겨야 한다. 엉뚱한 리전·인스턴스에 배포하는 것을 막는다.
+# 21 README 배포 절
+#   설명: 배포에 필요한 명령·변수 이름·SSM 경로가 README 의 배포 절에 모두 적혀 있는지 낱말마다 확인한다. 스크립트에 새 변수를 더하고 문서를 빠뜨리면 처음 배포하는 사람이 막히기 때문이다.
+# 22 rc_and_text <0|nonzero> <문자열>
+#   설명: 직전 run_capture 의 종료 코드가 기대(0 또는 0 아님)와 맞고 출력에 그 문자열이 있는지 함께 본다.
+# 23 smoke_against <망가뜨릴 항목|"">
+#   설명: CloudFront+S3+API 를 흉내 내는 가짜 HTTP 서버를 띄워 smoke_test.sh 를 돌리고 OUT·RC 를 남긴다. 항목을 주면 그 응답만 틀리게 만든다.

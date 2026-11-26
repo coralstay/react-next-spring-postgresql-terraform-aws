@@ -1,4 +1,14 @@
 #!/usr/bin/env bash
+# ---
+# title: data-volume
+# description: k3s 노드의 데이터 EBS 볼륨을 볼륨 ID 로만 찾아 빈 장치일 때만 xfs 로 포맷·마운트하고 SELinux 레이블을 맞추며, k3s 가 마운트 없이 뜨지 않게 드롭인을 먼저 쓴다. 볼륨이 없거나 blkid 상태가 모호하면 손대지 않고 실패
+# authors: [coralstay]
+# license: AGPL-3.0-only
+# status: draft
+# created_date: '2026-11-06'
+# updated_date: '2026-11-06'
+# ---
+# [설계 메모]
 # k3s 노드 데이터 볼륨 준비 (TASK-65#3). user_data 가 /usr/local/sbin/board-data-volume.sh 로 두고 부른다. 다시 돌려도 된다.
 #   board-data-volume.sh <볼륨 ID> <마운트 경로> [지킬 서비스...]
 # 1) 지킬 서비스(k3s.service)에 systemd 드롭인을 먼저 쓴다: RequiresMountsFor + 시작 전 mountpoint 확인 — 마운트 없이는 뜨지 않는다(B2, OPS-9)
@@ -29,8 +39,7 @@ guard_service() {
   log "$svc: $mnt 가 마운트돼야 뜬다"
 }
 
-# 연결이 늦을 수 있어 기다린다. 볼륨 ID 링크만 본다
-find_device() {
+find_device() {  # ---- 1
   local link="$BY_ID_DIR/nvme-Amazon_Elastic_Block_Store_${1//-/}" i
   for ((i = 0; i < WAIT_TRIES; i++)); do
     if is_block "$link"; then readlink -f "$link"; return 0; fi
@@ -56,15 +65,14 @@ mount_data() {
   mkdir -p "$mnt"
   if ! grep -q "^UUID=$uuid " "$FSTAB"; then
     echo "UUID=$uuid $mnt xfs defaults,nofail,x-systemd.device-timeout=60s 0 2" >>"$FSTAB"
-    systemctl daemon-reload # systemd 가 새 mount 유닛(RequiresMountsFor 대상)을 알게
+    systemctl daemon-reload  # ---- 2
   fi
   mountpoint -q "$mnt" || mount "$mnt" || die "$mnt 마운트 실패"
   mountpoint -q "$mnt" || die "$mnt 가 마운트되지 않았다"
   xfs_growfs "$mnt" >/dev/null
 }
 
-# fcontext 규칙은 없을 때만 더한다(다시 돌려도 그대로). restorecon 은 매번
-label_data() {
+label_data() {  # ---- 3
   local mnt="$1" rules
   install -d -m 700 "$mnt/k3s"
   install -d -m 755 "$mnt/local-path"
@@ -89,3 +97,11 @@ main() {
 }
 
 if [ "${DATA_VOLUME_LIB:-0}" != 1 ]; then main "$@"; fi
+
+# ======== 노트 ========
+# 1 find_device
+#   설명: 볼륨 연결이 부팅보다 늦을 수 있어 WAIT_TRIES × WAIT_SECS(기본 10분) 동안 기다린다. 볼륨 ID 의 by-id 링크만 보고, 없으면 다른 장치로 대신하지 않고 실패한다(OPS-11).
+# 2 daemon-reload
+#   설명: fstab 줄을 더한 뒤 mount 전에 부른다. systemd 가 새 mount 유닛을 알아야 드롭인의 RequiresMountsFor 가 그 유닛에 걸린다.
+# 3 label_data
+#   설명: 새 XFS 는 default_t 라 k3s·컨테이너가 거부된다. fcontext 규칙은 없을 때만 더하고(다시 돌려도 그대로) restorecon 은 매번 돌려 레이블을 맞춘다.

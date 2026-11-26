@@ -1,4 +1,14 @@
 #!/usr/bin/env bash
+# ---
+# title: k8s-validate
+# description: kustomize 렌더 결과를 리포에 고정한 스키마로 kubeconform -strict 오프라인 검증하고(스키마가 없는 종류는 실패), --update-schemas 로 고정 커밋에서 스키마를 받는 스크립트
+# authors: [coralstay]
+# license: AGPL-3.0-only
+# status: draft
+# created_date: '2026-11-06'
+# updated_date: '2026-11-06'
+# ---
+# [설계 메모]
 # k8s 매니페스트 검증 (TASK-36#5): kubectl kustomize(내장 kustomize)로 렌더 → kubeconform -strict 로 스키마 검증. 오프라인이다 —
 # 스키마는 리포의 deploy/k8s/schemas/ 에서만 읽는다(네트워크 없이, 매번 같은 결과). make test(scripts/test/k8s_test.sh)가 부른다.
 #   scripts/k8s-validate.sh [kustomization 디렉터리...]   기본: deploy/k8s/base + deploy/k8s/profiles/*
@@ -14,9 +24,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 K8S_SCHEMA_VERSION="1.36.0"
 SCHEMA_DIR="$ROOT/deploy/k8s/schemas"
-# 2026-10-24 의 master. deploy/k8s/schemas/*.json 은 이 커밋의 파일과 같다
 K8S_SCHEMA_REF="f7d855e49c34b039c9ef2196444910275e31e09e"
-SCHEMA_URL="https://raw.githubusercontent.com/yannh/kubernetes-json-schema/${K8S_SCHEMA_REF}/v${K8S_SCHEMA_VERSION}-standalone-strict"
+SCHEMA_URL="https://raw.githubusercontent.com/yannh/kubernetes-json-schema/${K8S_SCHEMA_REF}/v${K8S_SCHEMA_VERSION}-standalone-strict"  # ---- 1
 K8S_SKIP_KINDS="${K8S_SKIP_KINDS:-}"
 
 die() { echo "ERROR: $*" >&2; exit 1; }
@@ -28,8 +37,7 @@ default_dirs() {
   for d in "$ROOT"/deploy/k8s/profiles/*/; do echo "${d%/}"; done
 }
 
-# 렌더 결과의 apiVersion·kind → 스키마 파일 이름(kubeconform 규칙: <kind>[-<group>]-<version>.json, 소문자, group 의 첫 마디)
-schema_files() {
+schema_files() {  # ---- 2
   awk '
     /^apiVersion: / { av = $2 }
     /^kind: / {
@@ -67,3 +75,11 @@ for d in "${dirs[@]}"; do
   printf '%s\n' "$out"
 done
 exit "$rc"
+
+# ======== 노트 ========
+# 1 스키마 고정 커밋
+#   설명: K8S_SCHEMA_REF 는 2026-10-24 의 master 이고, deploy/k8s/schemas/*.json 은 이 커밋의 파일과 같다.
+#   표식은 SCHEMA_URL 줄에 단다 — k8s_test 가 K8S_SCHEMA_REF 줄을 줄 끝까지 정규식으로 검사한다.
+# 2 schema_files
+#   설명: 렌더 결과의 apiVersion·kind 를 kubeconform 규칙의 스키마 파일 이름(<kind>[-<group>]-<version>.json, 소문자, group 의 첫 마디)으로 바꾼다.
+#   --update-schemas 가 받을 파일 목록이 된다.

@@ -1,6 +1,15 @@
 #!/usr/bin/env bash
+# ---
+# title: tools_test
+# description: 로컬 도구 테스트 — build-diagrams 렌더 환경 고정과 SVG·글자·색·모양 변경 감지, e2e 프로세스 그룹 정리(KILL 승격·PID 재사용 보호), 프론트 의존성 갱신·잠금, Makefile env 범위·우선순위·문법 오류 실패를 검증
+# authors: [coralstay]
+# license: AGPL-3.0-only
+# status: draft
+# created_date: '2026-11-06'
+# updated_date: '2026-11-06'
+# ---
 # shellcheck disable=SC2016 # proc_sh '...' 안의 $ 는 하위 bash 에서 풀린다
-# 로컬 도구 테스트 (TASK-35): build-diagrams --check 의 렌더 환경 고정, e2e 프로세스 정리, 프론트 의존성 갱신, Makefile env 범위.
+# [설계 메모] 로컬 도구 테스트 (TASK-35): build-diagrams --check 의 렌더 환경 고정, e2e 프로세스 정리, 프론트 의존성 갱신, Makefile env 범위.
 # scripts/test.sh 가 호출한다. 실제 graphviz·npm·AWS 는 부르지 않는다(PATH 앞에 둔 가짜 명령·임시 디렉터리).
 set -uo pipefail
 
@@ -12,8 +21,7 @@ passes=0
 OUT=""
 RC=0
 
-# check <이름> <명령...> — 명령 출력은 실패할 때만 보인다
-check() {
+check() {  # ---- 1
   local name="$1"; shift
   local out
   if out="$("$@" 2>&1)"; then
@@ -70,8 +78,7 @@ chmod +x "$DG/bin/dot"
 printf '// alt: 그림 A\ndigraph G { a [label="hello"]; }\n' >"$DG/r/diagrams/a.dot"
 printf '# t\n\n<!--dot:a-->\n<!--/dot:a-->\n' >"$DG/r/README.md"
 dg() { PATH="$DG/bin:$PATH" python3 "$DG/r/scripts/build-diagrams.py" "$@"; }
-# 고정 환경 = 가짜 dot 1.0.0 + 이 OS. --env 출력의 graphviz 줄만 바꿔 고정값 파일을 만든다
-dg_pin() { FAKE_DOT_VERSION="$1" dg --env >"$DG/r/diagrams/render-env.txt"; }
+dg_pin() { FAKE_DOT_VERSION="$1" dg --env >"$DG/r/diagrams/render-env.txt"; }  # ---- 2
 dg_reset() {
   printf '// alt: 그림 A\ndigraph G { a [label="hello"]; }\n' >"$DG/r/diagrams/a.dot"
   dg_pin 1.0.0
@@ -109,16 +116,14 @@ t_dg_other_env_text() {
 }
 check "TASK-35#1 다른 환경이어도 글자(.dot 의 라벨)가 다르면 1 + 파일 목록" t_dg_other_env_text
 t_dg_other_env_color() {
-  # 색 센티넬만 바꾸고 다시 렌더하지 않았다 — 글자는 같아도 var(--d-*) 색 토큰 순서가 다르다
-  dg_reset
+  dg_reset  # ---- 3
   printf '// alt: 그림 A\ndigraph G { a [label="hello", fontcolor="#f0000e"]; }\n' >"$DG/r/diagrams/a.dot"
   run_capture env FAKE_DOT_VERSION=2.0.0 FAKE_DOT_X=11 PATH="$DG/bin:$PATH" python3 "$DG/r/scripts/build-diagrams.py" --check
   rc_is 1 && has_text "docs/diagrams/a.svg" && has_text "색 토큰" && has_text "var(--d-warn)" && has_text "var(--d-ink)"
 }
 check "TASK-35#1 다른 환경이어도 색 센티넬(var(--d-*) 토큰 순서)이 다르면 1 + 파일 목록" t_dg_other_env_color
 t_dg_other_env_shape() {
-  # 모양만 바꿨다(polygon → ellipse) — 요소 태그 순서와 모양 종류 개수가 다르다
-  dg_reset
+  dg_reset  # ---- 4
   printf '// alt: 그림 A\ndigraph G { a [label="hello", shape=ellipse]; }\n' >"$DG/r/diagrams/a.dot"
   run_capture env FAKE_DOT_VERSION=2.0.0 FAKE_DOT_X=11 PATH="$DG/bin:$PATH" python3 "$DG/r/scripts/build-diagrams.py" --check
   rc_is 1 && has_text "docs/diagrams/a.svg" && has_text "요소" && has_text "ellipse"
@@ -145,13 +150,12 @@ check "TASK-35#1 리포에 렌더 환경 고정값(diagrams/render-env.txt: grap
 # proc_sh <스크립트> — _proc.sh 를 source 한 bash 에서 실행
 proc_sh() { bash -c "set -u; source '$ROOT/scripts/_proc.sh' || exit 99; $1"; }
 t_proc_kill_escalate() {
-  # TERM 을 무시하는 그룹(손자 sleep 도 무시를 물려받는다) → 1초 뒤 KILL, 그룹 전체가 사라진다
   run_capture proc_sh '
     stubborn() { trap "" TERM; sleep 300 & sleep 300; }
     proc_start stubborn; g=$PROC_LAST; sleep 0.5
     proc_stop "$g" 1
     if kill -0 -- "-$g" 2>/dev/null; then echo "group $g alive"; exit 1; fi
-    echo stopped'
+    echo stopped'  # ---- 5
   rc_is 0 && has_text "stopped" && has_text "KILL"
 }
 check "TASK-35#2 TERM 을 무시하는 프로세스 그룹은 시간 초과 뒤 KILL 로 끝난다(손자 포함)" t_proc_kill_escalate
@@ -167,7 +171,6 @@ t_proc_term() {
 }
 check "TASK-35#2 TERM 에 끝나는 그룹은 KILL 없이 바로 끝난다(하위 프로세스 포함)" t_proc_term
 t_proc_unrelated() {
-  # 기록한 그룹만 끈다: 같은 셸이 따로 띄운 프로세스(다른 그룹)는 살아 있다
   run_capture proc_sh '
     sleep 300 & other=$!
     proc_start sleep 300; proc_start sleep 300; sleep 0.3
@@ -176,13 +179,12 @@ t_proc_unrelated() {
     proc_stop_all 2
     for g in "${gs[@]}"; do kill -0 -- "-$g" 2>/dev/null && { echo "group $g alive"; kill "$other"; exit 1; }; done
     kill -0 "$other" || { echo "unrelated $other killed"; exit 1; }
-    kill "$other"; echo ok-unrelated'
+    kill "$other"; echo ok-unrelated'  # ---- 6
   rc_is 0 && has_text "ok-unrelated"
 }
 check "TASK-35#2 기록한 그룹만 끄고 관계없는 프로세스는 건드리지 않는다" t_proc_unrelated
 t_proc_recorded() {
-  # E2E_KEEP: 기록 파일(PID + 시작 시각)로 다음 실행이 끈다. 시작 시각이 다르면(PID 재사용) 건드리지 않는다
-  local f="$TMP/kept-pids"
+  local f="$TMP/kept-pids"  # ---- 7
   run_capture proc_sh "
     proc_start sleep 300; g=\$PROC_LAST; sleep 0.3
     proc_record '$f'
@@ -257,8 +259,7 @@ t_fd_notice() {
 }
 check "TASK-35#3 npm ci 전에 node_modules 를 다시 만든다고(실행 중인 dev 서버가 깨질 수 있다) 알린다" t_fd_notice
 t_fd_lock_concurrent() {
-  # 두 실행이 동시에 lock 변경을 보더라도 npm ci 는 한 번만, 겹치지 않게 돈다(두 번째는 잠금을 기다린 뒤 최신이라 건너뛴다)
-  : >"$FAKE_NPM_LOG"
+  : >"$FAKE_NPM_LOG"  # ---- 8
   echo '{"lockfileVersion":3,"v":5}' >"$FD/frontend/package-lock.json"
   local r1 r2
   FAKE_NPM_SLEEP=2 fd >"$TMP/fd1.out" 2>&1 & local p1=$!
@@ -272,8 +273,7 @@ t_fd_lock_concurrent() {
 }
 check "TASK-35#3 동시에 두 번 불러도 npm ci 는 잠금으로 한 번만, 겹치지 않게 돈다" t_fd_lock_concurrent
 t_fd_lock_live() {
-  # 살아 있는 프로세스가 잡은 잠금은 빼앗지 않는다 — 시간 초과면 PID 를 알리고 실패, npm ci 는 돌지 않는다
-  : >"$FAKE_NPM_LOG"
+  : >"$FAKE_NPM_LOG"  # ---- 9
   echo '{"lockfileVersion":3,"v":6}' >"$FD/frontend/package-lock.json"
   sleep 300 & local holder=$!
   mkdir -p "$FD/frontend/.deps-lock"; echo "$holder" >"$FD/frontend/.deps-lock/pid"
@@ -286,8 +286,7 @@ t_fd_lock_live() {
 }
 check "TASK-35#3 살아 있는 프로세스의 잠금은 기다리고, 시간 초과면 그 PID 를 알리며 실패한다" t_fd_lock_live
 t_fd_lock_stale() {
-  # 죽은 PID 의 잠금(중단된 이전 실행)은 치우고 진행한다
-  : >"$FAKE_NPM_LOG"
+  : >"$FAKE_NPM_LOG"  # ---- 10
   echo '{"lockfileVersion":3,"v":7}' >"$FD/frontend/package-lock.json"
   sleep 0 & local dead=$!; wait "$dead"
   mkdir -p "$FD/frontend/.deps-lock"; echo "$dead" >"$FD/frontend/.deps-lock/pid"
@@ -352,8 +351,7 @@ t_mk_deploy_clean() {
 }
 check "TASK-35#4 make deploy-frontend 에는 env 파일 값(LEAK_MARKER·AWS_PROFILE·DRY_RUN=0)이 섞이지 않는다" t_mk_deploy_clean
 t_mk_deploy_env_dryrun() {
-  # 환경변수로 준 DRY_RUN=1 을 env 파일의 DRY_RUN=0 이 덮지 않는다
-  rm -f "$MK_STATE"/*
+  rm -f "$MK_STATE"/*  # ---- 11
   run_capture env DRY_RUN=1 SKIP_BUILD=1 PATH="$MK/bin:$PATH" make -s -C "$MK" deploy-frontend
   rc_is 0 && has_text "[dry-run] aws s3 sync" && [ ! -s "$MK_STATE/calls.log" ]
 }
@@ -366,8 +364,7 @@ t_mk_local_env() {
 }
 check "TASK-35#4 로컬 실행(make backend-run)은 env 파일을 그대로 읽는다" t_mk_local_env
 t_mk_local_env_syntax() {
-  # 주석·빈 줄·export 형식·따옴표(공백·# 포함, 작은따옴표 안의 $)를 셸 문법 그대로 읽는다
-  rm -f "$MK_STATE"/*
+  rm -f "$MK_STATE"/*  # ---- 12
   run_capture mk backend-run
   rc_is 0 || return 1
   local want
@@ -377,8 +374,7 @@ t_mk_local_env_syntax() {
 }
 check "TASK-35#4 env 파일의 주석·빈 줄·export·따옴표 값을 셸 문법대로 읽는다" t_mk_local_env_syntax
 t_mk_local_cmdline_wins() {
-  # make 명령줄 변수(make backend-run POSTGRES_PORT=5433)를 env 파일 값이 덮지 않는다
-  rm -f "$MK_STATE"/*
+  rm -f "$MK_STATE"/*  # ---- 13
   run_capture mk backend-run POSTGRES_PORT=5433
   rc_is 0 || return 1
   grep -qx 'POSTGRES_PORT=5433' "$MK_STATE/gradlew.env" || { echo "명령줄 POSTGRES_PORT=5433 이 덮였다:"; grep '^POSTGRES_PORT=' "$MK_STATE/gradlew.env"; return 1; }
@@ -386,8 +382,7 @@ t_mk_local_cmdline_wins() {
 }
 check "TASK-35#4 make 명령줄 변수가 env 파일 값보다 우선한다(make backend-run POSTGRES_PORT=5433)" t_mk_local_cmdline_wins
 t_mk_local_env_wins() {
-  # 이미 있는 환경변수(빈 값 포함)를 env 파일 값이 덮지 않는다
-  rm -f "$MK_STATE"/*
+  rm -f "$MK_STATE"/*  # ---- 14
   run_capture env -u LEAK_MARKER POSTGRES_PORT=5434 AWS_PROFILE= PATH="$MK/bin:$PATH" make -s -C "$MK" backend-run
   rc_is 0 || return 1
   grep -qx 'POSTGRES_PORT=5434' "$MK_STATE/gradlew.env" || { echo "환경변수 POSTGRES_PORT=5434 가 덮였다:"; grep '^POSTGRES_PORT=' "$MK_STATE/gradlew.env"; return 1; }
@@ -396,10 +391,9 @@ t_mk_local_env_wins() {
 }
 check "TASK-35#4 이미 정의된 환경변수(빈 값 포함)가 env 파일 값보다 우선한다" t_mk_local_env_wins
 t_mk_local_env_bad() {
-  # env 파일 문법 오류면 로컬 실행 타깃이 실패한다(조용히 기본값으로 돌지 않게)
   local d="$TMP/mk-bad"
   rm -rf "$d"; mkdir -p "$d/backend"; cp "$MK/Makefile" "$d/"; ln -s "$ROOT/scripts" "$d/scripts"; cp "$MK/backend/gradlew" "$d/backend/"
-  printf 'BROKEN="unterminated\n' >"$d/.env"
+  printf 'BROKEN="unterminated\n' >"$d/.env"  # ---- 15
   rm -f "$MK_STATE"/*
   run_capture env PATH="$MK/bin:$PATH" make -s -C "$d" backend-run
   [ "$RC" != 0 ] && [ ! -f "$MK_STATE/gradlew.env" ] || { echo "rc=$RC, gradlew 실행됨=$([ -f "$MK_STATE/gradlew.env" ] && echo y)"; echo "$OUT"; return 1; }
@@ -428,3 +422,35 @@ check "TASK-35#5 next 는 취약 범위(16.0.0 – 16.4.0) 밖의 고정 버전�
 
 echo "tools: $passes passed, $failures failed"
 [ "$failures" -eq 0 ]
+
+# ======== 노트 ========
+# 1 check <이름> <명령...>
+#   설명: 명령 출력은 실패할 때만 들여 써서 보인다. 통과한 검사는 한 줄만 남는다.
+# 2 dg_pin
+#   설명: 가짜 dot 버전과 이 OS 로 --env 를 돌려 render-env.txt 를 만든다. 그 버전이 "고정 환경"이 되고, 다른 버전은 "다른 환경"이 된다.
+# 3 색만 바꾼 경우
+#   설명: 색 센티넬만 바꾸고 다시 렌더하지 않았다. 다른 환경이라 좌표 비교는 건너뛰지만, 글자가 같아도 var(--d-*) 색 토큰 순서가 달라 실패해야 한다.
+# 4 모양만 바꾼 경우
+#   설명: polygon → ellipse 처럼 모양만 바꿨다. 요소 태그 순서와 모양 종류 개수가 달라져 다른 환경에서도 잡혀야 한다.
+# 5 TERM 을 무시하는 그룹
+#   설명: 손자 sleep 도 trap 무시를 물려받는다. proc_stop 이 시간 초과(1초) 뒤 KILL 로 올려 그룹 전체를 없애는지 본다.
+# 6 관계없는 프로세스 보존
+#   설명: 기록한 그룹만 끈다. 같은 셸이 따로 띄운 프로세스(다른 그룹)는 살아 있어야 한다 — 포트 기반 kill 을 버린 이유다.
+# 7 E2E_KEEP 기록 파일
+#   설명: PID 와 시작 시각을 적어 두고 다음 실행이 그 그룹을 끈다. 시작 시각이 다르면 PID 가 재사용된 남의 프로세스라 건드리지 않는다.
+# 8 동시 실행 잠금
+#   설명: 두 실행이 동시에 lock 변경을 보더라도 npm ci 는 한 번만, 겹치지 않게 돈다. 두 번째는 잠금을 기다린 뒤 이미 최신이라 건너뛴다.
+# 9 살아 있는 잠금
+#   설명: 살아 있는 프로세스가 잡은 잠금은 빼앗지 않는다. 시간 초과면 그 PID 를 알리고 실패하며 npm ci 는 돌지 않는다.
+# 10 죽은 PID 의 잠금
+#   설명: 중단된 이전 실행이 남긴 잠금은 주인이 없으므로 치우고 진행한다. 그러지 않으면 한 번 중단된 뒤 영원히 막힌다.
+# 11 DRY_RUN 우선순위
+#   설명: 환경변수로 준 DRY_RUN=1 을 env 파일의 DRY_RUN=0 이 덮으면 실제 배포가 일어난다. 그래서 덮지 않는지 본다.
+# 12 env 파일 문법
+#   설명: 주석·빈 줄·export 형식·따옴표(공백·# 포함, 작은따옴표 안의 $)를 make 식이 아니라 셸 문법 그대로 읽어야 한다.
+# 13 make 명령줄 변수
+#   설명: make backend-run POSTGRES_PORT=5433 처럼 명령줄로 준 값을 env 파일 값이 덮지 않는다.
+# 14 이미 있는 환경변수
+#   설명: 빈 값까지 포함해 이미 정의된 환경변수가 env 파일 값보다 우선한다. 일부러 비운 값이 되살아나면 안 된다.
+# 15 env 파일 문법 오류
+#   설명: 로컬 실행 타깃이 실패해야 한다. 조용히 기본값으로 돌면 잘못된 DB·포트로 붙는다.

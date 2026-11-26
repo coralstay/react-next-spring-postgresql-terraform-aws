@@ -1,4 +1,14 @@
 #!/usr/bin/env bash
+# ---
+# title: render-env
+# description: EC2 에서 SSM Parameter Store 값을 읽어 api·db 컨테이너용 compose env 파일(권한 600)을 원자적으로 만드는 스크립트 — 필수 시크릿(DB_PASSWORD·JWT_SECRET·OTP_HASH_KEY)이 없으면 파일을 만들지 않고 실패
+# authors: [coralstay]
+# license: AGPL-3.0-only
+# status: draft
+# created_date: '2026-11-06'
+# updated_date: '2026-11-06'
+# ---
+# [설계 메모]
 # EC2 에서 실행: SSM Parameter Store <path>/* → compose env 파일 (TASK-17#3). remote-deploy.sh 가 배포마다 부른다.
 #   render-env.sh <ssm-path> <out-dir>     (AWS_REGION 필요, 인스턴스 role 은 <ssm-path>/* 읽기·복호화만 가진다)
 # 만드는 파일(권한 600, 원자적 교체):

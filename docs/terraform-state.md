@@ -1,3 +1,12 @@
+---
+title: terraform-state
+description: Terraform state(S3 native lockfile) 운영 런북 — 잠금 해제·state 백업·복구·데이터 볼륨 복원
+authors: [coralstay]
+license: AGPL-3.0-only
+status: draft
+created_date: '2026-11-06'
+updated_date: '2026-11-06'
+---
 # Terraform state 운영 (TASK-65#6, OPS-5)
 
 state 는 `infra/bootstrap`이 만든 S3 버킷 하나에 스택별 키로 둔다. 잠금은 S3 native lockfile(`use_lockfile = true`, Terraform >= 1.10)이라

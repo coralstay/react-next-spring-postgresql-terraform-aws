@@ -1,3 +1,12 @@
+# ---
+# title: namespace
+# description: 로컬 k3d 클러스터에서 앱 리소스를 담는 board 네임스페이스 정의
+# authors: [coralstay]
+# license: AGPL-3.0-only
+# status: draft
+# created_date: '2026-11-06'
+# updated_date: '2026-11-06'
+# ---
 apiVersion: v1
 kind: Namespace
 metadata:

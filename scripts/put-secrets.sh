@@ -1,4 +1,14 @@
 #!/usr/bin/env bash
+# ---
+# title: put-secrets
+# description: 운영 앱 env 값(terraform output + 입력 파일)을 SSM Parameter Store 에 넣는 로컬 관리자용 스크립트 — 비밀 키는 SecureString, 빠진 필수 비밀값은 --generate-missing 으로 생성
+# authors: [coralstay]
+# license: AGPL-3.0-only
+# status: draft
+# created_date: '2026-11-06'
+# updated_date: '2026-11-06'
+# ---
+# [설계 메모]
 # 운영 앱 env 를 SSM Parameter Store(<SSM_PARAMETER_PATH>/<KEY>)에 넣는다 (TASK-17#3). 로컬에서 관리자 자격 증명으로 실행한다.
 #   put-secrets.sh [--generate-missing] [--no-terraform] <입력 파일>
 # 값의 출처(뒤가 앞을 덮는다):
@@ -38,8 +48,7 @@ command -v jq >/dev/null || die "jq 가 필요하다"
 TF_DIR="${TF_DIR:-$ROOT/infra/main}"
 REQUIRED_SECRETS=(DB_PASSWORD JWT_SECRET OTP_HASH_KEY)
 
-# 키·값 목록 (bash 3.2 호환: 연관 배열 대신 나란한 배열)
-keys=()
+keys=()  # ---- 1
 vals=()
 set_kv() {
   local i
@@ -53,8 +62,7 @@ has_key() { local k; for k in "${keys[@]+"${keys[@]}"}"; do [ "$k" = "$1" ] && r
 valid_key() { [[ "$1" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; }
 is_secret() { [[ "$1" =~ (SECRET|PASSWORD|KEY|TOKEN) ]]; }
 
-# 1·2) terraform output
-if [ "$use_tf" = 1 ]; then
+if [ "$use_tf" = 1 ]; then  # ---- 2
   log "terraform output ($TF_DIR)"
   tf_json="$(terraform -chdir="$TF_DIR" output -json)" || die "terraform output 실패 (init·apply 했는지, --no-terraform)"
   : "${AWS_REGION:=$(jq -r '.region.value // empty' <<<"$tf_json")}"
@@ -70,8 +78,7 @@ SSM_PARAMETER_PATH="${SSM_PARAMETER_PATH:-/board/prod}"
 SSM_PARAMETER_PATH="${SSM_PARAMETER_PATH%/}"
 require_vars AWS_REGION
 
-# 3) 입력 파일
-skipped=()
+skipped=()  # ---- 3
 lineno=0
 while IFS= read -r line || [ -n "$line" ]; do
   lineno=$((lineno + 1))
@@ -88,8 +95,7 @@ while IFS= read -r line || [ -n "$line" ]; do
 done <"$input"
 unset line v
 
-# 이미 SSM 에 있는지 (DRY_RUN 은 부르지 않고 없는 것으로 본다)
-ssm_exists() {
+ssm_exists() {  # ---- 4
   local name="$SSM_PARAMETER_PATH/$1" err
   if is_dry_run; then
     echo "[dry-run] aws ssm get-parameter --region $AWS_REGION --name $name (존재 확인 — dry-run 은 없는 것으로 본다)"
@@ -139,3 +145,14 @@ for i in "${!keys[@]}"; do
 done
 rm -f "$work/value" "$work/input.json"
 log "완료. EC2 에 반영하려면 make deploy-backend (render-env.sh 가 배포 때 env 파일을 다시 만든다)"
+
+# ======== 노트 ========
+# 1 키·값 목록
+#   설명: bash 3.2 호환을 위해 연관 배열 대신 나란한 배열 keys·vals 를 쓴다. set_kv 는 같은 키를 덮어써 뒤 출처가 앞을 이긴다.
+# 2 값 출처 1·2) terraform output
+#   설명: app_env 와 cognito_client_secret 을 먼저 넣는다. AWS_REGION·SSM_PARAMETER_PATH 가 비었으면 여기서 채운다.
+# 3 값 출처 3) 입력 파일
+#   설명: 마지막에 읽어 terraform 값을 덮는다. 빈 값은 넣지 않고 skipped 에 모아 알린다.
+# 4 이미 SSM 에 있는지
+#   설명: --generate-missing 이 이미 있는 비밀값(특히 DB_PASSWORD)을 덮지 않게 확인한다. DRY_RUN 은 aws 를 부르지 않고 없는 것으로 본다.
+#   ParameterNotFound 가 아닌 조회 오류는 멈춘다.

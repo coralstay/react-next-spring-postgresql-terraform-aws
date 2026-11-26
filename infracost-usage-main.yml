@@ -1,8 +1,21 @@
+# ---
+# title: infracost-usage-main
+# description: 레거시 비교용 main 프로젝트(infra/main)의 Infracost 사용량 가정 — 데이터 전송량은 넣지 않는다
+# authors: [coralstay]
+# license: AGPL-3.0-only
+# status: draft
+# created_date: '2026-11-06'
+# updated_date: '2026-11-06'
+# ---
+# [설계 메모]
 # Infracost 사용량 — 레거시 비교용 main 프로젝트(infra/main, TASK-66#2). platform 은 infracost-usage.yml.
 # 데이터 전송량은 넣지 않는다(platform 과 같은 트래픽을 두 번 세지 않게 — 비교는 리소스 비용만).
 version: 0.1
 resource_usage:
-  # 온디맨드 t4g.small 상시 가동
-  module.backend_host.aws_instance.this:
+  module.backend_host.aws_instance.this:  # ---- 1
     operating_system: linux
     monthly_hrs: 730
+
+# ======== 노트 ========
+# 1 상시 가동 인스턴스
+#   설명: 레거시 스택의 백엔드 호스트는 온디맨드 t4g.small 이 늘 켜져 있으므로 한 달 730시간으로 둔다. 스팟 보정(infracost-usage.yml 의 k3s 노드)과 달리 단가를 낮추지 않는다

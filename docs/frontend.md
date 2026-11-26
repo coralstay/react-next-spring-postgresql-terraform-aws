@@ -1,3 +1,12 @@
+---
+title: frontend
+description: Next.js 정적 export 프론트의 라우트·세션·오프라인·게시판·관리자 화면·접근성 규칙 문서
+authors: [coralstay]
+license: AGPL-3.0-only
+status: draft
+created_date: '2026-11-06'
+updated_date: '2026-11-06'
+---
 # 프론트엔드 화면
 
 Next.js 정적 export 프론트의 라우트·상태·테스트 규칙이다. 개요와 실행 방법은 [README](../README.md)에 있다. 이 문서는 TASK-18에서 README의 프론트 절을 옮긴 것이다.

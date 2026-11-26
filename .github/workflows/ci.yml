@@ -1,3 +1,13 @@
+# ---
+# title: ci
+# description: PR·main 외 브랜치 push 에서 make test 와 백엔드 bootJar·프론트 정적 빌드를 돌리는 CI 워크플로(deploy.yml 이 재사용)
+# authors: [coralstay]
+# license: AGPL-3.0-only
+# status: draft
+# created_date: '2026-11-06'
+# updated_date: '2026-11-06'
+# ---
+# [설계 메모]
 # CI (TASK-17#4): PR 과 main 이 아닌 브랜치 push 에서 전체 테스트(make test)와 빌드를 돌린다.
 # make test = repo·배포 스크립트(shellcheck·actionlint·dry-run) + k8s 매니페스트(kustomize·kubeconform)·k3d 절차 + terraform fmt·validate·test(mock, 자격 증명 없음)
 #           + 백엔드(Testcontainers: 러너의 Docker) + 프론트(vitest).
@@ -16,8 +26,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  # PR·브랜치는 새 push 가 오면 이전 실행을 취소한다. main(배포 전 테스트)은 취소하지 않는다
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}  # ---- 1
 
 jobs:
   test:
@@ -112,3 +121,7 @@ jobs:
       - name: Build frontend (static export)
         working-directory: frontend
         run: npm run build
+
+# ======== 노트 ========
+# 1 main 만 취소하지 않는 동시 실행
+#   설명: PR·브랜치는 최신 커밋 결과만 의미가 있어 새 push 가 오면 이전 실행을 취소해 러너 시간을 아낀다. main 은 deploy.yml 이 배포 전 테스트로 부르는 실행이라, 취소하면 그 배포가 중간에 끊긴다 — 그래서 main 만 취소하지 않는다

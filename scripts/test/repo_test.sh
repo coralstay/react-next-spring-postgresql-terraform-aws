@@ -1,6 +1,15 @@
 #!/usr/bin/env bash
+# ---
+# title: repo_test
+# description: 리포 골격 테스트 — make test 배선·gitignore·example.env·compose(MinIO)·Terraform 루트 스택·문서·E2E 설정·CI 고정 버전과, 다이어그램 --check 가 다시 렌더하지 않은 색 변경을 잡는지 검증
+# authors: [coralstay]
+# license: AGPL-3.0-only
+# status: draft
+# created_date: '2026-11-06'
+# updated_date: '2026-11-06'
+# ---
 # shellcheck disable=SC2016 # sh -c '...' 안의 $ 는 하위 셸에서 풀린다
-# 리포 골격 검증 테스트 (TASK-1). scripts/test.sh 가 호출한다.
+# [설계 메모] 리포 골격 검증 테스트 (TASK-1). scripts/test.sh 가 호출한다.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -131,8 +140,7 @@ done
 for w in "## 빠른 시작" "## 로컬 실행" "## 배포 (TASK-17)" "## 시크릿·환경변수 목록" "## 비용 (us-east-1, 월, 대략)" "## 정리 (terraform destroy)" "docs/first-deploy.md" "docs/api.md"; do
   check "TASK-18#4 README 에 '$w'" grep -qF -- "$w" README.md
 done
-# 시크릿 목록은 example.env·secrets.example.txt 의 모든 키를 다룬다
-while IFS= read -r k; do
+while IFS= read -r k; do  # ---- 1
   check "TASK-18#4 README 시크릿 목록에 $k" grep -qF "\`$k\`" README.md
 done < <(grep -Eho '^#? ?[A-Z][A-Z0-9_]+=' example.env deploy/secrets.example.txt | sed -E 's/^# ?//; s/=$//' | sort -u)
 check "TASK-18#4 make diagrams 타깃" has_make_target diagrams
@@ -161,8 +169,7 @@ if command -v dot >/dev/null 2>&1; then
   check "TASK-35#1 다른 렌더 환경(바이트 비교 SKIP)에서 바뀐 것이 없으면 구조 비교도 통과" t_dg_real_other_env_same
   t_dg_real_other_env_color() {
     local d out rc; d="$(dg_copy)"
-    # 첫 번째 강조색(#f00006)을 경고색(#f0000e)으로 — 글자는 그대로, 색 토큰만 다르다
-    perl -0pi -e 's/#f00006/#f0000e/i' "$d/diagrams/architecture.dot"
+    perl -0pi -e 's/#f00006/#f0000e/i' "$d/diagrams/architecture.dot"  # ---- 2
     out="$(python3 "$d/scripts/build-diagrams.py" --check 2>&1)"; rc=$?; rm -rf "$d"
     if [ "$rc" != 1 ] || ! grep -q "docs/diagrams/architecture.svg" <<<"$out"; then echo "rc=$rc"; echo "$out"; return 1; fi
   }
@@ -201,3 +208,9 @@ check "TASK-19#3 deploy_test.sh 는 로컬 shellcheck 버전을 ci.yml 고정값
 
 echo "repo tests: ${passes} passed, ${failures} failed"
 [ "$failures" -eq 0 ]
+
+# ======== 노트 ========
+# 1 README 시크릿 목록
+#   설명: example.env·secrets.example.txt 의 모든 키(주석 처리된 선택 키 포함)를 뽑아 README 시크릿 목록에 하나씩 있는지 본다. 키를 더하고 문서를 빠뜨리면 실패한다.
+# 2 색 센티넬만 바꾸기
+#   설명: 첫 번째 강조색(#f00006)을 경고색(#f0000e)으로 바꾼다. 글자는 그대로이고 색 토큰만 달라, --check 가 구조 비교로 이 차이를 잡는지 본다.

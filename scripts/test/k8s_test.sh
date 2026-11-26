@@ -1,6 +1,15 @@
 #!/usr/bin/env bash
+# ---
+# title: k8s_test
+# description: 로컬 k3d 플랫폼 테스트 — 가짜 명령으로 k3d.sh 사전 검사(메모리·Testcontainers·SonarQube·예산 초과 거부)와 up·profile·smoke·stop·down 절차, Secret 처리·Job 실패, test·test-integration·e2e·Makefile 타깃의 k3d 정지 순서, 매니페스트 렌더의 resources·예산·오프라인 스키마 검증을 검증
+# authors: [coralstay]
+# license: AGPL-3.0-only
+# status: draft
+# created_date: '2026-11-06'
+# updated_date: '2026-11-06'
+# ---
 # shellcheck disable=SC2016 # sh -c '...' 안의 $ 는 하위 셸에서 풀린다
-# 로컬 k3d 플랫폼 테스트 (TASK-36). scripts/test.sh 가 호출한다.
+# [설계 메모] 로컬 k3d 플랫폼 테스트 (TASK-36). scripts/test.sh 가 호출한다.
 #   - 매니페스트: kubectl kustomize 렌더 + kubeconform 오프라인 검증(scripts/k8s-validate.sh), 모든 컨테이너의 requests/limits,
 #     프로필 예산(deploy/k8s/budgets.txt) ≥ 매니페스트의 메모리 한도 합계, Flyway 마이그레이션 Job
 #   - 절차 강제: scripts/k3d.sh 의 사전 검사(Docker VM 메모리·Testcontainers·예산), make test·test-integration 의 k3d 자동 정지
@@ -16,8 +25,7 @@ passes=0
 OUT=""
 RC=0
 
-# check <이름> <명령...> — 명령 출력은 실패할 때만 보인다
-check() {
+check() {  # ---- 1
   local name="$1"; shift
   local out
   if out="$("$@" 2>&1)"; then
@@ -46,16 +54,13 @@ trap 'rm -rf "$TMP"' EXIT
 
 echo "k8s tests"
 
-# ---------------------------------------------------------------- 가짜 명령 (PATH 앞에 둔다)
-FAKE="$TMP/fake"
+FAKE="$TMP/fake"  # ---- 2
 mkdir -p "$FAKE/bin" "$FAKE/state"
 export FAKE_STATE="$FAKE/state"
 REAL_KUBECTL="$(command -v kubectl || true)"
 export REAL_KUBECTL
 
-# 가짜 docker: info → FAKE_DOCKER_MEM(바이트, 기본 5GB 설정의 실측 ≈ 4.8GiB), ps(Testcontainers 라벨) → FAKE_TC 의 id 들,
-# ps(label=k3d.cluster=…) → FAKE_K3D_CONTAINERS 의 id 들, stop → FAKE_DOCKER_STOP_FAIL=1 이면 실패
-cat >"$FAKE/bin/docker" <<'SH'
+cat >"$FAKE/bin/docker" <<'SH'  # ---- 3
 #!/usr/bin/env bash
 set -u
 printf 'docker %s\n' "$*" >>"$FAKE_STATE/calls.log"
@@ -72,8 +77,7 @@ case "${1:-}" in
 esac
 SH
 
-# 가짜 k3d: 클러스터 상태를 state/k3d 파일(running|stopped|없음)로 흉내 낸다
-cat >"$FAKE/bin/k3d" <<'SH'
+cat >"$FAKE/bin/k3d" <<'SH'  # ---- 4
 #!/usr/bin/env bash
 set -u
 S="$FAKE_STATE"
@@ -89,9 +93,7 @@ case "${1:-} ${2:-}" in
 esac
 SH
 
-# 가짜 kubectl: 호출을 남긴다. get job(jsonpath) → FAKE_JOB_STATUS("<ns>/<이름> <참인 조건...>", 기본 Complete), logs job/ → 가짜 로그, get -o name → backend 하나, get(-l board.dev/profile, jsonpath) → FAKE_ACTIVE_PROFILES, create secret --from-env-file → 내용 복사
-# (FAKE_KUBECTL_FAIL_SECRET=1 이면 읽은 뒤 실패, FAKE_REAL_SECRET=1 이면 진짜 kubectl 의 --dry-run=client 로 만든다), apply -f - → stdin 저장
-cat >"$FAKE/bin/kubectl" <<'SH'
+cat >"$FAKE/bin/kubectl" <<'SH'  # ---- 5
 #!/usr/bin/env bash
 set -u
 S="$FAKE_STATE"
@@ -116,8 +118,7 @@ esac
 exit 0
 SH
 
-# 가짜 curl: 인자를 남기고 FAKE_HEALTH_BODY 를 출력한다
-cat >"$FAKE/bin/curl" <<'SH'
+cat >"$FAKE/bin/curl" <<'SH'  # ---- 6
 #!/usr/bin/env bash
 printf 'curl %s\n' "$*" >>"$FAKE_STATE/calls.log"
 printf '%s' "${FAKE_HEALTH_BODY-{\"status\":\"UP\"\}}"
@@ -126,17 +127,14 @@ chmod +x "$FAKE/bin/"*
 
 fake_reset() { rm -rf "$FAKE_STATE"; mkdir -p "$FAKE_STATE"; : >"$FAKE_STATE/calls.log"; }
 calls() { cat "$FAKE_STATE/calls.log"; }
-# k3d <인자...> — 가짜 명령과 함께 scripts/k3d.sh 실행. 개발자 환경의 FORCE·PROFILES·env 파일 값이 섞이지 않게 비운다
-k3d_run() {
+k3d_run() {  # ---- 7
   env -u FORCE -u PROFILES -u SKIP_BUILD -u K3D_BUDGETS_FILE -u K3D_PROFILES_DIR -u POSTGRES_PASSWORD -u DB_URL \
     -u POSTGRES_DB -u POSTGRES_USER -u MINIO_ROOT_USER -u MINIO_ROOT_PASSWORD -u JWT_SECRET -u OTP_HASH_KEY \
     SMOKE_TIMEOUT=0 K3D_WAIT_TIMEOUT=1s SONAR_CONTAINER_CLI=docker PATH="$FAKE/bin:$PATH" "$@"
 }
-# 호출 기록에 줄(부분 문자열)이 있는지/없는지
-called() { grep -qF -- "$1" "$FAKE_STATE/calls.log" || { echo "호출 없음: $1"; calls; return 1; }; }
+called() { grep -qF -- "$1" "$FAKE_STATE/calls.log" || { echo "호출 없음: $1"; calls; return 1; }; }  # ---- 8
 not_called() { ! grep -qF -- "$1" "$FAKE_STATE/calls.log" || { echo "호출되면 안 됨: $1"; calls; return 1; }; }
-# 호출 순서: a 가 b 보다 먼저
-called_before() {
+called_before() {  # ---- 9
   local a b
   a="$(grep -nF -- "$1" "$FAKE_STATE/calls.log" | head -1 | cut -d: -f1)"
   b="$(grep -nF -- "$2" "$FAKE_STATE/calls.log" | head -1 | cut -d: -f1)"
@@ -144,10 +142,9 @@ called_before() {
 }
 
 GIB=1073741824
-MEM_38=$((38 * GIB / 10))   # Docker Desktop 4GB 설정의 실측(≈ 3.8GiB)
+MEM_38=$((38 * GIB / 10))  # ---- 10
 
-# 예산 초과를 만들 임시 예산 파일·프로필 디렉터리(core + big)
-BUD="$TMP/budgets.txt"
+BUD="$TMP/budgets.txt"  # ---- 11
 cat >"$BUD" <<'TXT'
 docker-min 4608 Docker Desktop 5GB
 limit 3072 프로필 합계 상한
@@ -173,11 +170,10 @@ t_up_tc() {
 }
 check "TASK-36#7 make k3d-up: Testcontainers 컨테이너(label org.testcontainers=true)가 떠 있으면 실패(이유·해결법)" t_up_tc
 t_up_sonar() {
-  # TASK-67 B1: SonarQube(board-sonar)가 떠 있으면 k3d 를 띄우지 않는다(반대 방향은 make sonar-up 의 사전 검사)
   local sub
   for sub in up profile smoke; do
     fake_reset; [ "$sub" = up ] || echo running >"$FAKE_STATE/k3d"
-    run_capture k3d_run FAKE_SONAR="sq1 db1" FAKE_ACTIVE_PROFILES=core PROFILES=core ./scripts/k3d.sh "$sub"
+    run_capture k3d_run FAKE_SONAR="sq1 db1" FAKE_ACTIVE_PROFILES=core PROFILES=core ./scripts/k3d.sh "$sub"  # ---- 12
     if ! { rc_is 1 && has_text "make sonar-down" && not_called "k3d cluster create" && not_called "kubectl --context k3d-board apply" && not_called "curl"; }; then
       echo "k3d $sub"; return 1
     fi
@@ -264,17 +260,15 @@ t_smoke_refuses() {
 }
 check "TASK-36#8 make k3d-smoke 도 같은 사전 검사로 실패한다(curl 전에)" t_smoke_refuses
 t_smoke_budget_active() {
-  # 지금 켜진 프로필(클러스터의 board.dev/profile 라벨)의 합계로 예산을 검사한다
   fake_reset; echo running >"$FAKE_STATE/k3d"
-  run_capture k3d_run K3D_BUDGETS_FILE="$BUD" K3D_PROFILES_DIR="$PDIR" FAKE_ACTIVE_PROFILES="core big" ./scripts/k3d.sh smoke
+  run_capture k3d_run K3D_BUDGETS_FILE="$BUD" K3D_PROFILES_DIR="$PDIR" FAKE_ACTIVE_PROFILES="core big" ./scripts/k3d.sh smoke  # ---- 13
   rc_is 1 && has_text "3600" && not_called "curl"
 }
 check "TASK-36#8 TASK-36#B1 k3d-smoke 는 켜진 프로필 합계가 예산을 넘으면 실패한다" t_smoke_budget_active
 t_entrypoints_share_preflight() {
-  # 클러스터를 띄우거나 쓰는 하위 명령은 모두 k3d_preflight 를 부른다(같은 함수 하나 — scripts/_k3d.sh)
   local sub
   grep -q '^k3d_preflight()' scripts/_k3d.sh || { echo "_k3d.sh 에 k3d_preflight 없음"; return 1; }
-  [ "$(grep -c '^k3d_preflight()' scripts/*.sh | awk -F: '{s+=$2} END {print s}')" = 1 ] || { echo "k3d_preflight 정의가 둘 이상"; return 1; }
+  [ "$(grep -c '^k3d_preflight()' scripts/*.sh | awk -F: '{s+=$2} END {print s}')" = 1 ] || { echo "k3d_preflight 정의가 둘 이상"; return 1; }  # ---- 14
   for sub in up profile smoke; do
     fake_reset; echo running >"$FAKE_STATE/k3d"
     run_capture k3d_run FAKE_TC="abc" FAKE_ACTIVE_PROFILES=core PROFILES=core ./scripts/k3d.sh "$sub"
@@ -285,10 +279,9 @@ t_entrypoints_share_preflight() {
 }
 check "TASK-36#8 up·profile·smoke 모두 같은 k3d_preflight 를 먼저 부르고, 실패하면 조회 외에 아무것도 하지 않는다" t_entrypoints_share_preflight
 t_k8s_kubectl_context() {
-  # 다른 클러스터를 건드리지 않게 kubectl 은 항상 k3d-board 컨텍스트로 부른다
   fake_reset
   run_capture k3d_run SKIP_BUILD=1 ./scripts/k3d.sh up
-  rc_is 0 && [ "$(grep '^kubectl ' "$FAKE_STATE/calls.log" | grep -vc -- '--context k3d-board')" = 0 ] || { calls; return 1; }
+  rc_is 0 && [ "$(grep '^kubectl ' "$FAKE_STATE/calls.log" | grep -vc -- '--context k3d-board')" = 0 ] || { calls; return 1; }  # ---- 15
 }
 check "TASK-36#8 kubectl 호출은 모두 --context k3d-board(다른 클러스터를 건드리지 않는다)" t_k8s_kubectl_context
 
@@ -309,21 +302,18 @@ t_stop_if_running_noop() {
 }
 check "TASK-36#6 멈춰 있거나 없으면 아무것도 하지 않는다" t_stop_if_running_noop
 t_stop_if_running_no_k3d() {
-  # k3d 가 없는 환경(CI)에서는 조용히 넘어간다. PATH 에 bash·coreutils 만 둔다
   local nb="$TMP/nok3d"; mkdir -p "$nb"
   local c; for c in bash env dirname cat grep awk sed tr; do ln -sf "$(command -v "$c")" "$nb/$c"; done
-  run_capture env PATH="$nb" bash ./scripts/k3d.sh stop-if-running "make test"
+  run_capture env PATH="$nb" bash ./scripts/k3d.sh stop-if-running "make test"  # ---- 16
   rc_is 0 && lacks_text "ERROR"
 }
 check "TASK-36#6 k3d 가 없으면(CI) 조용히 통과한다" t_stop_if_running_no_k3d
-# k3d 가 PATH 에 없고 가짜 docker 만 있는 PATH
-NOK3D_DOCKER="$TMP/nok3d-docker"; mkdir -p "$NOK3D_DOCKER"
+NOK3D_DOCKER="$TMP/nok3d-docker"; mkdir -p "$NOK3D_DOCKER"  # ---- 17
 for c in bash env dirname cat grep awk sed tr; do ln -sf "$(command -v "$c")" "$NOK3D_DOCKER/$c"; done
 ln -sf "$FAKE/bin/docker" "$NOK3D_DOCKER/docker"
 t_stop_if_running_no_k3d_docker() {
-  # k3d 가 PATH 에 없어도(다른 셸·설치 경로) 클러스터 컨테이너가 떠 있으면 docker 라벨(k3d.cluster=board)로 찾아 멈춘다
   fake_reset
-  run_capture env PATH="$NOK3D_DOCKER" FAKE_K3D_CONTAINERS="srv1 lb1" bash ./scripts/k3d.sh stop-if-running "make test"
+  run_capture env PATH="$NOK3D_DOCKER" FAKE_K3D_CONTAINERS="srv1 lb1" bash ./scripts/k3d.sh stop-if-running "make test"  # ---- 18
   rc_is 0 && called "docker ps -q --filter label=k3d.cluster=board" && called "docker stop srv1 lb1" \
     && has_text "멈췄다" && has_text "make test" || return 1
   fake_reset
@@ -337,16 +327,14 @@ t_stop_if_running_no_k3d_docker_fail() {
   rc_is 1 && has_text "ERROR" && has_text "docker stop" && has_text "k3d.cluster=board"
 }
 check "TASK-36#6 docker stop 이 실패하면 분명한 메시지로 실패한다(클러스터를 띄운 채 테스트하지 않는다)" t_stop_if_running_no_k3d_docker_fail
-# test.sh·test-integration.sh 를 임시 루트에 복사하고 다른 단계는 가짜로 바꿔 실행 순서를 본다
-TR="$TMP/tr"
+TR="$TMP/tr"  # ---- 19
 mkdir -p "$TR/scripts/test" "$TR/backend" "$TR/frontend" "$TR/infra" "$TR/bin"
 cp scripts/test.sh scripts/test-integration.sh scripts/e2e.sh scripts/_proc.sh scripts/k3d.sh scripts/_k3d.sh scripts/_vm.sh "$TR/scripts/"
 mkdir -p "$TR/deploy/k8s"; cp deploy/k8s/budgets.txt "$TR/deploy/k8s/"
-for s in repo_test deploy_test tools_test k8s_test vm_test platform_test cost_test sonar_test; do
+for s in repo_test source_header_test deploy_test tools_test k8s_test vm_test platform_test cost_test sonar_test; do
   printf '#!/usr/bin/env bash\necho "suite %s" >>"$FAKE_STATE/calls.log"\n' "$s" >"$TR/scripts/test/$s.sh"
 done
-# FAKE_RESTART_K3D=1: 테스트 도중 누가 클러스터를 다시 띄운 상황(시작 검사와 백엔드 테스트 사이의 TOCTOU)
-printf '[ "${FAKE_RESTART_K3D:-0}" = 1 ] && echo running >"$FAKE_STATE/k3d"\nexit 0\n' >>"$TR/scripts/test/k8s_test.sh"
+printf '[ "${FAKE_RESTART_K3D:-0}" = 1 ] && echo running >"$FAKE_STATE/k3d"\nexit 0\n' >>"$TR/scripts/test/k8s_test.sh"  # ---- 20
 printf '#!/usr/bin/env bash\necho "gradlew $*" >>"$FAKE_STATE/calls.log"\n' >"$TR/backend/gradlew"
 printf '#!/usr/bin/env bash\necho "frontend-deps" >>"$FAKE_STATE/calls.log"\n' >"$TR/scripts/frontend-deps.sh"
 # TASK-67#2 SonarQube 역방향 검사(scripts/sonar.sh refuse-if-running)는 가짜로 — 진짜 podman 을 부르지 않는다
@@ -368,11 +356,10 @@ t_test_integration_stops_first() {
 }
 check "TASK-36#6 make test-integration 도 맨 먼저 떠 있는 k3d 를 멈추고 출력한다" t_test_integration_stops_first
 t_test_sh_restops_before_backend() {
-  # 시작할 때 멈춘 뒤 테스트 도중 클러스터가 다시 떠도, 백엔드(Testcontainers) 직전에 한 번 더 멈춘다
   fake_reset; echo running >"$FAKE_STATE/k3d"
   run_capture env FAKE_RESTART_K3D=1 TF_PLUGIN_CACHE_DIR="$TMP/tfcache" PATH="$TR/bin:$FAKE/bin:$PATH" "$TR/scripts/test.sh"
   rc_is 0 || return 1
-  [ "$(grep -c '^k3d cluster stop board' "$FAKE_STATE/calls.log")" = 2 ] || { echo "k3d 정지가 두 번이어야 한다"; calls; return 1; }
+  [ "$(grep -c '^k3d cluster stop board' "$FAKE_STATE/calls.log")" = 2 ] || { echo "k3d 정지가 두 번이어야 한다"; calls; return 1; }  # ---- 21
   local last_stop gradle suite
   last_stop="$(grep -n '^k3d cluster stop board' "$FAKE_STATE/calls.log" | tail -1 | cut -d: -f1)"
   gradle="$(grep -n '^gradlew' "$FAKE_STATE/calls.log" | head -1 | cut -d: -f1)"
@@ -383,14 +370,12 @@ t_test_sh_restops_before_backend() {
 check "TASK-36#6 make test 는 백엔드(Testcontainers) 직전에 다시 검사해, 도중에 뜬 k3d 도 멈춘다(TOCTOU)" t_test_sh_restops_before_backend
 t_e2e_stops_first() {
   fake_reset; echo running >"$FAKE_STATE/k3d"
-  # 백엔드 jar 가 없어 bootJar 뒤에 실패하지만, 그 전까지의 순서만 본다
-  run_capture env PATH="$TR/bin:$FAKE/bin:$PATH" "$TR/scripts/e2e.sh"
+  run_capture env PATH="$TR/bin:$FAKE/bin:$PATH" "$TR/scripts/e2e.sh"  # ---- 22
   has_text "멈췄다" && has_text "make e2e" && called_before "k3d cluster stop board" "docker compose" \
     && called_before "k3d cluster stop board" "gradlew"
 }
 check "TASK-36#6 make e2e(scripts/e2e.sh)도 맨 먼저 떠 있는 k3d 를 멈춘다(compose·백엔드보다 먼저)" t_e2e_stops_first
 t_make_targets_stop_before_gradle() {
-  # 감사: Testcontainers 를 띄우는 gradle test·build 를 직접 부르는 make 타깃은 모두 그 앞에서 stop-if-running 을 부른다
   local t out g k found=""
   for t in $(sed -n '/^\.PHONY:/,/^$/p' Makefile | tr -d '\134' | sed 's/^\.PHONY://'); do
     out="$(make -n "$t" 2>/dev/null)" || continue
@@ -398,7 +383,7 @@ t_make_targets_stop_before_gradle() {
     [ -n "$g" ] || continue
     found+=" $t"
     k="$(grep -nF 'scripts/k3d.sh stop-if-running' <<<"$out" | head -1 | cut -d: -f1)"
-    [ -n "$k" ] && [ "$k" -lt "$g" ] || { echo "make $t: gradle 앞에 stop-if-running 이 없다"; echo "$out"; return 1; }
+    [ -n "$k" ] && [ "$k" -lt "$g" ] || { echo "make $t: gradle 앞에 stop-if-running 이 없다"; echo "$out"; return 1; }  # ---- 23
     grep -qF "stop-if-running \"make $t\"" <<<"$out" || { echo "make $t: 누가 멈췄는지(make $t) 출력하지 않는다"; return 1; }
   done
   case "$found" in *" backend-test"*) ;; *) echo "감사 대상에 backend-test 가 없다(found:$found)"; return 1 ;; esac
@@ -485,10 +470,9 @@ t_secret_from_env() {
 }
 check "TASK-36#1 Secret 은 env 파일(환경변수) 값으로 스크립트가 만든다(클러스터 안 주소로, 리포에 남기지 않는다)" t_secret_from_env
 t_secret_no_tempfile() {
-  # 비밀값은 임시 파일에 쓰지 않는다 — stdin(파이프)으로 kubectl 에 넘긴다. kubectl 이 실패해도($TMPDIR 에) 평문이 남지 않는다
   local td="$TMP/tmpdir-secret"; rm -rf "$td"; mkdir -p "$td"
   fake_reset
-  run_capture k3d_run SKIP_BUILD=1 TMPDIR="$td" POSTGRES_PASSWORD=leak-me-123 FAKE_KUBECTL_FAIL_SECRET=1 ./scripts/k3d.sh up
+  run_capture k3d_run SKIP_BUILD=1 TMPDIR="$td" POSTGRES_PASSWORD=leak-me-123 FAKE_KUBECTL_FAIL_SECRET=1 ./scripts/k3d.sh up  # ---- 24
   rc_is 1 && called "create secret generic board-env --from-env-file=/dev/stdin" && lacks_text "leak-me-123" || return 1
   [ -z "$(ls -A "$td")" ] || { echo "TMPDIR 에 파일이 남았다:"; ls -la "$td"; return 1; }
   grep -rqs 'leak-me-123' "$td" && { echo "평문 비밀값이 남았다"; return 1; }
@@ -512,9 +496,8 @@ t_secret_special_values() {
 check "TASK-36#1 Secret 값의 공백·따옴표·특수문자(\$ \` \\ ; @:/#%)를 그대로 넣는다(값은 출력하지 않는다)" t_secret_special_values
 if [ -n "$REAL_KUBECTL" ] && need_tool jq && need_tool yq; then
   t_secret_real_kubectl() {
-    # 진짜 kubectl(--dry-run=client, 클러스터 없이)이 env 파일 형식을 값 그대로 읽는지 — 앞뒤 공백·따옴표·특수문자
     fake_reset
-    run_capture k3d_run SKIP_BUILD=1 FAKE_REAL_SECRET=1 POSTGRES_PASSWORD="$SPECIAL_PW" MINIO_ROOT_PASSWORD='pw@:/#%x' ./scripts/k3d.sh up
+    run_capture k3d_run SKIP_BUILD=1 FAKE_REAL_SECRET=1 POSTGRES_PASSWORD="$SPECIAL_PW" MINIO_ROOT_PASSWORD='pw@:/#%x' ./scripts/k3d.sh up  # ---- 25
     rc_is 0 || return 1
     local got
     got="$(y2j <"$FAKE_STATE/applied.yaml" \
@@ -540,9 +523,8 @@ check "TASK-36#1 문서: UPLOADS_BUCKET 은 Secret 이 아니라 ConfigMap(core 
   ! grep -E "^#.*Secret 값:.*UPLOADS_BUCKET" scripts/k3d.sh && grep -Eq "^#.*UPLOADS_BUCKET.*ConfigMap" scripts/k3d.sh \
     && grep -q "UPLOADS_BUCKET=board-uploads" deploy/k8s/profiles/core/kustomization.yaml'
 t_readme_pg_password_reset() {
-  # initdb 를 말하는 README 항목(한 목록 항목) 안에 POSTGRES_PASSWORD 와 make k3d-down 이 같이 있다
   local item
-  item="$(awk '/initdb/ { f = 1 } f && /^- / && !/initdb/ { exit } f { print }' README.md)"
+  item="$(awk '/initdb/ { f = 1 } f && /^- / && !/initdb/ { exit } f { print }' README.md)"  # ---- 26
   if ! { [ -n "$item" ] && grep -q 'POSTGRES_PASSWORD' <<<"$item" && grep -q 'make k3d-down' <<<"$item"; }; then
     echo "README 에 initdb·POSTGRES_PASSWORD·make k3d-down 안내가 없다"; return 1
   fi
@@ -571,24 +553,21 @@ check "TASK-36#1 k3d 설정: 서버 1·에이전트 0, 로컬 레지스트리 :5
     && grep -Eq "^image: rancher/k3s:v[0-9.]+-k3s[0-9]+$" $f'
 
 if command -v k3d >/dev/null 2>&1; then
-  # k3d 는 설정 파일을 읽을 때 스키마로 검증한다(모르는 필드면 실패) — 클러스터를 만들지 않고 migrate 로 읽어 본다
-  check "TASK-36#1 k3d 설정이 k3d 스키마(v1alpha5)를 통과한다(k3d config migrate)" k3d config migrate deploy/k8s/k3d/cluster.yaml "$TMP/cluster-migrated.yaml"
+  check "TASK-36#1 k3d 설정이 k3d 스키마(v1alpha5)를 통과한다(k3d config migrate)" k3d config migrate deploy/k8s/k3d/cluster.yaml "$TMP/cluster-migrated.yaml"  # ---- 27
 else
   echo "  WARNING: k3d 가 없어 k3d 설정 스키마 검사를 건너뛴다" >&2
 fi
 t_up_no_jobs() {
-  # Job 이 없는 프로필(이후 태스크)도 대기 단계에서 실패하지 않는다 — kubectl wait 는 대상이 없으면 실패하므로 있을 때만 부른다
   fake_reset
   run_capture k3d_run SKIP_BUILD=1 FAKE_NO_JOBS=1 ./scripts/k3d.sh up
-  rc_is 0 && not_called "wait --for=condition=complete" && called "rollout status"
+  rc_is 0 && not_called "wait --for=condition=complete" && called "rollout status"  # ---- 28
 }
 check "TASK-36#1 Job 이 없는 프로필이면 Job 대기를 건너뛴다" t_up_no_jobs
 t_job_failed_fast() {
-  # Job 이 Failed 면 시간 초과(K3D_WAIT_TIMEOUT)를 기다리지 않고 바로 실패하고, kubectl logs job/<이름> 을 보여 준다
   fake_reset
   local start end
   start=$(date +%s)
-  run_capture k3d_run SKIP_BUILD=1 K3D_WAIT_TIMEOUT=300s FAKE_JOB_STATUS="board/board-migrate Failed" ./scripts/k3d.sh up
+  run_capture k3d_run SKIP_BUILD=1 K3D_WAIT_TIMEOUT=300s FAKE_JOB_STATUS="board/board-migrate Failed" ./scripts/k3d.sh up  # ---- 29
   end=$(date +%s)
   rc_is 1 && has_text "board-migrate" && has_text "FAKE-JOB-LOG" && called "-n board logs job/board-migrate" \
     && not_called "rollout status" || return 1
@@ -603,8 +582,7 @@ t_job_timeout_logs() {
 check "TASK-36#1 TASK-36#3 Job 이 시간 안에 끝나지 않아도 실패하고 Job 로그를 출력한다" t_job_timeout_logs
 
 
-# ================================================================ 매니페스트 렌더(진짜 kubectl kustomize)
-RENDER_OK=0
+RENDER_OK=0  # ---- 30
 if need_tool kubectl && need_tool jq && need_tool yq; then
   RENDER_OK=1
   kubectl kustomize deploy/k8s/base | y2j >"$TMP/base.json"
@@ -613,11 +591,10 @@ if need_tool kubectl && need_tool jq && need_tool yq; then
     kubectl kustomize "$d" | y2j >"$TMP/profile-$p.json"
   done
 fi
-# 컨테이너(초기화 컨테이너 포함) 목록: 종류·이름·컨테이너·resources
 containers_jq='.[] | select(.kind == "Deployment" or .kind == "StatefulSet" or .kind == "Job" or .kind == "DaemonSet" or .kind == "Pod")
   | (if .kind == "Pod" then .spec else .spec.template.spec end) as $s
   | .kind as $k | .metadata.name as $n
-  | (($s.containers // []) + ($s.initContainers // []))[] | {kind: $k, name: $n, container: .name, resources: .resources}'
+  | (($s.containers // []) + ($s.initContainers // []))[] | {kind: $k, name: $n, container: .name, resources: .resources}'  # ---- 31
 
 # ================================================================ TASK-36#2 TASK-36#B1 모든 pod 에 requests/limits, 예산 파일 ≥ 매니페스트 메모리 한도 합계
 # MiB 로: 256Mi → 256, 1Gi → 1024
@@ -633,14 +610,12 @@ if [ "$RENDER_OK" = 1 ]; then
   }
   check "TASK-36#2 모든 프로필의 모든 컨테이너(초기화 컨테이너 포함)에 requests·limits(cpu·memory)" t_all_resources
   t_budget_covers_manifests() {
-    # 계산: 오래 도는 워크로드(Deployment·StatefulSet)의 컨테이너 한도 × replicas + Job 컨테이너 한도 합(동시에 돌 수 있다).
-    # 초기화 컨테이너는 같은 pod 의 앱 컨테이너보다 크지 않게 둔다(pod 의 실효 한도 = max(초기화, 앱 합)).
     local f p sum budget
     for f in "$TMP"/profile-*.json; do
       p="$(basename "$f" .json)"; p="${p#profile-}"
       sum=0
       while IFS=' ' read -r _kind replicas mem; do
-        sum=$((sum + replicas * $(mib "$mem")))
+        sum=$((sum + replicas * $(mib "$mem")))  # ---- 32
       done < <(jq -r '.[] | select(.kind == "Deployment" or .kind == "StatefulSet" or .kind == "Job")
         | (.spec.replicas // 1) as $r | .kind as $k | .spec.template.spec.containers[] | "\($k) \($r) \(.resources.limits.memory)"' "$f")
       budget="$(awk -v p="$p" '$1 == "profile" && $2 == p { print $3 }' deploy/k8s/budgets.txt)"
@@ -723,10 +698,9 @@ if need_tool kubectl && need_tool kubeconform; then
   }
   check "TASK-36#5 scripts/k8s-validate.sh: base·모든 프로필을 kustomize 렌더 + kubeconform(-strict) 검증, 10초 미만" t_validate_all
   t_validate_offline() {
-    # 스키마는 리포(deploy/k8s/schemas)에서만 읽는다 — 네트워크 주소를 쓰지 않는다
     grep -q 'schema-location' scripts/k8s-validate.sh && ! grep -E 'kubeconform .*https?://' scripts/k8s-validate.sh \
       && ls deploy/k8s/schemas/*.json >/dev/null 2>&1 \
-      && run_capture env HTTPS_PROXY=http://127.0.0.1:9 HTTP_PROXY=http://127.0.0.1:9 ./scripts/k8s-validate.sh && rc_is 0
+      && run_capture env HTTPS_PROXY=http://127.0.0.1:9 HTTP_PROXY=http://127.0.0.1:9 ./scripts/k8s-validate.sh && rc_is 0  # ---- 33
   }
   check "TASK-36#5 kubeconform 은 오프라인(리포에 고정한 스키마, 프록시를 막아도 통과)" t_validate_offline
   t_validate_rejects() {
@@ -754,3 +728,77 @@ check "TASK-36#5 CI 는 kubeconform 을 설치한다(REQUIRE_LINTERS=1 로 필�
 
 echo "k8s: $passes passed, $failures failed"
 [ "$failures" -eq 0 ]
+
+# ======== 노트 ========
+# 1 check <이름> <명령...>
+#   설명: 명령 출력은 실패할 때만 들여 써서 보인다. 통과한 검사는 한 줄만 남아 결과를 훑기 쉽다.
+# 2 가짜 명령
+#   설명: $FAKE/bin 을 PATH 맨 앞에 두어 진짜 docker·k3d·kubectl·curl 대신 쓰고, 호출을 calls.log 에 남겨 순서와 인자를 검사한다.
+# 3 가짜 docker
+#   설명: info → FAKE_DOCKER_MEM(바이트, 기본은 5GB 설정의 실측 ≈ 4.8GiB), ps(Testcontainers 라벨) → FAKE_TC 의 id 들,
+#   ps(label=k3d.cluster=…) → FAKE_K3D_CONTAINERS 의 id 들, stop → FAKE_DOCKER_STOP_FAIL=1 이면 실패.
+# 4 가짜 k3d
+#   설명: 클러스터 상태를 state/k3d 파일(running|stopped|없음)로 흉내 내서 시작·재시작·멈춤 분기를 고른다.
+# 5 가짜 kubectl
+#   설명: 호출을 남긴다. get job(jsonpath) → FAKE_JOB_STATUS("<ns>/<이름> <참인 조건...>", 기본 Complete), logs job/ → 가짜 로그,
+#   get -o name → backend 하나, get(-l board.dev/profile, jsonpath) → FAKE_ACTIVE_PROFILES, create secret --from-env-file → 내용 복사
+#   (FAKE_KUBECTL_FAIL_SECRET=1 이면 읽은 뒤 실패, FAKE_REAL_SECRET=1 이면 진짜 kubectl 의 --dry-run=client 로 만든다), apply -f - → stdin 저장.
+# 6 가짜 curl
+#   설명: 인자를 남기고 FAKE_HEALTH_BODY 를 출력해 smoke 의 UP/실패 분기를 만든다.
+# 7 k3d_run <인자...>
+#   설명: 가짜 명령과 함께 scripts/k3d.sh 를 돌린다. 개발자 환경의 FORCE·PROFILES·env 파일 값이 섞이지 않게 비운다.
+# 8 called / not_called
+#   설명: 호출 기록에 그 부분 문자열이 있는지·없는지 보고, 실패하면 전체 호출 기록을 함께 보인다.
+# 9 called_before a b
+#   설명: 호출 기록에서 a 가 처음 나온 줄이 b 보다 앞인지 본다. "멈춘 뒤 테스트" 같은 순서 요구를 검사한다.
+# 10 MEM_38
+#   설명: Docker Desktop 4GB 설정의 실측 메모리(≈ 3.8GiB)다. 5GB 기준 미만으로 실패하는 경우를 만든다.
+# 11 예산 픽스처
+#   설명: core + big 프로필과 임시 budgets.txt 로 예산 합계가 상한을 넘는 상황을 만든다. 실제 예산 파일은 건드리지 않는다.
+# 12 SonarQube 충돌
+#   설명: board-sonar 가 떠 있으면 메모리가 모자라 k3d 를 띄우지 않고 make sonar-down 을 안내한다. 반대 방향은 make sonar-up 의 사전 검사가 막는다.
+#   관련: TASK-67
+# 13 켜진 프로필 예산
+#   설명: smoke 는 요청한 프로필이 아니라 클러스터에 실제로 켜진 프로필(board.dev/profile 라벨)의 합계로 예산을 검사한다.
+# 14 공통 사전 검사
+#   설명: 클러스터를 띄우거나 쓰는 하위 명령(up·profile·smoke)이 모두 scripts/_k3d.sh 의 k3d_preflight 하나를 부르는지 본다.
+#   실패하면 조회 외에 아무것도 하지 않아야 한다.
+# 15 kubectl 컨텍스트 고정
+#   설명: 다른 클러스터를 건드리지 않게 모든 kubectl 호출에 --context k3d-board 가 붙어야 한다.
+# 16 k3d 없는 환경
+#   설명: CI 처럼 k3d 가 없으면 멈출 것이 없으므로 조용히 통과해야 한다. PATH 에 bash·coreutils 만 둬서 재현한다.
+# 17 NOK3D_DOCKER
+#   설명: k3d 는 PATH 에 없고 가짜 docker 만 있는 PATH 다. 다음 검사들이 docker 라벨로 클러스터를 찾는 분기를 쓴다.
+# 18 docker 로 멈추기
+#   설명: k3d 가 PATH 에 없어도(다른 셸·설치 경로) 클러스터 컨테이너가 떠 있으면 docker 라벨(k3d.cluster=board)로 찾아 멈춘다.
+# 19 임시 루트(TR)
+#   설명: test.sh·test-integration.sh·e2e.sh 를 임시 루트에 복사하고 다른 단계는 기록만 하는 가짜로 바꿔 실행 순서만 본다.
+# 20 FAKE_RESTART_K3D=1
+#   설명: 가짜 k8s 단계가 클러스터를 다시 띄워, 시작 검사와 백엔드 테스트 사이의 TOCTOU 상황을 만든다.
+# 21 백엔드 직전 재검사
+#   설명: 시작할 때 멈춘 뒤 도중에 클러스터가 다시 떠도, 백엔드(Testcontainers) 직전에 한 번 더 멈춰 메모리 충돌을 막는다.
+# 22 e2e 순서만 본다
+#   설명: 백엔드 jar 가 없어 bootJar 뒤에 실패하지만, 그 전까지 k3d 정지가 compose·백엔드보다 먼저인지만 확인한다.
+# 23 Makefile 감사
+#   설명: Testcontainers 를 띄우는 gradle test·build 를 직접 부르는 make 타깃은 모두 그 앞에서 stop-if-running 을 불러야 한다.
+# 24 Secret 임시 파일 금지
+#   설명: 비밀값을 stdin(파이프)으로 kubectl 에 넘긴다. kubectl 이 실패해도 $TMPDIR 에 평문이 남지 않는지 빈 디렉터리로 확인한다.
+# 25 진짜 kubectl 로 형식 확인
+#   설명: --dry-run=client(클러스터 없이)로 env 파일 형식이 값 그대로 읽히는지 본다 — 앞뒤 공백·따옴표·특수문자. kubectl 이 있을 때만 돈다.
+# 26 README initdb 안내
+#   설명: initdb 를 말하는 README 목록 항목 하나 안에 POSTGRES_PASSWORD 와 make k3d-down 이 같이 있어야 한다. PVC 가 생긴 뒤에는 비밀번호를 바꿔도 DB 에 반영되지 않기 때문이다.
+# 27 k3d 스키마 검사
+#   설명: k3d 는 설정 파일을 읽을 때 스키마로 검증해 모르는 필드면 실패한다. 클러스터를 만들지 않고 config migrate 로 읽기만 해서 그 검증을 빌려 쓴다.
+# 28 Job 없는 프로필
+#   설명: kubectl wait 는 대상이 없으면 실패하므로 Job 이 있을 때만 부른다. 이후 태스크의 프로필이 대기 단계에서 실패하지 않아야 한다.
+# 29 Job 이 Failed
+#   설명: 시간 초과(K3D_WAIT_TIMEOUT)를 기다리지 않고 바로 실패하고, kubectl logs job/<이름> 으로 원인을 보여 줘야 한다.
+# 30 매니페스트 렌더
+#   설명: kubectl·jq·yq 가 모두 있을 때만 진짜 kubectl kustomize 로 base·프로필을 렌더하고 RENDER_OK=1 로 둔다. 도구가 없으면 경고(CI 는 REQUIRE_LINTERS=1 로 실패)하고 뒤의 렌더 기반 검사를 건너뛴다.
+# 31 컨테이너 목록 추출
+#   설명: 초기화 컨테이너까지 포함해 종류·이름·컨테이너·resources 를 한 줄씩 뽑는다. 한도 누락과 예산 계산이 이 목록을 쓴다.
+# 32 예산 계산 방식
+#   설명: 오래 도는 워크로드(Deployment·StatefulSet)의 컨테이너 한도 × replicas 와 Job 컨테이너 한도를 더한다(동시에 돌 수 있다).
+#   초기화 컨테이너는 같은 pod 의 앱 컨테이너보다 크지 않게 둔다(pod 의 실효 한도 = max(초기화, 앱 합)).
+# 33 오프라인 스키마 검증
+#   설명: 프록시를 닿지 않는 주소로 돌려도 k8s-validate.sh 가 통과해야 한다. 스키마는 리포(deploy/k8s/schemas)에서만 읽고 네트워크를 쓰지 않는다.
