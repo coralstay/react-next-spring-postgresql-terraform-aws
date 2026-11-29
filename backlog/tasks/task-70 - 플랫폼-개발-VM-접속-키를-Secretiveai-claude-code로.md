@@ -1,10 +1,10 @@
 ---
 id: TASK-70
 title: '[플랫폼] 개발 VM 접속 키를 Secretive(ai-claude-code)로'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-29T01:36:00Z'
-updated_date: '2026-11-29T09:58:00Z'
+updated_date: '2026-11-29T10:19:00Z'
 labels:
   - vm
   - platform
