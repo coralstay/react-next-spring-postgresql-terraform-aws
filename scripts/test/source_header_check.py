@@ -7,7 +7,7 @@
 # status: draft
 # task: TASK-68
 # created_date: '2026-11-21'
-# updated_date: '2026-11-21'
+# updated_date: '2026-11-29'
 # ---
 """소스 헤더(TASK-68) 검사 도우미. scripts/test/source_header_test.sh 가 부른다.
 
@@ -21,10 +21,14 @@ source-header 실행 파일은 맥(~/githubs/bin)에만 있고 개발 VM·CI 에
   headers                  필수 필드(description 제외) — title·authors·license=AGPL-3.0-only·status·created_date·updated_date
   desc-missing             description 이 빈 파일 수를 출력(항상 0 으로 끝난다. 판정은 셸이 개수로)
   markers                  줄 끝 표식 1..k 연속 + 하단 노트 1..k 일대일, 표식 없는 파일엔 노트 구역 없음
-  code-unchanged BASE      BASE 대비 주석·헤더·노트·빈 줄을 뺀 코드 줄이 같다(줄 끝 주석은 떼어 낸 앞부분이 같으면 허용)
-  directives BASE          shebang 첫 줄, 'use client'/'use server' 가 첫 문장, 지시 주석(shellcheck·eslint 등) 보존
+  code-unchanged BASE [END]  BASE 대비 주석·헤더·노트·빈 줄을 뺀 코드 줄이 같다(줄 끝 주석은 떼어 낸 앞부분이 같으면 허용)
+  directives BASE [END]      shebang 첫 줄, 'use client'/'use server' 가 첫 문장, 지시 주석(shellcheck·eslint 등) 보존
   flyway BASE              Flyway 마이그레이션에 헤더가 없고 BASE 와 바이트가 같다
   selftest                 위 규칙을 합성 입력으로 확인(검사기 자체 테스트)
+
+code-unchanged·directives 의 END: 주면 BASE..END 두 커밋끼리 비교한다 — 새 쪽 내용은 디스크가 아니라 END 의 git 블롭이고,
+대상 파일은 END 의 `git ls-tree -r` 목록에 END 의 .source-header.json 을 적용해 고른다. 그래서 작업 트리를 아무리 고쳐도
+결과가 같다(지난 카드의 고정된 증명용). END 를 빼면 BASE 와 작업 트리를 비교한다(지금 진행 중인 주석 전용 작업용).
 
 TSX/JSX 표식 결정: JSX 자식 위치에서는 `//` 줄 끝 주석을 쓸 수 없으므로 .tsx·.jsx 는 `// ---- N` 과 함께
 `{/* ---- N */}` 도 줄 끝 표식으로 인정한다. 하단 노트 구역은 언제나 `//` 접두사다.
@@ -36,9 +40,11 @@ from __future__ import annotations
 
 import difflib
 import json
+import os
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path, PurePath
 
 COMMENT_PREFIX = {}  # ---- 1
@@ -110,9 +116,14 @@ def prefix_for(rel: str):
     return COMMENT_PREFIX.get(PurePath(rel).suffix.lower())
 
 
-def config():
-    path = ROOT / ".source-header.json"
-    data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+def config(end=None):
+    """END 를 주면 END 커밋의 .source-header.json 을, 아니면 작업 트리의 것을 읽는다."""
+    if end is None:
+        path = ROOT / ".source-header.json"
+        raw = path.read_bytes() if path.is_file() else None
+    else:
+        raw = blob_bytes(end, ".source-header.json")
+    data = json.loads(raw.decode("utf-8")) if raw is not None else {}
     include = [glob_re(g) for g in data.get("include", DEFAULT_INCLUDE)]
     exclude = [glob_re(g) for g in data.get("exclude", DEFAULT_EXCLUDE) + [".git/**", "**/.git/**"]]
     return include, exclude
@@ -137,6 +148,14 @@ def selected_files():
     return [p for p in git_files() if is_selected(p, include, exclude)]
 
 
+def selected_files_at(end: str):
+    """END 커밋에서 고른 대상 파일. 작업 트리는 보지 않는다."""
+    out = subprocess.run(["git", "ls-tree", "-r", "-z", "--name-only", end], cwd=str(ROOT),
+                         stdout=subprocess.PIPE, check=True).stdout.decode("utf-8")
+    include, exclude = config(end)
+    return sorted(p for p in out.split("\0") if p and is_selected(p, include, exclude))
+
+
 def read(rel: str) -> str:
     return (ROOT / rel).read_text(encoding="utf-8", errors="replace")
 
@@ -144,13 +163,13 @@ def read(rel: str) -> str:
 _CAT = None
 
 
-def base_bytes(base: str, rel: str):
-    """BASE 커밋의 파일 바이트. 없으면 None. 파일마다 git show 를 띄우면 느려서 cat-file --batch 하나를 계속 쓴다."""
+def blob_bytes(rev: str, rel: str):
+    """커밋 rev 의 파일 바이트. 없으면 None. 파일마다 git show 를 띄우면 느려서 cat-file --batch 하나를 계속 쓴다."""
     global _CAT
     if _CAT is None:
         _CAT = subprocess.Popen(["git", "cat-file", "--batch"], cwd=str(ROOT), stdin=subprocess.PIPE,
                                 stdout=subprocess.PIPE)
-    _CAT.stdin.write(f"{base}:{rel}\n".encode())
+    _CAT.stdin.write(f"{rev}:{rel}\n".encode())
     _CAT.stdin.flush()
     head = _CAT.stdout.readline().split()
     if len(head) != 3 or head[1] != b"blob":
@@ -484,14 +503,21 @@ def directive_problems(old_text: str, new_text: str, rel: str):
     return probs
 
 
-def per_file(fn, base=None):
+def per_file(fn, base=None, end=None):
     probs, n = [], 0
-    for rel in selected_files():
-        new = read(rel)
+    files = selected_files() if end is None else selected_files_at(end)  # ---- 6
+    for rel in files:
+        if end is None:
+            new = read(rel)
+        else:
+            raw = blob_bytes(end, rel)
+            if raw is None:
+                continue  # 서브모듈 등 블롭이 아닌 항목
+            new = raw.decode("utf-8", errors="replace")
         if base is None:
             probs.extend(f"{rel}: {p}" for p in fn(new, rel))
         else:
-            old = base_bytes(base, rel)
+            old = blob_bytes(base, rel)
             if old is None:
                 continue  # BASE 에 없던 새 파일
             probs.extend(fn(old.decode("utf-8", errors="replace"), new, rel))
@@ -516,7 +542,7 @@ def cmd_flyway(base: str) -> int:
         probs.append(f"BASE {base} 에 마이그레이션이 없다")
     for rel in out:
         path = ROOT / rel
-        if not path.is_file() or path.read_bytes() != base_bytes(base, rel):
+        if not path.is_file() or path.read_bytes() != blob_bytes(base, rel):
             probs.append(f"{rel}: BASE 와 바이트가 다름")
     for rel in git_files():
         if rel.startswith(MIGRATIONS) and rel.endswith(".sql") and extract_header(read(rel), rel):
@@ -527,12 +553,57 @@ def cmd_flyway(base: str) -> int:
 # == Coverage ==
 
 
+def _use_root(root: Path) -> Path:
+    """검사 대상 저장소를 바꾼다(selftest 의 임시 저장소용). 열려 있던 cat-file 은 닫는다. 이전 ROOT 를 돌려준다."""
+    global ROOT, _CAT
+    if _CAT is not None:
+        _CAT.stdin.close()
+        _CAT.wait()
+        _CAT = None
+    old, ROOT = ROOT, root
+    return old
+
+
+def _selftest_end(hdr: str):
+    """END 모드를 임시 git 저장소로 확인한다. BASE → END(헤더만 추가) → END2(코드 변경) 커밋 뒤 작업 트리에 코드 줄을 더한다."""
+    saved_env = {k: os.environ.pop(k) for k in list(os.environ) if k.startswith("GIT_")}  # ---- 7
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = Path(tmp)
+        git = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false",
+               "-c", "core.hooksPath=/dev/null"]
+
+        def commit(text: str) -> str:
+            (repo / "a.sh").write_text(text, encoding="utf-8")
+            subprocess.run(git + ["add", "a.sh"], cwd=tmp, check=True, stdout=subprocess.DEVNULL)
+            subprocess.run(git + ["commit", "-q", "-m", "x"], cwd=tmp, check=True, stdout=subprocess.DEVNULL)
+            return subprocess.run(git + ["rev-parse", "HEAD"], cwd=tmp, check=True, stdout=subprocess.PIPE,
+                                  text=True).stdout.strip()
+
+        old_root = _use_root(repo)
+        try:
+            subprocess.run(git + ["init", "-q"], cwd=tmp, check=True)
+            base = commit("x=1\n")
+            end = commit(hdr + "x=1\n")
+            end2 = commit(hdr + "x=2\n")
+            (repo / "a.sh").write_text(hdr + "x=2\ny=3\n", encoding="utf-8")  # 이후 작업의 코드 변경
+            cases = [
+                ("END 모드는 작업 트리 변경을 무시", per_file(code_problems, base, end) == ([], 1)),
+                ("END 모드도 BASE..END 사이 코드 변경 감지", per_file(code_problems, base, end2)[0] != []),
+                ("END 생략 시 작업 트리와 비교(코드 변경 감지)", per_file(code_problems, base)[0] != []),
+                ("END 모드 directives 도 작업 트리 무시", per_file(directive_problems, base, end) == ([], 1)),
+            ]
+        finally:
+            _use_root(old_root)
+            os.environ.update(saved_env)
+    return cases
+
+
 def selftest() -> int:
     """검사기 규칙 자체를 합성 입력으로 확인한다. 통과해야 하는 것과 걸려야 하는 것을 같이 본다."""
     hdr = ("# ---\n# title: x\n# description: d\n# authors: [coralstay]\n# license: AGPL-3.0-only\n"
            "# status: draft\n# created_date: '2026-11-21'\n# updated_date: '2026-11-21'\n# ---\n")
     sep = "# " + NOTES_TITLE
-    mk = "# " + "-" * 4  # ---- 6
+    mk = "# " + "-" * 4  # ---- 8
     good = ("#!/bin/sh\n" + hdr + f"run  {mk} 1\nx=1\nstop  {mk} 2\n\n" + sep
             + "\n# 1 a\n#   설명: b\n# 2 c\n")
     tsx = "<a/>  {/* " + "-" * 4 + " 1 */}\n// " + NOTES_TITLE + "\n// 1 t\n"
@@ -565,6 +636,7 @@ def selftest() -> int:
         ("md 본문 불변", code_problems("# T\n", "---\ntitle: t\n---\n# T\n", "a.md") == []),
         ("md 본문 변경 감지", code_problems("# T\n", "---\ntitle: t\n---\n# U\n", "a.md") != []),
     ]
+    cases.extend(_selftest_end(hdr))
     bad = [name for name, ok in cases if not ok]
     for name in bad:
         print(f"selftest 실패: {name}")
@@ -588,10 +660,10 @@ def main(argv) -> int:
         return 0
     if cmd == "markers":
         return report(*per_file(marker_problems), "markers")
-    if cmd == "code-unchanged" and len(argv) == 2:
-        return report(*per_file(code_problems, argv[1]), "code-unchanged")
-    if cmd == "directives" and len(argv) == 2:
-        return report(*per_file(directive_problems, argv[1]), "directives")
+    if cmd == "code-unchanged" and len(argv) in (2, 3):
+        return report(*per_file(code_problems, *argv[1:]), "code-unchanged")
+    if cmd == "directives" and len(argv) in (2, 3):
+        return report(*per_file(directive_problems, *argv[1:]), "directives")
     if cmd == "flyway" and len(argv) == 2:
         return cmd_flyway(argv[1])
     if cmd == "selftest":
@@ -614,5 +686,9 @@ if __name__ == "__main__":
 #   설명: BASE 줄 끝 주석을 떼거나 표식으로 바꾼 경우다. 앞부분(코드)이 같고 남은 것이 공백 뒤 주석일 때만 같다고 본다 — 문자열·URL 안의 // 를 주석으로 잘못 떼면 남은 것이 공백으로 시작하지 않아 걸린다.
 # 5 md 는 본문 바이트 비교
 #   설명: md 에는 줄 단위 주석이 없어 프론트매터만 더해진다. 그래서 헤더 뒤 본문 전체를 BASE 와 바이트로 비교한다.
-# 6 표식 글자를 조립
+# 6 END 를 주면 END 커밋끼리만 비교
+#   설명: 처음엔 BASE 와 작업 트리를 비교해서, TASK-68 뒤의 정상적인 코드 변경이 모두 make test(커밋 훅)에서 걸렸다. END 를 주면 대상 목록·내용을 END 의 블롭에서 읽어 작업 트리와 무관한 고정된 증명이 된다.
+# 7 GIT_ 환경 변수를 잠시 뺀다
+#   설명: git 훅 안에서 돌면 GIT_DIR·GIT_INDEX_FILE 이 잡혀 있어 임시 저장소의 git 명령이 진짜 저장소를 건드릴 수 있다. 그래서 임시 저장소를 쓰는 동안만 빼 두고 끝나면 되돌린다.
+# 8 표식 글자를 조립
 #   설명: 표식 문자열을 그대로 적으면 이 파일 자체가 표식 검사에 걸린다. 그래서 "# " 와 대시 네 개를 이어 붙여 만든다.

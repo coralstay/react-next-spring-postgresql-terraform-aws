@@ -7,12 +7,16 @@
 # status: draft
 # task: TASK-68
 # created_date: '2026-11-21'
-# updated_date: '2026-11-21'
+# updated_date: '2026-11-29'
 # ---
 # [설계 메모] 소스 헤더 테스트 (TASK-68). scripts/test.sh 가 호출한다.
 #   - source-header 실행 파일은 맥에만 있다. VM·CI 에서도 돌도록 검사는 scripts/test/source_header_check.py(python3 표준 라이브러리)가 한다.
 #     실행 파일이 PATH 에 있으면 lint --strict 도 돌린다(없으면 건너뛴다).
 #   - BASE 는 헤더 작업 전 커밋이다. 코드 불변·Flyway 불변을 이 커밋과 비교한다.
+#   - END 는 TASK-68 Done 커밋이다. 코드 불변·지시 주석 검사는 BASE..END 두 커밋끼리만 비교하는 고정된 역사적 증명이다.
+#     작업 트리와 비교하면 TASK-68 뒤의 정상적인 코드 변경이 모두 커밋 훅(make test)에서 막힌다(TASK-36 에서 실제로 막혔다).
+#     헤더·description·표식·Flyway 는 계속 지금 트리를 본다. 앞으로 주석 전용 작업은 `code-unchanged <작업 전 커밋>`
+#     (END 생략 = 작업 트리 비교)을 직접 돌리거나, 그 카드의 테스트에 범위를 고정해 둔다.
 #   - description 은 2단계(서브에이전트 초안)에서 채운다 — 그전에는 빈 개수를 이름에 보이며 실패한다.
 #   - D2(make test 녹색)·D4(description 무작위 표본 30개 × 3회차 검토)는 코드로 확인할 수 없어 카드 Implementation Notes 의
 #     기록을 본다(TASK-69 방식).
@@ -22,6 +26,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT" || exit 1
 
 BASE=0257997
+END=d922b28  # ---- 1
 CHECK=(python3 scripts/test/source_header_check.py)
 
 failures=0
@@ -33,7 +38,7 @@ check() {
     passes=$((passes + 1)); echo "  ok   - $name"
   else
     failures=$((failures + 1)); echo "  FAIL - $name"
-    [ -n "$out" ] && printf '%s\n' "$out" | tail -n 20 | sed 's/^/         /'  # ---- 1
+    [ -n "$out" ] && printf '%s\n' "$out" | tail -n 20 | sed 's/^/         /'  # ---- 2
   fi
 }
 
@@ -53,6 +58,7 @@ lint_strict() { source-header lint --strict .; }
 echo "source-header tests"
 
 check "TASK-68 BASE($BASE) 커밋이 있다" git cat-file -e "$BASE^{commit}"
+check "TASK-68 END($END) 커밋이 있다" git cat-file -e "$END^{commit}"
 check "TASK-68 검사기 자체 테스트(selftest)" "${CHECK[@]}" selftest
 
 # == AC/DoD ==
@@ -69,7 +75,7 @@ check "TASK-68#3 .source-header.json 이 있다" test -f .source-header.json
 check "TASK-68#3 대상 파일마다 헤더(title·authors·license=AGPL-3.0-only·status·created_date·updated_date)" "${CHECK[@]}" headers
 desc_missing="$("${CHECK[@]}" desc-missing 2>/dev/null || echo '?')"
 check "TASK-68#3 description 이 모두 채워졌다(빈 것 ${desc_missing}개)" test "$desc_missing" = 0
-check "TASK-68#3 shebang 첫 줄·'use client' 첫 문장·지시 주석이 BASE 그대로" "${CHECK[@]}" directives "$BASE"
+check "TASK-68#3 shebang 첫 줄·'use client' 첫 문장·지시 주석이 BASE 그대로(BASE..END)" "${CHECK[@]}" directives "$BASE" "$END"
 check "TASK-68#3 Flyway 마이그레이션은 헤더 없이 BASE 와 바이트가 같다(체크섬 불변)" "${CHECK[@]}" flyway "$BASE"
 if command -v source-header >/dev/null 2>&1; then
   check "TASK-68#3 source-header lint --strict . 오류 0" lint_strict
@@ -80,11 +86,11 @@ fi
 
 # TASK-68#4 줄 끝 '---- N' 표식은 파일마다 1부터 연속, 하단 노트와 1:1. 주석·헤더 외 코드 줄은 BASE 그대로
 check "TASK-68#4 표식 번호 1..k 연속, 노트 1..k 일대일, 표식 없으면 노트 구역 없음" "${CHECK[@]}" markers
-check "TASK-68#4 주석·헤더·노트·빈 줄을 뺀 코드 줄이 BASE 와 같다" "${CHECK[@]}" code-unchanged "$BASE"
+check "TASK-68#4 주석·헤더·노트·빈 줄을 뺀 코드 줄이 BASE 와 같다(BASE..END)" "${CHECK[@]}" code-unchanged "$BASE" "$END"
 
 check "TASK-68#D2 make test 녹색 요약(all tests passed)이 노트에 있다" card_notes "make test(VM) all tests passed"
 check "TASK-68#D3 표식 연속·노트 1:1 확인" "${CHECK[@]}" markers
-check "TASK-68#D3 git diff 에 주석·헤더 외 코드 변경 없음" "${CHECK[@]}" code-unchanged "$BASE"
+check "TASK-68#D3 git diff 에 주석·헤더 외 코드 변경 없음(BASE..END)" "${CHECK[@]}" code-unchanged "$BASE" "$END"
 for round in 1 2 3; do
   check "TASK-68#D4 description 표본 검토 ${round}회차 기록이 노트에 있다" card_notes "description 표본 검토 ${round}회차"
 done
@@ -97,5 +103,7 @@ echo "source-header: $passes passed, $failures failed"
 [ "$failures" -eq 0 ]
 
 # ======== 노트 ========
-# 1 실패 출력은 끝 20줄만
+# 1 END 로 범위를 고정
+#   설명: 코드 불변·지시 주석 검사는 TASK-68 자신의 변경(BASE..END)만 증명하면 된다. END 없이 작업 트리와 비교하면 이후 카드의 코드 변경이 전부 이 테스트에 걸려 커밋이 막힌다.
+# 2 실패 출력은 끝 20줄만
 #   설명: 검사기는 문제마다 file:line 을 한 줄씩 찍는다. 실패할 때 끝 20줄을 보여 줘 어느 파일·줄인지 테스트 로그에서 바로 보이게 하고, 수백 줄로 로그가 넘치지 않게 자른다.
