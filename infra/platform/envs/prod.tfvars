@@ -13,8 +13,8 @@ data_volume_size = 30
 
 # 노드가 deploy/rocky/install.sh --profile server 를 받을 커밋(git rev-parse HEAD, 40자리). 바꾸면 노드를 새로 만든다
 repo_commit = "CHANGE-ME"
-# k3s 설치(TASK-36 스크립트). 비우면 설치하지 않는다
-k3s_install_cmd = ""
+# k3s 설치(TASK-36): 개발 VM 과 같은 deploy/rocky/k3s-install.sh(고정 버전·sha256·k3s-selinux). --enable 로 부팅 때 켠다. 비우면 설치하지 않는다
+k3s_install_cmd = "/opt/board-src/deploy/rocky/k3s-install.sh --enable"
 
 # 도메인 전에는 EIP 의 sslip.io 이름(decision-11). 도메인은 TASK-52 에서
 domain_name = ""

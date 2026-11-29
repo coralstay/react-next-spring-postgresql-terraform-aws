@@ -3,7 +3,7 @@ gradle 9.4.1
 nodejs lts
 # @oss infra   terraform        v1.16.0
 # @oss infra   kubeconform      v0.8.0
-# @oss infra   k3d              v5.9.0
+# @oss infra   k3s              v1.36.4+k3s1
 # @oss infra   infracost        v0.10.47
 # @oss infra   podman           v6.1.4
 # @oss infra   docker-compose   v5.6.1

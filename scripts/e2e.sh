@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # ---
 # title: e2e
-# description: make e2e — 떠 있는 k3d 를 멈추고 SonarQube 가 떠 있거나 포트가 쓰이면 거부한 뒤, 격리된 로컬 스택(PostgreSQL·MinIO·백엔드·next dev)과 관리자 시드를 띄워 Playwright 시나리오를 돌리고 정리한다
+# description: make e2e — 떠 있는 k3s 를 멈추고 SonarQube 가 떠 있거나 포트가 쓰이면 거부한 뒤, 격리된 로컬 스택(PostgreSQL·MinIO·백엔드·next dev)과 관리자 시드를 띄워 Playwright 시나리오를 돌리고 정리한다
 # authors: [coralstay]
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-06'
-# updated_date: '2026-11-06'
+# updated_date: '2026-11-26'
 # ---
 # [설계 메모]
 # Playwright E2E (TASK-18#5): 실제 로컬 스택을 띄워 frontend/e2e 시나리오를 돌리고 내린다. make e2e 가 부른다(make test 에는 없다 — 느리다).
@@ -51,8 +51,8 @@ die() { echo "ERROR: $*" >&2; exit 1; }
 
 compose() { docker compose -p board-e2e -f "$ROOT/docker-compose.yml" -f "$FRONTEND/e2e/docker-compose.e2e.yml" "$@"; }
 
-# TASK-36#6 로컬 k3d 클러스터가 떠 있으면 먼저 멈춘다(compose·백엔드·next dev 와 동시에 띄우지 않는다 — 8GB)
-"$ROOT/scripts/k3d.sh" stop-if-running "make e2e"
+# TASK-36#6 VM 안 k3s 가 떠 있으면 먼저 멈춘다(compose·백엔드·next dev 와 동시에 띄우지 않는다 — 메모리)
+"$ROOT/scripts/k8s.sh" stop-if-running "make e2e"
 # TASK-67#2 SonarQube 가 떠 있으면 거부한다(B1)
 "$ROOT/scripts/sonar.sh" refuse-if-running "make e2e"
 

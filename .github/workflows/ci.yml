@@ -9,7 +9,7 @@
 # ---
 # [설계 메모]
 # CI (TASK-17#4): PR 과 main 이 아닌 브랜치 push 에서 전체 테스트(make test)와 빌드를 돌린다.
-# make test = repo·배포 스크립트(shellcheck·actionlint·dry-run) + k8s 매니페스트(kustomize·kubeconform)·k3d 절차 + terraform fmt·validate·test(mock, 자격 증명 없음)
+# make test = repo·배포 스크립트(shellcheck·actionlint·dry-run) + k8s 매니페스트(kustomize·kubeconform)·k3s 절차 + terraform fmt·validate·test(mock, 자격 증명 없음)
 #           + 백엔드(Testcontainers: 러너의 Docker) + 프론트(vitest).
 # deploy.yml 이 workflow_call 로 재사용한다(main 배포 전 같은 테스트).
 # 액션은 메이저 버전 태그로 고정한다(공식·검증된 배포자만 씀). SHA 고정이 필요하면 Dependabot 과 함께 바꾼다(README).

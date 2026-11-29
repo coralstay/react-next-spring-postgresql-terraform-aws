@@ -6,9 +6,9 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-06'
-# updated_date: '2026-11-18'
+# updated_date: '2026-11-26'
 # ---
-# [설계 메모] Rocky 개발 VM(UTM, board-rocky9.8-…) 공통 함수 (TASK-64, 이름·신원 확인 TASK-69). source 해서 쓴다(scripts/vm.sh·test.sh·test-integration.sh·_k3d.sh).
+# [설계 메모] Rocky 개발 VM(UTM, board-rocky9.8-…) 공통 함수 (TASK-64, 이름·신원 확인 TASK-69). source 해서 쓴다(scripts/vm.sh·test.sh·test-integration.sh·_k8s.sh).
 # 맥에는 컨테이너 런타임이 없다(Docker 삭제, doc-4). 컨테이너·k8s·테스트는 UTM 의 Rocky Linux 9 VM 안(Podman)에서 돈다.
 #   vm_preflight            사전 검사(B2): VM 이 켜져 있는지(꺼져 있으면 켜지 않고 make vm-start 안내 후 실패), ssh 가 되고 게스트
 #                           hostname 이 우리 VM 인지(vm_verify_identity, TASK-69#B1 — 다르거나 못 읽으면 아무것도 돌리지 않고 실패),
@@ -52,7 +52,7 @@ VM_WAIT_TIMEOUT="${VM_WAIT_TIMEOUT:-300}"
 VM_SSH_KEY="${VM_SSH_KEY:-$HOME/.ssh/${VM_SSH_HOST}_ed25519}"
 VM_APPLESCRIPT="$VM_ROOT/deploy/dev-vm/create-vm.applescript"
 VM_INSTALL_SCRIPT="$VM_ROOT/deploy/rocky/install.sh"
-VM_BUDGETS_FILE="${K3D_BUDGETS_FILE:-$VM_ROOT/deploy/k8s/budgets.txt}"
+VM_BUDGETS_FILE="${K8S_BUDGETS_FILE:-$VM_ROOT/deploy/k8s/budgets.txt}"
 VM_LOCK_FILE="${VM_LOCK_FILE:-/tmp/board-repo-test.lock}"  # ---- 2
 VM_CLOUD_INIT_TIMEOUT="${VM_CLOUD_INIT_TIMEOUT:-1200}"
 VM_REINSTALL_CMD="sudo /usr/local/sbin/rocky-install.sh --profile dev --user $VM_USER --share-tag share --share-path $VM_GUEST_REPO"  # ---- 3

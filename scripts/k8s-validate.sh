@@ -13,7 +13,7 @@
 # 스키마는 리포의 deploy/k8s/schemas/ 에서만 읽는다(네트워크 없이, 매번 같은 결과). make test(scripts/test/k8s_test.sh)가 부른다.
 #   scripts/k8s-validate.sh [kustomization 디렉터리...]   기본: deploy/k8s/base + deploy/k8s/profiles/*
 #   scripts/k8s-validate.sh --update-schemas              지금 매니페스트가 쓰는 종류의 스키마를 받아 deploy/k8s/schemas/ 에 둔다(네트워크)
-# 스키마: yannh/kubernetes-json-schema 의 v$K8S_SCHEMA_VERSION-standalone-strict(클러스터 k3s 와 같은 마이너, deploy/k8s/k3d/cluster.yaml).
+# 스키마: yannh/kubernetes-json-schema 의 v$K8S_SCHEMA_VERSION-standalone-strict(클러스터 k3s 와 같은 마이너, deploy/rocky/k3s-install.sh 의 K3S_VERSION).
 # 받는 곳은 움직이는 master 가 아니라 K8S_SCHEMA_REF 커밋(SHA)으로 고정한다 — 같은 SHA 면 같은 내용(git 객체)이라 체크섬 없이도 재현된다.
 # 올릴 때: git ls-remote https://github.com/yannh/kubernetes-json-schema refs/heads/master 의 SHA 로 바꾸고 --update-schemas 후 diff 를 리뷰해 커밋한다.
 # 리포에 스키마가 없는 종류는 실패한다(조용히 건너뛰지 않는다) — 새 종류를 쓰면 --update-schemas 후 커밋한다.

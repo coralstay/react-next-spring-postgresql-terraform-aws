@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # ---
 # title: test
-# description: make test 와 CI 가 쓰는 전체 테스트 진입점 — 맥이면 개발 VM 에 위임하고, 떠 있는 k3d 를 멈추고 SonarQube 가 떠 있으면 거부한 뒤 셸 스위트·Terraform·백엔드·프론트 테스트를 차례로 돌린다
+# description: make test 와 CI 가 쓰는 전체 테스트 진입점 — 맥이면 개발 VM 에 위임하고, 떠 있는 k3s 를 멈추고 SonarQube 가 떠 있으면 거부한 뒤 셸 스위트·Terraform·백엔드·프론트 테스트를 차례로 돌린다
 # authors: [coralstay]
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-06'
-# updated_date: '2026-11-18'
+# updated_date: '2026-11-26'
 # ---
 # [설계 메모] 리포·Terraform·백엔드·프론트 테스트를 한 번에 실행한다. 로컬 `make test`와 CI가 같이 쓴다.
 # Terraform 은 fmt 검사 + 루트 스택(infra/bootstrap, infra/main, infra/platform)과 tests/*.tftest.hcl 이 있는 모듈마다 init(-backend=false)·validate·test(mock_provider, 오프라인). terraform 이 없으면 경고 후 건너뛴다.
@@ -22,8 +22,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$ROOT/scripts/_vm.sh"
 vm_proxy_if_mac "make test"
 
-# TASK-36#6 로컬 k3d 클러스터가 떠 있으면 먼저 멈춘다(Testcontainers 와 동시에 띄우지 않는다 — 8GB). 커밋 훅의 make test 에도 적용된다.
-"$ROOT/scripts/k3d.sh" stop-if-running "make test"
+# TASK-36#6 VM 안 k3s 가 떠 있으면 먼저 멈춘다(Testcontainers 와 동시에 띄우지 않는다 — 5GB VM). 커밋 훅의 make test 에도 적용된다.
+"$ROOT/scripts/k8s.sh" stop-if-running "make test"
 # TASK-67#2 SonarQube 가 떠 있으면 거부한다(B1 — 5GB VM 에서 같이 띄우지 않는다). 커밋 훅의 make test 에도 적용된다
 "$ROOT/scripts/sonar.sh" refuse-if-running "make test"
 
@@ -76,7 +76,7 @@ else
 fi
 
 echo "==> backend"
-"$ROOT/scripts/k3d.sh" stop-if-running "make test (backend)"  # ---- 3
+"$ROOT/scripts/k8s.sh" stop-if-running "make test (backend)"  # ---- 3
 (cd "$ROOT/backend" && ./gradlew test --console=plain)
 
 echo "==> frontend"
@@ -94,5 +94,5 @@ echo "==> all tests passed"
 #   설명: 모듈마다 provider 를 다시 받지 않게 플러그인 캐시를 같이 쓴다. 테스트는 mock_provider 라 AWS 자격 증명이 필요 없다.
 # 2 Terraform 대상 디렉터리
 #   설명: 루트 스택(infra/bootstrap, infra/main, infra/platform)은 테스트 유무와 상관없이 init(-backend=false)·validate 한다. 모듈은 tests/*.tftest.hcl 이 있는 곳만 돈다.
-# 3 백엔드 직전 k3d 재검사
-#   설명: 시작 검사와 여기 사이(수 분)에 누가 클러스터를 다시 띄웠을 수 있다. Testcontainers 직전에 한 번 더 멈춘다(TOCTOU).
+# 3 백엔드 직전 k3s 재검사
+#   설명: 시작 검사와 여기 사이(수 분)에 누가 k3s 를 다시 띄웠을 수 있다. Testcontainers 직전에 한 번 더 멈춘다(TOCTOU).

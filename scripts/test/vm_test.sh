@@ -13,7 +13,7 @@
 #   - make vm-create: 이미지 체크섬·raw 변환·seed ISO·AppleScript 호출 순서, 이미 있으면 거부, 권한 창 안내(B1)
 #   - cloud-init·설치 스크립트(deploy/rocky/install.sh): 고정 버전·sha256, SELinux enforcing 유지, podman 소켓
 #   - ~/.ssh/config Include(별도 파일), make vm-start·vm-stop·vm-status·vm-ssh
-#   - 사전 검사(B2): VM 이 꺼져 있으면 켜지 않고 make vm-start 를 안내하며 실패. 테스트·k3d 진입점이 같은 검사를 거친다
+#   - 사전 검사(B2): VM 이 꺼져 있으면 켜지 않고 make vm-start 를 안내하며 실패. 테스트·k8s 진입점이 같은 검사를 거친다
 #   - 맥의 make test 는 VM 안에서 돈다(ssh board-rocky9.8). 리눅스(VM·CI)에서는 그대로
 #   - YAML→JSON 은 고정 버전 yq(ruby 없음)
 # 진짜 UTM·ssh·osascript·네트워크는 부르지 않는다(PATH 앞에 둔 가짜 utmctl·ssh·osascript·curl·qemu-img·hdiutil·vm_stat, 임시 HOME).
@@ -594,15 +594,15 @@ t_preflight_linux() {
   rc_is 0 && not_called "utmctl"
 }
 check "TASK-64#4 리눅스(VM 안·CI)에서는 사전 검사가 할 일이 없다" t_preflight_linux
-check "TASK-64#4 테스트·k3d 진입점이 같은 사전 검사를 거친다(test.sh·test-integration.sh·_k3d.sh·Makefile backend-*)" sh -c '
-  grep -q "vm_proxy_if_mac" scripts/test.sh && grep -q "vm_proxy_if_mac" scripts/test-integration.sh && grep -q "vm_preflight" scripts/_k3d.sh \
+check "TASK-64#4 테스트·k8s 진입점이 같은 사전 검사를 거친다(test.sh·test-integration.sh·_k8s.sh·k8s.sh·Makefile backend-*)" sh -c '
+  grep -q "vm_proxy_if_mac" scripts/test.sh && grep -q "vm_proxy_if_mac" scripts/test-integration.sh && grep -q "vm_preflight" scripts/_k8s.sh && grep -q "vm_proxy_if_mac" scripts/k8s.sh \
     && grep -q "vm_proxy_if_mac\|vm_preflight" scripts/_vm.sh && make -n backend-test | grep -q "scripts/vm.sh" && make -n backend-build | grep -q "scripts/vm.sh"'
-t_k3d_preflight_vm() {
+t_k8s_preflight_vm() {
   fake_reset; echo stopped >"$FAKE_STATE/vm"
-  run_capture vm_run bash -c 'source scripts/_k3d.sh; k3d_preflight core'  # ---- 31
+  run_capture vm_run bash -c 'source scripts/_k8s.sh; k8s_preflight core'  # ---- 31
   rc_is 1 && has_text "make vm-start" && not_called "utmctl start"
 }
-check "TASK-64#4 TASK-64#B2 k3d_preflight 도 VM 사전 검사를 거친다" t_k3d_preflight_vm
+check "TASK-64#4 TASK-64#B2 k8s_preflight 도 VM 사전 검사를 거친다" t_k8s_preflight_vm
 
 # ================================================================ TASK-64#5 맥의 make test → VM 안에서
 t_proxy() {
@@ -760,11 +760,10 @@ check "TASK-64#5 리눅스(VM 안·CI ubuntu)에서는 그대로 실행한다" t
 t_no_docker_stop_if_running() {
   local nb="$TMP/nodocker"; rm -rf "$nb"; mkdir -p "$nb"
   local c; for c in bash env dirname cat grep awk sed tr; do ln -sf "$(command -v "$c")" "$nb/$c"; done
-  printf '#!/usr/bin/env bash\necho "Cannot connect to the Docker daemon" >&2; exit 1\n' >"$nb/k3d"; chmod +x "$nb/k3d"  # ---- 49
-  run_capture env PATH="$nb" bash ./scripts/k3d.sh stop-if-running "make test"
+  run_capture env PATH="$nb" VM_HOST_OS=Linux K3S_BIN="$nb/no-k3s" bash ./scripts/k8s.sh stop-if-running "make test"  # ---- 49
   rc_is 0 && lacks_text "ERROR"
 }
-check "TASK-64#5 Docker 가 없어도 k3d stop-if-running 은 실패하지 않는다" t_no_docker_stop_if_running
+check "TASK-64#5 컨테이너 런타임·k3s 가 없어도(CI) k8s stop-if-running 은 실패하지 않는다" t_no_docker_stop_if_running
 check "TASK-64#5 CI(ubuntu)는 그대로: ci.yml 에 VM·ssh·utmctl 없음" sh -c '! grep -nE "utmctl|rocky-dev|board-rocky|VM_PROXY" .github/workflows/ci.yml'
 check "TASK-64#5 VM 안 Testcontainers: DOCKER_HOST=Podman 사용자 소켓 + Ryuk privileged" sh -c "
   grep -q 'DOCKER_HOST=unix:///run/user/' $I && grep -q 'TESTCONTAINERS_RYUK_CONTAINER_PRIVILEGED=true' $I \
@@ -875,10 +874,10 @@ t69_identity_proxy() {
   run_capture vm_run FAKE_GUEST_HOSTNAME="$EBPF_HOST" ./scripts/test-integration.sh
   rc_is 1 && not_called "make test-integration" || return 1
   fake_reset; echo started >"$FAKE_STATE/vm"
-  run_capture vm_run FAKE_GUEST_HOSTNAME="$EBPF_HOST" bash -c 'source scripts/_k3d.sh; k3d_preflight core'
+  run_capture vm_run FAKE_GUEST_HOSTNAME="$EBPF_HOST" bash -c 'source scripts/_k8s.sh; k8s_preflight core'
   rc_is 1 && has_text "$EBPF_HOST" || { calls; return 1; }
 }
-check "TASK-69#3 TASK-69#B1 ssh 대상 hostname 이 기대값과 다르면 make test·test-integration·k3d 사전 검사가 명령을 돌리지 않고 실패한다" t69_identity_proxy
+check "TASK-69#3 TASK-69#B1 ssh 대상 hostname 이 기대값과 다르면 make test·test-integration·k8s 사전 검사가 명령을 돌리지 않고 실패한다" t69_identity_proxy
 t69_identity_ok_order() {
   fake_reset; echo started >"$FAKE_STATE/vm"
   run_capture vm_run ./scripts/test.sh
@@ -1126,8 +1125,8 @@ echo "vm: $passes passed, $failures failed"
 # 30 vm-min 여유
 #   설명: 5GB VM 의 실측 MemTotal 은 커널 예약 때문에 4649MiB 다. 경계가 실측에 붙으면 커널 업데이트만으로 실패하므로 100MiB 이상 낮아야 하고,
 #   README 의 숫자는 budgets.txt 와 같아야 한다.
-# 31 k3d 사전 검사
-#   설명: up·profile·smoke 도 맥에서는 VM 검사를 먼저 지나므로, VM 이 꺼져 있으면 docker 를 보기 전에 실패해야 한다.
+# 31 k8s 사전 검사
+#   설명: up·profile·smoke 도 맥에서는 VM 검사를 먼저 지나므로, VM 이 꺼져 있으면 VM 메모리·podman 을 보기 전에 실패해야 한다.
 # 32 rsync 동기화 범위
 #   설명: 작업 트리를 VM 로컬 /repo 에 --delete 로 맞추되(지운 파일도 반영) 플랫폼별 산출물·.terraform·worktree 는 뺀다. make 는 그 다음이다.
 # 33 rsync 도 잠금 아래
@@ -1163,9 +1162,9 @@ echo "vm: $passes passed, $failures failed"
 # 47 연결 끊김 감시
 #   설명: ssh 가 끊겨 원격 셸의 부모 sshd 가 사라지면 원격 명령의 프로세스 그룹 전체를 멈추고 잠금을 푸는지 본다.
 # 48 VM_PROXY=0
-#   설명: 다른 컨테이너 런타임을 쓰는 경우처럼 맥에서도 VM 으로 보내지 않는다. 여기서는 첫 단계(k3d 정지)까지만 확인하고 끊는다.
-# 49 Docker 없는 맥
-#   설명: k3d 만 PATH 에 있고 docker 가 없으면 stop-if-running 은 멈출 클러스터가 없다는 뜻이므로 조용히 통과해야 한다.
+#   설명: 다른 컨테이너 런타임을 쓰는 경우처럼 맥에서도 VM 으로 보내지 않는다. 여기서는 첫 단계(k3s 정지)까지만 확인하고 끊는다.
+# 49 k3s 없는 환경
+#   설명: k3s 바이너리가 없으면(CI ubuntu·설치 전) stop-if-running 은 멈출 것이 없다는 뜻이므로 조용히 통과해야 한다.
 # 50 README 운영 안내
 #   설명: 공유를 나중에 붙였을 때의 install.sh 재실행 명령, 동시 실행 잠금 경로, worktree 사용법이 README 로컬 개발 환경 절에 있어야 한다.
 # 51 훅 시간 제한 안내

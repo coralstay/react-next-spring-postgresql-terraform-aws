@@ -4,7 +4,7 @@ title: '[플랫폼] VM k3s 로컬 플랫폼 부트스트랩'
 status: In Progress
 assignee: []
 created_date: 2026-10-24 03:46
-updated_date: '2026-11-29T00:07:00Z'
+updated_date: '2026-11-29T01:06:00Z'
 labels:
   - platform
 dependencies:
@@ -114,4 +114,13 @@ AC#2의 '경고'는 AC#7(예산 초과 시 실패, FORCE=1로만 통과)이 우�
 2026-11-26 착수(Plan-Approved cf5c011, 유저 서명). 이름 정리: 이 카드의 "rocky-dev" 는 TASK-69 이후의 개발 VM `board-rocky9.8-5.14.0-687.10.1`(ssh 별칭 board-rocky9.8, 게스트 hostname board-rocky9-8-5-14-0-687-10-1)을 뜻한다. VirtioFS 공유는 없고(UTM 샌드박스 제약) make 는 rsync 로 /repo 를 맞춘다. VM 명령은 vm_verify_identity 를 거친다. 메모: 맥 브라우저 접근(AC#10)의 /etc/hosts 수정은 유저가 직접(sudo).
 
 2026-11-29 선행 수정(범위 밖, 유저 승인): TASK-68 의 code-unchanged·directives 검사가 BASE(0257997)와 작업 트리를 비교해, TASK-68 뒤의 정상 코드 변경까지 실패로 잡았다(이 카드 1단계 356줄) — 커밋 훅이 모든 후속 카드를 막는 결함. 검사기에 END 인자를 더해 TASK-68 증명을 0257997→d922b28 고정 구간으로 바꿨다(END 생략 시 작업 트리 비교 — 이후 주석 전용 작업에 쓴다). headers·desc-missing·markers·flyway 는 지금 파일에 계속 적용. selftest 27/27, source-header 22/0, 1단계 변경을 얹은 사본에서도 22/0.
+
+### 1단계 (AC #1·#2·#4·#5·#6·#7·#8, 2026-11-29)
+- k3d·Docker 전제 제거(scripts/k3d.sh·_k3d.sh·deploy/k8s/k3d 삭제, make k3d-* → k8s-*). deploy/rocky/k3s-install.sh(v1.36.4+k3s1·sha256·k3s-selinux 1.6-1.el9·SELinux enforcing 아니면 거부·부팅 자동 시작 안 함, AWS 는 prod.tfvars k3s_install_cmd 에 --enable), scripts/_k8s.sh(k8s_preflight·k8s_stop_if_running), scripts/k8s.sh(up·profile·smoke·stop·down·status·stop-if-running, podman build → k3s ctr images import, imagePullPolicy Never, Secret stdin, kubeconfig 는 VM 안 0600).
+- [DoD #2] 실 VM(board-rocky9.8) 전체 주기 통과, health 매번 UP. free -m used/available MiB: k3s 전 667/3981 · 첫 up 최고(설치+빌드) 1871/2777 · k3s+애드온만 1457/3191 · k3s+core 1953/2695 · stop 뒤 729/3919 · down 뒤 703/3945. RSS: k3s server 694 · containerd 202 · traefik 102 · coredns 64 · local-path 49 · backend java 393 · minio 126 · postgres ~25. core 실사용 ~500MiB(한도 1600). 프로필 끄기 → ~500MiB 회수·PVC 2개와 PV 디렉터리 삭제.
+- 예산(실측 반영): k3s-server 1024(+790 실측 +~30%), limit 2432(4649 − OS 667 − 1024 − 빌드·캐시 여유 512), core 1600 유지. k3s-server+limit 3456 ≤ vm-min 4500.
+- 실 VM 에서 찾아 고친 버그(테스트 먼저): (1) TTY 없는 podman build 가 짧은 이름 FROM 을 못 풂 → deploy/k8s/podman-registries.conf(docker.io 만) (2) local-path 삭제 도우미가 SELinux 레이블 불일치로 PV 디렉터리를 못 지움 → reclaim_pvs 가 /var/lib/rancher/k3s/storage/pvc-* 만 root 로 정리(그 밖 경로 거부) — TASK-52 AWS 에서도 같은 문제 (3) 맥의 stop-if-running pgrep 이 자기 ssh 명령줄에 걸려 항상 "떠 있음" → [c]ontainerd-shim (4) 테스트의 stat -f 리눅스 차이.
+- _sonar.sh: k3d 라벨 검사 제거, k3s 감지에 남은 pod 포함, 안내를 make k8s-stop 으로.
+- 테스트: 맥 source-header 22/0 · k8s 84/0 · vm 97/0 · repo 236/0 · deploy 155/0 · tools 42/0 · platform 107/0, VM sonar 92/0 · k8s 84/0 · vm 100/0, shellcheck 0. 최종 VM: k3s down(inactive), available 3946MiB, 다운로드 캐시 /var/cache/board-k3s 유지.
+- 남은 것(2단계): AC #10 board.local(지금 Ingress 는 board.localhost, smoke 는 VM 안 127.0.0.1), AC #9 dev-db·dev-storage·e2e 의 VM Podman 이전.
 <!-- SECTION:NOTES:END -->

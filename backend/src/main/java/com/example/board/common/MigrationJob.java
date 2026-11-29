@@ -7,7 +7,7 @@
 // created_date: '2026-11-06'
 // updated_date: '2026-11-06'
 // ---
-// [설계 메모] Flyway 마이그레이션을 앱 기동과 분리해 실행한다 (TASK-36#3). Spring 컨텍스트 없이 도는 main 이라 메모리·시간이 작다. 로컬 k8s(k3d)에서
+// [설계 메모] Flyway 마이그레이션을 앱 기동과 분리해 실행한다 (TASK-36#3). Spring 컨텍스트 없이 도는 main 이라 메모리·시간이 작다. 로컬 k8s(VM 안 k3s)에서
 // 백엔드 이미지로 돈다: `java -cp /app/BOOT-INF/classes:/app/BOOT-INF/lib/* com.example.board.common.MigrationJob <명령>`.
 // - `migrate` — Job(board-migrate). 적용 안 된 마이그레이션을 적용한다. PostgreSQL 이 아직 안 떴으면 접속을 다시 시도한다.
 // - `await` — 백엔드 pod 의 초기화 컨테이너. 적용 안 된 마이그레이션이 없을 때까지 기다린다(앱이 옛 스키마로 뜨지 않게). 시간 초과면 1.

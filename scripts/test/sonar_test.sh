@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ---
 # title: sonar_test
-# description: SonarQube 로컬·CI 테스트 — 가짜 podman·curl 로 sonar.sh up·down·status·scan·init, k3s·k3d·잠금·Testcontainers·메모리 충돌 거부와 역방향 거부, 자격 증명·토큰 처리, 커널 값, CI 게이트 래칫을 검증
+# description: SonarQube 로컬·CI 테스트 — 가짜 podman·curl 로 sonar.sh up·down·status·scan·init, k3s·잠금·Testcontainers·메모리 충돌 거부와 역방향 거부, 자격 증명·토큰 처리, 커널 값, CI 게이트 래칫을 검증
 # authors: [coralstay]
 # license: AGPL-3.0-only
 # status: draft
@@ -71,7 +71,6 @@ case "$1" in
       *"com.docker.compose.service=sonarqube"*) [ -f "$FAKE_STATE/sonar" ] && [ "${FAKE_SONARQUBE_EXITED:-0}" != 1 ] && echo aaa111 ;;
       *"com.docker.compose.project=board-sonar"*) [ -f "$FAKE_STATE/sonar" ] && printf 'aaa111\nbbb222\n' ;;
       *"org.testcontainers=true"*) for id in ${FAKE_TC:-}; do echo "$id"; done ;;
-      *"k3d.cluster"*) for id in ${FAKE_K3D:-}; do echo "$id"; done ;;
     esac ;;
   stats) printf '%s\n' "${FAKE_STATS:-board-sonar-sonarqube-1 1.9GB / 4.6GB}" ;;
   image) [ "${2:-}" = inspect ] && exit "${FAKE_IMAGE_EXISTS_RC:-1}" ;;
@@ -143,6 +142,7 @@ exit 3
 SH
 cat >"$FAKE/bin/pgrep" <<'SH'
 #!/usr/bin/env bash
+case "$*" in *ontainerd-shim*) [ "${FAKE_K3S_PODS:-0}" = 1 ] && exit 0 ;; esac
 exit 1
 SH
 cat >"$FAKE/bin/hostname" <<'SH'
@@ -276,15 +276,17 @@ fi
 t_b1_k3s() {
   fake_reset
   run_capture sonar_run FAKE_K3S=1 "$S" up
-  rc_is 1 && has_text "k3s" && has_text "해결" && not_called "compose -p board-sonar -f $ROOT/$C up"
+  rc_is 1 && has_text "k3s" && has_text "해결" && has_text "make k8s-stop" && lacks_text "systemctl stop" \
+    && not_called "compose -p board-sonar -f $ROOT/$C up"
 }
-check "TASK-67#2 TASK-67#B1 k3s 가 실행 중이면 띄우지 않고 이유·해결을 출력하고 실패" t_b1_k3s
-t_b1_k3d() {
+check "TASK-67#2 TASK-67#B1 TASK-36#7 k3s 가 실행 중이면 띄우지 않고 이유·해결(make k8s-stop — pod 까지 멈춘다)을 출력하고 실패" t_b1_k3s
+t_b1_k3s_pods() {
   fake_reset
-  run_capture sonar_run FAKE_K3D="k3dserver" "$S" up
-  rc_is 1 && has_text "k3d" && has_text "make k3d-stop" && not_called "compose -p board-sonar -f $ROOT/$C up"
+  run_capture sonar_run FAKE_K3S_PODS=1 "$S" up
+  rc_is 1 && has_text "k3s" && has_text "make k8s-stop" && not_called "compose -p board-sonar -f $ROOT/$C up" || return 1
+  ! grep -qi "k3d" scripts/_sonar.sh || { echo "_sonar.sh 에 옛 클러스터 도구 이름이 남았다"; return 1; }
 }
-check "TASK-67#2 TASK-67#B1 k3d 클러스터 컨테이너가 떠 있으면 실패(make k3d-stop 안내)" t_b1_k3d
+check "TASK-67#2 TASK-67#B1 TASK-36#7 k3s 서비스는 멈췄어도 pod 가 남아 있으면 실패(make k8s-stop 안내), 옛 k3d 검사는 없앴다" t_b1_k3s_pods
 t_b1_lock() {
   fake_reset
   flock "$LOCK" sleep 30 & local holder=$!
@@ -687,18 +689,18 @@ t_ps_error_refuse() {
 check "TASK-67#2 TASK-67#B1 역방향: podman ps 가 실패하면 '안 떠 있음'으로 보지 않고 거부한다" t_ps_error_refuse
 t_refuse_mac() {  # ---- 25
   fake_reset
-  run_capture mac_run FAKE_VM_SONAR=abc "$S" refuse-if-running "make k3d-up"
-  rc_is 1 && has_text "make sonar-down" && has_text "make k3d-up" && called "com.docker.compose.project=board-sonar" || return 1
+  run_capture mac_run FAKE_VM_SONAR=abc "$S" refuse-if-running "make k8s-up"
+  rc_is 1 && has_text "make sonar-down" && has_text "make k8s-up" && called "com.docker.compose.project=board-sonar" || return 1
   fake_reset
-  run_capture mac_run "$S" refuse-if-running "make k3d-up"
+  run_capture mac_run "$S" refuse-if-running "make k8s-up"
   rc_is 0 || return 1
   fake_reset
-  run_capture mac_run FAKE_VM_PS_RC=125 "$S" refuse-if-running "make k3d-up"
+  run_capture mac_run FAKE_VM_PS_RC=125 "$S" refuse-if-running "make k8s-up"
   rc_is 1 && has_text "확인하지 못했다"
 }
 check "TASK-67#2 TASK-67#B1 맥: refuse-if-running 은 ssh 로 VM 안 SonarQube 를 확인한다(떠 있거나 확인 실패면 거부)" t_refuse_mac
-check "TASK-67#2 TASK-67#B1 k3d 진입점(up·profile·smoke)의 k3d_preflight 도 SonarQube 가 떠 있으면 거부한다" \
-  grep -q 'scripts/sonar.sh" refuse-if-running' scripts/_k3d.sh
+check "TASK-67#2 TASK-67#B1 k8s 진입점(up·profile·smoke)의 k8s_preflight 도 SonarQube 가 떠 있으면 거부한다" \
+  grep -q 'scripts/sonar.sh" refuse-if-running' scripts/_k8s.sh
 t_ci_gate() {  # ---- 26
   fake_reset
   run_capture sonar_run SONAR_CONFIG_DIR="$TMP/ci-gate" "$S" init
@@ -736,7 +738,7 @@ echo "sonar tests: ${passes} passed, ${failures} failed"
 # ======== 노트 ========
 # 1 가짜 podman
 #   설명: 진짜 컨테이너를 띄우지 않고 상태 파일로 흉내 낸다. compose up → state/sonar(실행 중), compose down → 지움.
-#   ps --filter label=… → 라벨별 id(FAKE_TC·FAKE_K3D, board-sonar 는 state), stats → FAKE_STATS 줄.
+#   ps --filter label=… → 라벨별 id(FAKE_TC, board-sonar 는 state), stats → FAKE_STATS 줄.
 #   그 밖(build·run·image exists)은 기록만 하고, FAKE_PODMAN_RUN_RC 로 run 의 종료 코드를 정한다.
 # 2 가짜 curl(SonarQube Web API)
 #   설명: 경로만 기록한다. 비밀값은 -K 설정 파일로 받으므로 인자에 없어야 하고, 테스트가 그것을 확인한다.
@@ -792,7 +794,7 @@ echo "sonar tests: ${passes} passed, ${failures} failed"
 # 24 잠금 확인 오류
 #   설명: 실패 쪽으로 닫힌다. flock 이 0(비었다)·75(잡혔다)가 아닌 코드로 끝나거나 podman ps 가 실패하면 "없음"으로 보지 않고 거부한다.
 # 25 맥의 역방향 검사
-#   설명: k3d 진입점 등이 맥에서 부른 refuse-if-running 은 맥이 아니라 ssh 로 VM 안 Podman 을 본다. 떠 있거나 확인이 실패하면 거부한다.
+#   설명: k8s 진입점 등이 맥에서 부른 refuse-if-running 은 맥이 아니라 ssh 로 VM 안 Podman 을 본다. 떠 있거나 확인이 실패하면 거부한다.
 # 26 CI 품질 게이트 래칫
 #   설명: 전체 코드 조건을 지금 기준선에 맞춰 둔다. 기준선은 통과하고, 조금이라도 나빠지면 CI 가 실패한다.
 # 27 게이트 조건

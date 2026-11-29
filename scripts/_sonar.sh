@@ -1,25 +1,25 @@
 #!/usr/bin/env bash
 # ---
 # title: _sonar
-# description: SonarQube 로컬·CI 공통 함수 — compose 실행·기동 대기, 단독 모드 사전 검사(k3s·k3d·잠금·Testcontainers·메모리면 거부)와 역방향 거부, 관리자 비밀번호·토큰 준비, CI 래칫 품질 게이트
+# description: SonarQube 로컬·CI 공통 함수 — compose 실행·기동 대기, 단독 모드 사전 검사(k3s·잠금·Testcontainers·메모리면 거부)와 역방향 거부, 관리자 비밀번호·토큰 준비, CI 래칫 품질 게이트
 # authors: [coralstay]
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-06'
-# updated_date: '2026-11-18'
+# updated_date: '2026-11-29'
 # ---
 # [설계 메모] SonarQube 로컬 공통 함수 (TASK-67). source 해서 쓴다(scripts/sonar.sh). scripts/_vm.sh 를 먼저 source 한다.
 #   sonar_compose <인자...>   podman compose -p board-sonar -f deploy/sonar/compose.yaml <인자...> (podman 이 없으면 docker compose)
 #   sonar_running             board-sonar 컨테이너가 하나라도 떠 있으면 0, 없으면 1, 확인하지 못하면(podman ps 실패) 2
 #   sonar_wait_up             /api/system/status 가 UP 이 될 때까지(SONAR_WAIT_TIMEOUT 초) 기다린다
-#   sonar_preflight [--no-mem]  단독 모드(B1, TASK-67#2): k3s·k3d 실행 중, make test 잠금(VM_LOCK_FILE)·Testcontainers, VM 사용 가능 메모리
+#   sonar_preflight [--no-mem]  단독 모드(B1, TASK-67#2): k3s 실행 중(서비스 또는 남은 pod), make test 잠금(VM_LOCK_FILE)·Testcontainers, VM 사용 가능 메모리
 #                             (MemAvailable) < budgets.txt sonar 면 이유·해결을 모두 출력하고 실패. SONAR_LOCK_HELD=1(맥 프록시가 그 잠금
 #                             안에서 부른다)이면 잠금 검사는 건너뛴다
 #   sonar_ensure_credentials  (B2, TASK-67#4) 관리자 비밀번호를 API 로 무작위 값으로 바꾸고 분석 토큰(GLOBAL_ANALYSIS_TOKEN)을 만들어
 #                             SONAR_CONFIG_DIR(기본 VM 의 ~/.config/board-sonar, 0700/0600)에만 둔다. 다시 돌리면 저장값을 확인만 한다.
 #                             비밀값은 출력하지 않고 curl 인자에도 싣지 않는다(-K 설정을 프로세스 치환으로). 새 코드 기준은 PREVIOUS_VERSION
 #   sonar_refuse_if_running <누가>  역방향: SonarQube 가 떠 있으면(또는 확인하지 못하면) make sonar-down 을 안내하고 실패(make test·
-#                             k3d 진입점이 부른다). 맥에서 부르면 ssh 로 VM 안 Podman 을 본다
+#                             k8s 진입점이 부른다). 맥에서 부르면 ssh 로 VM 안 Podman 을 본다
 #   sonar_ci_gates            (CI, TASK-67#6) 프로젝트별 래칫 품질 게이트(전체 코드 조건)를 만들어 지정 — 아래 SONAR_CI_GATE_CONDITIONS
 # 테스트용 환경변수: SONAR_CONTAINER_CLI(podman|docker), SONAR_WAIT_TIMEOUT·SONAR_WAIT_INTERVAL(초),
 #   SONAR_MEMINFO(/proc/meminfo 대신)
@@ -90,21 +90,14 @@ sonar_wait_up() {
 
 sonar_k3s_running() {  # ---- 7
   systemctl is-active --quiet k3s 2>/dev/null || systemctl is-active --quiet k3s-agent 2>/dev/null \
-    || pgrep -f '^k3s (server|agent)' >/dev/null 2>&1
+    || pgrep -f '^k3s (server|agent)' >/dev/null 2>&1 || pgrep -f 'rancher/k3s/data/.*[c]ontainerd-shim' >/dev/null 2>&1
 }
 
 sonar_preflight() {
-  local reasons=() rc=0 avail_kb avail min k3d tc
+  local reasons=() rc=0 avail_kb avail min tc
   if sonar_k3s_running; then
     reasons+=("k3s 가 실행 중이다 — 5GB VM 에서 SonarQube(약 $(vm_budget sonar-rss) MiB)와 k3s 를 같이 띄우지 않는다.
-     해결: sudo systemctl stop k3s 로 멈춘 뒤 다시(쓰고 나서 make sonar-down → k3s 다시 시작)")
-  fi
-  if ! k3d="$(sonar_ids_by_label k3d.cluster)"; then
-    reasons+=("컨테이너 목록($(sonar_cli) ps)을 확인하지 못했다 — k3d·Testcontainers·SonarQube 가 떠 있는지 모른 채 띄우지 않는다.
-     해결: $(sonar_cli) ps 오류를 고친다(Podman 사용자 소켓: systemctl --user status podman.socket)")
-  elif [ -n "$k3d" ]; then
-    reasons+=("k3d 클러스터 컨테이너가 떠 있다(label k3d.cluster).
-     해결: make k3d-stop 뒤 다시")
+     해결: make k8s-stop 으로 멈춘 뒤 다시(k3s-killall — pod 까지 멈추고 데이터는 남는다. 쓰고 나서 make sonar-down → make k8s-up)")
   fi
   if [ "${SONAR_LOCK_HELD:-0}" != 1 ]; then
     flock -n -E 75 "$VM_LOCK_FILE" true 2>/dev/null || rc=$?
@@ -129,7 +122,7 @@ sonar_preflight() {
       sonar_log "VM 사용 가능 메모리 ${avail} MiB (SonarQube 기동 최소 ${min} MiB, budgets.txt sonar)"
       if [ "$avail" -lt "$min" ]; then
         reasons+=("VM 사용 가능 메모리 ${avail} MiB < ${min} MiB(budgets.txt sonar) — 띄우면 OOM 으로 죽거나 VM 이 스왑 없이 멈춘다.
-     해결: 다른 컨테이너·프로세스를 내린다(podman ps, make k3d-stop). 그래도 모자라면 VM 을 다시 켠다(make vm-stop → make vm-start)")
+     해결: 다른 컨테이너·프로세스를 내린다(podman ps, make k8s-stop). 그래도 모자라면 VM 을 다시 켠다(make vm-stop → make vm-start)")
       fi
     fi
   fi
@@ -257,7 +250,8 @@ sonar_ci_gates() {
 # 6 컨테이너 조기 종료
 #   설명: Elasticsearch 부트스트랩 검사 실패 등으로 sonarqube 컨테이너가 이미 끝났으면 제한 시간을 기다리지 않고 바로 로그 보는 법을 알리고 실패한다.
 # 7 sonar_k3s_running
-#   설명: VM 안 k3s 를 systemd 서비스(k3s·k3s-agent)와 프로세스 이름 둘 다로 찾는다. 설치 방식에 상관없이 떠 있으면 메모리를 다투므로 거부 이유가 된다.
+#   설명: VM 안 k3s 를 systemd 서비스(k3s·k3s-agent)·프로세스 이름·남은 pod(containerd-shim — systemctl stop k3s 만 하면 pod 가 남는다)로 찾는다.
+#   설치 방식에 상관없이 떠 있으면 메모리를 다투므로 거부 이유가 된다. [c] 는 패턴을 담은 셸 명령줄 자체에 맞지 않게 하려는 것이다(scripts/_k8s.sh 와 같다).
 # 8 맥에서 VM 이 꺼져 있음
 #   설명: SonarQube 는 VM 안에만 있으므로 VM 이 꺼져 있으면 떠 있을 수 없다. 이때는 ssh 없이 바로 통과한다.
 # 9 sonar_cfg_esc·sonar_api

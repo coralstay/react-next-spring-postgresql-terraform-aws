@@ -1,4 +1,4 @@
-# repo 루트의 .env(example.env 를 복사)는 로컬 실행 타깃(dev-db, dev-storage, dev-db-down, backend-run, frontend-dev, k3d-up, k3d-profile)의
+# repo 루트의 .env(example.env 를 복사)는 로컬 실행 타깃(dev-db, dev-storage, dev-db-down, backend-run, frontend-dev, k8s-up, k8s-profile)의
 # 레시피 안에서만 읽는다(TASK-35#4, OPS-41). 전역으로 include·export 하지 않는다 — 배포(deploy*, put-secrets, tf-outputs)·smoke·
 # test·e2e 에 로컬 값(AWS_PROFILE, DRY_RUN 같은)이 섞이거나, 명령줄·환경변수로 준 DRY_RUN=1 을 덮지 않게. 없으면 기본값을 쓴다.
 # 로컬 실행 타깃에서도 이미 정의된 변수(환경변수, make 명령줄 변수)는 덮지 않는다 — make dev-db POSTGRES_PORT=5433 이 파일 값보다 우선한다
@@ -6,36 +6,40 @@
 # 문법 오류면 타깃이 실패한다. docker compose 는 같은 디렉터리의 .env 를 스스로도 읽지만 셸 환경변수가 우선한다.
 LOCAL_ENV = local_env="$$(./scripts/local-env.sh .env)" && eval "$$local_env" &&
 
-.PHONY: help test test-integration vm-create vm-start vm-stop vm-status vm-ssh k3d-up k3d-profile k3d-smoke k3d-stop k3d-down dev-db dev-storage dev-db-down backend-run backend-test backend-build frontend-install frontend-dev frontend-test frontend-build \
+.PHONY: help test test-integration vm-create vm-start vm-stop vm-status vm-ssh k8s-up k8s-profile k8s-smoke k8s-stop k8s-down k8s-status dev-db dev-storage dev-db-down backend-run backend-test backend-build frontend-install frontend-dev frontend-test frontend-build \
 	deploy deploy-backend deploy-frontend put-secrets tf-outputs smoke e2e diagrams cost cost-diff sonar-up sonar-down sonar-status sonar-scan
 
 help: ## 타깃 목록
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-18s %s\n", $$1, $$2}'
 
-test: ## 리포·k8s 매니페스트·Terraform·백엔드·프론트 테스트 일괄 실행 (떠 있는 k3d 클러스터는 먼저 멈춘다)
+test: ## 리포·k8s 매니페스트·Terraform·백엔드·프론트 테스트 일괄 실행 (떠 있는 k3s 는 먼저 멈춘다)
 	./scripts/test.sh
 
-test-integration: ## Testcontainers 통합 테스트(백엔드) (떠 있는 k3d 클러스터는 먼저 멈춘다)
+test-integration: ## Testcontainers 통합 테스트(백엔드) (떠 있는 k3s 는 먼저 멈춘다)
 	./scripts/test-integration.sh
 
-# --- 로컬 k3d 플랫폼 (TASK-36, README 로컬 k8s). 모든 타깃이 scripts/k3d.sh 를 거치고, 띄우거나 쓰는 타깃(up·profile·smoke)은
-# 같은 사전 검사(Docker VM 메모리 5GB·Testcontainers 없음·프로필 예산 deploy/k8s/budgets.txt)를 먼저 지난다. FORCE=1 은 예산 검사만 넘긴다.
+# --- 로컬 k3s 플랫폼 (TASK-36, README 로컬 k8s). k3s 는 Rocky 개발 VM 안 systemd 서비스다(부팅 때 켜지지 않는다). 모든 타깃이
+# scripts/k8s.sh 를 거치고(맥이면 VM 안에서 돈다), 띄우거나 쓰는 타깃(up·profile·smoke)은 같은 사전 검사(VM 메모리·Testcontainers·SonarQube·
+# 프로필 예산 deploy/k8s/budgets.txt)를 먼저 지난다. FORCE=1 은 예산 검사만 넘긴다.
 PROFILES ?=
 
-k3d-up: ## 로컬 k3d 클러스터 + 프로필(기본 core: Postgres·MinIO·backend) 기동. PROFILES=core,... FORCE=1 SKIP_BUILD=1
-	$(LOCAL_ENV) PROFILES="$(PROFILES)" ./scripts/k3d.sh up
+k8s-up: ## VM 안 k3s 시작(없으면 고정 버전 설치) + 프로필(기본 core: Postgres·MinIO·backend). PROFILES=core,... FORCE=1 SKIP_BUILD=1
+	$(LOCAL_ENV) PROFILES="$(PROFILES)" ./scripts/k8s.sh up
 
-k3d-profile: ## 켤 프로필만 남기고 나머지는 삭제(메모리 회수): make k3d-profile PROFILES=core
-	$(LOCAL_ENV) PROFILES="$(PROFILES)" ./scripts/k3d.sh profile
+k8s-profile: ## 켤 프로필만 남기고 나머지는 리소스·PVC 삭제(메모리 회수): make k8s-profile PROFILES=core
+	$(LOCAL_ENV) PROFILES="$(PROFILES)" ./scripts/k8s.sh profile
 
-k3d-smoke: ## k3d LB + Traefik 으로 /api/actuator/health 가 UP 인지 (Host: board.localhost)
-	./scripts/k3d.sh smoke
+k8s-smoke: ## VM 안에서 ServiceLB + Traefik 으로 /api/actuator/health 가 UP 인지 (Host: board.localhost)
+	./scripts/k8s.sh smoke
 
-k3d-stop: ## k3d 클러스터 정지(데이터 유지, 메모리 회수)
-	./scripts/k3d.sh stop
+k8s-stop: ## k3s 정지(k3s-killall — 데이터 유지, 메모리 회수)
+	./scripts/k8s.sh stop
 
-k3d-down: ## k3d 클러스터 삭제(데이터까지)
-	./scripts/k3d.sh down
+k8s-down: ## k3s 삭제(k3s-uninstall — 데이터까지)
+	./scripts/k8s.sh down
+
+k8s-status: ## k3s 상태·켜진 프로필·pod·VM 메모리
+	./scripts/k8s.sh status
 
 dev-db: ## 로컬 PostgreSQL 기동 (docker compose)
 	$(LOCAL_ENV) docker compose up -d --wait postgres
@@ -50,17 +54,17 @@ dev-db-down: ## 로컬 PostgreSQL·MinIO 중지
 backend-run: ## 백엔드 실행 (http://localhost:8080/api)
 	$(LOCAL_ENV) cd backend && ./gradlew bootRun
 
-# gradle test·build 는 Testcontainers 를 띄운다 — 떠 있는 k3d 클러스터를 먼저 멈춘다(TASK-36#6, 8GB)
+# gradle test·build 는 Testcontainers 를 띄운다 — 떠 있는 k3s 를 먼저 멈춘다(TASK-36#6, 5GB VM)
 # TASK-64#5 맥에는 컨테이너 런타임이 없다 — 맥이면 사전 검사 후 Rocky 개발 VM 안에서 같은 타깃을 돌린다(scripts/vm.sh run)
-backend-test: ## 백엔드 테스트 (맥이면 VM 안에서, 떠 있는 k3d 클러스터는 먼저 멈춘다)
+backend-test: ## 백엔드 테스트 (맥이면 VM 안에서, 떠 있는 k3s 는 먼저 멈춘다)
 	@if ./scripts/vm.sh on-mac; then ./scripts/vm.sh run make backend-test; else \
-	  ./scripts/k3d.sh stop-if-running "make backend-test" && \
+	  ./scripts/k8s.sh stop-if-running "make backend-test" && \
 	  ./scripts/sonar.sh refuse-if-running "make backend-test" && \
 	  cd backend && ./gradlew test; fi
 
-backend-build: ## 백엔드 빌드 (bootJar, 테스트 포함 — 맥이면 VM 안에서, 떠 있는 k3d 클러스터는 먼저 멈춘다)
+backend-build: ## 백엔드 빌드 (bootJar, 테스트 포함 — 맥이면 VM 안에서, 떠 있는 k3s 는 먼저 멈춘다)
 	@if ./scripts/vm.sh on-mac; then ./scripts/vm.sh run make backend-build; else \
-	  ./scripts/k3d.sh stop-if-running "make backend-build" && \
+	  ./scripts/k8s.sh stop-if-running "make backend-build" && \
 	  ./scripts/sonar.sh refuse-if-running "make backend-build" && \
 	  cd backend && ./gradlew build; fi
 
@@ -125,7 +129,7 @@ sonar-status: ## SonarQube 실행 여부·접속 주소·메모리
 sonar-scan: ## 분석: 백엔드(gradle JaCoCo)·프론트(vitest lcov + 스캐너 컨테이너) → 품질 게이트 실패면 non-zero (sonar-up 먼저)
 	./scripts/sonar.sh scan
 
-e2e: ## Playwright E2E: 로컬 스택(compose·백엔드·next dev)을 띄워 chromium 시나리오 실행 후 정리 (느림, make test 에 없음, 떠 있는 k3d 는 먼저 멈춘다). E2E_ARGS 로 인자 전달
+e2e: ## Playwright E2E: 로컬 스택(compose·백엔드·next dev)을 띄워 chromium 시나리오 실행 후 정리 (느림, make test 에 없음, 떠 있는 k3s 는 먼저 멈춘다). E2E_ARGS 로 인자 전달
 	./scripts/e2e.sh $(E2E_ARGS)
 
 # --- 배포 (TASK-17). CI(deploy.yml)와 같은 스크립트를 쓴다. 대상 값은 terraform output(infra/main)에서 읽는다(scripts/tf-outputs.sh).

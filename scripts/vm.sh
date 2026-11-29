@@ -17,7 +17,7 @@
 #   status      상태·IP·메모리(VM·맥)·게스트 OS·커널 버전(이름의 버전과 다르면 경고, TASK-69#4). 다른 VM 이면 실패
 #   ssh [명령]  ssh $VM_SSH_HOST(신원 확인 뒤). 꺼져 있으면 켜지 않고 make vm-start 를 안내한다(B2)
 #   ssh-config  켜진 VM 의 IP 로 ssh 설정만 다시 쓴다
-#   preflight   사전 검사(B2) — 테스트·k3d 진입점이 부르는 것과 같다
+#   preflight   사전 검사(B2) — 테스트·k8s 진입점이 부르는 것과 같다
 #   run <명령>  맥에서 VM 안의 <명령>(사전 검사 포함). Makefile 의 backend-test·backend-build 가 on-mac 일 때 부른다
 #   on-mac      맥에서 VM 을 쓰는 경우 0
 set -euo pipefail
