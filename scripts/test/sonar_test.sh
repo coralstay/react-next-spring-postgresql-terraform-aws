@@ -119,6 +119,8 @@ case " $* " in *" status "*) echo started ;; esac
 SH
 cat >"$FAKE/bin/ssh" <<'SH'
 #!/usr/bin/env bash
+# ssh -G(TASK-70, scripts/_vm.sh vm_check_ssh_config): vm-start 가 쓴 설정처럼 Secretive 공개키·가짜 소켓을 답한다
+[ "${1:-}" = -G ] && { echo "identityagent $HOME/agent.sock"; echo "identityfile ~/.ssh/secretive_ai_claude_code.pub"; exit 0; }
 printf 'ssh %s\n' "$*" >>"$FAKE_STATE/calls.log"
 case "$*" in
   *" hostname") echo board-rocky9-8-5-14-0-687-10-1 ;;  # 신원 확인(TASK-69#3, scripts/_vm.sh vm_verify_identity)

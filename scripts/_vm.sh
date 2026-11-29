@@ -53,7 +53,8 @@ UTMCTL="${UTMCTL:-/Applications/UTM.app/Contents/MacOS/utmctl}"
 VM_CACHE_DIR="${VM_CACHE_DIR:-$HOME/.cache/$VM_SSH_HOST}"
 VM_DHCP_LEASES="${VM_DHCP_LEASES:-/var/db/dhcpd_leases}"
 VM_WAIT_TIMEOUT="${VM_WAIT_TIMEOUT:-300}"
-VM_SSH_PUBKEY="${VM_SSH_PUBKEY:-$HOME/.ssh/secretive_ai_claude_code.pub}"  # ---- 2
+VM_SSH_PUBKEY_DEFAULT="$HOME/.ssh/secretive_ai_claude_code.pub"
+VM_SSH_PUBKEY="${VM_SSH_PUBKEY:-$VM_SSH_PUBKEY_DEFAULT}"  # ---- 2
 VM_SSH_AGENT="${VM_SSH_AGENT:-$HOME/Library/Containers/com.maxgoedjen.Secretive.SecretAgent/Data/socket.ssh}"  # ---- 3
 VM_SSH_OLD_KEY="${VM_SSH_OLD_KEY:-$HOME/.ssh/${VM_SSH_HOST}_ed25519}"
 VM_APPLESCRIPT="$VM_ROOT/deploy/dev-vm/create-vm.applescript"
@@ -154,6 +155,27 @@ vm_check_agent_key() {
   return 1
 }
 
+# ssh 가 실제로 쓰는 설정(ssh -G)이 확인한 키·소켓과 같은지(TASK-70#2). agent 확인은 환경 변수를 보고 ssh 는 마지막으로 쓴 config.d 를
+# 보므로 둘이 어긋나면 확인이 맞아도 ssh 는 다른 키·agent 를 쓴다
+VM_SSH_CONFIG_OK=0
+vm_check_ssh_config() {  # ---- 14
+  [ "$VM_SSH_CONFIG_OK" = 1 ] && return 0
+  local g agent files f ok=0
+  g="$(ssh -G "$VM_SSH_HOST" 2>/dev/null || true)"
+  agent="$(awk '$1 == "identityagent" { sub(/^identityagent /, ""); print; exit }' <<<"$g")"
+  files="$(awk '$1 == "identityfile" { sub(/^identityfile /, ""); print }' <<<"$g")"
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    [ "${f/#\~/$HOME}" = "$VM_SSH_PUBKEY" ] && ok=1
+  done <<<"$files"
+  if [ "$ok" = 1 ] && [ "${agent/#\~/$HOME}" = "$VM_SSH_AGENT" ]; then VM_SSH_CONFIG_OK=1; return 0; fi
+  vm_err "ssh 가 쓰는 설정(ssh -G $VM_SSH_HOST, $(vm_tilde "$VM_SSH_CONFIG_FILE"))이 확인한 키와 다르다 — 이대로면 ssh 가 다른 키·agent 를 쓴다. VM 명령을 돌리지 않는다.
+  identityagent ${agent:-(없음)} (기대 $VM_SSH_AGENT)
+  identityfile $(printf '%s' "${files:-(없음)}" | tr '\n' ' ')(기대 $(vm_tilde "$VM_SSH_PUBKEY"))
+  해결: make vm-start (ssh 설정을 다시 쓴다)"
+  return 1
+}
+
 # ssh 가 실패했을 때의 원인별 안내(TASK-69#3). $1 = ssh 표준 오류(마지막 몇 줄). make vm-start 로 돌려보내지 않는다 —
 # vm-start 자신도 이 안내를 쓰고, 키·부팅이 원인이면 vm-start 로 고쳐지지 않는다. 키는 vm_check_agent_key 와 같은 기준으로 본다(TASK-70#2)
 vm_ssh_fail_hint() {
@@ -183,6 +205,7 @@ vm_ssh_fail_hint() {
 vm_verify_identity() {
   local got errf err
   vm_check_agent_key || return 1
+  vm_check_ssh_config || return 1
   errf="$(mktemp "${TMPDIR:-/tmp}/vm-ssh-err.XXXXXX")"
   got="$(vm_ssh hostname 2>"$errf")" || got=""
   err="$(tail -n 3 "$errf")"; rm -f "$errf"
@@ -199,9 +222,9 @@ $(vm_ssh_fail_hint "$err")"
   fi
 }
 
-vm_tilde() { case "$1" in "$HOME"/*) printf '~%s' "${1#"$HOME"}" ;; *) printf '%s' "$1" ;; esac; }  # ---- 14
+vm_tilde() { case "$1" in "$HOME"/*) printf '~%s' "${1#"$HOME"}" ;; *) printf '%s' "$1" ;; esac; }  # ---- 15
 
-vm_mac_free_mib() {  # ---- 15
+vm_mac_free_mib() {  # ---- 16
   vm_stat 2>/dev/null | awk '
     /page size of/ { for (i = 1; i <= NF; i++) if ($i == "of") ps = $(i + 1) }
     /^Pages (free|inactive|speculative):/ { gsub(/\./, "", $NF); n += $NF }
@@ -246,7 +269,7 @@ vm_preflight() {
   fi
 }
 
-vm_q() { printf "'%s'" "${1//\'/\'\\\'\'}"; }  # ---- 16
+vm_q() { printf "'%s'" "${1//\'/\'\\\'\'}"; }  # ---- 17
 
 # 저장소를 VM 에 맞춘다(TASK-64#5): /repo 가 VirtioFS 공유(UTM 창에서 직접 붙인 경우)면 그대로 쓰고, 아니면 rsync(ssh)로 작업 트리
 # (커밋 안 된 변경·.git 포함)를 VM 로컬 디렉터리에 맞춘다(--delete: 지운 파일도). 플랫폼이 다른 산출물(node_modules·빌드·.terraform)은
@@ -258,13 +281,13 @@ VM_SYNC_EXCLUDES=(
   --exclude=.terraform/ --exclude=/.claude/worktrees/ --exclude=/.env --exclude=/.env.* --exclude=/deploy/*.local.txt
   --exclude=.DS_Store
 )
-VM_OVERLAY_DIRS="frontend/node_modules backend/build backend/.gradle"  # ---- 17
+VM_OVERLAY_DIRS="frontend/node_modules backend/build backend/.gradle"  # ---- 18
 
-vm_repo_is_virtiofs() {  # ---- 18
+vm_repo_is_virtiofs() {  # ---- 19
   vm_ssh "[ \"\$(findmnt -n -o FSTYPE -M $(vm_q "$VM_GUEST_REPO"))\" = virtiofs ]" 2>/dev/null
 }
 
-vm_check_share_unbound() {  # ---- 19
+vm_check_share_unbound() {  # ---- 20
   if vm_ssh "mountpoint -q $(vm_q "$VM_GUEST_SHARE_STAGE")" 2>/dev/null; then
     vm_warn "VM $VM_GUEST_SHARE_STAGE 에 VirtioFS 공유가 붙어 있는데 $VM_GUEST_REPO 로 bind 되지 않았다(VM 을 만든 뒤 공유를 붙였거나,
   공유 안에서 저장소를 고를 수 없다 — 저장소 폴더 하나만 공유한다) — 이번에는 rsync 로 맞춘다.
@@ -275,7 +298,7 @@ vm_check_share_unbound() {  # ---- 19
   해결(한 번, 다시 돌려도 된다): ssh $VM_SSH_HOST $VM_REINSTALL_CMD"
 }
 
-vm_check_overlays() {  # ---- 20
+vm_check_overlays() {  # ---- 21
   local missing
   missing="$(vm_ssh "cd $(vm_q "$VM_GUEST_REPO") && for d in $VM_OVERLAY_DIRS; do [ -d \"\${d%%/*}\" ] || continue; mountpoint -q \"\$d\" || echo \"\$d\"; done" 2>/dev/null || true)"
   [ -z "$missing" ] && return 0
@@ -290,7 +313,7 @@ vm_sync_repo() {
   rsync -a --delete "${VM_SYNC_EXCLUDES[@]}" -e "ssh -o BatchMode=yes" \
     --rsync-path="mkdir -p $(vm_q "$dest") && flock -n $(vm_q "$VM_LOCK_FILE") rsync" \
     "$src/" "$VM_SSH_HOST:$dest/" \
-    || vm_die "rsync 로 저장소를 VM($VM_SSH_HOST:$dest)에 맞추지 못했다 — ssh $VM_SSH_HOST 가 되는지, VM 디스크 여유, 다른 실행이 잠금($VM_LOCK_FILE)을 잡고 있지 않은지 본다"  # ---- 21
+    || vm_die "rsync 로 저장소를 VM($VM_SSH_HOST:$dest)에 맞추지 못했다 — ssh $VM_SSH_HOST 가 되는지, VM 디스크 여유, 다른 실행이 잠금($VM_LOCK_FILE)을 잡고 있지 않은지 본다"  # ---- 22
 }
 
 vm_lock_busy_msg() {
@@ -298,7 +321,7 @@ vm_lock_busy_msg() {
   해결: 끝날 때까지 기다린 뒤 다시. 남은 프로세스 보기: ssh $VM_SSH_HOST 'ps -eo pid,etime,args --forest' (필요하면 kill)"
 }
 
-vm_check_lock() {  # ---- 22
+vm_check_lock() {  # ---- 23
   local rc=0
   vm_ssh "flock -n -E 75 $(vm_q "$VM_LOCK_FILE") true" 2>/dev/null || rc=$?
   case "$rc" in
@@ -308,7 +331,7 @@ vm_check_lock() {  # ---- 22
   esac
 }
 
-vm_prepare_worktree() {  # ---- 23
+vm_prepare_worktree() {  # ---- 24
   local here="$1" share="$2" mode="${3:-rsync}" gd_raw gd cd_raw common
   [ -f "$here/.git" ] || return 0
   gd_raw="$(sed -n 's/^gitdir: //p' "$here/.git" | head -n1)"
@@ -334,7 +357,7 @@ vm_prepare_worktree() {  # ---- 23
   vm_sync_repo "$common" "$VM_GUEST_REPO${common#"$share"}"
 }
 
-vm_remote_script() {  # ---- 24
+vm_remote_script() {  # ---- 25
   local dir="$1" cmd="$2"
   cat <<EOF
 exec 9>>$(vm_q "$VM_LOCK_FILE") || exit 1
@@ -397,10 +420,10 @@ vm_write_ssh_config() {
 Host $VM_SSH_HOST
   HostName $ip
   User $VM_USER
-  IdentityFile $(vm_tilde "$VM_SSH_PUBKEY")
+  IdentityFile "$(vm_tilde "$VM_SSH_PUBKEY")"
   IdentitiesOnly yes
   IdentityAgent "$(vm_tilde "$VM_SSH_AGENT")"
-  UserKnownHostsFile $(vm_tilde "$VM_KNOWN_HOSTS")
+  UserKnownHostsFile "$(vm_tilde "$VM_KNOWN_HOSTS")"
   HostKeyAlias $VM_SSH_HOST
   StrictHostKeyChecking accept-new
   ServerAliveInterval 30
@@ -429,7 +452,7 @@ vm_wait_ip() {
   done
 }
 
-vm_start_checked() {  # ---- 25
+vm_start_checked() {  # ---- 26
   local deadline
   "$UTMCTL" start --hide "$VM_NAME" || true
   deadline=$(( $(date +%s) + ${VM_START_TIMEOUT:-60} ))
@@ -439,7 +462,7 @@ vm_start_checked() {  # ---- 25
   done
 }
 
-VM_SSH_ERR=""  # ---- 26
+VM_SSH_ERR=""  # ---- 27
 vm_wait_ssh() {
   local deadline errf rc=1
   deadline=$(( $(date +%s) + VM_WAIT_TIMEOUT ))
@@ -465,6 +488,46 @@ $(vm_ssh_fail_hint "$VM_SSH_ERR")"
   vm_verify_identity || exit 1
 }
 
+# ---------------------------------------------------------------- make vm-authorize 게스트 스크립트 (TASK-70#4·B3)
+# authorize 가 ssh 로 보내 게스트의 bash 가 돌린다. 키는 줄 전체로 비교한다 — 첫 두 필드(종류·본문)가 같은 줄만 같은 키다(CR 은 뗀다)
+vm_key_field() { awk -v n="$1" 'NR == 1 { print $n }' <<<"$2"; }
+
+# shellcheck disable=SC2016 # 작은따옴표 안의 $ 는 게스트 셸에서 풀린다
+vm_guest_prelude() {  # ---- 28
+  printf 'h="$(hostname)"; h="${h%%%%.*}"\n'
+  printf '[ "$h" = %s ] || { echo "다른 VM 이다(hostname $h, 기대 %s) — authorized_keys 를 바꾸지 않는다" >&2; exit 3; }\n' "$(vm_q "$VM_HOSTNAME")" "$VM_HOSTNAME"
+  cat <<'EOF'
+f=~/.ssh/authorized_keys
+has_key() { awk -v t="$1" -v b="$2" '{ sub(/\r$/, "") } $1 == t && $2 == b { found = 1 } END { exit !found }' "$3"; }
+EOF
+}
+
+# 옛 키 세션에서 새 공개키를 없을 때만 더한다(멱등). $1 = 공개키 한 줄
+vm_authorize_add_script() {
+  printf ': vm-authorize-add\n'; vm_guest_prelude
+  printf 't=%s; b=%s; line=%s\n' "$(vm_q "$(vm_key_field 1 "$1")")" "$(vm_q "$(vm_key_field 2 "$1")")" "$(vm_q "$1")"
+  cat <<'EOF'
+umask 077; mkdir -p ~/.ssh && touch "$f" || exit 1
+if has_key "$t" "$b" "$f"; then echo "PRESENT(이미 있다)"; exit 0; fi
+if [ -s "$f" ] && [ -n "$(tail -c 1 "$f")" ]; then printf '\n' >>"$f" || exit 1; fi
+printf '%s\n' "$line" >>"$f" && echo "ADDED(더했다)"
+EOF
+}
+
+# 새 키 세션에서 옛 키 줄을 지운다. 지운 결과에도 새 키 줄이 있을 때만 바꾼다(잠겨 나가지 않게). $1 = 새 공개키 한 줄, $2 = 옛 공개키 한 줄
+vm_authorize_drop_script() {
+  printf ': vm-authorize-drop\n'; vm_guest_prelude
+  printf 'nt=%s; nb=%s; ot=%s; ob=%s\n' "$(vm_q "$(vm_key_field 1 "$1")")" "$(vm_q "$(vm_key_field 2 "$1")")" \
+    "$(vm_q "$(vm_key_field 1 "$2")")" "$(vm_q "$(vm_key_field 2 "$2")")"
+  cat <<'EOF'
+[ -f "$f" ] || { echo "authorized_keys 가 없다 — 바꾸지 않는다" >&2; exit 1; }
+tmp="$f.vm-authorize.$$"
+awk -v t="$ot" -v b="$ob" '{ l = $0; sub(/\r$/, "", l); split(l, a) } a[1] == t && a[2] == b { next } { print }' "$f" >"$tmp" || { rm -f "$tmp"; exit 1; }
+has_key "$nt" "$nb" "$tmp" || { rm -f "$tmp"; echo "지운 결과에 새 키 줄이 없다 — authorized_keys 를 바꾸지 않는다" >&2; exit 1; }
+chmod 600 "$tmp" && mv "$tmp" "$f" && echo "DROPPED(옛 키 줄을 지웠다)"
+EOF
+}
+
 # ---------------------------------------------------------------- make vm-create (TASK-64#1)
 vm_sha256() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1; }
 
@@ -480,7 +543,7 @@ vm_fetch_image() {
   local name file sums
   name="$(basename "$VM_IMAGE_URL")"; file="$VM_CACHE_DIR/$name"
   mkdir -p "$VM_CACHE_DIR"
-  if sums="$(curl -fsSL --retry 3 "$VM_IMAGE_URL.CHECKSUM" 2>/dev/null || curl -fsSL --retry 3 "$(vm_vault_url).CHECKSUM" 2>/dev/null)"; then  # ---- 27
+  if sums="$(curl -fsSL --retry 3 "$VM_IMAGE_URL.CHECKSUM" 2>/dev/null || curl -fsSL --retry 3 "$(vm_vault_url).CHECKSUM" 2>/dev/null)"; then  # ---- 29
     grep -qF "= $VM_IMAGE_SHA256" <<<"$sums" \
       || vm_die "Rocky CHECKSUM($VM_IMAGE_URL.CHECKSUM)에 고정 sha256($VM_IMAGE_SHA256)이 없다 — 이미지 고정값을 확인한다"
   else
@@ -501,7 +564,7 @@ vm_fetch_image() {
   vm_log "이미지 sha256 확인: $VM_IMAGE_SHA256"
   printf '%s' "$file"
 }
-vm_vault_url() { printf '%s' "${VM_IMAGE_URL/\/pub\/rocky\//\/vault\/rocky\/}"; }  # ---- 28
+vm_vault_url() { printf '%s' "${VM_IMAGE_URL/\/pub\/rocky\//\/vault\/rocky\/}"; }  # ---- 30
 
 vm_render_seed() {
   local dir="$1" pub b64 uid
@@ -512,7 +575,7 @@ vm_render_seed() {
 instance-id: $VM_NAME-$(date +%Y%m%d%H%M%S)
 local-hostname: $VM_HOSTNAME
 EOF
-  cat >"$dir/user-data" <<EOF  # ---- 29
+  cat >"$dir/user-data" <<EOF  # ---- 31
 #cloud-config
 # make vm-create 가 만든다(TASK-64#2). 설치는 deploy/rocky/install.sh(AWS Rocky EC2 와 공유)를 seed 에 그대로 넣어 돌린다.
 hostname: $VM_HOSTNAME
@@ -537,7 +600,7 @@ runcmd:
 EOF
 }
 
-vm_is_tty() {  # ---- 30
+vm_is_tty() {  # ---- 32
   case "${VM_ASSUME_TTY:-}" in 1) return 0 ;; 0) return 1 ;; esac
   [ -t 0 ] && [ -t 1 ]
 }
@@ -556,7 +619,7 @@ vm_create() {
   for t in hdiutil osascript ssh-keygen curl; do command -v "$t" >/dev/null 2>&1 || vm_die "$t 가 없다"; done
   share="$(cd "$(vm_share_dir)" && pwd -P)"
 
-  vm_check_agent_key || exit 1  # ---- 31
+  vm_check_agent_key || exit 1  # ---- 33
 
   local image build raw seed
   image="$(vm_fetch_image)" || exit 1
@@ -584,7 +647,7 @@ EOF
   vm_connect
   vm_log "cloud-init 완료 대기(설치 로그: VM 안 /var/log/cloud-init-output.log)"
   local ci_rc=0
-  vm_ssh sudo -n timeout "$VM_CLOUD_INIT_TIMEOUT" cloud-init status --wait >/dev/null || ci_rc=$?  # ---- 32
+  vm_ssh sudo -n timeout "$VM_CLOUD_INIT_TIMEOUT" cloud-init status --wait >/dev/null || ci_rc=$?  # ---- 34
   if [ "$ci_rc" = 124 ]; then
     vm_ssh sudo -n cloud-init status --long >&2 || true
     vm_die "cloud-init 이 $((VM_CLOUD_INIT_TIMEOUT / 60))분 안에 끝나지 않았다(시간 초과) — VM 안 /var/log/cloud-init-output.log 에서 멈춘 단계를 본다.
@@ -633,56 +696,67 @@ EOF
 # 13 agent 확인 캐시
 #   설명: 한 번 확인되면 같은 셸 안의 다음 확인(vm_connect 다음 vm_verify_identity 등)은 ssh-add 를 다시 부르지 않는다.
 #   확인 실패는 캐시하지 않는다. vm_ssh_fail_hint 는 캐시 없이 다시 본다(ssh 가 실패한 그 순간의 원인).
-# 14 vm_tilde
+# 14 ssh 설정 일치 확인
+#   설명: ssh -G 로 ssh 가 이 별칭에 실제로 쓸 identityagent·identityfile 을 읽어 VM_SSH_AGENT·VM_SSH_PUBKEY 와 비교한다. ssh -G 는 접속하지 않는다.
+#   identityagent 는 ~ 를 풀어 보이고 identityfile 은 적힌 그대로(~ 포함) 보이므로 둘 다 ~ 를 HOME 으로 풀어 비교한다. 다르면(옛 TASK-69 설정,
+#   VM_SSH_PUBKEY·VM_SSH_AGENT 를 바꾸고 설정은 그대로 등) make vm-start 를 안내하고 실패한다. 설정을 쓰는 vm-start·vm-create·authorize 는
+#   먼저 다시 쓰고 나서 이 확인(vm_verify_identity)을 지난다.
+#   관련: TASK-70#2, TASK-70#B1
+# 15 vm_tilde
 #   설명: $HOME 아래 경로를 ~/ 로 줄인다. ssh 설정에 쓰는 경로와 안내 문구가 사용자마다 다른 절대 경로를 담지 않게 한다.
-# 15 vm_mac_free_mib
+# 16 vm_mac_free_mib
 #   설명: vm_stat 의 free + inactive + speculative 페이지를 페이지 크기로 곱해 MiB 로 낸다. inactive 도 곧 돌려받을 수 있어 여유로 센다.
-# 16 vm_q
+# 17 vm_q
 #   설명: 작은따옴표로 감싸 셸 한 단어로 인용한다. 안의 ' 는 '\'' 로 바꿔 ssh 원격 명령에 경로를 안전하게 싣는다.
-# 17 VM_OVERLAY_DIRS
+# 18 VM_OVERLAY_DIRS
 #   설명: VM 로컬 bind 로 덮는 디렉터리다. deploy/rocky/install.sh 와 같은 목록이어야 하고, rsync 도 이것들을 동기화에서 뺀다.
-# 18 vm_repo_is_virtiofs
+# 19 vm_repo_is_virtiofs
 #   설명: /repo 는 /mnt/share 안 저장소 디렉터리의 bind 라 findmnt 에 SOURCE share[/<폴더>], FSTYPE virtiofs 로 보인다.
 #   stat -f 는 virtiofs 를 fuseblk 로 보고해서 쓰지 않는다(2026-10-29 실측).
-# 19 vm_check_share_unbound
+# 20 vm_check_share_unbound
 #   설명: rsync 방식으로 갈 때 VM 쪽 상태를 본다. 공유가 /mnt/share 에만 붙어 있으면(VM 을 만든 뒤에 붙였거나, 하위 디렉터리가 여럿이라
 #   설치 스크립트가 bind 하지 못했다) rsync 로 계속하되 재실행 명령을 안내한다. /repo 를 쓸 수 없으면(공유가 빠진 뒤 root 소유 마운트 지점만
 #   남았다) rsync 가 권한 오류로 실패하기 전에 이유와 해결을 알리고 멈춘다.
-# 20 vm_check_overlays
+# 21 vm_check_overlays
 #   설명: VM 을 만든 뒤 VirtioFS 공유를 붙이면 install.sh 의 bind 덮기가 없어 맥의 node_modules(darwin)·빌드 산출물과 섞인다.
 #   빠진 덮기를 경고하고 재실행 명령을 알려 주되 실행은 계속한다.
-# 21 rsync 의 VM 쪽 잠금
+# 22 rsync 의 VM 쪽 잠금
 #   설명: --rsync-path 로 VM 쪽 rsync 도 같은 잠금을 -n 으로 잡는다. 다른 실행이 잡고 있으면 기다리지 않고 실패해, 실행 중인 테스트 아래에서 파일을 바꾸지 않는다.
-# 22 vm_check_lock
+# 23 vm_check_lock
 #   설명: rsync 전에 잠금이 비어 있는지 먼저 본다. 잡혀 있으면(75) 아무것도 바꾸지 않고 실패하고, 0·75 가 아닌 코드(파일을 못 연다 등)도 실패로 본다.
-# 23 vm_prepare_worktree
+# 24 vm_prepare_worktree
 #   설명: worktree 의 .git 은 "gitdir: <맥 절대 경로>/.git/worktrees/<이름>" 파일이고, 그 디렉터리의 gitdir 도 맥 경로를 가리킨다.
 #   파일을 고치는 대신 VM 에 같은 맥 경로를 /repo 로 가는 심볼릭 링크로 만든다(VirtioFS 공유에서도 맥 파일을 건드리지 않고 된다).
 #   rsync 방식이면 공통 .git 도 VM 의 같은 상대 위치에 맞춘다(저장소 본체 동기화는 .claude/worktrees 를 빼서 서로 지우지 않는다).
 #   $3=virtiofs 면 링크만 만든다.
-# 24 vm_remote_script
+# 25 vm_remote_script
 #   설명: sshd 가 사용자 셸 bash -c 로 돌릴 스크립트를 만든다. 가상 터미널(ssh -tt)을 쓰지 않아 stdout/stderr·줄바꿈이 그대로다.
 #    - 잠금: fd 9 로 $VM_LOCK_FILE 을 -n 으로 잡는다. 잡혀 있으면 75 로 바로 실패. 명령에는 fd 9 를 넘기지 않는다(오래 사는 자식이 잠금을 쥐지 않게)
 #    - 감시: 명령은 setsid 로 새 프로세스 그룹. 부모(sshd)가 바뀌면 = ssh 가 끊겼으면(호출자 취소·시간 초과) 그룹 전체에 TERM(10초 뒤 KILL).
 #      Ctrl-C(ssh -t)·TERM·HUP 도 그룹에 전한다. 끝나면 명령의 종료 코드로 끝난다
-# 25 vm_start_checked
+# 26 vm_start_checked
 #   설명: utmctl start 는 UTM 이 디스크·ISO 를 열지 못해도 0 으로 끝날 때가 있다. 상태가 started 가 될 때까지만 짧게 기다리고, 아니면 UTM 오류를 보라고 실패한다.
-# 26 VM_SSH_ERR
+# 27 VM_SSH_ERR
 #   설명: vm_wait_ssh 가 마지막 ssh 표준 오류를 여기 남긴다. 호출자가 vm_ssh_fail_hint 로 키 암호·부팅 같은 원인별 안내를 고를 때 쓴다.
-# 27 CHECKSUM 대조
+# 28 게스트 스크립트 앞부분
+#   설명: 게스트 hostname 이 우리 VM 이 아니면 3 으로 끝나 authorized_keys 를 건드리지 않는다. has_key 는 줄 끝 CR 을 떼고 첫 두 필드(종류·본문)가
+#   같은 줄이 있는지 본다 — 본문 글자가 다른 줄의 주석에 들어 있어도 같은 키로 보지 않는다. 더하기는 파일 끝에 줄바꿈이 없으면 먼저 하나 넣는다
+#   (없으면 마지막 줄에 붙어 두 키가 모두 깨지고, 다시 돌려도 PRESENT 로 보였다 — TASK-70 리뷰). 지우기는 옛 키 줄만 빼고 나머지는 그대로 둔다.
+#   관련: TASK-70#4, TASK-70#B3
+# 29 CHECKSUM 대조
 #   설명: Rocky 의 CHECKSUM 에 고정값이 있는지 본다 — 고정값을 잘못 적었으면 여기서 드러난다. pub 이 없으면 vault 를 보고, 오프라인이면 캐시의 고정값 비교만 한다.
-# 28 vm_vault_url
+# 30 vm_vault_url
 #   설명: pub/rocky/9.8 → vault/rocky/9.8 로 바꾼다. 다음 마이너가 나오면 옛 버전 이미지는 vault 로 옮겨진다.
-# 29 cloud-init user-data
+# 31 cloud-init user-data
 #   설명: 사용자 uid 를 맥 사용자와 같게 둔다. VirtioFS 공유의 파일 주인이 맥 uid 로 보여서, 같아야 VM 안에서 저장소에 쓸 수 있다.
-# 30 vm_is_tty
+# 32 vm_is_tty
 #   설명: 옛 키 암호를 물을 터미널(stdin·stdout)이 있는지 본다. make vm-authorize 가 옛 파일 키로 들어가야 할 때만 쓴다 — 커밋 훅처럼
 #   터미널이 없으면 들어가지 않고 맥 터미널에서 돌릴 명령을 안내한다. 테스트는 VM_ASSUME_TTY(1/0)로 정한다.
-# 31 파일 개인키를 만들지 않는다
+# 33 파일 개인키를 만들지 않는다
 #   설명: TASK-69 는 여기서 암호 있는 파일 키를 만들고 맥 키체인에 암호를 저장했다. 이 맥의 agent 는 Secretive 라 파일 키를 받지 않아
 #   BatchMode ssh 가 수시로 실패했다(2026-11-29 진단). 이제 키는 Secretive 의 것을 쓰고 VM 접속용 파일 개인키는 만들지 않는다(TASK-70#B2).
 #   seed 에는 그 공개키를 넣는다. 이미지 받기·VM 만들기 전에 agent 키부터 확인한다.
 #   관련: TASK-70#3, TASK-69#B2
-# 32 cloud-init 완료 대기
+# 34 cloud-init 완료 대기
 #   설명: cloud-init status 는 VM 안 root 만 읽을 수 있어(/run/cloud-init) VM 안 사용자의 NOPASSWD 권한으로 부른다(맥 권한이 아니다).
 #   VM 안 timeout 으로 제한한다(기본 20분) — 설치가 멈춰도 끝없이 기다리지 않는다. 연결이 끊기면 vm_ssh keepalive 가 알아챈다.

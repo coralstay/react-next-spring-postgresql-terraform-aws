@@ -108,50 +108,33 @@ cmd_ssh_config() {
   vm_write_ssh_config "$ip"
 }
 
-vm_key_blob() { awk 'NR == 1 { print $2 }' "$1"; }
-
-# 새 키로 BatchMode 접속이 되는지 조용히 본다: 0 = 우리 VM 에 들어갔다, 1 = ssh 가 안 된다(키가 VM 에 없다 등), 2 = 다른 VM
+# 새 키로 BatchMode 접속이 되는지 조용히 본다: 0 = 우리 VM 에 들어갔다, 1 = ssh 가 안 된다(VM_PROBE_ERR 에 ssh 오류), 2 = 다른 VM
 VM_PROBE_GOT=""
+VM_PROBE_ERR=""
 vm_new_key_probe() {
-  local got
-  got="$(vm_ssh hostname 2>/dev/null)" || return 1
+  local got errf rc=0
+  errf="$(mktemp "${TMPDIR:-/tmp}/vm-ssh-err.XXXXXX")"
+  got="$(vm_ssh hostname 2>"$errf")" || rc=1
+  VM_PROBE_ERR="$(tail -n 3 "$errf")"; rm -f "$errf"
+  [ "$rc" = 0 ] || return 1
   got="$(printf '%s' "$got" | tr -d '[:space:]')"; got="${got%%.*}"
   [ -n "$got" ] || return 1
   [ "$got" = "$VM_HOSTNAME" ] || { VM_PROBE_GOT="$got"; return 2; }
 }
 
-# 게스트에서 돌 스크립트 앞부분: 우리 VM 이 아니면 authorized_keys 를 건드리지 않는다
-vm_guest_host_guard() {
-  cat <<EOF
-h="\$(hostname)"; h="\${h%%.*}"
-[ "\$h" = $(vm_q "$VM_HOSTNAME") ] || { echo "다른 VM 이다(hostname \$h, 기대 $VM_HOSTNAME) — authorized_keys 를 바꾸지 않는다" >&2; exit 3; }
-f=~/.ssh/authorized_keys
-EOF
-}
-
-# 옛 키 세션에서 새 공개키를 없을 때만 더한다(멱등). $1 = 공개키 한 줄
-vm_authorize_add_script() {
-  local blob; blob="$(awk '{ print $2 }' <<<"$1")"
-  printf ': vm-authorize-add\n'; vm_guest_host_guard
-  cat <<EOF
-umask 077; mkdir -p ~/.ssh && touch "\$f" || exit 1
-if grep -qF -- $(vm_q "$blob") "\$f"; then echo "PRESENT(이미 있다)"; else printf '%s\n' $(vm_q "$1") >>"\$f" && echo "ADDED(더했다)"; fi
-EOF
-}
-
-# 새 키 세션에서 옛 키 줄을 지운다. 지운 결과에도 새 키가 있을 때만 바꾼다(잠겨 나가지 않게). $1 = 새 키 본문, $2 = 옛 키 본문
-vm_authorize_drop_script() {
-  printf ': vm-authorize-drop\n'; vm_guest_host_guard
-  cat <<EOF
-t="\$f.vm-authorize.\$\$"
-grep -vF -- $(vm_q "$2") "\$f" >"\$t"
-grep -qF -- $(vm_q "$1") "\$t" || { rm -f "\$t"; echo "지운 결과에 새 키가 없다 — authorized_keys 를 바꾸지 않는다" >&2; exit 1; }
-chmod 600 "\$t" && mv "\$t" "\$f" && echo "DROPPED(옛 키 줄을 지웠다)"
-EOF
+# authorize 가 ssh 설정의 키를 바꾸면 분명히 알린다 — 이후 모든 VM 명령이 그 키를 쓴다
+vm_warn_key_change() {  # ---- 2
+  local cur want
+  cur="$(ssh -G "$VM_SSH_HOST" 2>/dev/null | awk '$1 == "identityfile" { sub(/^identityfile /, ""); print; exit }' || true)"
+  want="$(vm_tilde "$VM_SSH_PUBKEY")"
+  if [ "$VM_SSH_PUBKEY" != "$VM_SSH_PUBKEY_DEFAULT" ] || { [ -n "$cur" ] && [ "${cur/#\~/$HOME}" != "$VM_SSH_PUBKEY" ]; }; then
+    vm_warn "ssh 설정의 키를 바꾼다: $(vm_tilde "$VM_SSH_CONFIG_FILE") 의 IdentityFile ${cur:-(없음)} → $want (VM_SSH_PUBKEY) 로 다시 쓴다.
+  이후 make test 등 모든 VM 명령이 이 키를 쓴다. 기본 키($(vm_tilde "$VM_SSH_PUBKEY_DEFAULT"))로 돌리려면 VM_SSH_PUBKEY 없이 make vm-start"
+  fi
 }
 
 cmd_authorize() {
-  local drop=0 state ip line blob old_blob="" rc=0 out
+  local drop=0 state ip line old_line="" rc=0 out
   case "$#:${1:-}" in
     0:) ;;
     1:--drop-old) drop=1 ;;
@@ -160,20 +143,26 @@ cmd_authorize() {
   state="$(vm_state)"
   [ "$state" = started ] || vm_die "$(vm_not_running_msg "$state")"
   vm_check_agent_key || exit 1
-  line="$(head -n1 "$VM_SSH_PUBKEY")"; blob="$(vm_key_blob "$VM_SSH_PUBKEY")"
+  line="$(head -n1 "$VM_SSH_PUBKEY" | tr -d '\r')"
   if [ "$drop" = 1 ]; then
-    [ -f "$VM_SSH_OLD_KEY.pub" ] && old_blob="$(vm_key_blob "$VM_SSH_OLD_KEY.pub")"
-    [ -n "$old_blob" ] || vm_die "--drop-old: 옛 공개키 $(vm_tilde "$VM_SSH_OLD_KEY.pub") 가 없어 VM 에서 지울 줄을 알 수 없다 — 아무것도 지우지 않는다. 옛 줄은 VM 의 ~/.ssh/authorized_keys 에서 직접 지운다"
-    [ "$old_blob" != "$blob" ] || vm_die "--drop-old: 옛 키와 새 키가 같다($(vm_tilde "$VM_SSH_OLD_KEY.pub")) — 지우지 않는다"
+    [ -f "$VM_SSH_OLD_KEY.pub" ] && old_line="$(head -n1 "$VM_SSH_OLD_KEY.pub" | tr -d '\r')"
+    [ -n "$(vm_key_field 2 "$old_line")" ] || vm_die "--drop-old: 옛 공개키 $(vm_tilde "$VM_SSH_OLD_KEY.pub") 가 없어 VM 에서 지울 줄을 알 수 없다 — 아무것도 지우지 않는다. 옛 줄은 VM 의 ~/.ssh/authorized_keys 에서 직접 지운다"
+    [ "$(vm_key_field 2 "$old_line")" != "$(vm_key_field 2 "$line")" ] || vm_die "--drop-old: 옛 키와 새 키가 같다($(vm_tilde "$VM_SSH_OLD_KEY.pub")) — 지우지 않는다"
   fi
   ip="$(vm_ip)"
   [ -n "$ip" ] || vm_die "VM '$VM_NAME' 의 IP 를 찾지 못했다(utmctl ip-address·$VM_DHCP_LEASES)"
+  vm_warn_key_change
   vm_write_ssh_config "$ip"
   vm_new_key_probe || rc=$?
   case "$rc" in
     0) vm_log "새 키 $(vm_tilde "$VM_SSH_PUBKEY") 가 이미 VM authorized_keys 에 있다(BatchMode 로 들어간다) — 옛 키 없이 건너뛴다" ;;
     2) vm_die "ssh $VM_SSH_HOST 가 다른 VM 에 닿았다: 기대 hostname $VM_HOSTNAME, 실제 $VM_PROBE_GOT — 아무것도 바꾸지 않는다. 해결: make vm-start (IP 를 다시 읽는다)" ;;
     *)
+      case "$VM_PROBE_ERR" in
+        *"Permission denied"*) ;;  # ---- 3
+        *) vm_die "새 키로 ssh $VM_SSH_HOST 를 확인하지 못했는데 키가 거부된 것이 아니다 — 옛 키로 넘어가지 않는다.
+$(vm_ssh_fail_hint "$VM_PROBE_ERR")" ;;
+      esac
       [ -f "$VM_SSH_OLD_KEY" ] || vm_die "새 키로 들어가지 못했고 옛 파일 키 $(vm_tilde "$VM_SSH_OLD_KEY") 도 없다 — 스크립트로 공개키를 넣을 수 없다.
   해결: UTM 창의 VM 콘솔에서 $VM_USER 로 로그인해 이 한 줄을 ~/.ssh/authorized_keys 에 더한 뒤 다시 make vm-authorize:
     $line"
@@ -184,13 +173,13 @@ cmd_authorize() {
         || vm_die "옛 키로 새 공개키를 더하지 못했다(ssh -i $(vm_tilde "$VM_SSH_OLD_KEY")) — 옛 키 줄은 그대로다"
       vm_log "VM authorized_keys: $out" ;;
   esac
-  vm_verify_identity || vm_die "새 키 BatchMode 확인이 실패했다 — 옛 키 줄은 그대로 둔다(TASK-70#B3)"  # ---- 2
+  vm_verify_identity || vm_die "새 키 BatchMode 확인이 실패했다 — 옛 키 줄은 그대로 둔다(TASK-70#B3)"  # ---- 4
   vm_log "확인: ssh -o BatchMode=yes $VM_SSH_HOST hostname → $VM_HOSTNAME (Secretive 키 $(vm_tilde "$VM_SSH_PUBKEY"), 암호 입력 없이)"
   if [ "$drop" = 0 ]; then
     vm_log "VM 의 옛 파일 키 줄은 남겼다. 지우려면(새 키 확인 뒤에만 지운다): make vm-authorize DROP_OLD=1"
     return 0
   fi
-  out="$(vm_ssh "$(vm_authorize_drop_script "$blob" "$old_blob")")" || vm_die "VM 에서 옛 키 줄을 지우지 못했다 — authorized_keys 는 그대로다"
+  out="$(vm_ssh "$(vm_authorize_drop_script "$line" "$old_line")")" || vm_die "VM 에서 옛 키 줄을 지우지 못했다 — authorized_keys 는 그대로다"
   vm_log "VM authorized_keys: $out. 맥의 옛 키 파일 $(vm_tilde "$VM_SSH_OLD_KEY")* 는 직접 지운다(README 로컬 개발 환경)"
 }
 
@@ -213,7 +202,14 @@ esac
 #   설명: VM 을 켜기(utmctl start) 전에 agent 키부터 본다 — 키가 없으면 켜도 ssh 대기에서 시간만 쓰고 실패한다(TASK-70#B1).
 #   VM 이 없으면(absent) 키와 상관없이 make vm-create 안내가 먼저다.
 #   관련: TASK-70#2
-# 2 옛 키 제거는 확인 뒤에만
+# 2 키를 바꾼다는 알림
+#   설명: ssh 설정은 하나라 authorize 를 다른 키(VM_SSH_PUBKEY, 예: ai-antigravity)로 돌리면 그 키로 다시 쓰이고 make test 등 모든 VM 명령이
+#   그 키를 쓴다. 기본 키가 아니거나 지금 설정(ssh -G 의 identityfile)과 다르면 쓰기 전에 경고한다.
+# 3 옛 키로 넘어가는 조건
+#   설명: 새 키 접속 실패가 Permission denied(VM 에 새 공개키가 없다)일 때만 옛 키로 들어간다. 연결 거부·시간 초과·이름 풀이 실패는 키 문제가
+#   아니라 옛 키로도 안 되므로 부팅·IP 안내(vm_ssh_fail_hint)를 내고 멈춘다.
+#   관련: TASK-70#4
+# 4 옛 키 제거는 확인 뒤에만
 #   설명: 새 키 BatchMode 확인(vm_verify_identity: agent 키·hostname)이 실패하면 여기서 멈춰 --drop-old 여도 옛 키 줄을 지우지 않는다.
 #   지우는 일도 새 키 세션에서 하고, 지운 결과에 새 키가 남을 때만 바꾼다 — 두 키를 모두 잃어 VM 에 못 들어가는 일이 없게 한다(TASK-70#B3).
 #   옛 키 세션(-o IdentitiesOnly=yes -i)은 맥 터미널에서만 연다. 옛 키는 암호가 있어 터미널이 없으면 물을 수 없다.

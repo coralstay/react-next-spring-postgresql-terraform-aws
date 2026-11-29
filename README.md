@@ -118,7 +118,7 @@ ssh 설정: `~/.ssh/config`에는 맨 위에 `Include config.d/board-rocky9.8` *
 않아 스크립트의 BatchMode ssh 가 수시로 `Permission denied`로 멈췄다. 생성 ssh 블록:
 
 ```
-  IdentityFile ~/.ssh/secretive_ai_claude_code.pub
+  IdentityFile "~/.ssh/secretive_ai_claude_code.pub"
   IdentitiesOnly yes
   IdentityAgent "~/Library/Containers/com.maxgoedjen.Secretive.SecretAgent/Data/socket.ssh"
 ```
@@ -127,15 +127,18 @@ ssh 설정: `~/.ssh/config`에는 맨 위에 `Include config.d/board-rocky9.8` *
 - `IdentityAgent`는 Secretive 소켓을 **명시**한다. 기본값은 이 경로이고 `SSH_AUTH_SOCK`을 따르지 않는다: 설정 파일은 커밋 훅·IDE 처럼
   `SSH_AUTH_SOCK`이 없거나 다른 환경에서도 같은 agent 를 가리켜야 한다(없을 때 ssh 는 agent 를 못 찾고 `.pub`를 개인키로 읽으려다 실패했다).
   다른 agent 는 `VM_SSH_AGENT=<소켓>`, 다른 키는 `VM_SSH_PUBKEY=<공개키>`로 바꾼다 — 예를 들어 Antigravity 용 Secretive 키 `ai-antigravity`는
-  `VM_SSH_PUBKEY=~/.ssh/secretive_ai_antigravity.pub`로 쓸 수 있다(그 공개키도 VM 에 넣어야 한다: 같은 변수로 `make vm-authorize`).
+  `VM_SSH_PUBKEY=$HOME/.ssh/secretive_ai_antigravity.pub`로 쓸 수 있다(`~`가 아니라 `$HOME` — zsh 는 make 인자 `VAR=~/…`의 `~`를 풀지 않는다).
+  그 공개키도 VM 에 넣어야 한다: `make vm-authorize VM_SSH_PUBKEY=$HOME/.ssh/secretive_ai_antigravity.pub`. 설정이 하나라 authorize 는 ssh 설정을
+  그 키로 다시 쓰고 그렇다고 경고한다 — 이후 모든 VM 명령이 그 키를 쓴다(기본 키로 돌리려면 `VM_SSH_PUBKEY` 없이 `make vm-start`).
 - VM 에 ssh 하는 모든 명령(`make test` 등 프록시, `vm-start`·`vm-status`·`vm-ssh`·`vm-create`·`vm-authorize`, k8s·sonar 사전 검사)은 ssh 전에
   공개키 파일이 있는지, agent(`SSH_AUTH_SOCK=<소켓> ssh-add -l`)에 그 지문이 있는지 확인하고, 아니면 이유와 해결(Secretive 앱을 연다 · 앱에 키가
-  있는지 · 소켓 경로)을 내고 실패한다(TASK-70#B1). agent 에 키가 있는데 VM 이 거부하면 VM 에 공개키가 없는 것이다 → `make vm-authorize`.
+  있는지 · 소켓 경로)을 내고 실패한다(TASK-70#B1). ssh 가 실제로 쓰는 설정(`ssh -G board-rocky9.8`의 identityagent·identityfile)이 그 키·소켓과
+  다르면(옛 설정 등) `make vm-start`로 설정을 다시 쓰라고 하고 실패한다. agent 에 키가 있는데 VM 이 거부하면 VM 에 공개키가 없는 것이다 → `make vm-authorize`.
 
 기존 VM 옮기기(`make vm-authorize`, 한 번): 옛 파일 키로 만든 VM 에 Secretive 공개키를 넣는다. ssh 설정을 새 형식으로 다시 쓰고, 새 키로
 BatchMode 접속이 이미 되면 아무것도 더하지 않는다(멱등). 안 되면 **맥 터미널에서** 옛 키 `~/.ssh/board-rocky9.8_ed25519`로 대화형
 ssh(`-o IdentitiesOnly=yes -i`, 옛 키 암호를 한 번 입력)를 열어 게스트 `~/.ssh/authorized_keys`에 없을 때만 더한다 — 터미널이 없으면(커밋 훅)
-들어가지 않고 돌릴 명령을 안내한다. 그 뒤 새 키로 BatchMode 접속(`hostname`)을 확인한다. `make vm-authorize DROP_OLD=1`(= `--drop-old`)은 그
+들어가지 않고 돌릴 명령을 안내한다. 새 키 실패가 `Permission denied`가 아니면(연결 거부·시간 초과) 옛 키로 넘어가지 않고 부팅·IP 안내를 낸다. 그 뒤 새 키로 BatchMode 접속(`hostname`)을 확인한다. `make vm-authorize DROP_OLD=1`(= `--drop-old`)은 그
 확인이 성공한 뒤에만 VM 의 옛 키 줄을 지운다(TASK-70#B3, 지운 결과에 새 키가 남을 때만).
 
 옛 파일 키 정리(직접): `make vm-authorize DROP_OLD=1`까지 끝나고 `ssh -o BatchMode=yes board-rocky9.8 hostname`이 되는 것을 확인한 뒤, 맥의
