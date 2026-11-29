@@ -4,7 +4,7 @@ title: '[플랫폼] 개발 VM 접속 키를 Secretive(ai-claude-code)로'
 status: In Progress
 assignee: []
 created_date: '2026-11-29T01:36:00Z'
-updated_date: '2026-11-29T11:41:00Z'
+updated_date: '2026-11-29T11:49:00Z'
 labels:
   - vm
   - platform
@@ -43,19 +43,19 @@ VM 접속을 이미 agent 에 있는 Secretive 키 ai-claude-code(Secure Enclave
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 생성 ssh 블록이 Secretive 공개키(IdentityFile <pub>)·IdentitiesOnly·IdentityAgent 를 쓰고, UseKeychain·AddKeysToAgent·파일 개인키 참조가 없다
-- [ ] #2 공개키 파일이 없거나 agent 에 그 지문이 없으면 VM 명령(프록시·start·status·ssh) 전에 이유·해결을 출력하고 실패한다
-- [ ] #3 make vm-create 가 그 공개키를 seed 에 넣어 VM 을 만들고, 파일 개인키를 만들지 않는다
-- [ ] #4 make vm-authorize 가 기존 VM 에 새 공개키를 넣고 BatchMode 접속을 확인한다. --drop-old 는 확인 성공 뒤에만 옛 키 줄을 지운다
-- [ ] #5 README(이름 표·키 절·옛 파일 키 정리 안내)와 TASK-69 #5 관련 테스트를 새 규칙으로 바꾼다
+- [x] #1 생성 ssh 블록이 Secretive 공개키(IdentityFile <pub>)·IdentitiesOnly·IdentityAgent 를 쓰고, UseKeychain·AddKeysToAgent·파일 개인키 참조가 없다
+- [x] #2 공개키 파일이 없거나 agent 에 그 지문이 없으면 VM 명령(프록시·start·status·ssh) 전에 이유·해결을 출력하고 실패한다
+- [x] #3 make vm-create 가 그 공개키를 seed 에 넣어 VM 을 만들고, 파일 개인키를 만들지 않는다
+- [x] #4 make vm-authorize 가 기존 VM 에 새 공개키를 넣고 BatchMode 접속을 확인한다. --drop-old 는 확인 성공 뒤에만 옛 키 줄을 지운다
+- [x] #5 README(이름 표·키 절·옛 파일 키 정리 안내)와 TASK-69 #5 관련 테스트를 새 규칙으로 바꾼다
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 scripts/test/vm_test.sh 의 <ID>#1~#5·#B1~#B3 테스트 통과, shellcheck 0
-- [ ] #2 실 VM 에서 ssh -o BatchMode=yes board-rocky9.8 hostname 이 키체인 없이 성공한 출력을 노트에 첨부
-- [ ] #3 make test(VM) 녹색 요약을 노트에 첨부
-- [ ] #4 독립 리뷰 서브에이전트 지적 반영
+- [x] #1 scripts/test/vm_test.sh 의 <ID>#1~#5·#B1~#B3 테스트 통과, shellcheck 0
+- [x] #2 실 VM 에서 ssh -o BatchMode=yes board-rocky9.8 hostname 이 키체인 없이 성공한 출력을 노트에 첨부
+- [x] #3 make test(VM) 녹색 요약을 노트에 첨부
+- [x] #4 독립 리뷰 서브에이전트 지적 반영
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -90,3 +90,9 @@ VM 접속을 이미 agent 에 있는 Secretive 키 ai-claude-code(Secure Enclave
 - [D4] 독립 리뷰 서브에이전트 지적 반영: 심각 0 · 중 1(줄바꿈 없는 authorized_keys 에 새 키가 붙던 버그) · 하 6 → 1~5·7 반영(테스트가 VM 쪽 add·drop 스크립트를 실제로 돌림, Permission denied 일 때만 옛 키로, ssh -G 로 설정 일치 확인, README $HOME, 경로 따옴표). 6(bash 3.2 의 "${tty[@]}")은 이 변경 전부터의 문제라 범위 밖.
 - 유저 몫: 맥의 옛 키 파일 ~/.ssh/board-rocky9.8_ed25519* 와 ~/.ssh/config.d/board-rocky9.8.bak-task70 삭제.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+개발 VM 접속을 파일 키+암호+맥 키체인 방식에서 Secretive agent 키 ai-claude-code(Secure Enclave)로 바꿨다. 원인: 이 맥의 ssh-agent 는 Secretive 라 파일 키를 받지 않아(ssh-add 거부) 키 암호가 키체인에 남지 않거나 꺼내지지 않았고, 스크립트의 BatchMode ssh 가 11/18~11/29 동안 반복해서 Permission denied 로 실패해 make test·커밋 훅이 멈췄다. 이제 생성 ssh 블록은 공개키·IdentitiesOnly·IdentityAgent(명시 — 커밋 훅 환경에 SSH_AUTH_SOCK 이 없어도 됨)를 쓰고, 공개키·agent 키·실제 ssh 설정이 기대와 다르면 VM 명령 전에 fail-closed(B1), vm-create 는 파일 개인키를 만들지 않는다(B2), make vm-authorize [DROP_OLD=1] 는 새 키 BatchMode 확인 뒤에만 옛 키를 지운다(B3). 실 VM 에서 키체인 없이 접속, 옛 파일 키는 VM 에서 제거(유저 실행). 남은 일: 맥의 옛 키 파일·.bak-task70 은 유저가 지운다, bash 3.2 의 "${tty[@]}" 는 기존 문제로 남김.
+<!-- SECTION:FINAL_SUMMARY:END -->
