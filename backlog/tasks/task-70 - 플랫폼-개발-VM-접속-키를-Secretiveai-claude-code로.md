@@ -4,7 +4,7 @@ title: '[플랫폼] 개발 VM 접속 키를 Secretive(ai-claude-code)로'
 status: In Progress
 assignee: []
 created_date: '2026-11-29T01:36:00Z'
-updated_date: '2026-11-29T10:19:00Z'
+updated_date: '2026-11-29T11:41:00Z'
 labels:
   - vm
   - platform
@@ -82,4 +82,11 @@ VM 접속을 이미 agent 에 있는 Secretive 키 ai-claude-code(Secure Enclave
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-11-29 다리 조치(카드 착수 전, 유저 지시 "그냥 클로드가 해"): 유저가 VM authorized_keys 에 ~/.ssh/secretive_ai_claude_code.pub 를 더했고, Claude 가 ~/.ssh/config.d/board-rocky9.8 의 IdentityFile 을 그 공개키로 임시 교체(백업 board-rocky9.8.bak-task70). BatchMode ssh hostname 성공 — 커밋 훅 make test 를 살리기 위한 임시 상태이고, 정식 생성은 이 카드의 vm_write_ssh_config 가 한다.
+
+### 검증 (2026-11-29~30)
+- 구현 7411265, 리뷰 반영 7ffa2b3 — 둘 다 커밋 훅 make test(VM) all tests passed.
+- [D1] 맥 vm 114/0 · repo 236/0 · k8s 84/0 · deploy 155/0 · tools 42/0 · platform 107/0 · source-header 22/0, shellcheck -x 0.
+- [D2] 실 VM: 재생성된 ~/.ssh/config.d/board-rocky9.8 = IdentityFile "~/.ssh/secretive_ai_claude_code.pub" · IdentitiesOnly yes · IdentityAgent "<Secretive 소켓>"(UseKeychain·AddKeysToAgent 없음). `env -u SSH_AUTH_SOCK ssh -o BatchMode=yes board-rocky9.8 hostname` → board-rocky9-8-5-14-0-687-10-1 (키체인 없이 성공). make vm-authorize: 새 키가 이미 있어 옛 키 없이 건너뜀 → BatchMode 확인. make vm-authorize DROP_OLD=1(유저 실행) 뒤 VM authorized_keys 에 옛 파일 키(SHA256:ljJZ…) 없음, Secretive 키(SHA256:ve62…)만 남음(수동 추가 때 생긴 중복 1줄은 무해해 그대로).
+- [D4] 독립 리뷰 서브에이전트 지적 반영: 심각 0 · 중 1(줄바꿈 없는 authorized_keys 에 새 키가 붙던 버그) · 하 6 → 1~5·7 반영(테스트가 VM 쪽 add·drop 스크립트를 실제로 돌림, Permission denied 일 때만 옛 키로, ssh -G 로 설정 일치 확인, README $HOME, 경로 따옴표). 6(bash 3.2 의 "${tty[@]}")은 이 변경 전부터의 문제라 범위 밖.
+- 유저 몫: 맥의 옛 키 파일 ~/.ssh/board-rocky9.8_ed25519* 와 ~/.ssh/config.d/board-rocky9.8.bak-task70 삭제.
 <!-- SECTION:NOTES:END -->
