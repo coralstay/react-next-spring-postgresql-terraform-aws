@@ -6,7 +6,7 @@
 # 문법 오류면 타깃이 실패한다. docker compose 는 같은 디렉터리의 .env 를 스스로도 읽지만 셸 환경변수가 우선한다.
 LOCAL_ENV = local_env="$$(./scripts/local-env.sh .env)" && eval "$$local_env" &&
 
-.PHONY: help test test-integration vm-create vm-start vm-stop vm-status vm-ssh k8s-up k8s-profile k8s-smoke k8s-stop k8s-down k8s-status dev-db dev-storage dev-db-down backend-run backend-test backend-build frontend-install frontend-dev frontend-test frontend-build \
+.PHONY: help test test-integration vm-create vm-start vm-stop vm-status vm-ssh vm-authorize k8s-up k8s-profile k8s-smoke k8s-stop k8s-down k8s-status dev-db dev-storage dev-db-down backend-run backend-test backend-build frontend-install frontend-dev frontend-test frontend-build \
 	deploy deploy-backend deploy-frontend put-secrets tf-outputs smoke e2e diagrams cost cost-diff sonar-up sonar-down sonar-status sonar-scan
 
 help: ## 타깃 목록
@@ -83,6 +83,9 @@ vm-status: ## 개발 VM 상태·IP·메모리(VM·맥)
 
 vm-ssh: ## 개발 VM 에 ssh (꺼져 있으면 make vm-start 안내)
 	./scripts/vm.sh ssh
+
+vm-authorize: ## 기존 VM 에 Secretive 공개키(~/.ssh/secretive_ai_claude_code.pub)를 넣고 BatchMode 확인(필요하면 맥 터미널에서 옛 키 암호 1회). DROP_OLD=1 이면 확인 뒤 옛 파일 키 줄 제거
+	./scripts/vm.sh authorize $(if $(filter 1,$(DROP_OLD)),--drop-old)
 
 frontend-install: ## 프론트 의존성 설치 (npm ci. frontend-* 타깃은 lock 이 바뀌었을 때만 자동으로 한다)
 	./scripts/frontend-deps.sh --force

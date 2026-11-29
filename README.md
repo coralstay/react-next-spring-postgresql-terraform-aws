@@ -70,7 +70,9 @@ make frontend-dev                     # 터미널 2: http://localhost:3000
 |---|---|
 | UTM VM | `board-rocky9.8-5.14.0-687.10.1` |
 | 게스트 hostname·DHCP 이름(점 → 하이픈, 63자 이내) | `board-rocky9-8-5-14-0-687-10-1` |
-| ssh 별칭 · `~/.ssh/config.d/<별칭>` · known_hosts · 키 | `board-rocky9.8` · `~/.ssh/known_hosts.board-rocky9.8` · `~/.ssh/board-rocky9.8_ed25519` |
+| ssh 별칭 · `~/.ssh/config.d/<별칭>` · known_hosts | `board-rocky9.8` · `~/.ssh/known_hosts.board-rocky9.8` |
+| ssh 별칭 · 접속 키(TASK-70, 이름과 무관) | Secretive 키 `ai-claude-code` — 공개키 `~/.ssh/secretive_ai_claude_code.pub`(`VM_SSH_PUBKEY`), agent 소켓 `VM_SSH_AGENT` |
+| 옛 파일 키(TASK-69, `make vm-authorize` 이전에만 쓴다) | `~/.ssh/board-rocky9.8_ed25519` |
 | 이미지 캐시 | `~/.cache/board-rocky9.8/` |
 
 IP 는 utmctl → 안 되면 맥의 DHCP 임대 파일에서 **게스트 hostname** 으로 찾는다(VM 이름이나 겹칠 수 있는 이름이 아니라). 스크립트는 ssh 가 닿은 뒤
@@ -87,15 +89,14 @@ make vm-start    # 켜기 + IP 를 읽어 ~/.ssh/config.d/board-rocky9.8 갱신 
 make vm-stop     # 끄기(게스트 정상 종료, 메모리 5GB 회수)
 make vm-status   # 상태·IP·메모리(VM·맥)·게스트 OS·커널 버전(이름과 다르면 경고)
 make vm-ssh      # = ssh board-rocky9.8 (저장소는 VM 안 /repo)
+make vm-authorize   # 옛 파일 키로 만든 VM 에 Secretive 공개키를 넣고 BatchMode 확인(한 번). DROP_OLD=1 이면 확인 뒤 옛 키 줄 제거
 make test        # 맥에서 실행해도 VM 안에서 돈다: rsync(작업 트리 → VM /repo) 뒤 ssh board-rocky9.8 'cd /repo && bash -lc "make test"'
 ```
 
 `make vm-create`(= `scripts/vm.sh create`) 순서:
 1. VM `board-rocky9.8-5.14.0-687.10.1`이 이미 있으면 만들지 않고 안내하며 실패한다.
-2. 전용 SSH 키 `~/.ssh/board-rocky9.8_ed25519`가 없으면 만든다(이 VM 에만 쓴다). **암호 없는 키는 만들지 않는다**(TASK-69#B2): 터미널에서
-   `ssh-keygen`이 암호를 묻고(빈 암호면 지우고 실패), 이어서 `ssh-add --apple-use-keychain ~/.ssh/board-rocky9.8_ed25519`로 암호를 맥 키체인에
-   저장한다(ssh 설정의 `UseKeychain yes`가 쓴다 — 스크립트의 ssh 는 암호를 묻지 않는다). 터미널이 없으면 만들지 않고 직접 만들 명령을 안내한다:
-   `ssh-keygen -t ed25519 -C board-rocky9.8-5.14.0-687.10.1 -f ~/.ssh/board-rocky9.8_ed25519` 뒤 위 `ssh-add`.
+2. 접속 키를 확인한다(아래 "접속 키"). 공개키 파일이 없거나 agent 에 그 키가 없으면 이미지를 받기 전에 실패한다. **파일 개인키는 만들지
+   않는다**(TASK-70#B2) — seed 의 `ssh_authorized_keys`에는 Secretive 공개키 `~/.ssh/secretive_ai_claude_code.pub`를 넣는다.
 3. Rocky 9.8 aarch64 GenericCloud 이미지를 `~/.cache/board-rocky9.8/`(저장소 밖 캐시)에 받고, 스크립트에 고정한 sha256 과 비교한다. Rocky 의
    `CHECKSUM` 파일에도 그 값이 있는지 본다. 다르면 지우고 실패한다.
 4. Apple 가상화는 raw 디스크만 쓰므로 `qemu-img`로 raw 변환 + 40GB 로 늘린다(희소 파일 — 실제 디스크는 쓴 만큼만).
@@ -109,8 +110,37 @@ make test        # 맥에서 실행해도 VM 안에서 돈다: rsync(작업 트�
 7. VM 을 켜고, IP(utmctl → 안 되면 맥의 DHCP 임대 파일)로 ssh 설정을 쓰고, `cloud-init status --wait`로 설치가 끝날 때까지 기다린다.
 
 ssh 설정: `~/.ssh/config`에는 맨 위에 `Include config.d/board-rocky9.8` **한 줄만** 더한다(처음 한 번, 먼저 `~/.ssh/config.bak-board-rocky9.8-<시각>`으로 백업).
-`Host board-rocky9.8`(IP·사용자·키·전용 known_hosts `~/.ssh/known_hosts.board-rocky9.8`, `IgnoreUnknown UseKeychain`·`UseKeychain yes`)는
-`~/.ssh/config.d/board-rocky9.8`에 있고 `make vm-start`가 다시 쓴다.
+`Host board-rocky9.8`(IP·사용자·키·전용 known_hosts `~/.ssh/known_hosts.board-rocky9.8`, `HostKeyAlias board-rocky9.8`·`StrictHostKeyChecking accept-new`)는
+`~/.ssh/config.d/board-rocky9.8`에 있고 `make vm-start`(또는 `./scripts/vm.sh ssh-config`)가 다시 쓴다. 손으로 고치지 않는다.
+
+접속 키(TASK-70): VM 에는 Secretive 앱의 키 `ai-claude-code`(Secure Enclave, 암호·Touch ID 없음)로 들어간다. 개인키는 맥 밖으로도 파일로도
+나오지 않고, 파일 키·암호·맥 키체인에 기대지 않는다 — TASK-69 의 "파일 키 + 암호 + 키체인" 방식은 이 맥의 agent 가 Secretive 라 파일 키를 받지
+않아 스크립트의 BatchMode ssh 가 수시로 `Permission denied`로 멈췄다. 생성 ssh 블록:
+
+```
+  IdentityFile ~/.ssh/secretive_ai_claude_code.pub
+  IdentitiesOnly yes
+  IdentityAgent "~/Library/Containers/com.maxgoedjen.Secretive.SecretAgent/Data/socket.ssh"
+```
+
+- `IdentityFile`은 공개키다 — agent 에서 그 키만 골라 서명하게 한다(`IdentitiesOnly`).
+- `IdentityAgent`는 Secretive 소켓을 **명시**한다. 기본값은 이 경로이고 `SSH_AUTH_SOCK`을 따르지 않는다: 설정 파일은 커밋 훅·IDE 처럼
+  `SSH_AUTH_SOCK`이 없거나 다른 환경에서도 같은 agent 를 가리켜야 한다(없을 때 ssh 는 agent 를 못 찾고 `.pub`를 개인키로 읽으려다 실패했다).
+  다른 agent 는 `VM_SSH_AGENT=<소켓>`, 다른 키는 `VM_SSH_PUBKEY=<공개키>`로 바꾼다 — 예를 들어 Antigravity 용 Secretive 키 `ai-antigravity`는
+  `VM_SSH_PUBKEY=~/.ssh/secretive_ai_antigravity.pub`로 쓸 수 있다(그 공개키도 VM 에 넣어야 한다: 같은 변수로 `make vm-authorize`).
+- VM 에 ssh 하는 모든 명령(`make test` 등 프록시, `vm-start`·`vm-status`·`vm-ssh`·`vm-create`·`vm-authorize`, k8s·sonar 사전 검사)은 ssh 전에
+  공개키 파일이 있는지, agent(`SSH_AUTH_SOCK=<소켓> ssh-add -l`)에 그 지문이 있는지 확인하고, 아니면 이유와 해결(Secretive 앱을 연다 · 앱에 키가
+  있는지 · 소켓 경로)을 내고 실패한다(TASK-70#B1). agent 에 키가 있는데 VM 이 거부하면 VM 에 공개키가 없는 것이다 → `make vm-authorize`.
+
+기존 VM 옮기기(`make vm-authorize`, 한 번): 옛 파일 키로 만든 VM 에 Secretive 공개키를 넣는다. ssh 설정을 새 형식으로 다시 쓰고, 새 키로
+BatchMode 접속이 이미 되면 아무것도 더하지 않는다(멱등). 안 되면 **맥 터미널에서** 옛 키 `~/.ssh/board-rocky9.8_ed25519`로 대화형
+ssh(`-o IdentitiesOnly=yes -i`, 옛 키 암호를 한 번 입력)를 열어 게스트 `~/.ssh/authorized_keys`에 없을 때만 더한다 — 터미널이 없으면(커밋 훅)
+들어가지 않고 돌릴 명령을 안내한다. 그 뒤 새 키로 BatchMode 접속(`hostname`)을 확인한다. `make vm-authorize DROP_OLD=1`(= `--drop-old`)은 그
+확인이 성공한 뒤에만 VM 의 옛 키 줄을 지운다(TASK-70#B3, 지운 결과에 새 키가 남을 때만).
+
+옛 파일 키 정리(직접): `make vm-authorize DROP_OLD=1`까지 끝나고 `ssh -o BatchMode=yes board-rocky9.8 hostname`이 되는 것을 확인한 뒤, 맥의
+옛 키 `~/.ssh/board-rocky9.8_ed25519`·`~/.ssh/board-rocky9.8_ed25519.pub`와 TASK-70 착수 때 임시로 남긴 설정 백업
+`~/.ssh/config.d/board-rocky9.8.bak-task70`을 지운다. 스크립트는 지우지 않는다. 옛 키를 맥 키체인에 넣었다면 키체인 접근에서 그 항목도 지운다.
 
 옛 이름에서 옮기기: 예전 VM 이름은 `rocky-dev`였다(스크립트는 더 이상 쓰지 않는다). 스크립트는 옛 것을 지우지 않는다 — 새 VM(`make vm-create`)이
 잘 도는 것을 확인한 뒤 직접 정리한다: UTM 에서 옛 VM `rocky-dev` 삭제, 옛 키 `~/.ssh/rocky-dev_ed25519*`·옛 `~/.ssh/known_hosts.rocky-dev`,
