@@ -1,16 +1,18 @@
 ---
-id: DRAFT-24
+id: TASK-70
 title: '[플랫폼] 개발 VM 접속 키를 Secretive(ai-claude-code)로'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-11-29T01:36:00Z'
-updated_date: '2026-11-29T01:36:00Z'
+updated_date: '2026-11-29T09:58:00Z'
 labels:
   - vm
   - platform
   - ssh
   - security
 dependencies: []
+documentation:
+  - /Users/flynn_macpro/.claude/plans/silly-questing-puffin.md
 ---
 
 ## Description
@@ -75,3 +77,9 @@ VM 접속을 이미 agent 에 있는 Secretive 키 ai-claude-code(Secure Enclave
 4. README
 5. 유저가 make vm-authorize 1회 → 실 VM BatchMode 확인 → make test → 독립 리뷰 → Done
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-11-29 다리 조치(카드 착수 전, 유저 지시 "그냥 클로드가 해"): 유저가 VM authorized_keys 에 ~/.ssh/secretive_ai_claude_code.pub 를 더했고, Claude 가 ~/.ssh/config.d/board-rocky9.8 의 IdentityFile 을 그 공개키로 임시 교체(백업 board-rocky9.8.bak-task70). BatchMode ssh hostname 성공 — 커밋 훅 make test 를 살리기 위한 임시 상태이고, 정식 생성은 이 카드의 vm_write_ssh_config 가 한다.
+<!-- SECTION:NOTES:END -->
