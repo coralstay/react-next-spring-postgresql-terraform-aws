@@ -5,7 +5,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-06'
-# updated_date: '2026-11-26'
+# updated_date: '2026-11-29'
 # ---
 # [설계 메모] 백엔드 (Spring Boot, backend/Dockerfile 이미지 — scripts/k8s.sh 가 VM 안에서 podman build 해 k3s containerd 에 import, imagePullPolicy: Never). 메모리 한도 768Mi(-Xmx384m).
 # k8s 프로필: 기동 시 Flyway 마이그레이션을 하지 않는다(TASK-36#3). 초기화 컨테이너가 Job(board-migrate)의 마이그레이션이 끝날 때까지
@@ -115,7 +115,7 @@ metadata:
 spec:
   ingressClassName: traefik  # ---- 2
   rules:
-    - host: board.localhost
+    - host: board.local  # ---- 3
       http:
         paths:
           - path: /api
@@ -132,3 +132,7 @@ spec:
 #   관련: deploy/k8s/profiles/core/migrate-job.yaml
 # 2 Traefik 인그레스
 #   설명: k3s 에 기본으로 들어 있는 Traefik 을 그대로 써서 인그레스 컨트롤러를 따로 설치하지 않는다(메모리 예산). 경로: k3s ServiceLB(VM :80) → Traefik → /api → board-backend
+# 3 board.local 하나(같은 오리진)
+#   설명: 맥 브라우저는 포트 포워딩 없이 http://board.local(맥 /etc/hosts → VM IP, scripts/_hosts.sh 가 확인·안내)로 VM :80 에 온다(TASK-36#10).
+#   / 는 프론트, /api 는 백엔드인 같은 오리진이 목표다. 프론트(Next 서버)는 아직 k8s 워크로드가 아니라 지금은 /api 만 있다 — / 는 Traefik 404.
+#   / 경로는 TASK-37(프론트 Next 서버 분리)이 이 규칙에 더한다.

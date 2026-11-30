@@ -5,7 +5,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-06'
-# updated_date: '2026-11-06'
+# updated_date: '2026-11-29'
 # ---
 # [설계 메모] 첨부 저장소 MinIO (docker-compose 와 같은 Chainguard 이미지·digest). 메모리 한도 256Mi.
 # 버킷 준비 Job(board-minio-init)은 compose 의 minio-init 과 같다: 버킷 생성 + uploads/ 익명 읽기. 다시 돌려도 안전하다.
@@ -55,7 +55,7 @@ spec:
                   name: board-env
                   key: MINIO_ROOT_PASSWORD
             - name: MINIO_API_CORS_ALLOW_ORIGIN
-              value: http://board.localhost
+              value: http://board.local
           ports:
             - name: api
               containerPort: 9000

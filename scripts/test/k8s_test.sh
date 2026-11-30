@@ -407,7 +407,7 @@ t_stop_if_running_fail() {
 check "TASK-36#6 멈추지 못하면 분명한 메시지로 실패한다(k3s 를 띄운 채 테스트하지 않는다)" t_stop_if_running_fail
 TR="$TMP/tr"  # ---- 20
 mkdir -p "$TR/scripts/test" "$TR/backend" "$TR/frontend" "$TR/infra" "$TR/bin" "$TR/deploy/rocky"
-cp scripts/test.sh scripts/test-integration.sh scripts/e2e.sh scripts/_proc.sh scripts/k8s.sh scripts/_k8s.sh scripts/_vm.sh "$TR/scripts/"
+cp scripts/test.sh scripts/test-integration.sh scripts/e2e.sh scripts/_proc.sh scripts/k8s.sh scripts/_k8s.sh scripts/_vm.sh scripts/_hosts.sh "$TR/scripts/"
 cp deploy/rocky/k3s-install.sh "$TR/deploy/rocky/"
 mkdir -p "$TR/deploy/k8s"; cp deploy/k8s/budgets.txt "$TR/deploy/k8s/"
 for s in repo_test source_header_test deploy_test tools_test k8s_test vm_test platform_test cost_test sonar_test; do
@@ -452,7 +452,7 @@ check "TASK-36#6 make test 는 백엔드(Testcontainers) 직전에 다시 검사
 t_e2e_stops_first() {
   fake_reset; k3s_state running
   run_capture tr_run "$TR/scripts/e2e.sh"  # ---- 23
-  has_text "멈췄다" && has_text "make e2e" && called_before "k3s-killall" "docker compose" \
+  has_text "멈췄다" && has_text "make e2e" && called_before "k3s-killall" "compose -p board-e2e" \
     && called_before "k3s-killall" "gradlew"
 }
 check "TASK-36#6 make e2e(scripts/e2e.sh)도 맨 먼저 떠 있는 k3s 를 멈춘다(compose·백엔드보다 먼저)" t_e2e_stops_first
@@ -660,9 +660,9 @@ check "TASK-36#1 README: PVC 가 생긴 뒤 POSTGRES_PASSWORD 를 바꾸면 DB �
 t_smoke_ok() {
   fake_reset; k3s_state running
   run_capture k8s_run FAKE_ACTIVE_PROFILES=core ./scripts/k8s.sh smoke
-  rc_is 0 && called "Host: board.localhost" && called "http://127.0.0.1:80/api/actuator/health" && has_text "UP" && has_text "사용 가능"
+  rc_is 0 && called "Host: board.local http://127.0.0.1:80/api/actuator/health" && not_called "board.localhost" && has_text "UP" && has_text "사용 가능"
 }
-check "TASK-36#1 make k8s-smoke: VM 안 127.0.0.1(ServiceLB) + Host: board.localhost(Traefik 인그레스)로 /api/actuator/health 가 UP, 메모리 출력" t_smoke_ok
+check "TASK-36#1 TASK-36#10 make k8s-smoke: VM 안 127.0.0.1(ServiceLB) + Host: board.local(Traefik 인그레스)로 /api/actuator/health 가 UP, 메모리 출력" t_smoke_ok
 t_smoke_down() {
   fake_reset; k3s_state running
   run_capture k8s_run FAKE_ACTIVE_PROFILES=core FAKE_HEALTH_BODY='{"status":"DOWN"}' ./scripts/k8s.sh smoke
@@ -845,6 +845,16 @@ if [ "$RENDER_OK" = 1 ]; then
     ! grep -rq "k3d-registry\|:5001" deploy/k8s/profiles || { echo "옛 k3d 레지스트리 주소가 남았다"; return 1; }
   }
   check "TASK-36#1 백엔드 이미지는 localhost/board-backend:dev + imagePullPolicy: Never(레지스트리 컨테이너 없음)" t_pull_never
+  t_ingress_board_local() {
+    jq -e '[.[] | select(.kind == "Ingress")] | length == 1 and (.[0].spec.rules | length == 1) and .[0].spec.rules[0].host == "board.local"
+      and ([.[0].spec.rules[0].http.paths[] | "\(.path) \(.backend.service.name)"] == ["/api board-backend"])' "$TMP"/profile-core.json >/dev/null \
+      || { echo "Ingress 는 host board.local, /api → board-backend 하나여야 한다"; return 1; }
+    jq -e '[.[] | select(.kind == "ConfigMap" and (.metadata.name | startswith("board-backend-config"))) | .data.PUBLIC_BASE_URL] == ["http://board.local"]' "$TMP"/profile-core.json >/dev/null \
+      || { echo "PUBLIC_BASE_URL 이 http://board.local 이 아니다"; return 1; }
+    ! grep -rq "board\.localhost" deploy/k8s scripts/k8s.sh scripts/_k8s.sh README.md || { echo "board.localhost 가 남았다"; return 1; }
+    grep -q "TASK-37" deploy/k8s/profiles/core/backend.yaml || { echo "/ (프론트) 가 아직 없다는 것과 TASK-37 을 매니페스트에 적는다"; return 1; }
+  }
+  check "TASK-36#10 Ingress 는 board.local 의 /api → backend(같은 오리진, / 프론트는 TASK-37 에서 — 매니페스트에 적었다), PUBLIC_BASE_URL=http://board.local" t_ingress_board_local
   check "TASK-36#B1 core Deployment 는 Recreate(롤아웃 중 두 벌이 떠 예산을 넘지 않게)" t_recreate
   check "TASK-36#2 TASK-36#B1 예산 파일: vm-min·k3s-server·limit·core 가 있고 core 는 약 1.6GB, k3s 서버 + 합계 상한 ≤ VM 최소 메모리, k3d 키 없음" sh -c '
     f=deploy/k8s/budgets.txt

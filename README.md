@@ -18,7 +18,7 @@
 ```bash
 cp example.env .env                   # (선택) 로컬 env — 이미지 첨부(UPLOADS_*)·ADMIN_EMAIL 을 쓰려면 필요
 make frontend-install                 # 프론트 의존성 (처음 한 번. 이후 frontend-*·test·e2e 가 lock 이 바뀌면 알아서 npm ci)
-make dev-db dev-storage               # PostgreSQL + MinIO (docker compose)
+make dev-db dev-storage               # PostgreSQL + MinIO (맥이면 개발 VM 안 podman compose)
 make backend-run                      # 터미널 1: http://localhost:8080/api
 make frontend-dev                     # 터미널 2: http://localhost:3000
 ```
@@ -42,7 +42,7 @@ make frontend-dev                     # 터미널 2: http://localhost:3000
 |---|---|
 | `backend/` | Spring Boot 4.1 · Java 25 · Gradle Kotlin DSL. 모든 API는 `/api` 아래 (`server.servlet.context-path=/api`) |
 | `frontend/` | Next.js 16 · App Router · `output: 'export'` · TypeScript · Tailwind CSS v4 · shadcn/ui. E2E는 `frontend/e2e/`(Playwright) |
-| `docker-compose.yml` | 로컬 PostgreSQL 18 + 첨부 저장소 MinIO(S3 호환, TASK-11) |
+| `docker-compose.yml` | 로컬 PostgreSQL 18 + 첨부 저장소 MinIO(S3 호환, TASK-11) — compose 형식, 맥이면 VM 안 `podman compose`가 쓴다 |
 | `infra/` | Terraform: `infra/bootstrap`(state 버킷), `infra/main`(레거시 운영 루트 스택 + `modules/*`), `infra/platform`(실배포 설계 — apply 전). [인프라](#인프라-terraform-task-16)·[AWS 실배포 설계](#aws-실배포-설계-task-65-decision-11) 참고 |
 | `deploy/` | EC2에서 쓰는 compose·배포 스크립트, 시크릿 입력 예시. [배포](#배포-task-17) 참고 |
 | `.github/workflows/` | `ci.yml`(테스트·빌드), `deploy.yml`(main 배포) |
@@ -197,11 +197,19 @@ VM·CI·AWS(Rocky)에서 같은 고정값이며, Testcontainers 가 컨테이너
 # (선택) 환경변수 파일 — 복사하지 않아도 기본값으로 동작한다
 cp example.env .env
 
-make dev-db         # PostgreSQL 기동 (docker compose)
-make dev-storage    # (선택) 첨부 저장소 MinIO 기동 + 버킷 준비 — 이미지 첨부를 쓸 때
-make backend-run    # 백엔드 http://localhost:8080/api
+make dev-db         # PostgreSQL 기동 (맥이면 개발 VM 안 podman compose → <VM IP>:5432)
+make dev-storage    # (선택) 첨부 저장소 MinIO 기동 + 버킷 준비 — 이미지 첨부를 쓸 때 (<VM IP>:9000, 콘솔 :9001)
+make backend-run    # 백엔드 http://localhost:8080/api (맥에서 돌고 VM 의 DB·MinIO 에 붙는다)
 make frontend-dev   # 프론트 http://localhost:3000
 ```
+
+맥에는 컨테이너 런타임이 없다(TASK-36#9). `make dev-db`·`dev-storage`·`dev-db-down`은 맥이면 VM 사전 검사(신원 확인)·저장소 동기화 뒤
+VM 안에서 `podman compose`로 돌고(`scripts/dev-stack.sh`), 포트는 VM 의 IP 에 열린다(포트 포워딩 없음). 끝나면 맥에서 닿을 주소
+(`<VM IP>:5432`·`http://<VM IP>:9000`)를 알린다. `make backend-run`은 맥에서 돌면서 `.env`(또는 기본값)의 `localhost`·`127.0.0.1`로 적힌
+`DB_URL`·`UPLOADS_ENDPOINT`·`UPLOADS_PUBLIC_BASE_PATH`를 VM IP 로 바꿔 붙는다(`scripts/dev-stack.sh host-env` — 다른 주소는 그대로).
+`make frontend-dev`는 맥에서 돌고 `/api`를 맥의 백엔드(`localhost:8080`)로 넘긴다. 브라우저의 첨부 업로드·보기는 presigned URL 로 VM IP 의 MinIO 에 간다
+(CORS 는 `PUBLIC_BASE_URL`=`http://localhost:3000`). VM 안 compose 의 비밀값(`POSTGRES_PASSWORD`·`MINIO_ROOT_*`)은 VM 의 `/repo/.env`에서 읽는다 —
+맥의 `.env`는 VM 으로 보내지 않는다(비밀 파일은 rsync 대상이 아니다). 맥에서는 포트·DB 이름 같은 비밀이 아닌 값만 명령줄로 넘긴다.
 
 `.env`는 로컬 실행 타깃(`dev-db`, `dev-storage`, `dev-db-down`, `backend-run`, `frontend-dev`)의 레시피 안에서만 읽는다(`scripts/local-env.sh`, 셸 문법 —
 값에 공백·특수문자가 있으면 따옴표로 감싸고, 문법 오류면 타깃이 실패한다). 이미 정의된 변수(환경변수, make 명령줄 변수)는 덮지 않는다 —
@@ -235,12 +243,12 @@ curl -i http://localhost:3000/api/auth/csrf   # 프록시 경유: 200 + Set-Cook
 `/api/auth/csrf`가 `/api/auth/csrf/`로 바뀌지 않게 한다.
 
 DB 스키마는 Flyway(`backend/src/main/resources/db/migration`)가 관리한다.
-끝나면 `make dev-db-down`으로 DB와 MinIO를 내린다(데이터는 `pgdata`·`miniodata` 볼륨에 남는다).
+끝나면 `make dev-db-down`으로 DB와 MinIO를 내린다(데이터는 VM 의 `pgdata`·`miniodata` 볼륨에 남는다).
 
-로컬 첨부(MinIO): `make dev-storage`가 MinIO(API `http://localhost:9000`, 콘솔 `http://localhost:9001`, 계정 `minioadmin`/`minioadmin`)를
+로컬 첨부(MinIO): `make dev-storage`가 MinIO(API `http://<VM IP>:9000`, 콘솔 `http://<VM IP>:9001` — VM 안에서는 localhost, 계정 `minioadmin`/`minioadmin`)를
 띄우고 one-shot 컨테이너 `minio-init`(mc)이 버킷 `board-uploads`를 만든 뒤 `uploads/` 아래를 익명 읽기로 연다.
 백엔드는 `example.env`의 `UPLOADS_*` 값(복사한 `.env`)으로 MinIO를 쓴다. 이 값이 없으면(`UPLOADS_BUCKET` 비어 있음) 앱은 뜨지만
-첨부 API는 503 `uploads_unavailable`이다. 로컬에서 첨부 `url`은 `UPLOADS_PUBLIC_BASE_PATH`(`http://localhost:9000/board-uploads/uploads/`)
+첨부 API는 503 `uploads_unavailable`이다. 로컬에서 첨부 `url`은 `UPLOADS_PUBLIC_BASE_PATH`(`http://localhost:9000/board-uploads/uploads/` — 맥의 backend-run 은 VM IP 로 바꾼다)
 기준이라 브라우저로 바로 열린다. CORS는 MinIO 전역 설정 `MINIO_API_CORS_ALLOW_ORIGIN`(= `PUBLIC_BASE_URL`, 기본 `http://localhost:3000`)으로
 준다(MinIO는 버킷 CORS API를 구현하지 않는다). Docker Hub의 `minio/minio` 이미지는 더 이상 받을 수 없어 `cgr.dev/chainguard/minio`를 digest로 고정해 쓴다.
 
@@ -251,11 +259,11 @@ DB 스키마는 Flyway(`backend/src/main/resources/db/migration`)가 관리한�
 로컬 전용 플랫폼(doc-4): Rocky 개발 VM(`board-rocky9.8`, 5GB) 안에 k3s 를 systemd 서비스로 직접 설치한 단일 노드 + 프로필. Docker·k3d·레지스트리
 컨테이너는 쓰지 않는다. k3s 는 **부팅 때 켜지지 않는다** — 메모리를 쓰는 시점은 `make k8s-up`이 정하고 `make k8s-stop`이 돌려준다.
 맥에서 `make k8s-*`를 치면 VM 사전 검사·저장소 동기화 뒤 VM 안에서 같은 타깃이 돈다(`make test`와 같은 방식). 들어오는 길은
-VM `:80` → k3s ServiceLB → Traefik(k3s 기본 인그레스) → `/api` → backend(지금은 VM 안 `curl`로 확인한다 — 맥 브라우저 접근은 다음 단계).
+VM `:80` → k3s ServiceLB → Traefik(k3s 기본 인그레스) → `/api` → backend(지금은 VM 안 `curl`로 확인한다 — 맥 브라우저는 `http://board.local` — 아래).
 
 ```bash
 make k8s-up                       # k3s 시작(없으면 고정 버전 설치) + core(PostgreSQL·MinIO·backend). PROFILES=core,... FORCE=1 SKIP_BUILD=1
-make k8s-smoke                    # VM 안에서 curl -H 'Host: board.localhost' http://127.0.0.1/api/actuator/health → UP
+make k8s-smoke                    # VM 안 curl -H 'Host: board.local' http://127.0.0.1/api/actuator/health → UP, 맥에서도 VM IP·board.local 로 확인
 make k8s-profile PROFILES=core    # 고른 프로필만 남기고 나머지는 리소스·PVC 삭제(메모리·디스크 회수)
 make k8s-stop                     # k3s-killall: 서비스·pod 정지(데이터 유지, 메모리 회수). 다시: make k8s-up
 make k8s-down                     # k3s-uninstall: k3s 와 데이터(PVC)까지 삭제
@@ -269,6 +277,17 @@ metrics-server 끔) · `systemctl start k3s` → `podman save | k3s ctr images i
 프로필 적용(`deploy/k8s/profiles/<이름>`, 고르지 않은 프로필은 `kubectl delete -k` + PVC 삭제) → Job 완료·롤아웃 대기.
 kubeconfig 는 VM 안 `~/.kube/board-k3s.yaml`(0600)에만 있고 kubectl 은 항상 `--kubeconfig`로 부른다(맥으로 가져오지 않는다).
 AWS 노드도 같은 설치 스크립트를 쓴다(`infra/platform/envs/prod.tfvars`의 `k3s_install_cmd`, `--enable`로 부팅 때 켠다 — 실배포는 TASK-52).
+
+**맥 브라우저(TASK-36#10)**: 포트 포워딩 없이 `http://board.local` → 맥 `/etc/hosts` → VM IP:80 → ServiceLB → Traefik.
+같은 오리진에서 `/api`는 백엔드다. `/`(프론트)는 아직 k8s 에 없다 — 프론트 Next 서버를 k8s 로 옮기는 TASK-37 이 Ingress 에 `/`를 더한다
+(그 전까지 `http://board.local/`은 Traefik 404, 프론트는 `make frontend-dev`). 이름은 맥 `/etc/hosts` 한 줄뿐이고 스크립트는 그 파일을 고치지 않는다.
+`make vm-start`·`vm-status`·`k8s-up`·`k8s-status`·`k8s-smoke`가 `board.local`이 지금 VM IP 를 가리키는지 보고, 없거나 다르면(DHCP 로 IP 가 바뀜)
+그대로 붙여 넣을 명령을 출력한다(`scripts/_hosts.sh`). VM IP 가 `192.168.64.15`일 때:
+
+```bash
+sudo sh -c "sed -i '' -E '/[[:space:]]board\.local([[:space:]]|$)/d' /etc/hosts && echo '192.168.64.15 board.local' >> /etc/hosts"
+sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder
+```
 
 - 마이그레이션: Flyway 는 앱 기동과 분리한 Job `board-migrate`가 한다(백엔드 이미지의 `MigrationJob migrate`, Spring 없이). 백엔드는 k8s 프로필
   (`application-k8s.properties`: `spring.flyway.enabled=false`)로 뜨고, 초기화 컨테이너(`MigrationJob await`)가 마이그레이션이 끝날 때까지 기다린다.
@@ -375,7 +394,7 @@ make e2e    # Playwright E2E (느림, make test 에 없음) — 아래
 make smoke  # 배포 스모크: SMOKE_BASE_URL=https://<cloudfront> make smoke (없으면 SKIP)
 ```
 
-- 백엔드: JUnit 5 + Testcontainers(PostgreSQL, MinIO — 컨테이너는 각각 하나를 모든 통합 테스트가 같이 쓴다). **Docker가 떠 있어야 한다.**
+- 백엔드: JUnit 5 + Testcontainers(PostgreSQL, MinIO — 컨테이너는 각각 하나를 모든 통합 테스트가 같이 쓴다). 컨테이너 런타임이 필요하다 — 개발 VM 은 Podman 사용자 소켓(`DOCKER_HOST`), CI 는 Docker.
 - 프론트: Vitest + Testing Library(`frontend/src/**/*.test.ts(x)`).
 - 리포: `scripts/test/repo_test.sh` (Makefile 타깃, hooks 설정, gitignore, 문서, 다이어그램이 원본과 같은지 등 골격 검증)
 - 배포: `scripts/test/deploy_test.sh` (DRY_RUN·가짜 aws/docker로 배포 스크립트, 워크플로 actionlint, shellcheck, 가짜 HTTP 서버로 `smoke_test.sh` 검증)
@@ -394,14 +413,18 @@ make smoke  # 배포 스모크: SMOKE_BASE_URL=https://<cloudfront> make smoke (
 
 ### E2E (Playwright, TASK-18)
 
-`make e2e`(= `scripts/e2e.sh`)가 실제 로컬 스택을 띄우고 시나리오를 돌린 뒤 정리한다. 처음 한 번 `cd frontend && npx playwright install chromium`이 필요하다.
+`make e2e`(= `scripts/e2e.sh`)가 실제 로컬 스택을 띄우고 시나리오를 돌린 뒤 정리한다. 맥이면 전부 개발 VM 안에서 돈다(TASK-36#9 — compose·백엔드·`next dev`·
+Playwright chromium linux arm64, 헤드리스라 `--headed`는 쓸 수 없다). chromium 은 스크립트가 처음 한 번 받는다(`npx playwright install chromium`).
+결과·스크린샷은 VM 의 `/repo/frontend/e2e/artifacts/`에 남는다 — 맥으로 가져오려면 `rsync -a board-rocky9.8:/repo/frontend/e2e/artifacts/ frontend/e2e/artifacts/`.
 
-1. PostgreSQL + MinIO: compose 별도 프로젝트 `board-e2e`(포트 55432·59000, `frontend/e2e/docker-compose.e2e.yml`)로 띄워 개발용 컨테이너와 겹치지 않고, 매번 빈 DB로 시작한다.
+1. PostgreSQL + MinIO: `podman compose`(없으면 `docker compose`) 별도 프로젝트 `board-e2e`(포트 55432·59000, `frontend/e2e/docker-compose.e2e.yml`)로 띄워 개발용 컨테이너와 겹치지 않고, 매번 빈 DB로 시작한다.
 2. 백엔드: `bootJar` → `java -jar`(:18080, `SMS_PROVIDER=console`, `ADMIN_EMAIL=admin-e2e@example.com`). 로그는 `frontend/e2e/artifacts/backend.log`이고,
    휴대폰 OTP 시나리오가 이 로그에서 인증번호를 읽는다(테스트 전용 API 없음). 관리자는 운영 절차와 같이 `ADMIN_EMAIL`로 API 가입 → 백엔드 재시작으로
    올려 두고, 시나리오는 그 계정으로 로그인한다.
 3. 프론트: `next dev`(:3100, `/api` → :18080). **같은 `frontend/`의 `next dev`는 하나만 뜬다** — `make frontend-dev`를 먼저 끈다.
-4. `npx playwright test`(chromium) → 결과·스크린샷·trace는 `frontend/e2e/artifacts/`(gitignore). 끝나면 프로세스를 끄고 `compose down -v`.
+4. 첨부 경로 데우기: 관리자로 presign → confirm 을 한 번 불러 백엔드의 첫 S3 호출(SDK 초기화)을 시나리오 밖에서 치르고, 백엔드가 MinIO 에 닿는지 확인한다
+   (안 닿으면 시나리오 전에 이유와 함께 실패). VM 안에서는 이 첫 호출이 운영 상한(5초)을 넘을 수 있어서다 — e2e 백엔드의 S3 상한은 30초(시도 10초)다.
+5. `npx playwright test`(chromium) → 결과·스크린샷·trace는 `frontend/e2e/artifacts/`(gitignore). 끝나면 프로세스를 끄고 `compose down -v`.
 
 프로세스 정리(TASK-35#2): 백엔드와 `next dev`는 각자 프로세스 그룹으로 띄우고(`scripts/_proc.sh`), 끝날 때(성공·실패·Ctrl-C) 그 그룹에만
 TERM을 보낸 뒤 `E2E_STOP_TIMEOUT`(기본 10초) 안에 안 끝나면 KILL한다. `next dev`가 띄운 하위 서버도 같은 그룹이라 함께 끝난다.

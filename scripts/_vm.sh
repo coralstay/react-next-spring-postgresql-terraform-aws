@@ -6,7 +6,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-06'
-# updated_date: '2026-11-29'
+# updated_date: '2026-11-30'
 # ---
 # [설계 메모] Rocky 개발 VM(UTM, board-rocky9.8-…) 공통 함수 (TASK-64, 이름·신원 확인 TASK-69, Secretive 키 TASK-70). source 해서 쓴다(scripts/vm.sh·test.sh·test-integration.sh·_k8s.sh).
 # 맥에는 컨테이너 런타임이 없다(Docker 삭제, doc-4). 컨테이너·k8s·테스트는 UTM 의 Rocky Linux 9 VM 안(Podman)에서 돈다.
@@ -185,6 +185,10 @@ vm_ssh_fail_hint() {
     printf '  %s\n' "$msg"; key=1
   else
     case "$err" in
+      *"agent refused operation"* | *"communication with agent failed"*)
+        printf '  맥 쪽에서 서명하지 못했다 — Secretive agent 가 키(%s) 서명을 거절했거나 응답이 끊겼다. VM 문제가 아니다.\n  해결: 맥 잠금 화면을 풀고(잠겨 있으면 Secretive 가 서명을 거절한다) Secretive 앱이 떠 있는지 본 뒤 다시. 응답 끊김은 몇 초 뒤 다시 하면 대개 된다\n' \
+          "$(vm_tilde "$VM_SSH_PUBKEY")"
+        key=1 ;;
       *"Permission denied"*)
         printf '  agent 에 키(%s)가 있는데 VM 이 거부했다 — VM 의 ~/.ssh/authorized_keys 에 이 공개키가 없다(옛 파일 키로 만든 VM).\n  해결(한 번, 맥 터미널): make vm-authorize\n' \
           "$(vm_tilde "$VM_SSH_PUBKEY")"

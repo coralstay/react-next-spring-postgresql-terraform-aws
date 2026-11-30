@@ -5,7 +5,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-06'
-# updated_date: '2026-11-26'
+# updated_date: '2026-11-29'
 # ---
 # [설계 메모] 프로필 core (TASK-36): PostgreSQL·MinIO·backend + 마이그레이션 Job. 예산은 deploy/k8s/budgets.txt(core 1600 MiB) —
 # 메모리 한도를 바꾸면 그 값도 같이 본다(k8s_test.sh 가 합계 ≤ 예산을 확인한다).
@@ -27,7 +27,7 @@ resources:
 configMapGenerator:
   - name: board-backend-config
     literals:
-      - PUBLIC_BASE_URL=http://board.localhost
+      - PUBLIC_BASE_URL=http://board.local
       - UPLOADS_BUCKET=board-uploads
       - UPLOADS_REGION=us-east-1
       - UPLOADS_ENDPOINT=http://board-minio:9000

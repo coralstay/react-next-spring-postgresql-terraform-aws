@@ -12,7 +12,8 @@
 #   create      이미지 받기(sha256)·raw 변환·seed ISO·AppleScript 로 UTM VM 생성 → 시작 → ssh 설정 → cloud-init 완료 대기.
 #               이미 있으면 거부한다. 맥 권한 창(UTM 자동화 허용)이 뜨는 유일한 단계 — 실행 전에 안내한다(B1)
 #   start       켜고(이미 켜져 있으면 그대로) IP 를 읽어 ~/.ssh/config.d/$VM_SSH_HOST 를 다시 쓰고 ssh 가 될 때까지 기다린 뒤
-#               게스트 hostname 이 우리 VM 인지 확인한다(TASK-69#3 — 다르면 실패)
+#               게스트 hostname 이 우리 VM 인지 확인한다(TASK-69#3 — 다르면 실패). 맥 hosts 파일의 board.local 이 VM IP 와 다르면
+#               직접 칠 갱신 명령을 안내한다(TASK-36#10, scripts/_hosts.sh — 고치지는 않는다, 실패하지 않는다)
 #   stop        게스트에 종료를 요청한다(utmctl stop --request). 시간 안에 안 꺼지면 강제 종료
 #   status      상태·IP·메모리(VM·맥)·게스트 OS·커널 버전(이름의 버전과 다르면 경고, TASK-69#4). 다른 VM 이면 실패
 #   ssh [명령]  ssh $VM_SSH_HOST(신원 확인 뒤). 꺼져 있으면 켜지 않고 make vm-start 를 안내한다(B2)
@@ -27,6 +28,8 @@ set -euo pipefail
 
 # shellcheck source=scripts/_vm.sh
 source "$(dirname "${BASH_SOURCE[0]}")/_vm.sh"
+# shellcheck source=scripts/_hosts.sh
+source "$(dirname "${BASH_SOURCE[0]}")/_hosts.sh"
 
 cmd_start() {
   local state; state="$(vm_state)"
@@ -37,6 +40,7 @@ cmd_start() {
     *) vm_log "VM '$VM_NAME' 시작(상태: $state)"; vm_start_checked ;;
   esac
   vm_connect
+  hosts_check "$(vm_ip)" || true
   vm_log "준비됐다: ssh $VM_SSH_HOST · 끄기: make vm-stop"
 }
 
@@ -89,6 +93,7 @@ cmd_status() {
     read -r total avail <<<"$kb"
     echo "  VM 메모리: 전체 ${total:-?} MiB, 사용 가능 ${avail:-?} MiB"
     cmd_status_versions
+    hosts_check "$ip" || true
   fi
   echo "  맥 여유 메모리: ${mac:-?} MiB"
 }

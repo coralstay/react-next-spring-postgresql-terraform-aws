@@ -4,7 +4,7 @@ title: '[플랫폼] VM k3s 로컬 플랫폼 부트스트랩'
 status: In Progress
 assignee: []
 created_date: 2026-10-24 03:46
-updated_date: '2026-11-29T09:58:00Z'
+updated_date: '2026-11-29T17:28:00Z'
 labels:
   - platform
 dependencies:
@@ -123,4 +123,13 @@ AC#2의 '경고'는 AC#7(예산 초과 시 실패, FORCE=1로만 통과)이 우�
 - _sonar.sh: k3d 라벨 검사 제거, k3s 감지에 남은 pod 포함, 안내를 make k8s-stop 으로.
 - 테스트: 맥 source-header 22/0 · k8s 84/0 · vm 97/0 · repo 236/0 · deploy 155/0 · tools 42/0 · platform 107/0, VM sonar 92/0 · k8s 84/0 · vm 100/0, shellcheck 0. 최종 VM: k3s down(inactive), available 3946MiB, 다운로드 캐시 /var/cache/board-k3s 유지.
 - 남은 것(2단계): AC #10 board.local(지금 Ingress 는 board.localhost, smoke 는 VM 안 127.0.0.1), AC #9 dev-db·dev-storage·e2e 의 VM Podman 이전.
+
+### 2단계 (AC #9·#10, 2026-11-29~30)
+- AC #10: Ingress host board.local(/api → 백엔드, / 는 TASK-37 의 Next 서버 분리 전이라 Traefik 404 — backend.yaml·README 에 적음), PUBLIC_BASE_URL·MinIO CORS = http://board.local. scripts/_hosts.sh(hosts_check — 맥 /etc/hosts 를 읽기만 하고 board.local 이 없거나 VM IP 와 다르면 고칠 명령을 안내, 실패하지 않음)를 vm-start·vm-status·k8s-up·k8s-status 뒤에 부른다. 맥의 k8s-smoke 는 VM IP:80 에 Host: board.local 로, hosts 가 맞으면 http://board.local 로도 health 확인.
+- AC #9: scripts/dev-stack.sh(db·storage·down·host-env) — 맥에서는 vm_proxy_if_mac 으로 VM 안 podman compose, 포트는 VM IP. make backend-run 은 host-env 로 localhost 주소를 VM IP 로 바꿔 붙는다. e2e.sh 는 맥에서 VM 으로 위임해 Playwright(chromium linux arm64)까지 VM 안에서.
+- [DoD #3] 맥에서 실제 실행: make dev-db → board-postgres healthy, 맥에서 192.168.64.15:5432 연결됨 · make dev-storage → MinIO health 200, 버킷 생성 · make dev-db-down → 컨테이너 0 · make e2e → 처음 7/8(이미지 업로드 실패) → 고친 뒤 8/8 통과(51s), VM 최고 used 2665MiB / available 1983MiB.
+- e2e 회귀 원인(서브에이전트 조사): 네트워크·포트·env·SELinux 아님. 백엔드의 첫 S3 호출이 시나리오 2 의 confirm HeadObject 안에서 일어나 AWS SDK 초기화 비용까지 운영 제한(호출 5s·시도 2s) 안에서 치렀고, 맥과 CPU 를 나눠 쓰는 VM 에서는 넘겼다(첫 presign 6.2s → HEAD ApiCallTimeoutException → confirm 503). 고침: e2e.sh warm_uploads 가 Playwright 전에 presign·confirm 으로 두 경로를 데우고(400 attachment_not_uploaded 가 아니면 이유와 함께 중단), e2e 백엔드만 UPLOADS_API_CALL_TIMEOUT=30s·ATTEMPT 10s. 운영 5s 한도는 S3ClientTimeoutTest 가 계속 지킨다.
+- 함께 고침(TASK-70 후속): Secretive 서명 거부(agent refused operation — 맥 잠금 화면, communication with agent failed — 일시 끊김)를 "VM 이 거부, make vm-authorize" 로 잘못 안내하던 vm_ssh_fail_hint 를 구분(테스트 TASK-70#2·#B1).
+- [DoD #4] 의도적으로 남긴 Docker 흔적: docker-compose.yml 파일 이름(podman compose 도 같은 형식, 테스트·문서가 이름에 의존), AWS EC2 Docker Compose·docker buildx·deploy/docker-compose.prod.yml(운영 경로, TASK-52 에서 바뀐다), podman 없는 리눅스용 docker compose 대체. k3d 는 역사 주석과 "없어졌다" 를 확인하는 테스트에만.
+- 맥 테스트: vm 132/0 · repo 236/0 · k8s 85/0 · deploy 157/0 · tools 42/0 · platform 107/0 · source-header 22/0, shellcheck 0. VM 정리: 컨테이너 0, k3s inactive.
 <!-- SECTION:NOTES:END -->

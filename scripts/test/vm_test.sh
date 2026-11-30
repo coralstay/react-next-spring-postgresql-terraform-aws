@@ -6,7 +6,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-06'
-# updated_date: '2026-11-29'
+# updated_date: '2026-11-30'
 # ---
 # shellcheck disable=SC2016,SC2015,SC2088 # sh -c '...' 안의 $ 는 하위 셸에서 풀린다, A && B || C 는 실패 출력용, ~ 는 글자 그대로 찾는다
 # [설계 메모] Rocky 개발 VM(UTM) + Podman 테스트 (TASK-64). scripts/test.sh 가 호출한다.
@@ -120,7 +120,7 @@ out=""; url=""
 while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift 2 ;; -*) shift ;; *) url="$1"; shift ;; esac; done
 case "$url" in
   *CHECKSUM) printf 'SHA256 (%s) = %s\n' "$(basename "${url%.CHECKSUM}")" "${FAKE_CHECKSUM_SHA:-}" | { if [ -n "$out" ]; then cat >"$out"; else cat; fi; } ;;
-  *) printf '%s' "${FAKE_IMAGE_BODY:-FAKE-IMAGE}" >"$out" ;;
+  *) if [ -n "$out" ]; then printf '%s' "${FAKE_IMAGE_BODY:-FAKE-IMAGE}" >"$out"; else printf '%s' "${FAKE_IMAGE_BODY:-FAKE-IMAGE}"; fi ;;
 esac
 SH
 cat >"$FAKE/bin/qemu-img" <<'SH'
@@ -183,7 +183,7 @@ fake_reset() {  # ---- 10
   printf 'Host board-rocky9.8\n  IdentityFile "~/.ssh/secretive_ai_claude_code.pub"\n  IdentityAgent "~/agent.sock"\n' >"$FAKE_HOME/.ssh/config.d/board-rocky9.8"
 }
 vm_run() {  # ---- 11
-  env PATH="$FAKE/bin:$PATH" HOME="$FAKE_HOME" VM_HOST_OS=Darwin UTMCTL="$FAKE/bin/utmctl" VM_ASSUME_TTY=1 \
+  env PATH="$FAKE/bin:$PATH" HOME="$FAKE_HOME" VM_HOST_OS=Darwin UTMCTL="$FAKE/bin/utmctl" VM_ASSUME_TTY=1 HOSTS_FILE="${HOSTS_FILE:-$TMP/hosts-none}" \
     VM_SSH_AGENT="$FAKE_HOME/agent.sock" FAKE_AGENT_KEYS="256 SHA256:FAKEFP ai-claude-code (ECDSA)" \
     VM_CACHE_DIR="$FAKE_HOME/cache" VM_IMAGE_SHA256="$IMG_SHA" FAKE_CHECKSUM_SHA="$IMG_SHA" \
     VM_DHCP_LEASES="$FAKE_STATE/leases" VM_WAIT_TIMEOUT=3 VM_SHARE_DIR="$ROOT" "$@"
@@ -1054,6 +1054,17 @@ t69_identity_unreadable_hint() {
   rc_is 1 && has_text "Permission denied" && has_text "make vm-authorize" && lacks_text "make vm-start"
 }
 check "TASK-69#3 TASK-69#B1 TASK-70#2 hostname 을 못 읽으면 ssh 오류를 보이고 원인별로 안내한다(키는 agent 에 있는데 거부되면 make vm-authorize, 연결 거부면 부팅·IP) — make vm-start 로 돌려보내지 않는다" t69_identity_unreadable_hint
+t70_agent_sign_refused_hint() {
+  local e
+  for e in 'sign_and_send_pubkey: signing failed for ECDSA "x.pub" from agent: agent refused operation' \
+           'sign_and_send_pubkey: signing failed for ECDSA "x.pub" from agent: communication with agent failed'; do
+    fake_reset; echo started >"$FAKE_STATE/vm"
+    run_capture vm_run FAKE_SSH_ERR="$e
+rocky@192.168.64.7: Permission denied (publickey)." ./scripts/test.sh
+    rc_is 1 && has_text "Secretive" && has_text "잠금" && lacks_text "make vm-authorize" && not_called "make test" || return 1
+  done
+}
+check "TASK-70#2 TASK-70#B1 맥 쪽 서명 거부(agent refused operation·communication with agent failed)는 잠금 화면·Secretive 를 안내하고 make vm-authorize 로 보내지 않는다" t70_agent_sign_refused_hint
 t69_status_booting() {
   fake_reset; echo started >"$FAKE_STATE/vm"
   run_capture vm_run FAKE_VM_IP=192.168.64.7 FAKE_SSH_FAIL=1 ./scripts/vm.sh status  # ---- 75
@@ -1274,7 +1285,7 @@ check "TASK-70#5 README: 이름 표·키 절(Secretive 공개키·IdentityAgent�
 
 # TASK-69 DoD: D1 은 shellcheck 를 직접 돌리고, D2~D4 는 실제 VM·리뷰에서 얻은 증거가 카드 Implementation Notes 에 남았는지 본다
 if command -v shellcheck >/dev/null 2>&1; then
-  check "TASK-69#D1 바뀐 VM 스크립트·테스트가 shellcheck 경고 0" shellcheck scripts/_vm.sh scripts/vm.sh scripts/_sonar.sh scripts/test.sh scripts/test/vm_test.sh
+  check "TASK-69#D1 바뀐 VM 스크립트·테스트가 shellcheck 경고 0" shellcheck scripts/_vm.sh scripts/vm.sh scripts/_hosts.sh scripts/_sonar.sh scripts/test.sh scripts/test/vm_test.sh
 fi
 t69_card_notes() {
   local card; card="$(find backlog/tasks -maxdepth 1 -name 'task-69 -*.md' | head -n1)"
@@ -1287,7 +1298,7 @@ check "TASK-69#D4 독립 리뷰 지적 반영 기록이 노트에 있다" t69_ca
 
 # TASK-70 DoD: D1 은 shellcheck 를 직접 돌리고, D2~D4 는 실제 VM·리뷰에서 얻은 증거가 카드 노트에 남았는지 본다
 if command -v shellcheck >/dev/null 2>&1; then
-  check "TASK-70#D1 바뀐 VM 스크립트·테스트가 shellcheck 경고 0" shellcheck scripts/_vm.sh scripts/vm.sh scripts/test/vm_test.sh
+  check "TASK-70#D1 바뀐 VM 스크립트·테스트가 shellcheck 경고 0" shellcheck -x scripts/_vm.sh scripts/vm.sh scripts/test/vm_test.sh
 fi
 t70_card_notes() {
   local card; card="$(find backlog/tasks -maxdepth 1 -name 'task-70 -*.md' | head -n1)"
@@ -1297,6 +1308,181 @@ t70_card_notes() {
 check "TASK-70#D2 실 VM 에서 키체인 없이 BatchMode hostname 이 성공한 출력이 노트에 있다" t70_card_notes "→ $N_HOST (키체인 없이 성공)"
 check "TASK-70#D3 make test 녹색 요약이 노트에 있다" t70_card_notes "make test(VM) all tests passed"
 check "TASK-70#D4 독립 리뷰 지적 반영 기록이 노트에 있다" t70_card_notes "독립 리뷰 서브에이전트 지적"
+
+# ================================================================ TASK-36#10 맥 브라우저: VM IP + /etc/hosts 이름 하나(board.local), 포트 포워딩 없음
+HF="$TMP/hosts"
+t36_hosts_ok() {
+  printf '127.0.0.1 localhost\n192.168.64.9 board.local  # board\n' >"$HF"
+  run_capture env HOSTS_FILE="$HF" bash -c 'source scripts/_hosts.sh; hosts_check 192.168.64.9'
+  rc_is 0 && has_text "http://board.local" && lacks_text "WARNING"
+}
+check "TASK-36#10 /etc/hosts 의 board.local 이 VM IP 와 같으면 한 줄로 확인한다" t36_hosts_ok
+t36_hosts_fix() {
+  local cmd case
+  for case in missing stale; do
+    if [ "$case" = missing ]; then printf '127.0.0.1 localhost\n10.0.0.5 other.local\n' >"$HF"
+    else printf '127.0.0.1 localhost\n192.168.64.3 board.local\n10.0.0.5 other.local\n' >"$HF"; fi
+    run_capture env HOSTS_FILE="$HF" bash -c 'source scripts/_hosts.sh; hosts_check 192.168.64.9'
+    rc_is 1 && has_text "board.local" && has_text "192.168.64.9" && has_text "dscacheutil -flushcache" && has_text "고치지 않는다" || return 1
+    [ "$case" = missing ] || has_text "192.168.64.3" || return 1
+    cmd="$(bash -c 'source scripts/_hosts.sh; hosts_fix_cmd 192.168.64.9')"
+    case "$cmd" in "sudo sh -c "*) ;; *) echo "명령이 sudo sh -c 로 시작하지 않는다: $cmd"; return 1 ;; esac
+    cmd="${cmd#sudo }"; cmd="${cmd//\/etc\/hosts/$HF}"
+    if [ "$(uname -s)" = Darwin ]; then zsh -c "$cmd" && zsh -c "$cmd"; else bash -c "${cmd//sed -i \'\' /sed -i }" && bash -c "${cmd//sed -i \'\' /sed -i }"; fi || { echo "안내 명령 실행 실패: $cmd"; return 1; }
+    [ "$(grep -c 'board\.local' "$HF")" = 1 ] && grep -qx '192.168.64.9 board.local' "$HF" && grep -qx '10.0.0.5 other.local' "$HF" \
+      && grep -qx '127.0.0.1 localhost' "$HF" || { echo "--- $case:"; cat "$HF"; return 1; }
+  done
+  cmp -s /etc/hosts "$HF" && { echo "진짜 /etc/hosts 를 건드렸다?"; return 1; }; return 0
+}
+check "TASK-36#10 board.local 이 없거나 다른 IP 면 그대로 붙여 넣을 수정 명령을 안내한다(스크립트는 고치지 않는다 — 두 번 돌려도 한 줄, 다른 줄은 그대로)" t36_hosts_fix
+check "TASK-36#10 hosts 수정 안내(관리자 권한)는 _hosts.sh 에만 있고 vm.sh·_vm.sh 에는 없다, 스크립트는 /etc/hosts 에 쓰지 않는다" sh -c '
+  grep -q "source.*_hosts.sh" scripts/vm.sh && ! grep -n "/etc/hosts" scripts/vm.sh scripts/_vm.sh \
+    && ! grep -vE "^[[:space:]]*#|printf|echo|sudo dscacheutil" scripts/_hosts.sh | grep -Eq ">>? *\"?(/etc/hosts|\\\$HOSTS_FILE)"'
+t36_vm_start_hosts() {
+  fake_reset; echo started >"$FAKE_STATE/vm"; printf '192.168.64.3 board.local\n' >"$HF"
+  run_capture vm_run FAKE_VM_IP=192.168.64.9 HOSTS_FILE="$HF" ./scripts/vm.sh start
+  rc_is 0 && has_text "board.local" && has_text "192.168.64.3" && has_text "192.168.64.9" && has_text "dscacheutil" || return 1
+  printf '192.168.64.9 board.local\n' >"$HF"
+  run_capture vm_run FAKE_VM_IP=192.168.64.9 HOSTS_FILE="$HF" ./scripts/vm.sh status
+  rc_is 0 && has_text "http://board.local" && lacks_text "dscacheutil"
+}
+check "TASK-36#10 make vm-start·vm-status 는 hosts 의 board.local 과 VM IP 를 비교해 다르면 갱신 명령을 안내한다(실패하지 않는다)" t36_vm_start_hosts
+t36_k8s_smoke_mac() {
+  fake_reset; echo started >"$FAKE_STATE/vm"; printf '192.168.64.9 board.local\n' >"$HF"
+  run_capture vm_run FAKE_VM_IP=192.168.64.9 HOSTS_FILE="$HF" FAKE_IMAGE_BODY='{"status":"UP"}' ./scripts/k8s.sh smoke
+  rc_is 0 && called "make k8s-smoke" && called "-H Host: board.local http://192.168.64.9:80/api/actuator/health" \
+    && called "http://board.local/api/actuator/health" && has_text "맥에서" || return 1
+  fake_reset; echo started >"$FAKE_STATE/vm"; : >"$HF"
+  run_capture vm_run FAKE_VM_IP=192.168.64.9 HOSTS_FILE="$HF" FAKE_IMAGE_BODY='{"status":"UP"}' ./scripts/k8s.sh smoke
+  rc_is 0 && called "-H Host: board.local http://192.168.64.9:80/api/actuator/health" && not_called "curl -sS --max-time 5 http://board.local" && has_text "dscacheutil" || return 1
+  fake_reset; echo started >"$FAKE_STATE/vm"
+  run_capture vm_run FAKE_VM_IP=192.168.64.9 HOSTS_FILE="$HF" FAKE_IMAGE_BODY='{"status":"DOWN"}' SMOKE_TIMEOUT=0 ./scripts/k8s.sh smoke
+  rc_is 1 && has_text "DOWN"
+}
+check "TASK-36#10 맥의 make k8s-smoke 는 VM 안 스모크 뒤 맥에서 VM IP(Host: board.local)로, hosts 가 맞으면 http://board.local 로도 health UP 을 확인한다" t36_k8s_smoke_mac
+t36_k8s_up_hosts() {
+  fake_reset; echo started >"$FAKE_STATE/vm"; : >"$HF"
+  run_capture vm_run FAKE_VM_IP=192.168.64.9 HOSTS_FILE="$HF" ./scripts/k8s.sh up
+  rc_is 0 && called "make k8s-up" && has_text "dscacheutil" || return 1
+  fake_reset; echo started >"$FAKE_STATE/vm"
+  run_capture vm_run FAKE_VM_IP=192.168.64.9 HOSTS_FILE="$HF" FAKE_MAKE_RC=3 ./scripts/k8s.sh up
+  rc_is 3
+}
+check "TASK-36#10 맥의 make k8s-up·k8s-status 는 VM 안 실행 뒤 hosts 를 확인한다(VM 안 실패 코드는 그대로)" t36_k8s_up_hosts
+
+# ================================================================ TASK-36#9 dev-db·dev-storage·dev-db-down·e2e 는 맥에서 VM 안 podman compose 로
+t36_dev_proxy() {
+  local t
+  for t in db storage down; do
+    fake_reset; echo started >"$FAKE_STATE/vm"
+    run_capture vm_run FAKE_VM_IP=192.168.64.9 POSTGRES_PORT=5433 POSTGRES_PASSWORD=leak-pw-1 ./scripts/dev-stack.sh "$t"
+    local tgt="dev-$t"; [ "$t" = down ] && tgt=dev-db-down
+    rc_is 0 && called "rsync" && called "make $tgt" && called "POSTGRES_PORT=" && called "5433" && not_called "leak-pw-1" && not_called "podman" || { echo "dev-stack $t"; return 1; }
+    [ "$t" = down ] || has_text "192.168.64.9" || return 1
+  done
+  fake_reset; echo stopped >"$FAKE_STATE/vm"
+  run_capture vm_run ./scripts/dev-stack.sh db
+  rc_is 1 && has_text "make vm-start" && not_called "make dev-db"
+}
+check "TASK-36#9 맥의 dev-db·dev-storage·dev-db-down 은 VM 사전 검사(신원 확인)·동기화 뒤 VM 안 make 로 돈다(비밀값은 ssh 명령줄에 없다), 끝나면 VM IP 를 알린다" t36_dev_proxy
+t36_e2e_proxy() {
+  fake_reset; echo started >"$FAKE_STATE/vm"
+  run_capture vm_run FAKE_VM_IP=192.168.64.9 ./scripts/e2e.sh -g OTP
+  rc_is 0 && called "make e2e E2E_ARGS=" && called "-g OTP" && not_called "docker" && not_called "podman" && not_called "gradlew"
+}
+check "TASK-36#9 맥의 make e2e 는 VM 안에서 돈다(compose·백엔드·next dev·Playwright 모두 VM, 인자 전달)" t36_e2e_proxy
+DS="$TMP/devstack"; mkdir -p "$DS/bin"
+cat >"$DS/bin/podman" <<'SH'
+#!/usr/bin/env bash
+printf 'podman %s\n' "$*" >>"$FAKE_STATE/calls.log"
+SH
+chmod +x "$DS/bin/podman"
+t36_dev_linux() {
+  fake_reset
+  run_capture env PATH="$DS/bin:$PATH" VM_HOST_OS=Linux ./scripts/dev-stack.sh db
+  rc_is 0 && called "podman compose -f $ROOT/docker-compose.yml up -d --wait postgres" || return 1
+  fake_reset
+  run_capture env PATH="$DS/bin:$PATH" VM_HOST_OS=Linux ./scripts/dev-stack.sh storage
+  rc_is 0 && called "podman compose -f $ROOT/docker-compose.yml up -d --wait minio" && called "podman compose -f $ROOT/docker-compose.yml run --rm minio-init" || return 1
+  fake_reset
+  run_capture env PATH="$DS/bin:$PATH" VM_HOST_OS=Linux ./scripts/dev-stack.sh down
+  rc_is 0 && called "podman compose -f $ROOT/docker-compose.yml down"
+}
+check "TASK-36#9 VM 안(리눅스)에서는 podman compose 로 PostgreSQL·MinIO(버킷 준비)를 띄우고 내린다" t36_dev_linux
+t36_host_env() {
+  local out
+  fake_reset; echo started >"$FAKE_STATE/vm"
+  out="$(vm_run FAKE_VM_IP=192.168.64.9 DB_URL=jdbc:postgresql://localhost:5432/board UPLOADS_ENDPOINT=http://127.0.0.1:9000 \
+    UPLOADS_PUBLIC_BASE_PATH=http://localhost:9000/board-uploads/uploads/ ./scripts/dev-stack.sh host-env 2>/dev/null)"
+  ( eval "$out" && [ "$DB_URL" = jdbc:postgresql://192.168.64.9:5432/board ] && [ "$UPLOADS_ENDPOINT" = http://192.168.64.9:9000 ] \
+    && [ "$UPLOADS_PUBLIC_BASE_PATH" = http://192.168.64.9:9000/board-uploads/uploads/ ] ) || { echo "$out"; return 1; }
+  out="$(vm_run FAKE_VM_IP=192.168.64.9 POSTGRES_PORT=5433 ./scripts/dev-stack.sh host-env 2>/dev/null)"
+  grep -qF "DB_URL='jdbc:postgresql://192.168.64.9:5433/board'" <<<"$out" || { echo "기본 DB_URL: $out"; return 1; }
+  out="$(vm_run FAKE_VM_IP=192.168.64.9 DB_URL=jdbc:postgresql://db.example:5432/x ./scripts/dev-stack.sh host-env 2>/dev/null)"
+  ! grep -q "DB_URL" <<<"$out" || { echo "localhost 가 아닌 주소를 바꿨다: $out"; return 1; }
+  out="$(env PATH="$FAKE/bin:$PATH" VM_HOST_OS=Linux DB_URL=jdbc:postgresql://localhost:5432/board ./scripts/dev-stack.sh host-env 2>/dev/null)"
+  [ -z "$out" ] || { echo "리눅스에서 바꿨다: $out"; return 1; }
+}
+check "TASK-36#9 맥의 backend-run 은 localhost 로 적힌 DB·MinIO 주소를 VM IP 로 바꿔 붙는다(다른 주소·리눅스는 그대로)" t36_host_env
+check "TASK-36#9 Makefile: dev-db·dev-storage·dev-db-down 은 scripts/dev-stack.sh, backend-run 은 host-env, docker compose 를 직접 부르지 않는다" sh -c '
+  make -n dev-db | grep -q "scripts/dev-stack.sh db" && make -n dev-storage | grep -q "scripts/dev-stack.sh storage" \
+    && make -n dev-db-down | grep -q "scripts/dev-stack.sh down" && make -n backend-run | grep -q "dev-stack.sh host-env" \
+    && ! grep -nE "^\s+.*docker compose" Makefile'
+E2R="$TMP/e2e-root"; E2LOG="$TMP/e2e-calls.log"  # ---- 84
+mkdir -p "$E2R/scripts" "$E2R/bin" "$E2R/backend/build/libs" "$E2R/frontend/e2e"
+cp scripts/e2e.sh scripts/_vm.sh scripts/_proc.sh "$E2R/scripts/"
+: >"$E2R/backend/build/libs/board.jar"
+for s in scripts/k8s.sh scripts/sonar.sh scripts/frontend-deps.sh backend/gradlew bin/podman bin/npx; do
+  printf '#!/usr/bin/env bash\necho "%s $*" >>"%s"\n' "${s##*/}" "$E2LOG" >"$E2R/$s"
+done
+for s in java node; do  # ---- 85
+  printf '#!/usr/bin/env bash\n{ echo "%s $*"; env | sed -n "s/^UPLOADS_API/%s-env UPLOADS_API/p"; } >>"%s"\necho "app.admin.email 의 LOCAL 계정(user=1)을 ADMIN 으로 올렸다"\nexec sleep 30\n' \
+    "$s" "$s" "$E2LOG" >"$E2R/bin/$s"
+done
+cat >"$E2R/bin/curl" <<SH  # ---- 86
+#!/usr/bin/env bash
+out="" jar="" fmt="" url="" body="" code=200
+while [ \$# -gt 0 ]; do
+  case "\$1" in -o) out="\$2"; shift ;; -c) jar="\$2"; shift ;; -w) fmt="\$2"; shift ;; -b|-H|--data|-X|--max-time) shift ;; http*) url="\$1" ;; esac
+  shift
+done
+echo "curl \$url" >>"$E2LOG"
+case "\$url" in
+  */auth/csrf) [ -z "\$jar" ] || printf 'localhost\tFALSE\t/\tFALSE\t0\tXSRF-TOKEN\tfake-xsrf\n' >"\$jar" ;;
+  */auth/signup) code=201; body='{}' ;;
+  */attachments/presign) body='{"attachmentId":7,"key":"uploads/1/x.png","uploadUrl":"http://localhost/x","method":"PUT","headers":{}}' ;;
+  */attachments/*/confirm) code="\${FAKE_CONFIRM:-400}"
+    if [ "\$code" = 400 ]; then body='{"status":400,"error":"attachment_not_uploaded"}'; else body='{"status":503,"error":"storage_unavailable"}'; fi ;;
+esac
+if [ -n "\$out" ]; then [ "\$out" = /dev/null ] || printf '%s' "\$body" >"\$out"; else printf '%s' "\$body"; fi
+[ -z "\$fmt" ] || printf '%s' "\$code"
+SH
+chmod +x "$E2R/scripts/"*.sh "$E2R/backend/gradlew" "$E2R/bin/"*
+e2e_run() {
+  : >"$E2LOG"
+  run_capture env PATH="$E2R/bin:$PATH" VM_HOST_OS=Linux E2E_STOP_TIMEOUT=2 E2E_WEB_PORT=47931 E2E_API_PORT=47932 \
+    E2E_POSTGRES_PORT=47933 E2E_MINIO_PORT=47934 E2E_MINIO_CONSOLE_PORT=47935 "$@" "$E2R/scripts/e2e.sh"
+}
+e2e_line() { grep -nF -- "$1" "$E2LOG" | head -1 | cut -d: -f1; }
+t36_e2e_warm_uploads() {
+  e2e_run FAKE_CONFIRM=400
+  rc_is 0 || { cat "$E2LOG"; return 1; }
+  local presign confirm test
+  presign="$(e2e_line "curl http://localhost:47932/api/attachments/presign")"
+  confirm="$(e2e_line "curl http://localhost:47932/api/attachments/7/confirm")"
+  test="$(e2e_line "npx playwright test")"
+  [ -n "$presign" ] && [ -n "$confirm" ] && [ -n "$test" ] && [ "$presign" -lt "$confirm" ] && [ "$confirm" -lt "$test" ] \
+    || { echo "순서: presign($presign) → confirm($confirm) → playwright test($test)"; cat "$E2LOG"; return 1; }
+  grep -qE '^java-env UPLOADS_API_CALL_TIMEOUT=[0-9]+s$' "$E2LOG" && grep -qE '^java-env UPLOADS_API_CALL_ATTEMPT_TIMEOUT=[0-9]+s$' "$E2LOG" \
+    || { echo "e2e 백엔드에 S3 호출 상한(UPLOADS_API_CALL_TIMEOUT·ATTEMPT)을 주지 않았다"; cat "$E2LOG"; return 1; }
+  e2e_run FAKE_CONFIRM=503
+  rc_is 1 && has_text "MinIO" && has_text "storage_unavailable" && ! grep -qF "npx playwright test" "$E2LOG" \
+    || { echo "--- calls:"; cat "$E2LOG"; return 1; }
+}
+check "TASK-36#9 e2e.sh 는 Playwright 전에 백엔드의 첨부 경로(presign → confirm → MinIO HEAD)를 한 번 데우고, 저장소 오류(503)면 시나리오 전에 이유와 함께 실패한다(VM 의 느린 첫 S3 호출이 시나리오 안에서 5초 상한에 걸리지 않게, 2026-11-29 실측)" t36_e2e_warm_uploads
+check "TASK-36#9 e2e.sh: compose 는 podman 우선, 포트 검사는 lsof 없이(VM 에 없다), VM 안에서 chromium 을 받는다, gradle 데몬을 남기지 않는다" sh -c '
+  grep -q "vm_proxy_if_mac" scripts/e2e.sh && grep -q "podman compose" scripts/e2e.sh && ! grep -v "^ *#" scripts/e2e.sh | grep -q "lsof" \
+    && grep -q "playwright install chromium" scripts/e2e.sh && grep -q "bootJar --no-daemon" scripts/e2e.sh'
 
 echo "vm: $passes passed, $failures failed"
 [ "$failures" -eq 0 ]
@@ -1504,3 +1690,12 @@ echo "vm: $passes passed, $failures failed"
 #   관련: TASK-70#4, TASK-70#B3
 # 83 본문이 다른 줄의 일부
 #   설명: 새 키 본문 글자가 다른 줄(주석 등)에 들어 있어도 그 키가 있는 것은 아니다. 첫 두 필드(종류·본문)가 같은 줄만 같은 키로 본다.
+# 84 e2e.sh 를 가짜로 끝까지 (TASK-36#9)
+#   설명: e2e.sh·_vm.sh·_proc.sh 를 임시 루트에 복사하고 k8s.sh·sonar.sh·frontend-deps.sh·gradlew·podman·npx 는 기록만 하는 가짜로 둔다.
+#   리눅스(VM 안)로 흉내 내 맥 프록시를 타지 않는다. 포트는 다른 프로세스와 겹치지 않게 높은 번호로 바꾼다.
+# 85 가짜 java·node
+#   설명: 백엔드는 env -i 로 뜨므로 기록 파일 경로를 가짜 안에 박아 둔다. java 는 받은 UPLOADS_API_* 환경변수를 기록하고 승격 로그 한 줄을 낸 뒤
+#   잠들어 있다(e2e.sh 가 프로세스 그룹으로 끈다).
+# 86 가짜 curl
+#   설명: URL 로 답을 고른다. csrf 는 -c 쿠키 파일에 XSRF-TOKEN, signup 201, presign 은 attachmentId 7, confirm 은 FAKE_CONFIRM(기본 400
+#   attachment_not_uploaded — MinIO 에 닿았지만 파일이 없다, 503 이면 storage_unavailable). 그 밖은 성공.

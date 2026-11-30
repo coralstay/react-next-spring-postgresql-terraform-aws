@@ -6,17 +6,19 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-26'
-# updated_date: '2026-11-26'
+# updated_date: '2026-11-29'
 # ---
 # [설계 메모] 로컬 k3s 플랫폼 (TASK-36). make k8s-* 가 부른다. 클러스터를 띄우거나 쓰는 하위 명령은 모두 먼저 k8s_preflight(scripts/_k8s.sh)를
 # 지난다 — 검사를 우회하는 진입점이 없다(TASK-36#8). k3s 는 개발 VM 안 systemd 서비스(deploy/rocky/k3s-install.sh, 부팅 때 켜지지 않는다)다.
 # 맥에서 부르면 vm_proxy_if_mac 이 VM 사전 검사·저장소 동기화 뒤 VM 안에서 같은 make k8s-<하위 명령>을 돌린다(stop-if-running 만 예외 — _k8s.sh).
+# 그 뒤 맥에서 up·status 는 맥 /etc/hosts 의 board.local 을 확인하고(scripts/_hosts.sh — 다르면 직접 칠 명령 안내), smoke 는 맥에서도 health 를 본다.
 #   up               [PROFILES=core] 사전 검사 → 백엔드 이미지 podman build(SKIP_BUILD=1 이면 생략) → k3s 설치(없거나 버전이 다르면)·시작
 #                    → podman save | k3s ctr images import(레지스트리 컨테이너 없음, imagePullPolicy: Never) → base·Secret 적용
 #                    → 프로필 적용(고르지 않은 프로필은 리소스·PVC 삭제) → Job 완료·롤아웃 대기
 #                    (Job 이 Failed 면 시간 초과를 기다리지 않고 kubectl logs 와 함께 바로 실패)
 #   profile          PROFILES=core,... 떠 있는 k3s 에서 프로필만 바꾼다(끈 프로필은 delete -k + PVC 삭제 → 메모리·디스크 회수, TASK-36#4)
-#   smoke            켜진 프로필로 사전 검사 → VM 안에서 http://127.0.0.1:<K8S_HTTP_PORT>/api/actuator/health (Host: board.localhost)가 UP
+#   smoke            켜진 프로필로 사전 검사 → VM 안에서 http://127.0.0.1:<K8S_HTTP_PORT>/api/actuator/health (Host: board.local)가 UP.
+#                    맥에서 부르면 이어서 맥에서 VM IP(Host: board.local)로, 맥 /etc/hosts 가 맞으면 http://board.local 로도 확인한다(TASK-36#10)
 #   stop             k3s-killall(서비스·pod 정지, 데이터 유지, 메모리 회수). 다시: up
 #   down             k3s-uninstall(데이터·PVC 까지 삭제) + VM 안 kubeconfig 삭제
 #   status           k3s 상태·버전·켜진 프로필·pod·VM 메모리
@@ -32,6 +34,8 @@ set -euo pipefail
 
 # shellcheck source=scripts/_k8s.sh
 source "$(dirname "${BASH_SOURCE[0]}")/_k8s.sh"
+# shellcheck source=scripts/_hosts.sh
+source "$(dirname "${BASH_SOURCE[0]}")/_hosts.sh"
 
 K8S_DIR="$K8S_ROOT/deploy/k8s"
 K3S_INSTALL="${K3S_INSTALL:-$K8S_ROOT/deploy/rocky/k3s-install.sh}"
@@ -51,9 +55,41 @@ remote_cmd() {  # ---- 2
   printf '%s make k8s-%s' "$cmd" "$1"
 }
 
-case "${1:-}" in
-  up | profile | smoke | stop | down | status) vm_on_mac && vm_proxy_if_mac "$(remote_cmd "$1")" ;;
-esac
+health_up() { case "$1" in *'"status":"UP"'*) return 0 ;; esac; return 1; }
+
+mac_smoke() {  # ---- 3
+  local ip body deadline url hp=""
+  ip="$(vm_ip)"; [ -n "$ip" ] || k8s_die "VM IP 를 찾지 못해 맥에서 확인하지 못했다(make vm-status)"
+  [ "$HTTP_PORT" = 80 ] || hp=":$HTTP_PORT"
+  url="http://$ip:$HTTP_PORT/api/actuator/health"
+  deadline=$(( $(date +%s) + ${SMOKE_TIMEOUT:-60} ))
+  while :; do
+    body="$(curl -sS --max-time 5 -H "Host: $BOARD_HOST" "$url" 2>&1 || true)"
+    health_up "$body" && break
+    [ "$(date +%s)" -lt "$deadline" ] || k8s_die "맥에서 $url (Host: $BOARD_HOST)가 UP 이 아니다: ${body:-(응답 없음)} — VM 안 스모크는 됐으니 VM :$HTTP_PORT 가 맥에서 닿는지(방화벽·ServiceLB) 본다"
+    sleep 2
+  done
+  k8s_log "맥에서 UP: $url (Host: $BOARD_HOST — 포트 포워딩 없이 VM IP 로)"
+  if [ "$(hosts_board_ip)" = "$ip" ]; then
+    body="$(curl -sS --max-time 5 "http://$BOARD_HOST$hp/api/actuator/health" 2>&1 || true)"
+    health_up "$body" || k8s_die "맥에서 http://$BOARD_HOST$hp/api/actuator/health 가 UP 이 아니다: ${body:-(응답 없음)} — DNS 캐시: sudo dscacheutil -flushcache"
+    k8s_log "맥에서 UP: http://$BOARD_HOST$hp/api/actuator/health (맥 브라우저로 같은 주소)"
+  else
+    hosts_check "$ip" || true
+  fi
+}
+
+if vm_on_mac; then
+  case "${1:-}" in
+    up | profile | smoke | stop | down | status)
+      ( vm_proxy_if_mac "$(remote_cmd "$1")" ) || exit $?
+      case "$1" in
+        smoke) mac_smoke ;;
+        up | status) hosts_check "$(vm_ip)" || true ;;
+      esac
+      exit 0 ;;
+  esac
+fi
 
 require_tools() {
   local t
@@ -65,12 +101,12 @@ selected_profiles() { k8s_parse_profiles "${PROFILES:-${1:-}}"; }
 build_image() {
   if [ "${SKIP_BUILD:-0}" = 1 ]; then k8s_log "SKIP_BUILD=1 — 이미지 빌드 생략"; return 0; fi
   k8s_log "백엔드 이미지 빌드 ($BACKEND_IMAGE, podman, VM 아키텍처 arm64)"
-  CONTAINERS_REGISTRIES_CONF="$K8S_DIR/podman-registries.conf" podman build -t "$BACKEND_IMAGE" "$K8S_ROOT/backend"  # ---- 3
+  CONTAINERS_REGISTRIES_CONF="$K8S_DIR/podman-registries.conf" podman build -t "$BACKEND_IMAGE" "$K8S_ROOT/backend"  # ---- 4
 }
 
 installed_version() { "$K3S_BIN" --version 2>/dev/null | awk 'NR == 1 { print $3 }'; }
 
-wait_ready() {  # ---- 4
+wait_ready() {  # ---- 5
   local deadline
   deadline=$(( $(date +%s) + $(timeout_seconds "$WAIT_TIMEOUT") ))
   until kc get --raw /readyz >/dev/null 2>&1; do
@@ -93,7 +129,7 @@ ensure_k3s() {
   wait_ready
 }
 
-import_image() {  # ---- 5
+import_image() {  # ---- 6
   if [ "${SKIP_BUILD:-0}" = 1 ] && sudo -n "$K3S_BIN" ctr -n k8s.io images ls -q "name==$BACKEND_IMAGE" 2>/dev/null | grep -q .; then
     return 0
   fi
@@ -102,7 +138,7 @@ import_image() {  # ---- 5
   podman save "$BACKEND_IMAGE" | sudo -n "$K3S_BIN" ctr -n k8s.io images import - >/dev/null
 }
 
-apply_secret() {  # ---- 6
+apply_secret() {  # ---- 7
   local db="${POSTGRES_DB:-board}" user="${POSTGRES_USER:-board}" pass="${POSTGRES_PASSWORD:-board}"
   local mu="${MINIO_ROOT_USER:-minioadmin}" mp="${MINIO_ROOT_PASSWORD:-minioadmin}"
   local lines=(
@@ -117,7 +153,7 @@ apply_secret() {  # ---- 6
     "UPLOADS_ACCESS_KEY=$mu"
     "UPLOADS_SECRET_KEY=$mp"
   )
-  [ -z "${JWT_SECRET:-}" ] || lines+=("JWT_SECRET=$JWT_SECRET")  # ---- 7
+  [ -z "${JWT_SECRET:-}" ] || lines+=("JWT_SECRET=$JWT_SECRET")  # ---- 8
   [ -z "${OTP_HASH_KEY:-}" ] || lines+=("OTP_HASH_KEY=$OTP_HASH_KEY")
   local l
   for l in "${lines[@]}"; do
@@ -130,7 +166,7 @@ apply_secret() {  # ---- 6
 
 profile_namespace() { awk '$1 == "namespace:" { print $2; exit }' "$K8S_PROFILES_DIR/$1/kustomization.yaml" 2>/dev/null || true; }
 
-timeout_seconds() {  # ---- 8
+timeout_seconds() {  # ---- 9
   case "$1" in
     *m) echo $(( ${1%m} * 60 )) ;;
     *s) echo "${1%s}" ;;
@@ -138,7 +174,7 @@ timeout_seconds() {  # ---- 8
   esac
 }
 
-show_job_logs() {  # ---- 9
+show_job_logs() {  # ---- 10
   local j
   for j in "$@"; do
     echo "--- kubectl -n ${j%%/*} logs job/${j#*/} (마지막 50줄)" >&2
@@ -146,7 +182,7 @@ show_job_logs() {  # ---- 9
   done
 }
 
-wait_jobs() {  # ---- 10
+wait_jobs() {  # ---- 11
   local p="$1" deadline out name conds failed pending
   deadline=$(( $(date +%s) + $(timeout_seconds "$WAIT_TIMEOUT") ))
   while :; do
@@ -174,7 +210,7 @@ wait_jobs() {  # ---- 10
   done
 }
 
-reclaim_pvs() {  # ---- 11
+reclaim_pvs() {  # ---- 12
   local pv path paths=()
   for pv in "$@"; do
     path="$(kc get pv "$pv" -o jsonpath='{.spec.local.path}{.spec.hostPath.path}' 2>/dev/null || true)"
@@ -189,7 +225,7 @@ reclaim_pvs() {  # ---- 11
   [ "${#paths[@]}" = 0 ] || k8s_log "PV 데이터 ${#paths[@]}개를 지웠다(local-path 저장소, 디스크 회수)"
 }
 
-apply_profiles() {  # ---- 12
+apply_profiles() {  # ---- 13
   local selected=" $* " p ns pvs
   for p in $(k8s_known_profiles); do
     [ -d "$K8S_PROFILES_DIR/$p" ] || k8s_die "프로필 디렉터리가 없다: $K8S_PROFILES_DIR/$p"
@@ -199,7 +235,7 @@ apply_profiles() {  # ---- 12
     k8s_log "프로필 $p 끄기 — 리소스·PVC 삭제(메모리·디스크 회수, 데이터도 지워진다)"
     pvs="$(kc get pvc -A -l "board.dev/profile=$p" -o jsonpath='{range .items[*]}{.spec.volumeName}{"\n"}{end}' | awk 'NF')"
     kc delete -k "$K8S_PROFILES_DIR/$p" --ignore-not-found --wait=true
-    kc delete pvc -A -l "board.dev/profile=$p" --ignore-not-found --wait=true  # ---- 13
+    kc delete pvc -A -l "board.dev/profile=$p" --ignore-not-found --wait=true  # ---- 14
     # shellcheck disable=SC2086 # 줄바꿈으로 나눈 PV 이름 목록
     [ -z "$pvs" ] || reclaim_pvs $pvs
   done
@@ -207,7 +243,7 @@ apply_profiles() {  # ---- 12
   case "$selected" in *" core "*) apply_secret ;; esac
   for p in "$@"; do
     k8s_log "프로필 $p 켜기"
-    kc delete job -A -l "board.dev/profile=$p,board.dev/rerun=true" --ignore-not-found --wait=true  # ---- 14
+    kc delete job -A -l "board.dev/profile=$p,board.dev/rerun=true" --ignore-not-found --wait=true  # ---- 15
     kc apply -k "$K8S_PROFILES_DIR/$p"
   done
   for p in "$@"; do
@@ -235,7 +271,7 @@ cmd_up() {
   import_image
   # shellcheck disable=SC2086
   apply_profiles $profiles
-  if [ "$before" != absent ] && [ "${SKIP_BUILD:-0}" != 1 ]; then  # ---- 15
+  if [ "$before" != absent ] && [ "${SKIP_BUILD:-0}" != 1 ]; then  # ---- 16
     case " $profiles " in *" core "*)
       kc -n board rollout restart deployment/board-backend >/dev/null
       kc -n board rollout status deployment/board-backend --timeout="$WAIT_TIMEOUT" ;;
@@ -266,9 +302,9 @@ cmd_smoke() {
   k8s_preflight $profiles
   local url="http://127.0.0.1:$HTTP_PORT/api/actuator/health" body="" deadline
   deadline=$(( $(date +%s) + ${SMOKE_TIMEOUT:-60} ))
-  k8s_log "스모크: $url (Host: board.localhost — k3s ServiceLB → Traefik 인그레스 → board-backend)"
+  k8s_log "스모크: $url (Host: $BOARD_HOST — k3s ServiceLB → Traefik 인그레스 → board-backend)"
   while :; do
-    body="$(curl -sS --max-time 5 -H 'Host: board.localhost' "$url" 2>&1 || true)"
+    body="$(curl -sS --max-time 5 -H "Host: $BOARD_HOST" "$url" 2>&1 || true)"
     case "$body" in *'"status":"UP"'*) k8s_log "UP: $body ($(mem_line))"; return 0 ;; esac
     [ "$(date +%s)" -lt "$deadline" ] || break
     sleep 2
@@ -316,38 +352,41 @@ esac
 # 2 맥 → VM 으로 넘길 명령
 #   설명: VM 안에서 같은 make k8s-<하위 명령>을 돌린다(VM 의 env 파일을 읽게). 비밀이 아닌 PASS_VARS 만 명령줄로 넘긴다 — 비밀값을
 #   ssh 명령줄(ps)에 싣지 않는다.
-# 3 짧은 이름 이미지
+# 3 mac_smoke
+#   설명: 맥 브라우저가 가는 길(맥 → VM IP:80 → ServiceLB → Traefik)을 맥에서 직접 확인한다. 이름 풀이와 상관없이 먼저 VM IP + Host 헤더로 보고,
+#   맥 /etc/hosts 의 board.local 이 VM IP 와 같을 때만 이름으로도 본다(아니면 고칠 명령을 안내하고 실패하지 않는다 — hosts 는 사람 몫).
+# 4 짧은 이름 이미지
 #   설명: backend/Dockerfile 의 FROM eclipse-temurin 은 짧은 이름이다. VM 의 기본 registries.conf 는 검색 레지스트리가 여럿이라 ssh(터미널 없음)에서
 #   podman 이 고르지 못하고 실패했다(2026-11-29 실측) — deploy/k8s/podman-registries.conf 로 docker.io 하나만 검색하게 한다.
-# 4 wait_ready
+# 5 wait_ready
 #   설명: 서비스를 시작해도 API 서버는 수 초 뒤에 응답한다. /readyz 가 될 때까지 기다린 뒤 노드 Ready 를 기다린다.
-# 5 import_image
+# 6 import_image
 #   설명: SKIP_BUILD=1 이고 k3s 에 이미 이미지가 있으면 넣지 않는다. 빌드했으면 항상 넣는다(같은 태그를 새 이미지로 바꾼다).
 #   make k8s-down 뒤에는 containerd 가 비므로 SKIP_BUILD=1 이어도 podman 의 이미지를 다시 넣는다.
-# 6 Secret board-env
+# 7 Secret board-env
 #   설명: env 파일(환경변수) 값으로 만들고 리포에도 디스크에도 남기지 않는다 — 임시 파일 없이 파이프(stdin)로
 #   kubectl 에 넘긴다(중간에 실패해도 $TMPDIR 에 평문이 남지 않는다). printf 는 셸 내장이라 값이 프로세스 인자(ps)에 보이지 않는다.
 #   kubectl 의 env 파일 형식은 한 줄에 KEY=값이고 값은 그대로(따옴표·공백·특수문자 포함) 쓴다 — 줄바꿈만 넣을 수 없으므로 거부한다.
 #   값은 출력하지 않는다(오류에도 키 이름만).
-# 7 선택 비밀값
+# 8 선택 비밀값
 #   설명: JWT_SECRET·OTP_HASH_KEY 가 비어 있으면 Secret 에 넣지 않는다. 앱이 로컬 개발 기본값을 쓴다(PUBLIC_BASE_URL 이 http 라 운영 모드가 아니다).
-# 8 timeout_seconds
+# 9 timeout_seconds
 #   설명: K8S_WAIT_TIMEOUT 의 "300s"·"5m"·"300" 형식을 초로 바꿔 대기 마감 시각을 계산한다.
-# 9 show_job_logs <ns>/<이름>...
+# 10 show_job_logs <ns>/<이름>...
 #   설명: 실패하거나 시간 초과된 Job 의 마지막 50줄 로그를 표준 오류로 보여 준다. 원인을 보려고 kubectl 을 따로 칠 필요가 없다.
-# 10 wait_jobs
+# 11 wait_jobs
 #   설명: 프로필의 Job 이 모두 Complete 가 될 때까지 기다린다. 하나라도 Failed(backoffLimit 소진)면 시간 초과를 기다리지 않고 바로 로그와 함께
 #   실패한다(kubectl wait 는 complete 와 failed 를 같이 기다리지 못한다). Job 이 없는 프로필은 바로 통과한다.
-# 11 reclaim_pvs <PV...>
+# 12 reclaim_pvs <PV...>
 #   설명: local-path 의 삭제 도우미 pod 는 SELinux MCS 범주가 달라 DB pod 가 쓴 PV 디렉터리를 지우지 못하고 계속 실패한다(2026-11-29 실측:
 #   Released PV 가 남고 디스크가 돌아오지 않는다). PVC 를 지운 뒤 PV 객체를 지우고, 그 디렉터리를 VM 의 root 로 지운다 — 경로가
 #   local-path 저장소(K3S_STORAGE_DIR) 아래 pvc-* 일 때만(아니면 아무것도 지우지 않고 실패).
-# 12 apply_profiles
+# 13 apply_profiles
 #   설명: 고른 프로필은 적용하고 예산 파일의 나머지 프로필은 지운다. 지우기를 먼저 해서 메모리를 먼저 돌려받는다. core 를 고르면 Secret 도 만든다.
-# 13 끈 프로필의 PVC
+# 14 끈 프로필의 PVC
 #   설명: StatefulSet 을 지워도 PVC 는 남는다. 끈 프로필은 PVC 도 지운다(유저 결정 2026-10-24) — local-path 의 PV 는 Delete 정책이라 VM 디스크도
 #   돌아온다. PVC 는 kustomize labels(volumeClaimTemplates 포함)로 board.dev/profile 라벨이 붙어 있다.
-# 14 재실행 Job 지우기
+# 15 재실행 Job 지우기
 #   설명: Job 의 pod 템플릿은 바꿀 수 없다. board.dev/rerun=true 인 Job(마이그레이션 등)은 지우고 새로 만들어 매번 새 이미지로 다시 돈다.
-# 15 백엔드 재시작
+# 16 백엔드 재시작
 #   설명: k3s 가 이미 있었고 이미지를 새로 빌드했으면 board-backend 를 rollout restart 한다. 태그가 :dev 그대로라 새 pod 가 새로 넣은 이미지를 쓰게 한다.

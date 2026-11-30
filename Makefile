@@ -3,7 +3,7 @@
 # test·e2e 에 로컬 값(AWS_PROFILE, DRY_RUN 같은)이 섞이거나, 명령줄·환경변수로 준 DRY_RUN=1 을 덮지 않게. 없으면 기본값을 쓴다.
 # 로컬 실행 타깃에서도 이미 정의된 변수(환경변수, make 명령줄 변수)는 덮지 않는다 — make dev-db POSTGRES_PORT=5433 이 파일 값보다 우선한다
 # (scripts/local-env.sh: 정의되지 않은 키만 export 문으로 출력). 셸 문법으로 읽으므로 값에 공백·특수문자가 있으면 따옴표로 감싸고,
-# 문법 오류면 타깃이 실패한다. docker compose 는 같은 디렉터리의 .env 를 스스로도 읽지만 셸 환경변수가 우선한다.
+# 문법 오류면 타깃이 실패한다. compose(podman compose 의 docker-compose 공급자)는 같은 디렉터리의 .env 를 스스로도 읽지만 셸 환경변수가 우선한다.
 LOCAL_ENV = local_env="$$(./scripts/local-env.sh .env)" && eval "$$local_env" &&
 
 .PHONY: help test test-integration vm-create vm-start vm-stop vm-status vm-ssh vm-authorize k8s-up k8s-profile k8s-smoke k8s-stop k8s-down k8s-status dev-db dev-storage dev-db-down backend-run backend-test backend-build frontend-install frontend-dev frontend-test frontend-build \
@@ -29,7 +29,7 @@ k8s-up: ## VM 안 k3s 시작(없으면 고정 버전 설치) + 프로필(기본 
 k8s-profile: ## 켤 프로필만 남기고 나머지는 리소스·PVC 삭제(메모리 회수): make k8s-profile PROFILES=core
 	$(LOCAL_ENV) PROFILES="$(PROFILES)" ./scripts/k8s.sh profile
 
-k8s-smoke: ## VM 안에서 ServiceLB + Traefik 으로 /api/actuator/health 가 UP 인지 (Host: board.localhost)
+k8s-smoke: ## VM 안에서 ServiceLB + Traefik 으로 /api/actuator/health 가 UP 인지 (Host: board.local, 맥에서는 맥에서도)
 	./scripts/k8s.sh smoke
 
 k8s-stop: ## k3s 정지(k3s-killall — 데이터 유지, 메모리 회수)
@@ -41,18 +41,21 @@ k8s-down: ## k3s 삭제(k3s-uninstall — 데이터까지)
 k8s-status: ## k3s 상태·켜진 프로필·pod·VM 메모리
 	./scripts/k8s.sh status
 
-dev-db: ## 로컬 PostgreSQL 기동 (docker compose)
-	$(LOCAL_ENV) docker compose up -d --wait postgres
+# --- 로컬 DB·저장소 (TASK-36#9). 맥에는 컨테이너 런타임이 없다 — 맥이면 Rocky 개발 VM 안 podman compose 로 돌고 포트는 VM IP 에 열린다.
+# backend-run 은 env 파일 다음에 dev-stack.sh host-env 를 읽어, localhost 로 적힌 DB·MinIO 주소를 VM IP 로 바꿔 붙는다(맥에서만)
+DEV_HOST_ENV = dev_host_env="$$(./scripts/dev-stack.sh host-env)" && eval "$$dev_host_env" &&
 
-dev-storage: ## 로컬 첨부 저장소 MinIO 기동 + 버킷 준비 (http://localhost:9000, 콘솔 :9001)
-	$(LOCAL_ENV) docker compose up -d --wait minio
-	$(LOCAL_ENV) docker compose run --rm minio-init
+dev-db: ## 로컬 PostgreSQL 기동 (맥이면 VM 안 podman compose, <VM IP>:5432)
+	$(LOCAL_ENV) ./scripts/dev-stack.sh db
 
-dev-db-down: ## 로컬 PostgreSQL·MinIO 중지
-	$(LOCAL_ENV) docker compose down
+dev-storage: ## 로컬 첨부 저장소 MinIO 기동 + 버킷 준비 (맥이면 VM 안, http://<VM IP>:9000, 콘솔 :9001)
+	$(LOCAL_ENV) ./scripts/dev-stack.sh storage
 
-backend-run: ## 백엔드 실행 (http://localhost:8080/api)
-	$(LOCAL_ENV) cd backend && ./gradlew bootRun
+dev-db-down: ## 로컬 PostgreSQL·MinIO 중지 (맥이면 VM 안)
+	$(LOCAL_ENV) ./scripts/dev-stack.sh down
+
+backend-run: ## 백엔드 실행 (http://localhost:8080/api, 맥이면 VM 의 DB·MinIO 에 붙는다)
+	$(LOCAL_ENV) $(DEV_HOST_ENV) cd backend && ./gradlew bootRun
 
 # gradle test·build 는 Testcontainers 를 띄운다 — 떠 있는 k3s 를 먼저 멈춘다(TASK-36#6, 5GB VM)
 # TASK-64#5 맥에는 컨테이너 런타임이 없다 — 맥이면 사전 검사 후 Rocky 개발 VM 안에서 같은 타깃을 돌린다(scripts/vm.sh run)
@@ -132,7 +135,7 @@ sonar-status: ## SonarQube 실행 여부·접속 주소·메모리
 sonar-scan: ## 분석: 백엔드(gradle JaCoCo)·프론트(vitest lcov + 스캐너 컨테이너) → 품질 게이트 실패면 non-zero (sonar-up 먼저)
 	./scripts/sonar.sh scan
 
-e2e: ## Playwright E2E: 로컬 스택(compose·백엔드·next dev)을 띄워 chromium 시나리오 실행 후 정리 (느림, make test 에 없음, 떠 있는 k3s 는 먼저 멈춘다). E2E_ARGS 로 인자 전달
+e2e: ## Playwright E2E: 로컬 스택(compose·백엔드·next dev)을 띄워 chromium 시나리오 실행 후 정리 (맥이면 모두 VM 안, 느림, make test 에 없음, 떠 있는 k3s 는 먼저 멈춘다). E2E_ARGS 로 인자 전달
 	./scripts/e2e.sh $(E2E_ARGS)
 
 # --- 배포 (TASK-17). CI(deploy.yml)와 같은 스크립트를 쓴다. 대상 값은 terraform output(infra/main)에서 읽는다(scripts/tf-outputs.sh).
