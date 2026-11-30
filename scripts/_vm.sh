@@ -118,7 +118,28 @@ vm_ip() {
   printf '%s' "$ip"
 }
 
-vm_ssh() { ssh -o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 "$VM_SSH_HOST" "$@"; }  # ---- 11
+# Secretive agent 응답 끊김(communication with agent failed)만 몇 초 뒤 다시 한다(TASK-36#8·TASK-70#B1). 인증 단계 실패(ssh 종료 코드 255)일 때만 —
+# 원격 명령이 돌기 시작한 뒤에는 다시 돌리지 않는다. agent refused operation(맥 잠금 화면)과 다른 오류는 그대로 실패한다(fail-closed)
+VM_SSH_RETRIES="${VM_SSH_RETRIES:-2}"
+VM_SSH_RETRY_DELAY="${VM_SSH_RETRY_DELAY:-3}"
+vm_retry_agent() {
+  local errf rc n=0
+  errf="$(mktemp "${TMPDIR:-/tmp}/vm-ssh-agent.XXXXXX")"
+  while :; do
+    rc=0
+    { "$@" 2>&1 1>&3 3>&- | tee "$errf" >&2; rc="${PIPESTATUS[0]}"; } 3>&1 || true
+    if [ "$rc" = 255 ] && [ "$n" -lt "$VM_SSH_RETRIES" ] && grep -qF "communication with agent failed" "$errf" \
+      && ! grep -qF "agent refused operation" "$errf"; then
+      n=$((n + 1))
+      vm_warn "Secretive agent 응답이 끊겨 인증하지 못했다(원격 명령은 돌지 않았다) — ${VM_SSH_RETRY_DELAY}초 뒤 다시 ($n/$VM_SSH_RETRIES)"
+      sleep "$VM_SSH_RETRY_DELAY"; : >"$errf"; continue
+    fi
+    break
+  done
+  rm -f "$errf"
+  return "$rc"
+}
+vm_ssh() { vm_retry_agent ssh -o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 -o ForwardAgent=no "$VM_SSH_HOST" "$@"; }  # ---- 11
 
 # VM 접속 키(Secretive agent 의 키)에 문제가 있으면 이유·해결을 출력하고 1, 없으면 아무것도 출력하지 않고 0 (TASK-70#2)
 vm_agent_key_problem() {  # ---- 12
@@ -314,7 +335,7 @@ vm_check_overlays() {  # ---- 21
 vm_sync_repo() {
   local src="$1" dest="$2"
   vm_log "저장소 동기화: $src/ → $VM_SSH_HOST:$dest/ (rsync, 작업 트리 그대로)"
-  rsync -a --delete "${VM_SYNC_EXCLUDES[@]}" -e "ssh -o BatchMode=yes" \
+  vm_retry_agent rsync -a --delete "${VM_SYNC_EXCLUDES[@]}" -e "ssh -o BatchMode=yes -o ForwardAgent=no" \
     --rsync-path="mkdir -p $(vm_q "$dest") && flock -n $(vm_q "$VM_LOCK_FILE") rsync" \
     "$src/" "$VM_SSH_HOST:$dest/" \
     || vm_die "rsync 로 저장소를 VM($VM_SSH_HOST:$dest)에 맞추지 못했다 — ssh $VM_SSH_HOST 가 되는지, VM 디스크 여유, 다른 실행이 잠금($VM_LOCK_FILE)을 잡고 있지 않은지 본다"  # ---- 22
@@ -405,7 +426,7 @@ vm_proxy_if_mac() {
   fi
   [ -t 0 ] && [ -t 1 ] && tty=(-t)
   vm_log "맥에는 컨테이너 런타임이 없다 — VM '$VM_NAME' 안에서 돈다: ssh $VM_SSH_HOST 'cd $dir && $*'"
-  ssh "${tty[@]}" -o BatchMode=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=4 "$VM_SSH_HOST" "$(vm_remote_script "$dir" "$*")" || rc=$?
+  vm_retry_agent ssh "${tty[@]}" -o BatchMode=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=4 -o ForwardAgent=no "$VM_SSH_HOST" "$(vm_remote_script "$dir" "$*")" || rc=$?
   exit "$rc"
 }
 
@@ -691,8 +712,18 @@ EOF
 #   VM 안 상대 경로는 이 디렉터리 기준으로 계산한다.
 # 10 vm_state
 #   설명: started | stopped | starting | paused | ... | absent 중 하나를 낸다. VM 이 없거나 utmctl(UTM)이 없으면 absent 다.
-# 11 vm_ssh keepalive
+# 11 vm_ssh keepalive · agent 응답 끊김 재시도
 #   설명: ServerAlive 15초 × 4 로 연결이 끊기면 1분 안에 알아챈다. 오래 걸리는 cloud-init 대기 등이 끝없이 매달리지 않게 한다. BatchMode 라 암호를 묻지 않는다.
+#   vm_retry_agent: Secretive 는 가끔 짧게 읽혀 "sign_and_send_pubkey: signing failed ... communication with agent failed" 로 서명에 실패한다
+#   (2026-11-30 make k8s-stop 실측 — 몇 초 뒤 다시 하면 된다). vm_ssh·신원 확인(vm_verify_identity 는 vm_ssh)·프록시의 ssh·rsync 가 같이 쓴다.
+#   다시 하는 조건은 셋 다일 때뿐이다: 종료 코드 255(ssh 자신의 실패 — 원격 명령의 종료 코드는 그대로 전해지고 vm_remote_script·make 는
+#   255 를 내지 않는다), 표준 오류에 그 문구, agent refused operation 이 없음. 다시 돌려도 원격 명령이 두 번 돌지 않는 이유: agent 는 인증
+#   (공개키 서명)에만 쓰이고 ForwardAgent=no 라 세션이 열린 뒤에는 agent 에 묻지 않는다 — 그 문구가 나왔다면 인증 단계에서 실패해 세션이
+#   열리지 않았고 원격 명령은 시작되지 않았다. 원격 명령이 같은 문구를 출력해도 종료 코드가 255 가 아니면 다시 하지 않는다.
+#   agent refused operation(맥 잠금 화면 — 다시 해도 같다)·그 밖의 오류는 다시 하지 않고 그대로 실패한다(fail-closed, 안내는 vm_ssh_fail_hint).
+#   표준 오류는 tee 로 그대로 흘려 보낸다(호출자의 2> 리다이렉트·프록시의 긴 출력이 그대로). 최대 VM_SSH_RETRIES(기본 2)번,
+#   VM_SSH_RETRY_DELAY(기본 3)초 간격. ssh 는 세션 채널이 열린 뒤에야 stdin 을 읽으므로 인증 실패 뒤 다시 해도 입력을 잃지 않는다.
+#   관련: TASK-36#8, TASK-70#B1
 # 12 vm_agent_key_problem
 #   설명: 공개키 파일 → 지문(ssh-keygen -lf) → agent(SSH_AUTH_SOCK=VM_SSH_AGENT 의 ssh-add -l)에 그 지문이 있는지 차례로 본다.
 #   ssh-add 종료 코드 2 이상은 소켓에 닿지 못한 것(agent 꺼짐·경로 다름), 1 은 키가 없는 것이다. 문제마다 이유와 같은 해결 안내를 낸다.

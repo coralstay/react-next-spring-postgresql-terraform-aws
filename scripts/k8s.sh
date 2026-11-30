@@ -1,20 +1,22 @@
 #!/usr/bin/env bash
 # ---
 # title: k8s
-# description: make k8s-* 진입점 — 맥이면 개발 VM 으로 넘기고, up·profile·smoke 는 k8s_preflight 를 먼저 지나 VM 안 k3s 설치·시작, podman 이미지 import, 프로필 적용(Secret·Job 대기·끈 프로필 PVC 삭제)·헬스 스모크를 하고, stop·down·status·stop-if-running 은 k3s 를 멈추거나 지우거나 보여 준다
+# description: make k8s-* 진입점 — 맥이면 개발 VM 으로 넘기고, up·profile·smoke 는 k8s_preflight 를 먼저 지나 VM 안 k3s 설치·시작(API /readyz 가 ok 가 될 때까지 대기), podman 이미지 import, 프로필 적용(Secret·Job 대기·끈 프로필 PVC 삭제, k3s API 일시 오류는 다시)·헬스 스모크를 하고, stop·down·status·stop-if-running 은 k3s 를 멈추거나 지우거나 보여 준다
 # authors: [coralstay]
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-26'
-# updated_date: '2026-11-29'
+# updated_date: '2026-11-30'
 # ---
 # [설계 메모] 로컬 k3s 플랫폼 (TASK-36). make k8s-* 가 부른다. 클러스터를 띄우거나 쓰는 하위 명령은 모두 먼저 k8s_preflight(scripts/_k8s.sh)를
 # 지난다 — 검사를 우회하는 진입점이 없다(TASK-36#8). k3s 는 개발 VM 안 systemd 서비스(deploy/rocky/k3s-install.sh, 부팅 때 켜지지 않는다)다.
 # 맥에서 부르면 vm_proxy_if_mac 이 VM 사전 검사·저장소 동기화 뒤 VM 안에서 같은 make k8s-<하위 명령>을 돌린다(stop-if-running 만 예외 — _k8s.sh).
 # 그 뒤 맥에서 up·status 는 맥 /etc/hosts 의 board.local 을 확인하고(scripts/_hosts.sh — 다르면 직접 칠 명령 안내), smoke 는 맥에서도 health 를 본다.
 #   up               [PROFILES=core] 사전 검사 → 백엔드 이미지 podman build(SKIP_BUILD=1 이면 생략) → k3s 설치(없거나 버전이 다르면)·시작
+#                    → API 준비 대기(/readyz = ok, 최대 K8S_API_TIMEOUT)
 #                    → podman save | k3s ctr images import(레지스트리 컨테이너 없음, imagePullPolicy: Never) → base·Secret 적용
 #                    → 프로필 적용(고르지 않은 프로필은 리소스·PVC 삭제) → Job 완료·롤아웃 대기
+#                    → k3s 내장 Traefik 대기(helm-install-traefik Job → traefik 롤아웃 → svclb-traefik pod Ready, 최대 K8S_TRAEFIK_TIMEOUT)
 #                    (Job 이 Failed 면 시간 초과를 기다리지 않고 kubectl logs 와 함께 바로 실패)
 #   profile          PROFILES=core,... 떠 있는 k3s 에서 프로필만 바꾼다(끈 프로필은 delete -k + PVC 삭제 → 메모리·디스크 회수, TASK-36#4)
 #   smoke            켜진 프로필로 사전 검사 → VM 안에서 http://127.0.0.1:<K8S_HTTP_PORT>/api/actuator/health (Host: board.local)가 UP.
@@ -26,6 +28,7 @@
 # kubeconfig 는 VM 안 ~/.kube/board-k3s.yaml(0600)에만 둔다 — 맥으로 가져오지 않는다. kubectl 은 항상 --kubeconfig 로 부른다.
 # 테스트용 환경변수: K3S_STORAGE_DIR·K3S_INSTALL·K3S_UNINSTALL·K3S_BIN·K3S_KILLALL·K8S_MEMINFO·K8S_KUBECONFIG(scripts/_k8s.sh), VM_PROXY=0.
 # 환경변수: PROFILES, FORCE=1(예산 초과만 통과), SKIP_BUILD=1, K8S_WAIT_TIMEOUT(기본 300s), SMOKE_TIMEOUT(초, 기본 60),
+#   K8S_API_TIMEOUT(k3s 시작 뒤 API /readyz 대기, 기본 300s), K8S_TRAEFIK_TIMEOUT(내장 Traefik 대기, 기본 300s), K8S_API_POLL(초, 기본 3), K8S_API_RETRIES·K8S_API_RETRY_DELAY(scripts/_k8s.sh kcr),
 #   K8S_HTTP_PORT(기본 80 — k3s ServiceLB 가 Traefik 을 VM :80 에 연다), Secret 값: POSTGRES_DB·POSTGRES_USER·POSTGRES_PASSWORD·
 #   MINIO_ROOT_USER·MINIO_ROOT_PASSWORD·JWT_SECRET·OTP_HASH_KEY(make 가 env 파일에서 읽어 넘긴다. 없으면 docker-compose 와 같은 로컬 기본값).
 #   맥에서 부르면 VM 의 env 파일(/repo/.env — rsync 가 보내지도 지우지도 않는다)을 VM 안 make 가 읽는다. 맥의 .env 값은 VM 으로 가지 않는다.
@@ -44,8 +47,11 @@ K3S_VERSION="$(sed -n 's/^K3S_VERSION="\(.*\)"$/\1/p' "$K8S_ROOT/deploy/rocky/k3
 K3S_STORAGE_DIR="${K3S_STORAGE_DIR:-/var/lib/rancher/k3s/storage}"
 BACKEND_IMAGE="localhost/board-backend:dev"  # ---- 1
 WAIT_TIMEOUT="${K8S_WAIT_TIMEOUT:-300s}"
+API_TIMEOUT="${K8S_API_TIMEOUT:-300s}"
+API_POLL="${K8S_API_POLL:-3}"
+TRAEFIK_TIMEOUT="${K8S_TRAEFIK_TIMEOUT:-300s}"
 HTTP_PORT="${K8S_HTTP_PORT:-80}"
-PASS_VARS="PROFILES FORCE SKIP_BUILD K8S_WAIT_TIMEOUT SMOKE_TIMEOUT K8S_HTTP_PORT"
+PASS_VARS="PROFILES FORCE SKIP_BUILD K8S_WAIT_TIMEOUT K8S_API_TIMEOUT K8S_TRAEFIK_TIMEOUT SMOKE_TIMEOUT K8S_HTTP_PORT"
 
 remote_cmd() {  # ---- 2
   local v cmd="env"
@@ -107,13 +113,17 @@ build_image() {
 installed_version() { "$K3S_BIN" --version 2>/dev/null | awk 'NR == 1 { print $3 }'; }
 
 wait_ready() {  # ---- 5
-  local deadline
-  deadline=$(( $(date +%s) + $(timeout_seconds "$WAIT_TIMEOUT") ))
-  until kc get --raw /readyz >/dev/null 2>&1; do
-    [ "$(date +%s)" -lt "$deadline" ] || k8s_die "k3s API 가 $WAIT_TIMEOUT 안에 준비되지 않았다 — VM 안에서 journalctl -u k3s -n 50 을 본다"
-    sleep 2
+  local deadline out
+  deadline=$(( $(date +%s) + $(timeout_seconds "$API_TIMEOUT") ))
+  k8s_log "k3s API 준비 대기(/readyz = ok, 최대 $API_TIMEOUT)"
+  while :; do
+    out="$(kc --request-timeout=10s get --raw /readyz 2>&1 || true)"
+    [ "$out" = ok ] && break
+    [ "$(date +%s)" -lt "$deadline" ] \
+      || k8s_api_die "/readyz 가 $API_TIMEOUT 안에 ok 가 되지 않았다(VM 안에서 journalctl -u k3s -n 50 을 본다)" "$(printf '%s' "$out" | tail -n 2 | tr '\n' ' ')"
+    sleep "$API_POLL"
   done
-  kc wait --for=condition=Ready node --all --timeout="$WAIT_TIMEOUT" >/dev/null
+  kcr wait --for=condition=Ready node --all --timeout="$WAIT_TIMEOUT" >/dev/null
 }
 
 ensure_k3s() {
@@ -159,9 +169,9 @@ apply_secret() {  # ---- 7
   for l in "${lines[@]}"; do
     case "$l" in *$'\n'* | *$'\r'*) k8s_die "Secret 값에 줄바꿈이 있다: ${l%%=*} — env 파일의 값을 한 줄로 고친다(값은 출력하지 않는다)" ;; esac
   done
-  printf '%s\n' "${lines[@]}" \
-    | kc -n board create secret generic board-env --from-env-file=/dev/stdin --dry-run=client -o yaml \
-    | kc apply -f - >/dev/null
+  local yaml
+  yaml="$(printf '%s\n' "${lines[@]}" | kc -n board create secret generic board-env --from-env-file=/dev/stdin --dry-run=client -o yaml)"
+  printf '%s\n' "$yaml" | kcr --stdin apply -f - >/dev/null
 }
 
 profile_namespace() { awk '$1 == "namespace:" { print $2; exit }' "$K8S_PROFILES_DIR/$1/kustomization.yaml" 2>/dev/null || true; }
@@ -186,7 +196,7 @@ wait_jobs() {  # ---- 11
   local p="$1" deadline out name conds failed pending
   deadline=$(( $(date +%s) + $(timeout_seconds "$WAIT_TIMEOUT") ))
   while :; do
-    out="$(kc get job -A -l "board.dev/profile=$p" \
+    out="$(kcr get job -A -l "board.dev/profile=$p" \
       -o jsonpath='{range .items[*]}{.metadata.namespace}/{.metadata.name}{" "}{range .status.conditions[?(@.status=="True")]}{.type}{" "}{end}{"\n"}{end}')"
     failed=(); pending=()
     while read -r name conds; do
@@ -213,14 +223,14 @@ wait_jobs() {  # ---- 11
 reclaim_pvs() {  # ---- 12
   local pv path paths=()
   for pv in "$@"; do
-    path="$(kc get pv "$pv" -o jsonpath='{.spec.local.path}{.spec.hostPath.path}' 2>/dev/null || true)"
+    path="$(kcr get pv "$pv" -o jsonpath='{.spec.local.path}{.spec.hostPath.path}' 2>/dev/null || true)"
     [ -n "$path" ] || continue
     case "$path" in
       "$K3S_STORAGE_DIR"/pvc-*) case "$path" in */../* | */..) k8s_die "PV $pv 의 경로가 이상하다: $path" ;; esac; paths+=("$path") ;;
       *) k8s_die "PV $pv 의 경로($path)가 local-path 저장소($K3S_STORAGE_DIR) 밖이다 — 지우지 않는다" ;;
     esac
   done
-  kc delete pv "$@" --ignore-not-found --wait=false >/dev/null
+  kcr delete pv "$@" --ignore-not-found --wait=false >/dev/null
   for path in "${paths[@]}"; do sudo -n rm -rf -- "$path"; done
   [ "${#paths[@]}" = 0 ] || k8s_log "PV 데이터 ${#paths[@]}개를 지웠다(local-path 저장소, 디스크 회수)"
 }
@@ -233,26 +243,27 @@ apply_profiles() {  # ---- 13
   for p in $(k8s_known_profiles); do
     case "$selected" in *" $p "*) continue ;; esac
     k8s_log "프로필 $p 끄기 — 리소스·PVC 삭제(메모리·디스크 회수, 데이터도 지워진다)"
-    pvs="$(kc get pvc -A -l "board.dev/profile=$p" -o jsonpath='{range .items[*]}{.spec.volumeName}{"\n"}{end}' | awk 'NF')"
-    kc delete -k "$K8S_PROFILES_DIR/$p" --ignore-not-found --wait=true
-    kc delete pvc -A -l "board.dev/profile=$p" --ignore-not-found --wait=true  # ---- 14
+    pvs="$(kcr get pvc -A -l "board.dev/profile=$p" -o jsonpath='{range .items[*]}{.spec.volumeName}{"\n"}{end}' | awk 'NF')"
+    kcr delete -k "$K8S_PROFILES_DIR/$p" --ignore-not-found --wait=true
+    kcr delete pvc -A -l "board.dev/profile=$p" --ignore-not-found --wait=true  # ---- 14
     # shellcheck disable=SC2086 # 줄바꿈으로 나눈 PV 이름 목록
     [ -z "$pvs" ] || reclaim_pvs $pvs
   done
-  kc apply -k "$K8S_DIR/base" >/dev/null
+  kcr apply -k "$K8S_DIR/base" >/dev/null
   case "$selected" in *" core "*) apply_secret ;; esac
   for p in "$@"; do
     k8s_log "프로필 $p 켜기"
-    kc delete job -A -l "board.dev/profile=$p,board.dev/rerun=true" --ignore-not-found --wait=true  # ---- 15
-    kc apply -k "$K8S_PROFILES_DIR/$p"
+    kcr delete job -A -l "board.dev/profile=$p,board.dev/rerun=true" --ignore-not-found --wait=true  # ---- 15
+    kcr apply -k "$K8S_PROFILES_DIR/$p"
   done
   for p in "$@"; do
     ns="$(profile_namespace "$p")"
     k8s_log "프로필 $p: Job 완료·롤아웃 대기(최대 $WAIT_TIMEOUT)"
     wait_jobs "$p"
-    local w
-    for w in $(kc -n "${ns:-default}" get deployment,statefulset -l "board.dev/profile=$p" -o name); do
-      kc -n "${ns:-default}" rollout status "$w" --timeout="$WAIT_TIMEOUT"
+    local w ws
+    ws="$(kcr -n "${ns:-default}" get deployment,statefulset -l "board.dev/profile=$p" -o name)"
+    for w in $ws; do
+      kcr -n "${ns:-default}" rollout status "$w" --timeout="$WAIT_TIMEOUT"
     done
   done
 }
@@ -273,11 +284,32 @@ cmd_up() {
   apply_profiles $profiles
   if [ "$before" != absent ] && [ "${SKIP_BUILD:-0}" != 1 ]; then  # ---- 16
     case " $profiles " in *" core "*)
-      kc -n board rollout restart deployment/board-backend >/dev/null
-      kc -n board rollout status deployment/board-backend --timeout="$WAIT_TIMEOUT" ;;
+      kcr -n board rollout restart deployment/board-backend >/dev/null
+      kcr -n board rollout status deployment/board-backend --timeout="$WAIT_TIMEOUT" ;;
     esac
   fi
+  wait_traefik
   k8s_log "완료: 프로필 [$profiles] ($(mem_line)). 확인: make k8s-smoke"
+}
+
+wait_traefik() {  # ---- 17
+  local deadline job pods rem sel="svccontroller.k3s.cattle.io/svcname=traefik"
+  local why="Traefik(k3s 내장 인그레스)이 $TRAEFIK_TIMEOUT 안에 준비되지 않았다 — 더 기다리려면 K8S_TRAEFIK_TIMEOUT=600s"
+  deadline=$(( $(date +%s) + $(timeout_seconds "$TRAEFIK_TIMEOUT") ))
+  k8s_log "Traefik 대기(helm-install-traefik Job → traefik 롤아웃 → svclb-traefik pod Ready, 최대 $TRAEFIK_TIMEOUT)"
+  while :; do
+    job="$(kcr -n kube-system get job helm-install-traefik -o 'jsonpath={.status.succeeded}' 2>/dev/null || true)"
+    pods=""
+    [ "$job" = 1 ] && pods="$(kcr -n kube-system get pods -l "$sel" -o name 2>/dev/null || true)"
+    [ -n "$pods" ] && break
+    [ "$(date +%s)" -lt "$deadline" ] \
+      || k8s_api_die "$why" "helm-install-traefik succeeded=${job:-0}, svclb-traefik pod ${pods:-없음} (kubectl -n kube-system get pods)"
+    sleep "$API_POLL"
+  done
+  rem=$(( deadline - $(date +%s) )); [ "$rem" -ge 1 ] || rem=1
+  kcr -n kube-system rollout status deployment/traefik --timeout="${rem}s" >/dev/null || k8s_api_die "$why" "traefik 롤아웃이 끝나지 않았다"
+  rem=$(( deadline - $(date +%s) )); [ "$rem" -ge 1 ] || rem=1
+  kcr -n kube-system wait --for=condition=Ready pod -l "$sel" --timeout="${rem}s" >/dev/null || k8s_api_die "$why" "svclb-traefik pod 가 Ready 가 아니다(VM :$HTTP_PORT 이 열리지 않는다)"
 }
 
 cmd_profile() {
@@ -359,7 +391,10 @@ esac
 #   설명: backend/Dockerfile 의 FROM eclipse-temurin 은 짧은 이름이다. VM 의 기본 registries.conf 는 검색 레지스트리가 여럿이라 ssh(터미널 없음)에서
 #   podman 이 고르지 못하고 실패했다(2026-11-29 실측) — deploy/k8s/podman-registries.conf 로 docker.io 하나만 검색하게 한다.
 # 5 wait_ready
-#   설명: 서비스를 시작해도 API 서버는 수 초 뒤에 응답한다. /readyz 가 될 때까지 기다린 뒤 노드 Ready 를 기다린다.
+#   설명: 서비스를 시작해도 API 서버는 수 초 뒤에 응답한다. /readyz 의 응답이 ok 일 때까지 K8S_API_POLL(기본 3)초 간격으로, 매번 10초 요청 제한
+#   (--request-timeout)으로 묻고, K8S_API_TIMEOUT(기본 300s) 안에 안 되면 VM 부하와 해결을 알리고 실패한다(k8s_api_die). 그 뒤 노드 Ready.
+#   바쁜 VM 에서는 systemctl start 직후 바로 apply 하면 TLS handshake timeout 으로 실패했다(2026-11-30 실측) — 그래서 이 뒤의 up·profile·smoke 의
+#   kubectl 은 kcr(scripts/_k8s.sh)로 일시 오류를 다시 한다.
 # 6 import_image
 #   설명: SKIP_BUILD=1 이고 k3s 에 이미 이미지가 있으면 넣지 않는다. 빌드했으면 항상 넣는다(같은 태그를 새 이미지로 바꾼다).
 #   make k8s-down 뒤에는 containerd 가 비므로 SKIP_BUILD=1 이어도 podman 의 이미지를 다시 넣는다.
@@ -390,3 +425,9 @@ esac
 #   설명: Job 의 pod 템플릿은 바꿀 수 없다. board.dev/rerun=true 인 Job(마이그레이션 등)은 지우고 새로 만들어 매번 새 이미지로 다시 돈다.
 # 16 백엔드 재시작
 #   설명: k3s 가 이미 있었고 이미지를 새로 빌드했으면 board-backend 를 rollout restart 한다. 태그가 :dev 그대로라 새 pod 가 새로 넣은 이미지를 쓰게 한다.
+# 17 wait_traefik
+#   설명: k3s 는 Traefik 을 내장 helm 차트로 깐다(kube-system 의 helm-install-traefik Job). 바쁜 VM 에서는 그 Job 이 여러 번 다시 돌아
+#   k8s-up 이 끝난 뒤에야 Traefik 이 떴고, 바로 이은 make k8s-smoke 가 :80 연결 거부로 실패했다(2026-11-30 실측, 부하 19.9). 그래서 완료라고
+#   하기 전에 Job 완료(succeeded=1) → traefik Deployment 롤아웃 → ServiceLB 의 svclb-traefik pod(VM :80 을 연다) Ready 를 K8S_TRAEFIK_TIMEOUT
+#   (기본 300s) 한 마감 안에서 차례로 기다린다. 안 되면 k8s_api_die 로 VM 부하와 해결을 알리고 실패한다.
+#   관련: TASK-36#1, TASK-36#10

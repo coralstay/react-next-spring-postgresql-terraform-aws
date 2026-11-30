@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ---
 # title: vm_test
-# description: Rocky 개발 VM 테스트 — 가짜 utmctl·ssh 로 vm.sh 생성·시작·사전 검사, 맥 make test 의 VM 프록시(rsync·잠금·worktree), install.sh 공유·고정 버전, 이름 조합·신원 불일치 거부, Secretive agent 키(ssh 블록·agent 확인·파일 개인키 없음)·make vm-authorize 를 검증
+# description: Rocky 개발 VM 테스트 — 가짜 utmctl·ssh 로 vm.sh 생성·시작·사전 검사, 맥 make test 의 VM 프록시(rsync·잠금·worktree), install.sh 공유·고정 버전, 이름 조합·신원 불일치 거부, Secretive agent 키(ssh 블록·agent 확인·파일 개인키 없음, 응답 끊김만 인증 단계에서 다시)·make vm-authorize 를 검증
 # authors: [coralstay]
 # license: AGPL-3.0-only
 # status: draft
@@ -77,6 +77,15 @@ if [ "${1:-}" = -G ]; then  # ---- 4
     $1 == "IdentityFile" { v = $2; gsub(/"/, "", v); print "identityfile " v }' "$f"
   exit 0
 fi
+# FAKE_SSH_AGENT_FLAKY=N: (FAKE_SSH_AGENT_FLAKY_ON 이 있으면 그 문자열이 든 호출만) 처음 N번은 Secretive 응답 끊김으로 인증 실패(원격 명령은 돌지 않는다)
+if [ "${FAKE_SSH_AGENT_FLAKY:-0}" -gt 0 ] && { [ -z "${FAKE_SSH_AGENT_FLAKY_ON:-}" ] || [[ "$*" == *"$FAKE_SSH_AGENT_FLAKY_ON"* ]]; }; then
+  n="$(cat "$FAKE_STATE/agent-flaky" 2>/dev/null || echo 0)"
+  if [ "$n" -lt "$FAKE_SSH_AGENT_FLAKY" ]; then
+    echo $((n + 1)) >"$FAKE_STATE/agent-flaky"
+    printf 'sign_and_send_pubkey: signing failed for ECDSA "secretive_ai_claude_code.pub" from agent: communication with agent failed\nrocky@192.168.64.7: Permission denied (publickey).\n' >&2
+    exit 255
+  fi
+fi
 [ "${FAKE_SSH_FAIL:-0}" = 1 ] && { echo "ssh: connect to host board-rocky9.8 port 22: Connection refused" >&2; exit 255; }
 # FAKE_SSH_ERR: 그 오류(예: Permission denied (publickey) — VM authorized_keys 에 공개키가 없다)로 실패한다
 [ -n "${FAKE_SSH_ERR:-}" ] && { echo "$FAKE_SSH_ERR" >&2; exit 255; }
@@ -102,7 +111,7 @@ case "$*" in
   *"-w '/repo'"*) exit "$([ "${FAKE_REPO_RO:-0}" = 1 ] && echo 1 || echo 0)" ;;
   *"mountpoint -q '/mnt/share'"*) exit "$([ "${FAKE_STAGE_MOUNTED:-0}" = 1 ] && echo 0 || echo 1)" ;;
   *"cloud-init status --wait"*) exit "${FAKE_CLOUD_INIT_RC:-0}" ;;
-  *"make "*) echo "FAKE-REMOTE-MAKE"; exit "${FAKE_MAKE_RC:-0}" ;;
+  *"make "*) echo "FAKE-REMOTE-MAKE"; [ -z "${FAKE_MAKE_STDERR:-}" ] || echo "$FAKE_MAKE_STDERR" >&2; exit "${FAKE_MAKE_RC:-0}" ;;
   *) exit 0 ;;
 esac
 SH
@@ -138,6 +147,11 @@ SH
 cat >"$FAKE/bin/rsync" <<'SH'
 #!/usr/bin/env bash
 printf 'rsync %s\n' "$*" >>"$FAKE_STATE/calls.log"
+if [ "${FAKE_RSYNC_AGENT_FLAKY:-0}" = 1 ] && [ ! -e "$FAKE_STATE/rsync-flaky" ]; then
+  : >"$FAKE_STATE/rsync-flaky"
+  printf 'sign_and_send_pubkey: signing failed for ECDSA "x.pub" from agent: communication with agent failed\nrocky@192.168.64.7: Permission denied (publickey).\nrsync: connection unexpectedly closed (0 bytes received so far) [sender]\nrsync error: unexplained error (code 255)\n' >&2
+  exit 255
+fi
 exit "${FAKE_RSYNC_RC:-0}"
 SH
 # 가짜 ssh-keygen(TASK-70#B2): 호출 인자를 기록한다. 지문(-l·-lf)은 FAKE_KEY_FP, 그 밖(키 생성)은 -f 경로에 키 쌍을 만들어 생성 여부가 드러나게 한다
@@ -186,7 +200,7 @@ vm_run() {  # ---- 11
   env PATH="$FAKE/bin:$PATH" HOME="$FAKE_HOME" VM_HOST_OS=Darwin UTMCTL="$FAKE/bin/utmctl" VM_ASSUME_TTY=1 HOSTS_FILE="${HOSTS_FILE:-$TMP/hosts-none}" \
     VM_SSH_AGENT="$FAKE_HOME/agent.sock" FAKE_AGENT_KEYS="256 SHA256:FAKEFP ai-claude-code (ECDSA)" \
     VM_CACHE_DIR="$FAKE_HOME/cache" VM_IMAGE_SHA256="$IMG_SHA" FAKE_CHECKSUM_SHA="$IMG_SHA" \
-    VM_DHCP_LEASES="$FAKE_STATE/leases" VM_WAIT_TIMEOUT=3 VM_SHARE_DIR="$ROOT" "$@"
+    VM_DHCP_LEASES="$FAKE_STATE/leases" VM_WAIT_TIMEOUT=3 VM_SHARE_DIR="$ROOT" VM_SSH_RETRY_DELAY=0 "$@"
 }
 
 # ================================================================ TASK-64#1 make vm-create
@@ -1065,6 +1079,46 @@ rocky@192.168.64.7: Permission denied (publickey)." ./scripts/test.sh
   done
 }
 check "TASK-70#2 TASK-70#B1 맥 쪽 서명 거부(agent refused operation·communication with agent failed)는 잠금 화면·Secretive 를 안내하고 make vm-authorize 로 보내지 않는다" t70_agent_sign_refused_hint
+ssh_count() { grep -c -- "$1" "$FAKE_STATE/calls.log" 2>/dev/null || true; }
+t36_ssh_agent_retry() {
+  fake_reset; echo started >"$FAKE_STATE/vm"
+  run_capture vm_run FAKE_SSH_AGENT_FLAKY=2 bash -c 'source scripts/_vm.sh; vm_ssh hostname'
+  rc_is 0 && has_text "board-rocky9-8-5-14-0-687-10-1" && has_text "(2/2)" && [ "$(ssh_count ' hostname$')" = 3 ] || { calls; return 1; }
+  called "-o ForwardAgent=no board-rocky9.8 hostname" || return 1
+  fake_reset; echo started >"$FAKE_STATE/vm"
+  run_capture vm_run FAKE_SSH_AGENT_FLAKY=9 bash -c 'source scripts/_vm.sh; vm_ssh hostname'
+  rc_is 255 && has_text "communication with agent failed" && [ "$(ssh_count ' hostname$')" = 3 ] || { echo "최대 2번 더(모두 3번)"; calls; return 1; }
+}
+check "TASK-36#8 TASK-70#B1 vm_ssh 는 Secretive 응답 끊김(communication with agent failed, 종료 코드 255)이면 몇 초 뒤 최대 2번 더 하고, 그래도 안 되면 그 오류로 실패한다" t36_ssh_agent_retry
+t36_ssh_no_retry_other() {
+  local e
+  for e in 'sign_and_send_pubkey: signing failed for ECDSA "x.pub" from agent: agent refused operation' \
+           'ssh: connect to host board-rocky9.8 port 22: Connection refused' \
+           'rocky@192.168.64.7: Permission denied (publickey).'; do
+    fake_reset; echo started >"$FAKE_STATE/vm"
+    run_capture vm_run FAKE_SSH_ERR="$e" bash -c 'source scripts/_vm.sh; vm_ssh hostname'
+    rc_is 255 && [ "$(ssh_count ' hostname$')" = 1 ] && lacks_text "다시 (1/" || { echo "다시 하면 안 되는 오류: $e"; calls; return 1; }
+  done
+}
+check "TASK-36#8 TASK-70#B1 agent refused operation(맥 잠금 화면)·연결 거부·키 거부는 다시 하지 않고 바로 실패한다(fail-closed)" t36_ssh_no_retry_other
+t36_identity_agent_retry() {
+  fake_reset; echo started >"$FAKE_STATE/vm"
+  run_capture vm_run FAKE_SSH_AGENT_FLAKY=1 FAKE_SSH_AGENT_FLAKY_ON=" hostname" bash -c 'source scripts/_vm.sh; vm_verify_identity && echo IDENTITY-OK'
+  rc_is 0 && has_text "IDENTITY-OK" && [ "$(ssh_count ' hostname$')" = 2 ] || { calls; return 1; }
+}
+check "TASK-36#8 TASK-70#B1 신원 확인(vm_verify_identity)도 agent 응답 끊김을 다시 해 통과한다" t36_identity_agent_retry
+t36_proxy_agent_retry() {
+  fake_reset; echo started >"$FAKE_STATE/vm"
+  run_capture vm_run FAKE_SSH_AGENT_FLAKY=1 FAKE_SSH_AGENT_FLAKY_ON="make test" ./scripts/test.sh
+  rc_is 0 && has_text "FAKE-REMOTE-MAKE" && [ "$(ssh_count "setsid bash -lc 'make test'")" = 2 ] || { calls; return 1; }
+  fake_reset; echo started >"$FAKE_STATE/vm"
+  run_capture vm_run FAKE_RSYNC_AGENT_FLAKY=1 ./scripts/test.sh
+  rc_is 0 && [ "$(ssh_count '^rsync ')" = 2 ] && called "ForwardAgent=no" || { calls; return 1; }
+  fake_reset; echo started >"$FAKE_STATE/vm"
+  run_capture vm_run FAKE_MAKE_RC=2 FAKE_MAKE_STDERR="원격 출력: communication with agent failed" ./scripts/test.sh
+  rc_is 2 && [ "$(ssh_count "setsid bash -lc 'make test'")" = 1 ] || { echo "원격 명령이 이미 돈 뒤에는 다시 하지 않는다"; calls; return 1; }
+}
+check "TASK-36#8 TASK-70#B1 맥 프록시(ssh·rsync)도 인증 단계의 agent 응답 끊김만 다시 하고, 원격 명령이 돈 뒤(종료 코드가 255 가 아님)에는 다시 돌리지 않는다" t36_proxy_agent_retry
 t69_status_booting() {
   fake_reset; echo started >"$FAKE_STATE/vm"
   run_capture vm_run FAKE_VM_IP=192.168.64.7 FAKE_SSH_FAIL=1 ./scripts/vm.sh status  # ---- 75

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # ---
 # title: _k8s
-# description: 로컬 k3s(개발 VM 안) 플랫폼 공통 함수 — 클러스터를 쓰기 전 사전 검사(VM 메모리 vm-min·사용 가능 메모리, Testcontainers·SonarQube 동시 실행, 모르는 프로필, 예산 초과면 이유와 해결을 모두 알리고 실패, FORCE=1 은 예산만 통과), 테스트 전 떠 있는 k3s 자동 정지, kc 래퍼
+# description: 로컬 k3s(개발 VM 안) 플랫폼 공통 함수 — 클러스터를 쓰기 전 사전 검사(VM 메모리 vm-min·사용 가능 메모리, Testcontainers·SonarQube 동시 실행, 모르는 프로필, 예산 초과면 이유와 해결을 모두 알리고 실패, FORCE=1 은 예산만 통과), 테스트 전 떠 있는 k3s 자동 정지, kc 래퍼·k3s API 일시 오류 재시도(kcr — 끝내 안 되면 VM 부하와 해결을 알리고 실패)
 # authors: [coralstay]
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-26'
-# updated_date: '2026-11-26'
+# updated_date: '2026-11-30'
 # ---
 # [설계 메모] 로컬 k3s 플랫폼 공통 함수 (TASK-36). source 해서 쓴다(scripts/k8s.sh). 옛 scripts/_k3d.sh 의 사전 검사·자동 정지를
 # 개발 VM 안 k3s(systemd 서비스, deploy/rocky/k3s-install.sh) 기준으로 옮겼다.
@@ -20,6 +20,9 @@
 #                               맥에서 부르면(e2e) VM 이 켜져 있을 때만 신원 확인 뒤 ssh 로 VM 안에서 같은 일을 한다
 #   k8s_write_kubeconfig      VM 안 k3s kubeconfig 를 ~/.kube/board-k3s.yaml(0600)로 복사
 #   kc <인자...>                kubectl --kubeconfig ~/.kube/board-k3s.yaml --context default — 사용자의 다른 kubeconfig 를 건드리지 않는다
+#   kcr [--stdin] <인자...>     kc 와 같되 k3s API 일시 오류(TLS handshake timeout·6443 연결 거부·Unable to connect·i/o timeout)면 간격을
+#                               늘려 다시 한다(K8S_API_RETRIES·K8S_API_RETRY_DELAY). 다른 오류(매니페스트 검증·4xx)는 바로 실패. 끝내 안 되면
+#                               k8s_api_die 가 VM 부하(uptime)와 해결(한가할 때 다시·다른 UTM VM 멈추기·K8S_API_TIMEOUT)을 알리고 실패
 # 예산·상한은 deploy/k8s/budgets.txt 하나에서 읽는다(B1). 테스트는 K8S_BUDGETS_FILE·K8S_PROFILES_DIR·K8S_MEMINFO·K3S_BIN 등으로 바꾼다.
 # 맥에서는 k8s_preflight 가 먼저 Rocky 개발 VM 사전 검사(scripts/_vm.sh vm_preflight — VM 이 꺼져 있으면 켜지 않고 실패)를 지난다
 # (scripts/k8s.sh 는 맥이면 vm_proxy_if_mac 으로 VM 안에서 돈다 — 그때 VM 안에서는 vm_preflight 가 할 일이 없다).
@@ -65,8 +68,8 @@ k8s_write_kubeconfig() {
 k8s_active_profiles() {  # ---- 6
   [ "$(k8s_state)" = running ] || return 0
   [ -f "$K8S_KUBECONFIG" ] || k8s_write_kubeconfig
-  kc get deployment,statefulset,job -A -l board.dev/profile \
-    -o 'jsonpath={range .items[*]}{.metadata.labels.board\.dev/profile}{"\n"}{end}' 2>/dev/null | awk 'NF && !seen[$0]++' | tr '\n' ' ' | sed 's/ $//'
+  kcr get deployment,statefulset,job -A -l board.dev/profile \
+    -o 'jsonpath={range .items[*]}{.metadata.labels.board\.dev/profile}{"\n"}{end}' | awk 'NF && !seen[$0]++' | tr '\n' ' ' | sed 's/ $//'
 }
 
 k8s_meminfo_mib() { awk -v k="$1:" '$1 == k { printf "%d", $2 / 1024; exit }' "$K8S_MEMINFO" 2>/dev/null; }
@@ -165,6 +168,46 @@ k8s_stop_if_running() {
   echo "==> k3s 가 떠 있어 멈췄다(k3s-killall — 데이터 유지) — $who 와 동시에 띄우지 않는다(메모리). 다시 쓰려면: make k8s-up" >&2
 }
 
+K8S_API_RETRIES="${K8S_API_RETRIES:-4}"
+K8S_API_RETRY_DELAY="${K8S_API_RETRY_DELAY:-5}"
+K8S_API_TRANSIENT='TLS handshake timeout|6443: connect: connection refused|6443 was refused|Unable to connect to the server|i/o timeout'  # ---- 13
+
+k8s_api_die() {  # ---- 14
+  local what="$1" last="${2:-}" load
+  load="$(uptime 2>/dev/null || cat /proc/loadavg 2>/dev/null || echo '?')"
+  k8s_die "k3s API 가 응답하지 않는다 — $what
+  마지막 오류: ${last:-(없음)}
+  VM 부하(uptime): $(printf '%s' "$load" | tr -s ' ' | sed 's/^ //')
+  원인: VM(또는 맥)의 CPU 가 바빠 k3s API 서버가 제때 답하지 못한다(journalctl -u k3s 에 'housekeeping took too long' 이 보이면 이 경우다).
+  해결: VM 이 한가할 때 다시(make k8s-up — 다시 돌려도 된다) · 켜 둔 다른 UTM VM 을 멈춘다 · 더 기다리려면 K8S_API_TIMEOUT=600s(재시도 횟수 K8S_API_RETRIES)"
+}
+
+kcr() {
+  local errf rc n=0 delay="$K8S_API_RETRY_DELAY" in="" use_in=0 last
+  if [ "${1:-}" = --stdin ]; then shift; use_in=1; in="$(cat)"; fi
+  errf="$(mktemp "${TMPDIR:-/tmp}/k8s-kc-err.XXXXXX")"
+  while :; do
+    rc=0
+    if [ "$use_in" = 1 ]; then
+      printf '%s\n' "$in" | kc "$@" 2>"$errf" || rc=$?
+    else
+      kc "$@" 2>"$errf" || rc=$?
+    fi
+    cat "$errf" >&2
+    { [ "$rc" != 0 ] && grep -Eq "$K8S_API_TRANSIENT" "$errf"; } || break
+    last="$(tail -n 2 "$errf" | tr '\n' ' ')"
+    if [ "$n" -ge "$K8S_API_RETRIES" ]; then
+      rm -f "$errf"
+      k8s_api_die "kubectl ${*:1:3} 이 일시 오류로 $((n + 1))번 실패했다" "$last"
+    fi
+    n=$((n + 1))
+    k8s_log "k3s API 일시 오류(kubectl ${*:1:3}) — ${delay}초 뒤 다시 ($n/$K8S_API_RETRIES)"
+    sleep "$delay"; delay=$((delay * 2))
+  done
+  rm -f "$errf"
+  return "$rc"
+}
+
 # ======== 노트 ========
 # 1 남은 pod 의 shim
 #   설명: systemctl stop k3s 는 서버만 멈추고 pod(containerd-shim)는 남긴다 — 메모리가 돌아오지 않는다. k3s 의 shim 은 k3s data 디렉터리의
@@ -181,7 +224,8 @@ k8s_stop_if_running() {
 #   설명: 서비스는 멈췄는데 pod 가 남은 상태(누가 systemctl stop k3s 만 했다)도 메모리를 쓰므로 멈출 대상으로 본다.
 # 6 지금 켜진 프로필
 #   설명: 클러스터 리소스의 board.dev/profile 라벨(kustomize labels 가 붙인다)을 모은다. k3s 가 꺼져 있으면 빈 값. 떠 있는데 kubeconfig 가 없으면
-#   (누가 k3s 를 직접 켰다) 먼저 복사한다 — 켜진 프로필을 빈 값으로 보고 예산 검사를 건너뛰지 않게.
+#   (누가 k3s 를 직접 켰다) 먼저 복사한다 — 켜진 프로필을 빈 값으로 보고 예산 검사를 건너뛰지 않게. API 일시 오류는 kcr 이 다시 하고,
+#   오류를 숨기지 않는다(전에는 2>/dev/null 이라 실패하면 아무 말 없이 끝났다).
 #   kubeconfig 복사: k3s 는 /etc/rancher/k3s/k3s.yaml(root 만 읽는다, k3s-install.sh 의 0600)에 쓴다. VM 사용자의 ~/.kube/board-k3s.yaml 로
 #   0600 복사해 kubectl 을 sudo 없이 쓴다. 기본 ~/.kube/config 는 건드리지 않고, VM 밖(맥)으로 내보내지 않는다.
 # 7 사전 검사 1) VM 메모리
@@ -201,3 +245,15 @@ k8s_stop_if_running() {
 # 12 맥에서 부를 때
 #   설명: make e2e 는 아직 맥에서 시작한다. VM 이 꺼져 있으면 멈출 k3s 도 없다. 켜져 있으면 신원 확인(TASK-69) 뒤 ssh 한 번으로 VM 안에서
 #   확인·정지한다(저장소 동기화 없이).
+# 13 k3s API 일시 오류
+#   설명: 바쁜 VM(부하 13 / vCPU 4, 맥도 바쁨 — 2026-11-30 실측)에서 k3s 를 막 켜면 /readyz 가 된 뒤에도 API 서버가 한동안 늦게 답한다:
+#   kubectl apply 의 "failed to download openapi: ... TLS handshake timeout", rollout 대기의 "Unable to connect to the server: net/http: TLS
+#   handshake timeout". 이 문구(와 6443 연결 거부·i/o timeout)만 일시 오류로 보고 다시 한다. 매니페스트 검증 오류(error validating data)·
+#   Error from server(4xx)·rollout 의 시간 초과는 이 목록에 없어 바로 실패한다.
+#   관련: TASK-36#1
+# 14 k8s_api_die·kcr
+#   설명: kcr 은 표준 오류를 파일에 받아 매번 그대로 보여 주고, 일시 오류면 K8S_API_RETRY_DELAY(기본 5초)부터 두 배씩 늘려 K8S_API_RETRIES
+#   (기본 4)번 더 한다(모두 약 75초). 같은 요청을 다시 보내도 되는 호출만 쓴다 — apply·get·delete --ignore-not-found·rollout status·wait
+#   (rollout restart 는 두 번 돌면 재시작이 한 번 더 될 뿐이다). --stdin 은 입력(Secret YAML)을 셸 변수에 한 번 읽어 매번 다시 넘긴다 —
+#   디스크에 쓰지 않는다. 끝내 안 되면 시간을 더 늘리지 않고 VM 부하(uptime)·원인·해결을 알리고 실패한다(CPU 가 모자라면 기다려도 같다).
+#   관련: TASK-36#1

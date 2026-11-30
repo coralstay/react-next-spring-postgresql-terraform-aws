@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # ---
 # title: k8s_test
-# description: 로컬 k3s(개발 VM 안) 플랫폼 테스트 — 가짜 systemctl·sudo·podman·k3s·kubectl·curl 로 k8s.sh 사전 검사(VM 메모리·Testcontainers·SonarQube·예산 초과 거부)와 up·profile·smoke·stop·down 절차, 이미지 import·Secret·Job 실패·끈 프로필 PVC 삭제, k3s-install.sh 고정 버전·멱등, test·test-integration·e2e·Makefile 의 k3s 자동 정지, 매니페스트 렌더의 resources·예산·오프라인 스키마 검증을 검증
+# description: 로컬 k3s(개발 VM 안) 플랫폼 테스트 — 가짜 systemctl·sudo·podman·k3s·kubectl·curl 로 k8s.sh 사전 검사(VM 메모리·Testcontainers·SonarQube·예산 초과 거부)와 up·profile·smoke·stop·down 절차, 이미지 import·Secret·Job 실패·끈 프로필 PVC 삭제, k3s API 준비 대기·일시 오류 재시도, k3s-install.sh 고정 버전·멱등, test·test-integration·e2e·Makefile 의 k3s 자동 정지, 매니페스트 렌더의 resources·예산·오프라인 스키마 검증을 검증
 # authors: [coralstay]
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-06'
-# updated_date: '2026-11-26'
+# updated_date: '2026-11-30'
 # ---
 # shellcheck disable=SC2016 # sh -c '...' 안의 $ 는 하위 셸에서 풀린다
 # [설계 메모] 로컬 k3s 플랫폼 테스트 (TASK-36). scripts/test.sh 가 호출한다.
@@ -65,6 +65,8 @@ cat >"$FAKE/bin/sudo" <<'SH'  # ---- 3
 #!/usr/bin/env bash
 printf 'sudo %s\n' "$*" >>"$FAKE_STATE/calls.log"
 [ "${1:-}" = -n ] && shift
+# 테스트는 진짜 VM 시스템 경로(k3s 데이터)를 절대 건드리지 않는다 — 실수로 가리키면 지우지 않고 크게 실패한다(TASK-36#4)
+case " $* " in *" /var/lib/ranch""er"*) echo "FAKE-SUDO-REFUSED: 진짜 시스템 경로를 건드리려 했다: $*" >&2; exit 97 ;; esac
 case "$*" in
   "cat /etc/rancher/k3s/k3s.yaml") echo "apiVersion: v1  # fake kubeconfig"; exit 0 ;;
 esac
@@ -140,10 +142,28 @@ set -u
 S="$FAKE_STATE"
 printf 'kubectl %s\n' "$*" >>"$S/calls.log"
 args=" $* "
+# FAKE_KC_TRANSIENT_ON=<부분 문자열>: 그 호출은 처음 FAKE_KC_TRANSIENT_N(기본 1)번 FAKE_KC_TRANSIENT_MSG 로 실패(바쁜 VM 의 API 일시 오류)
+if [ -n "${FAKE_KC_TRANSIENT_ON:-}" ] && [[ "$args" == *"$FAKE_KC_TRANSIENT_ON"* ]]; then
+  n="$(cat "$S/kc-transient" 2>/dev/null || echo 0)"
+  if [ "$n" -lt "${FAKE_KC_TRANSIENT_N:-1}" ]; then
+    echo $((n + 1)) >"$S/kc-transient"; [ "${FAKE_KC_TRANSIENT_STDIN:-0}" = 1 ] && cat >/dev/null
+    echo "${FAKE_KC_TRANSIENT_MSG:-Unable to connect to the server: net/http: TLS handshake timeout}" >&2; exit 1
+  fi
+fi
+# FAKE_KC_FATAL_ON=<부분 문자열>: 그 호출은 늘 FAKE_KC_FATAL_MSG 로 실패(매니페스트 검증 오류 같은 진짜 오류)
+if [ -n "${FAKE_KC_FATAL_ON:-}" ] && [[ "$args" == *"$FAKE_KC_FATAL_ON"* ]]; then echo "${FAKE_KC_FATAL_MSG:-error: fatal}" >&2; exit 1; fi
 case "$args" in
-  *" get --raw /readyz "*) exit 0 ;;
+  # k3s 내장 Traefik: FAKE_TRAEFIK_JOB_PENDING=N 이면 helm-install-traefik Job 이 처음 N번은 아직(state/traefik-job), FAKE_SVCLB_NONE=1 이면 svclb pod 없음
+  *" get job helm-install-traefik "*)
+    n="$(cat "$S/traefik-job" 2>/dev/null || echo 0)"; echo $((n + 1)) >"$S/traefik-job"
+    [ "$n" -lt "${FAKE_TRAEFIK_JOB_PENDING:-0}" ] || echo 1; exit 0 ;;
+  *" get pods -l svccontroller.k3s.cattle.io/svcname=traefik "*) [ "${FAKE_SVCLB_NONE:-0}" = 1 ] || echo "pod/svclb-traefik-abc12"; exit 0 ;;
+  *" get --raw /readyz "*)  # FAKE_READYZ_FAILS=N: 처음 N번은 준비 안 됨, FAKE_READYZ_BODY: 그 뒤의 응답(기본 ok)
+    n="$(cat "$S/readyz" 2>/dev/null || echo 0)"; echo $((n + 1)) >"$S/readyz"
+    if [ "$n" -lt "${FAKE_READYZ_FAILS:-0}" ]; then echo "Unable to connect to the server: net/http: TLS handshake timeout" >&2; exit 1; fi
+    echo "${FAKE_READYZ_BODY:-ok}"; exit 0 ;;
   *" get pvc "*"volumeName"*) for v in ${FAKE_PVS:-}; do echo "$v"; done ;;
-  *" get pv "*"local.path"*) for a in "$@"; do case "$a" in pvc-*) echo "${FAKE_PV_ROOT:-/var/lib/rancher/k3s/storage}/${a}_board_data" ;; esac; done ;;
+  *" get pv "*"local.path"*) for a in "$@"; do case "$a" in pvc-*) echo "${FAKE_PV_ROOT:-${K3S_STORAGE_DIR:-/nonexistent-k3s-storage}}/${a}_board_data" ;; esac; done ;;
   *" get job "*"jsonpath="*) [ "${FAKE_NO_JOBS:-0}" = 1 ] || echo "${FAKE_JOB_STATUS-board/board-migrate Complete }" ;;
   *" logs job/"*) echo "FAKE-JOB-LOG: flyway 마이그레이션 실패" ;;
   *" get "*" -o name "*) echo "deployment.apps/board-backend" ;;
@@ -162,6 +182,11 @@ esac
 exit 0
 SH
 
+cat >"$FAKE/bin/uptime" <<'SH'
+#!/usr/bin/env bash
+echo " 10:00:00 up 1 day,  2 users,  load average: 13.20, 12.10, 11.50"
+SH
+
 cat >"$FAKE/bin/curl" <<'SH'  # ---- 9
 #!/usr/bin/env bash
 printf 'curl %s\n' "$*" >>"$FAKE_STATE/calls.log"
@@ -171,7 +196,7 @@ chmod +x "$FAKE/bin/"*
 
 meminfo() { printf 'MemTotal:       %d kB\nMemFree:        1 kB\nMemAvailable:   %d kB\n' $(($1 * 1024)) $(($2 * 1024)) >"$FAKE_STATE/meminfo"; }  # ---- 10
 fake_reset() {
-  rm -rf "$FAKE_STATE"; mkdir -p "$FAKE_STATE"; : >"$FAKE_STATE/calls.log"
+  rm -rf "$FAKE_STATE" "$FAKE_STORAGE"; mkdir -p "$FAKE_STATE" "$FAKE_STORAGE"; : >"$FAKE_STATE/calls.log"
   meminfo 4649 3600
 }
 k3s_state() {  # ---- 11
@@ -181,11 +206,12 @@ k3s_state() {  # ---- 11
   esac
 }
 calls() { cat "$FAKE_STATE/calls.log"; }
-K8S_ENV=(VM_PROXY=0 SMOKE_TIMEOUT=0 K8S_WAIT_TIMEOUT=1s SONAR_CONTAINER_CLI=podman
+FAKE_STORAGE="$TMP/k3s-storage"
+K8S_ENV=(VM_PROXY=0 SMOKE_TIMEOUT=0 K8S_WAIT_TIMEOUT=1s K8S_API_POLL=0 K8S_API_RETRY_DELAY=0 SONAR_CONTAINER_CLI=podman
   K3S_BIN="$FAKE/state/k3s-bin" K3S_KILLALL="$FAKE/bin/k3s-killall.sh" K3S_UNINSTALL="$FAKE/bin/k3s-uninstall.sh"
-  K3S_INSTALL="$FAKE/bin/fake-k3s-install" K8S_MEMINFO="$FAKE/state/meminfo" K8S_KUBECONFIG="$FAKE/state/kube/board-k3s.yaml")
+  K3S_INSTALL="$FAKE/bin/fake-k3s-install" K8S_MEMINFO="$FAKE/state/meminfo" K8S_KUBECONFIG="$FAKE/state/kube/board-k3s.yaml" K3S_STORAGE_DIR="$FAKE_STORAGE")
 k8s_run() {  # ---- 12
-  env -u FORCE -u PROFILES -u SKIP_BUILD -u K8S_BUDGETS_FILE -u K8S_PROFILES_DIR -u POSTGRES_PASSWORD -u DB_URL \
+  env -u FORCE -u PROFILES -u SKIP_BUILD -u K8S_API_TIMEOUT -u K8S_TRAEFIK_TIMEOUT -u K8S_API_RETRIES -u K8S_BUDGETS_FILE -u K8S_PROFILES_DIR -u POSTGRES_PASSWORD -u DB_URL \
     -u POSTGRES_DB -u POSTGRES_USER -u MINIO_ROOT_USER -u MINIO_ROOT_PASSWORD -u JWT_SECRET -u OTP_HASH_KEY \
     "${K8S_ENV[@]}" PATH="$FAKE/bin:$PATH" "$@"
 }
@@ -486,14 +512,29 @@ t_profile_off_deletes() {
 }
 t_profile_off_reclaims_pv() {
   fake_reset; k3s_state running
+  mkdir -p "$FAKE_STORAGE/pvc-aaa_board_data" "$FAKE_STORAGE/pvc-bbb_board_data"
   run_capture k8s_run FORCE=1 FAKE_PVS="pvc-aaa pvc-bbb" K8S_BUDGETS_FILE="$BUD" K8S_PROFILES_DIR="$PDIR" PROFILES=core ./scripts/k8s.sh profile
   rc_is 0 && called_before "delete pvc -A -l board.dev/profile=big" "delete pv pvc-aaa pvc-bbb" \
-    && called "sudo -n rm -rf -- /var/lib/rancher/k3s/storage/pvc-aaa_board_data" \
-    && called "sudo -n rm -rf -- /var/lib/rancher/k3s/storage/pvc-bbb_board_data" || return 1
+    && called "sudo -n rm -rf -- $FAKE_STORAGE/pvc-aaa_board_data" \
+    && called "sudo -n rm -rf -- $FAKE_STORAGE/pvc-bbb_board_data" || return 1
+  [ ! -e "$FAKE_STORAGE/pvc-aaa_board_data" ] && [ ! -e "$FAKE_STORAGE/pvc-bbb_board_data" ] || { echo "임시 저장소의 PV 디렉터리가 남았다"; return 1; }
   fake_reset; k3s_state running
   run_capture k8s_run FORCE=1 FAKE_PVS="pvc-ccc" FAKE_PV_ROOT=/etc K8S_BUDGETS_FILE="$BUD" K8S_PROFILES_DIR="$PDIR" PROFILES=core ./scripts/k8s.sh profile
   rc_is 1 && has_text "/etc/pvc-ccc_board_data" && not_called "rm -rf"
 }
+t_tests_never_touch_real_storage() {
+  local real="/var/lib/ranch""er/k3s/storage" hits
+  hits="$(grep -rnF -- "$real" scripts/test/ || true)"
+  [ -z "$hits" ] || { echo "테스트가 진짜 k3s 저장소 경로를 쓴다:"; echo "$hits"; return 1; }
+  case "$FAKE_STORAGE" in "$TMP"/*) ;; *) echo "K3S_STORAGE_DIR 가 임시 디렉터리가 아니다: $FAKE_STORAGE"; return 1 ;; esac
+  printf '%s\n' "${K8S_ENV[@]}" | grep -qx "K3S_STORAGE_DIR=$FAKE_STORAGE" || { echo "k8s_run 이 K3S_STORAGE_DIR 를 임시 디렉터리로 두지 않는다"; return 1; }
+  fake_reset; k3s_state running
+  run_capture k8s_run FORCE=1 FAKE_PVS="pvc-zzz" FAKE_PV_ROOT="/var/lib/ranch""er/k3s/storage" K3S_STORAGE_DIR="/var/lib/ranch""er/k3s/storage" \
+    K8S_BUDGETS_FILE="$BUD" K8S_PROFILES_DIR="$PDIR" PROFILES=core ./scripts/k8s.sh profile
+  rc_is 97 || rc_is 1 || return 1
+  has_text "FAKE-SUDO-REFUSED"
+}
+check "TASK-36#4 테스트는 진짜 k3s 저장소(VM 의 /var/lib/ranch…/k3s/storage)를 가리키지 않는다 — K3S_STORAGE_DIR 는 임시 디렉터리, 가짜 sudo 는 진짜 경로면 지우지 않고 실패(VM 안 make test 에서 root 소유 실제 PV 를 지우려 했다, 2026-11-30)" t_tests_never_touch_real_storage
 check "TASK-36#4 끈 프로필의 PV 데이터는 스크립트가 지운다(SELinux MCS 로 local-path 삭제 도우미 pod 가 거부된다 — 2026-11-29 실측), 저장소 밖 경로는 거부" t_profile_off_reclaims_pv
 check "TASK-36#4 make k8s-profile PROFILES=core: 고르지 않은 프로필(big)은 delete -k + PVC 삭제(먼저 — 메모리 회수), core 는 apply -k" t_profile_off_deletes
 t_profile_requires_running() {
@@ -943,6 +984,88 @@ check "TASK-36#5 --update-schemas 는 움직이는 master 가 아니라 고정�
 check "TASK-36#5 scripts/test.sh 는 k8s 스위트를 돌린다" grep -q 'scripts/test/k8s_test.sh' scripts/test.sh
 check "TASK-36#5 CI 는 kubeconform 을 설치한다(REQUIRE_LINTERS=1 로 필수)" sh -c 'grep -q "kubeconform" .github/workflows/ci.yml'
 
+# ================================================================ TASK-36#1 바쁜 VM: k3s API 준비 대기·일시 오류 재시도(2026-11-30 실측 — TLS handshake timeout)
+kc_count() { grep -c -- "$1" "$FAKE_STATE/calls.log" || true; }
+t_api_readyz_wait() {
+  fake_reset; k3s_state stopped
+  run_capture k8s_run SKIP_BUILD=1 FAKE_READYZ_FAILS=3 ./scripts/k8s.sh up
+  if ! { rc_is 0 && [ "$(kc_count 'get --raw /readyz')" = 4 ] && called_before "get --raw /readyz" "apply -k $ROOT/deploy/k8s/base"; }; then calls; return 1; fi
+  fake_reset; k3s_state stopped
+  run_capture k8s_run SKIP_BUILD=1 FAKE_READYZ_FAILS=2 FAKE_READYZ_BODY="[-]etcd failed: reason withheld" K8S_API_TIMEOUT=1s ./scripts/k8s.sh up
+  if ! { rc_is 1 && has_text "/readyz" && has_text "K8S_API_TIMEOUT" && has_text "load average: 13.20" && has_text "다른 UTM VM" \
+    && has_text "한가할 때" && not_called "apply -k"; }; then calls; return 1; fi
+}
+check "TASK-36#1 k3s 를 켠 뒤 /readyz 가 ok 일 때까지 기다리고(K8S_API_TIMEOUT), 끝내 안 되면 VM 부하(uptime)·해결을 알리고 apply 하지 않는다" t_api_readyz_wait
+t_api_transient_retry() {
+  fake_reset
+  run_capture k8s_run SKIP_BUILD=1 FAKE_KC_TRANSIENT_ON="apply -k $ROOT/deploy/k8s/base" FAKE_KC_TRANSIENT_N=2 \
+    FAKE_KC_TRANSIENT_MSG='error validating "/repo/deploy/k8s/base": error validating data: failed to download openapi: Get "https://127.0.0.1:6443/openapi/v2?timeout=32s": net/http: TLS handshake timeout' \
+    ./scripts/k8s.sh up
+  if ! { rc_is 0 && [ "$(kc_count "apply -k $ROOT/deploy/k8s/base")" = 3 ] && has_text "다시 (2/"; }; then calls; return 1; fi
+  local m
+  for m in "Unable to connect to the server: net/http: TLS handshake timeout" \
+           "The connection to the server 127.0.0.1:6443 was refused - did you specify the right host or port?" \
+           "Get \"https://127.0.0.1:6443/apis\": dial tcp 127.0.0.1:6443: connect: connection refused" \
+           "Unable to connect to the server: dial tcp 127.0.0.1:6443: i/o timeout"; do
+    fake_reset
+    run_capture k8s_run SKIP_BUILD=1 FAKE_KC_TRANSIENT_ON="rollout status deployment.apps/board-backend" FAKE_KC_TRANSIENT_MSG="$m" ./scripts/k8s.sh up
+    if ! { rc_is 0 && [ "$(kc_count "rollout status deployment.apps/board-backend")" = 2 ]; }; then echo "일시 오류로 다시 해야 한다: $m"; calls; return 1; fi
+  done
+  fake_reset
+  run_capture k8s_run SKIP_BUILD=1 POSTGRES_PASSWORD=s3cret FAKE_KC_TRANSIENT_ON=" apply -f - " FAKE_KC_TRANSIENT_STDIN=1 ./scripts/k8s.sh up
+  if ! { rc_is 0 && [ "$(kc_count " apply -f -$")" = 2 ] && grep -q "kind: Secret" "$FAKE_STATE/applied.yaml" && lacks_text "s3cret"; }; then calls; return 1; fi
+}
+check "TASK-36#1 up 의 kubectl(apply·rollout·Secret)은 k3s API 일시 오류(TLS handshake timeout·6443 연결 거부·Unable to connect·i/o timeout)면 다시 해 통과한다" t_api_transient_retry
+t_api_transient_profile_smoke() {
+  fake_reset; k3s_state running
+  run_capture k8s_run PROFILES=core FAKE_KC_TRANSIENT_ON="apply -k $ROOT/deploy/k8s/profiles/core" ./scripts/k8s.sh profile
+  if ! { rc_is 0 && [ "$(kc_count "apply -k $ROOT/deploy/k8s/profiles/core")" = 2 ]; }; then calls; return 1; fi
+  fake_reset; k3s_state running
+  run_capture k8s_run FAKE_ACTIVE_PROFILES=core FAKE_KC_TRANSIENT_ON="-l board.dev/profile -o" ./scripts/k8s.sh smoke
+  if ! { rc_is 0 && has_text "UP" && has_text "다시 (1/"; }; then calls; return 1; fi
+}
+check "TASK-36#1 profile·smoke 의 kubectl 도 일시 오류를 다시 한다" t_api_transient_profile_smoke
+t_api_transient_gives_up() {
+  fake_reset
+  run_capture k8s_run SKIP_BUILD=1 K8S_API_RETRIES=2 FAKE_KC_TRANSIENT_ON="rollout status" FAKE_KC_TRANSIENT_N=99 ./scripts/k8s.sh up
+  if ! { rc_is 1 && [ "$(kc_count "rollout status")" = 3 ] && has_text "TLS handshake timeout" && has_text "load average: 13.20" \
+    && has_text "K8S_API_TIMEOUT" && has_text "다른 UTM VM"; }; then calls; return 1; fi
+}
+check "TASK-36#1 일시 오류가 계속되면 정해진 횟수만 다시 하고, VM 부하(uptime)·원인·해결(한가할 때 다시·다른 UTM VM 멈추기·K8S_API_TIMEOUT)을 알리고 실패" t_api_transient_gives_up
+t_api_real_error_fails_fast() {
+  fake_reset
+  run_capture k8s_run SKIP_BUILD=1 FAKE_KC_FATAL_ON="apply -k $ROOT/deploy/k8s/profiles/core" \
+    FAKE_KC_FATAL_MSG='error: error validating "deploy/k8s/profiles/core": error validating data: ValidationError(Deployment.spec.replicas): invalid type' ./scripts/k8s.sh up
+  if ! { rc_is 1 && [ "$(kc_count "apply -k $ROOT/deploy/k8s/profiles/core")" = 1 ] && has_text "ValidationError" && lacks_text "다시 (1/"; }; then calls; return 1; fi
+  fake_reset
+  run_capture k8s_run SKIP_BUILD=1 FAKE_KC_FATAL_ON="apply -k $ROOT/deploy/k8s/base" \
+    FAKE_KC_FATAL_MSG='Error from server (Forbidden): namespaces "board" is forbidden' ./scripts/k8s.sh up
+  if ! { rc_is 1 && [ "$(kc_count "apply -k $ROOT/deploy/k8s/base")" = 1 ] && lacks_text "다시 (1/"; }; then calls; return 1; fi
+}
+check "TASK-36#1 진짜 오류(매니페스트 검증 오류·Error from server 4xx)는 다시 하지 않고 바로 실패한다" t_api_real_error_fails_fast
+t_up_waits_traefik() {
+  fake_reset
+  run_capture k8s_run SKIP_BUILD=1 FAKE_TRAEFIK_JOB_PENDING=2 ./scripts/k8s.sh up
+  if ! { rc_is 0 && [ "$(kc_count "get job helm-install-traefik")" = 3 ] \
+    && called_before "apply -k $ROOT/deploy/k8s/profiles/core" "get job helm-install-traefik" \
+    && called_before "get job helm-install-traefik" "-n kube-system rollout status deployment/traefik" \
+    && called_before "-n kube-system rollout status deployment/traefik" "wait --for=condition=Ready pod -l svccontroller.k3s.cattle.io/svcname=traefik" \
+    && has_text "Traefik" && has_text "완료:"; }; then calls; return 1; fi
+}
+check "TASK-36#1 TASK-36#10 make k8s-up 은 k3s 내장 Traefik(helm-install-traefik Job 완료 → traefik 롤아웃 → svclb-traefik pod Ready)을 기다린 뒤에야 완료를 알린다(바쁜 VM 에서 Traefik 이 늦게 떠 첫 스모크가 :80 연결 거부, 2026-11-30 실측)" t_up_waits_traefik
+t_up_traefik_timeout() {
+  local v
+  for v in FAKE_TRAEFIK_JOB_PENDING=999 FAKE_SVCLB_NONE=1; do
+    fake_reset
+    run_capture k8s_run SKIP_BUILD=1 "$v" K8S_TRAEFIK_TIMEOUT=1s ./scripts/k8s.sh up
+    if ! { rc_is 1 && has_text "Traefik" && has_text "K8S_TRAEFIK_TIMEOUT" && has_text "load average: 13.20" \
+      && has_text "다른 UTM VM" && lacks_text "완료:"; }; then echo "($v)"; calls; return 1; fi
+  done
+}
+check "TASK-36#1 TASK-36#10 Traefik 이 K8S_TRAEFIK_TIMEOUT 안에 준비되지 않으면 VM 부하(uptime)·해결을 알리고 실패한다(완료라고 하지 않는다)" t_up_traefik_timeout
+check "TASK-36#10 맥 → VM 으로 K8S_TRAEFIK_TIMEOUT 도 넘긴다" grep -q 'PASS_VARS=.*K8S_TRAEFIK_TIMEOUT' scripts/k8s.sh
+check "TASK-36#1 맥 → VM 으로 K8S_API_TIMEOUT 도 넘긴다" grep -q 'PASS_VARS=.*K8S_API_TIMEOUT' scripts/k8s.sh
+
 
 echo "k8s: $passes passed, $failures failed"
 [ "$failures" -eq 0 ]
@@ -954,6 +1077,8 @@ echo "k8s: $passes passed, $failures failed"
 #   설명: $FAKE/bin 을 PATH 맨 앞에 두어 진짜 sudo·systemctl·k3s·podman·kubectl·curl 대신 쓰고, 호출을 calls.log 에 남겨 순서와 인자를 검사한다. 진짜 VM·k3s 는 건드리지 않는다.
 # 3 가짜 sudo
 #   설명: 호출을 남기고 -n 을 떼어 그대로 실행한다. k3s kubeconfig 읽기(cat /etc/rancher/k3s/k3s.yaml)만 가짜 내용을 낸다.
+#   그대로 실행하므로(rm -rf 포함) 인자에 진짜 k3s 데이터 경로(/var/lib/rancher)가 있으면 실행하지 않고 97 로 실패한다 — VM 안 make test 에서
+#   reclaim_pvs 테스트가 root 소유 실제 PV 디렉터리를 지우려 했다(2026-11-30). 경로 글자는 테스트 파일에 진짜 경로가 없음을 검사하므로 나눠 적는다.
 # 4 가짜 systemctl
 #   설명: k3s 서비스 상태를 state/k3s 파일(running|stopped|없음)로 흉내 낸다. is-active·start 만 안다.
 # 5 가짜 k3s
@@ -963,7 +1088,9 @@ echo "k8s: $passes passed, $failures failed"
 # 7 가짜 podman
 #   설명: ps 는 라벨별로 FAKE_TC(Testcontainers)·FAKE_SONAR(board-sonar) id 를 내고 FAKE_PODMAN_PS_FAIL=1 이면 실패, save 는 가짜 tar, image exists 는 FAKE_NO_IMAGE=1 이면 실패.
 # 8 가짜 kubectl
-#   설명: 호출을 남긴다. get --raw /readyz → 준비됨, get job(jsonpath) → FAKE_JOB_STATUS("<ns>/<이름> <참인 조건...>", 기본 Complete), logs job/ → 가짜 로그, get -o name → backend 하나, get(-l board.dev/profile) → FAKE_ACTIVE_PROFILES, create secret --from-env-file → 내용 복사(FAKE_KUBECTL_FAIL_SECRET=1 이면 읽은 뒤 실패, FAKE_REAL_SECRET=1 이면 진짜 kubectl 의 --dry-run=client), apply -f - → stdin 저장.
+#   설명: 호출을 남긴다. get --raw /readyz → ok(FAKE_READYZ_FAILS 번은 일시 오류, FAKE_READYZ_BODY 로 다른 응답 — 횟수는 state/readyz),
+#   FAKE_KC_TRANSIENT_ON 이 든 호출은 처음 FAKE_KC_TRANSIENT_N 번 일시 오류(state/kc-transient 로 센다), FAKE_KC_FATAL_ON 은 늘 진짜 오류,
+#   get job helm-install-traefik → succeeded 1(FAKE_TRAEFIK_JOB_PENDING 번은 빈 값), get pods -l svccontroller…=traefik → svclb pod(FAKE_SVCLB_NONE=1 이면 없음), get job(jsonpath) → FAKE_JOB_STATUS("<ns>/<이름> <참인 조건...>", 기본 Complete), logs job/ → 가짜 로그, get -o name → backend 하나, get(-l board.dev/profile) → FAKE_ACTIVE_PROFILES, create secret --from-env-file → 내용 복사(FAKE_KUBECTL_FAIL_SECRET=1 이면 읽은 뒤 실패, FAKE_REAL_SECRET=1 이면 진짜 kubectl 의 --dry-run=client), apply -f - → stdin 저장.
 # 9 가짜 curl
 #   설명: 인자를 남기고 FAKE_HEALTH_BODY 를 출력해 smoke 의 UP/실패 분기를 만든다.
 # 10 meminfo <MemTotal> <MemAvailable>
@@ -971,7 +1098,8 @@ echo "k8s: $passes passed, $failures failed"
 # 11 k3s_state <상태>
 #   설명: running·stopped 면 설치된 것(K3S_BIN 링크)으로, absent 면 설치 전으로 둔다.
 # 12 k8s_run <인자...>
-#   설명: 가짜 명령·경로와 VM_PROXY=0(맥에서도 VM 으로 보내지 않는다)으로 scripts/k8s.sh 를 돌린다. 개발자 환경의 FORCE·PROFILES·env 파일 값이 섞이지 않게 비운다.
+#   설명: 가짜 명령·경로와 VM_PROXY=0(맥에서도 VM 으로 보내지 않는다)으로 scripts/k8s.sh 를 돌린다. local-path 저장소(K3S_STORAGE_DIR)는
+#   $TMP 아래 임시 디렉터리다(fake_reset 이 비운다) — reclaim_pvs 는 그 아래 pvc-* 만 지우고 밖은 거부한다. 개발자 환경의 FORCE·PROFILES·env 파일 값이 섞이지 않게 비운다.
 # 13 called / not_called
 #   설명: 호출 기록에 그 부분 문자열이 있는지·없는지 보고, 실패하면 전체 호출 기록을 함께 보인다.
 # 14 called_before a b

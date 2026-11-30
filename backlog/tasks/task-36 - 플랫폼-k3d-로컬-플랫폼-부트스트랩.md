@@ -4,7 +4,7 @@ title: '[플랫폼] VM k3s 로컬 플랫폼 부트스트랩'
 status: In Progress
 assignee: []
 created_date: 2026-10-24 03:46
-updated_date: '2026-11-29T17:28:00Z'
+updated_date: '2026-11-30T02:12:00Z'
 labels:
   - platform
 dependencies:
@@ -132,4 +132,10 @@ AC#2의 '경고'는 AC#7(예산 초과 시 실패, FORCE=1로만 통과)이 우�
 - 함께 고침(TASK-70 후속): Secretive 서명 거부(agent refused operation — 맥 잠금 화면, communication with agent failed — 일시 끊김)를 "VM 이 거부, make vm-authorize" 로 잘못 안내하던 vm_ssh_fail_hint 를 구분(테스트 TASK-70#2·#B1).
 - [DoD #4] 의도적으로 남긴 Docker 흔적: docker-compose.yml 파일 이름(podman compose 도 같은 형식, 테스트·문서가 이름에 의존), AWS EC2 Docker Compose·docker buildx·deploy/docker-compose.prod.yml(운영 경로, TASK-52 에서 바뀐다), podman 없는 리눅스용 docker compose 대체. k3d 는 역사 주석과 "없어졌다" 를 확인하는 테스트에만.
 - 맥 테스트: vm 132/0 · repo 236/0 · k8s 85/0 · deploy 157/0 · tools 42/0 · platform 107/0 · source-header 22/0, shellcheck 0. VM 정리: 컨테이너 0, k3s inactive.
+
+### 견고성 수정 (2026-11-30, 바쁜 VM 실측에서 드러남)
+- 증상: 맥 load ~10~20(ebpf VM 동시 가동)·VM load 13 에서 make k8s-up 이 "TLS handshake timeout"(k3s journal "housekeeping took too long"), 이어 make k8s-stop 이 Secretive "communication with agent failed" 1회로 실패해 k3s 가 켜진 채 남음, 첫 k8s-smoke 는 Traefik 이 아직 안 떠서 :80 거부.
+- 고침(테스트 먼저): (1) _k8s.sh kcr — kubectl 일시 오류(TLS handshake timeout·6443 거부·Unable to connect·i/o timeout)만 4회 지수 재시도, 그 밖은 즉시 실패, 포기 시 k8s_api_die 가 uptime·원인·해결 출력. k8s.sh 는 /readyz 가 ok 일 때까지 K8S_API_TIMEOUT(기본 300s) 대기. (2) _vm.sh vm_retry_agent — rc 255 이고 stderr 에 "communication with agent failed"(그리고 "agent refused operation" 아님)일 때만 3s 간격 최대 2회 더 — agent 는 로그인에만 쓰이므로 원격 명령이 두 번 돌지 않는다. vm_ssh·프록시 ssh·rsync 에 적용. (3) k8s-up 이 helm-install-traefik Job·traefik 롤아웃·svclb-traefik Ready 를 K8S_TRAEFIK_TIMEOUT(기본 300s) 안에 기다린 뒤 완료.
+- [AC #10 실측] 맥에서 make k8s-up → make k8s-smoke 첫 시도 통과(VM 안·맥 IP+Host·board.local), `curl -s http://board.local/api/actuator/health` → {"groups":["liveness","readiness"],"status":"UP"}, make k8s-stop 통과. load 0.08 → 최고 8.15 → 3.78, available 3458 → 2218 → 3440 MiB. 맥 /etc/hosts 의 board.local 은 유저가 넣었다.
+- 테스트: vm 136/0 · k8s 94/0 · repo 236/0 · deploy 157/0 · tools 42/0 · platform 107/0, shellcheck 0. source-header 20/2 — 2건은 source-header 도구에 새로 생긴 Q001(헤더 아래 [왜][동작][확인][한계] 4절, --strict 에서 오류)이 맥에서 478파일을 잡는 것(유저 저장소 source-header TASK-44). VM 에는 실행 파일이 없어 make test 는 통과. 유저 결정(11-30): 새 카드로 4절 적용.
 <!-- SECTION:NOTES:END -->
