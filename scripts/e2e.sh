@@ -28,7 +28,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # TASK-36#9 맥에는 컨테이너 런타임이 없다 — 맥이면 VM 사전 검사(신원 확인)·동기화 뒤 VM 안에서 같은 make e2e 를 돌린다(Playwright 까지 VM)
 # shellcheck source=scripts/_vm.sh
 source "$ROOT/scripts/_vm.sh"
-vm_proxy_if_mac "make e2e${*:+ E2E_ARGS=$(vm_q "$*")}"  # ---- 1
+E2E_REMOTE="./scripts/e2e.sh"; for a in "$@"; do E2E_REMOTE+=" $(vm_q "$a")"; done
+vm_proxy_if_mac "$E2E_REMOTE"  # ---- 1
 FRONTEND="$ROOT/frontend"
 ART="$FRONTEND/e2e/artifacts"
 KEPT="$ART/kept-pids"
@@ -202,8 +203,9 @@ npx playwright test "$@"
 
 # ======== 노트 ========
 # 1 맥 → VM
-#   설명: vm_proxy_if_mac 은 맥이 아니거나 VM_PROXY=0 이면 아무것도 하지 않는다. 맥이면 같은 make e2e 를 VM 안에서 돌리고 그 종료 코드로 끝난다.
-#   인자(E2E_ARGS)는 한 단어로 인용해 넘긴다.
+#   설명: vm_proxy_if_mac 은 맥이 아니거나 VM_PROXY=0 이면 아무것도 하지 않는다. 맥이면 VM 안에서 같은 scripts/e2e.sh 를 돌리고(make e2e 는
+#   이 스크립트를 부를 뿐이다) 그 종료 코드로 끝난다. 인자는 하나씩 vm_q 로 인용해 넘긴다 — 예전처럼 "$*" 를 E2E_ARGS 한 단어로 넘기면
+#   VM 의 make 가 다시 쪼개 -g "OTP flow" 가 -g OTP flow 가 됐다(TASK-36 리뷰).
 # 2 PUBLIC_BASE_URL
 #   설명: 프론트 주소를 기준 주소로 쓴다. MinIO CORS(MINIO_API_CORS_ALLOW_ORIGIN)와 OAuth redirect 가 이 값으로 정해진다.
 # 3 compose

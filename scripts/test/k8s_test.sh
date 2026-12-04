@@ -69,6 +69,10 @@ printf 'sudo %s\n' "$*" >>"$FAKE_STATE/calls.log"
 case " $* " in *" /var/lib/ranch""er"*) echo "FAKE-SUDO-REFUSED: 진짜 시스템 경로를 건드리려 했다: $*" >&2; exit 97 ;; esac
 case "$*" in
   "cat /etc/rancher/k3s/k3s.yaml") echo "apiVersion: v1  # fake kubeconfig"; exit 0 ;;
+  # k3s 가 kubeconfig 를 쓰기 전: FAKE_KUBECONFIG_LATE=N 이면 처음 N번은 아직 없다(state/kubeconfig-late)
+  "test -e /etc/rancher/k3s/k3s.yaml")
+    n="$(cat "$FAKE_STATE/kubeconfig-late" 2>/dev/null || echo 0)"; echo $((n + 1)) >"$FAKE_STATE/kubeconfig-late"
+    [ "$n" -ge "${FAKE_KUBECONFIG_LATE:-0}" ]; exit ;;
 esac
 exec "$@"
 SH
@@ -79,7 +83,9 @@ printf 'systemctl %s\n' "$*" >>"$FAKE_STATE/calls.log"
 st="$(cat "$FAKE_STATE/k3s" 2>/dev/null || true)"
 case "$*" in
   "is-active --quiet k3s") [ "$st" = running ] ;;
-  "start k3s") [ -n "$st" ] && echo running >"$FAKE_STATE/k3s" ;;
+  # Type=notify·TimeoutStartSec=0 인 k3s 는 바쁜 VM 에서 start 가 끝없이 막힌다: FAKE_SYSTEMCTL_BLOCK=1 이면 --no-block 없는 start 가 15초 막힌다
+  "start k3s") [ "${FAKE_SYSTEMCTL_BLOCK:-0}" = 1 ] && sleep 15; [ -n "$st" ] && echo running >"$FAKE_STATE/k3s" ;;
+  "start --no-block k3s") [ -n "$st" ] && echo running >"$FAKE_STATE/k3s" ;;
   *) exit 1 ;;
 esac
 SH
@@ -570,8 +576,8 @@ t_up_flow() {
     && called_before "podman ps" "podman build" \
     && called "podman build -t localhost/board-backend:dev $ROOT/backend" \
     && called_before "podman build" "sudo -n $FAKE/bin/fake-k3s-install" \
-    && called_before "k3s-install" "sudo -n systemctl start k3s" \
-    && called_before "systemctl start k3s" "get --raw /readyz" \
+    && called_before "k3s-install" "sudo -n systemctl start --no-block k3s" \
+    && called_before "systemctl start --no-block k3s" "get --raw /readyz" \
     && called_before "get --raw /readyz" "podman save localhost/board-backend:dev" \
     && called "k3s ctr -n k8s.io images import -" \
     && called_before "images import" "apply -k $ROOT/deploy/k8s/base" \
@@ -585,7 +591,7 @@ check "TASK-36#1 make k8s-up: 사전 검사 → podman build → k3s 설치·시
 t_up_start_existing() {
   fake_reset; k3s_state stopped
   run_capture k8s_run SKIP_BUILD=1 ./scripts/k8s.sh up
-  rc_is 0 && called "systemctl start k3s" && not_called "k3s-install" && not_called "podman build" && called "images import" || return 1
+  rc_is 0 && called "systemctl start --no-block k3s" && not_called "k3s-install" && not_called "podman build" && called "images import" || return 1
   fake_reset; k3s_state running
   run_capture k8s_run SKIP_BUILD=1 FAKE_CTR_HAS_IMAGE=1 ./scripts/k8s.sh up
   rc_is 0 && not_called "systemctl start" && not_called "images import" && not_called "rollout restart"
@@ -1008,7 +1014,7 @@ t_api_transient_retry() {
            "Get \"https://127.0.0.1:6443/apis\": dial tcp 127.0.0.1:6443: connect: connection refused" \
            "Unable to connect to the server: dial tcp 127.0.0.1:6443: i/o timeout"; do
     fake_reset
-    run_capture k8s_run SKIP_BUILD=1 FAKE_KC_TRANSIENT_ON="rollout status deployment.apps/board-backend" FAKE_KC_TRANSIENT_MSG="$m" ./scripts/k8s.sh up
+    run_capture k8s_run SKIP_BUILD=1 K8S_WAIT_TIMEOUT=30s FAKE_KC_TRANSIENT_ON="rollout status deployment.apps/board-backend" FAKE_KC_TRANSIENT_MSG="$m" ./scripts/k8s.sh up
     if ! { rc_is 0 && [ "$(kc_count "rollout status deployment.apps/board-backend")" = 2 ]; }; then echo "일시 오류로 다시 해야 한다: $m"; calls; return 1; fi
   done
   fake_reset
@@ -1027,7 +1033,7 @@ t_api_transient_profile_smoke() {
 check "TASK-36#1 profile·smoke 의 kubectl 도 일시 오류를 다시 한다" t_api_transient_profile_smoke
 t_api_transient_gives_up() {
   fake_reset
-  run_capture k8s_run SKIP_BUILD=1 K8S_API_RETRIES=2 FAKE_KC_TRANSIENT_ON="rollout status" FAKE_KC_TRANSIENT_N=99 ./scripts/k8s.sh up
+  run_capture k8s_run SKIP_BUILD=1 K8S_WAIT_TIMEOUT=30s K8S_API_RETRIES=2 FAKE_KC_TRANSIENT_ON="rollout status" FAKE_KC_TRANSIENT_N=99 ./scripts/k8s.sh up
   if ! { rc_is 1 && [ "$(kc_count "rollout status")" = 3 ] && has_text "TLS handshake timeout" && has_text "load average: 13.20" \
     && has_text "K8S_API_TIMEOUT" && has_text "다른 UTM VM"; }; then calls; return 1; fi
 }
@@ -1043,6 +1049,35 @@ t_api_real_error_fails_fast() {
   if ! { rc_is 1 && [ "$(kc_count "apply -k $ROOT/deploy/k8s/base")" = 1 ] && lacks_text "다시 (1/"; }; then calls; return 1; fi
 }
 check "TASK-36#1 진짜 오류(매니페스트 검증 오류·Error from server 4xx)는 다시 하지 않고 바로 실패한다" t_api_real_error_fails_fast
+t_up_start_no_block() {
+  local t0 t1
+  fake_reset; k3s_state stopped
+  t0=$(date +%s)
+  run_capture k8s_run SKIP_BUILD=1 FAKE_SYSTEMCTL_BLOCK=1 FAKE_KUBECONFIG_LATE=2 K8S_API_TIMEOUT=8s ./scripts/k8s.sh up
+  t1=$(date +%s)
+  if ! { rc_is 0 && called "systemctl start --no-block k3s" && [ $((t1 - t0)) -lt 12 ] \
+    && [ "$(kc_count "test -e /etc/rancher/k3s/k3s.yaml")" = 3 ] \
+    && called_before "test -e /etc/rancher/k3s/k3s.yaml" "cat /etc/rancher/k3s/k3s.yaml"; }; then echo "걸린 시간 $((t1 - t0))초"; calls; return 1; fi
+  fake_reset; k3s_state stopped
+  t0=$(date +%s)
+  run_capture k8s_run SKIP_BUILD=1 FAKE_SYSTEMCTL_BLOCK=1 FAKE_KUBECONFIG_LATE=999 K8S_API_TIMEOUT=2s ./scripts/k8s.sh up
+  t1=$(date +%s)
+  if ! { rc_is 1 && [ $((t1 - t0)) -lt 12 ] && has_text "k3s.yaml" && has_text "load average: 13.20" && has_text "K8S_API_TIMEOUT" \
+    && not_called "apply -k"; }; then echo "걸린 시간 $((t1 - t0))초"; calls; return 1; fi
+}
+check "TASK-36#1 k3s 시작은 막히지 않고(systemctl start --no-block — Type=notify·TimeoutStartSec=0 이라 바쁜 VM 에서 끝없이 기다렸다), kubeconfig 생성·API 준비를 K8S_API_TIMEOUT 한 마감 안에서 기다린다" t_up_start_no_block
+t_kcr_wait_shared_deadline() {
+  fake_reset
+  run_capture k8s_run SKIP_BUILD=1 K8S_WAIT_TIMEOUT=10s K8S_API_RETRY_DELAY=1 FAKE_KC_TRANSIENT_ON="rollout status deployment.apps/board-backend" \
+    FAKE_KC_TRANSIENT_N=2 ./scripts/k8s.sh up
+  local ts
+  ts="$(grep 'rollout status deployment.apps/board-backend' "$FAKE_STATE/calls.log" | sed -n 's/.*--timeout=\([0-9]*\)s.*/\1/p' | tr '\n' ' ')"
+  if ! { rc_is 0 && [ "$(echo "$ts" | wc -w | tr -d ' ')" = 3 ]; }; then echo "timeouts: $ts"; calls; return 1; fi
+  local a b c
+  read -r a b c <<<"$ts"
+  if ! { [ "$a" = 10 ] && [ "$b" -lt "$a" ] && [ "$c" -lt "$b" ] && [ "$c" -le 8 ]; }; then echo "다시 할 때 남은 시간만 넘겨야 한다: $ts"; return 1; fi
+}
+check "TASK-36#1 kcr 은 기다리는 명령(rollout status·wait)을 다시 할 때 처음 --timeout 마감까지 남은 시간만 넘긴다(다시 할 때마다 시간 초과가 처음부터 늘지 않게)" t_kcr_wait_shared_deadline
 t_up_waits_traefik() {
   fake_reset
   run_capture k8s_run SKIP_BUILD=1 FAKE_TRAEFIK_JOB_PENDING=2 ./scripts/k8s.sh up

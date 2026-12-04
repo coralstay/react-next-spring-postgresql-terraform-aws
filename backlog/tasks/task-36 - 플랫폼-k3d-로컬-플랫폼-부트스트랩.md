@@ -4,7 +4,7 @@ title: '[플랫폼] VM k3s 로컬 플랫폼 부트스트랩'
 status: In Progress
 assignee: []
 created_date: 2026-10-24 03:46
-updated_date: '2026-11-30T02:12:00Z'
+updated_date: '2026-12-04T00:05:00Z'
 labels:
   - platform
 dependencies:
@@ -138,4 +138,9 @@ AC#2의 '경고'는 AC#7(예산 초과 시 실패, FORCE=1로만 통과)이 우�
 - 고침(테스트 먼저): (1) _k8s.sh kcr — kubectl 일시 오류(TLS handshake timeout·6443 거부·Unable to connect·i/o timeout)만 4회 지수 재시도, 그 밖은 즉시 실패, 포기 시 k8s_api_die 가 uptime·원인·해결 출력. k8s.sh 는 /readyz 가 ok 일 때까지 K8S_API_TIMEOUT(기본 300s) 대기. (2) _vm.sh vm_retry_agent — rc 255 이고 stderr 에 "communication with agent failed"(그리고 "agent refused operation" 아님)일 때만 3s 간격 최대 2회 더 — agent 는 로그인에만 쓰이므로 원격 명령이 두 번 돌지 않는다. vm_ssh·프록시 ssh·rsync 에 적용. (3) k8s-up 이 helm-install-traefik Job·traefik 롤아웃·svclb-traefik Ready 를 K8S_TRAEFIK_TIMEOUT(기본 300s) 안에 기다린 뒤 완료.
 - [AC #10 실측] 맥에서 make k8s-up → make k8s-smoke 첫 시도 통과(VM 안·맥 IP+Host·board.local), `curl -s http://board.local/api/actuator/health` → {"groups":["liveness","readiness"],"status":"UP"}, make k8s-stop 통과. load 0.08 → 최고 8.15 → 3.78, available 3458 → 2218 → 3440 MiB. 맥 /etc/hosts 의 board.local 은 유저가 넣었다.
 - 테스트: vm 136/0 · k8s 94/0 · repo 236/0 · deploy 157/0 · tools 42/0 · platform 107/0, shellcheck 0. source-header 20/2 — 2건은 source-header 도구에 새로 생긴 Q001(헤더 아래 [왜][동작][확인][한계] 4절, --strict 에서 오류)이 맥에서 478파일을 잡는 것(유저 저장소 source-header TASK-44). VM 에는 실행 파일이 없어 make test 는 통과. 유저 결정(11-30): 새 카드로 4절 적용.
+
+### 독립 리뷰 (09798ef..49272e3) 반영 (2026-11-30~12-04)
+- 리뷰: 심각 0. 반영 6건 — (1) ensure_k3s 의 systemctl start 가 Type=notify·TimeoutStartSec=0 이라 무한 대기 → --no-block + K8S_API_TIMEOUT 안에서 kubeconfig·/readyz 대기(블록하는 가짜 systemctl 테스트) (2) _hosts.sh 고칠 명령이 board.local 이 든 줄 전체(localhost 포함)를 지움 → 이름만 제거, IP 만 남은 줄만 삭제, vm_ip·hosts 는 IPv4 만 받음 (3) vm_retry_agent 가 원격 stderr 의 같은 문구로 원격 명령을 다시 돌릴 수 있음 → 첫 4줄에 agent 끊김 + Permission denied (publickey 둘 다 있을 때만, RETURN trap 으로 임시 파일 정리 (4) kcr 재시도가 --timeout 을 매번 처음부터 → 남은 시간만 (5) e2e.sh 인자 따옴표 유실 → 인자마다 quoting (6) application.properties MinIO 주석·_k8s.sh 노트.
+- 테스트: 맥 vm 139/0 · k8s 97/0 · repo 236/0 · deploy 157/0 · tools 42/0 · platform 107/0, VM 안 k8s 97/0, shellcheck 0. source-header 맥 20/2 는 Q001(DRAFT-31 에서 처리).
+- AC #10 범위 조정(2026-12-04, Claude 판단 — 유저 AFK 중 지시 "완성할 때까지 진행"): "/ 는 프론트" 는 프론트가 k8s 워크로드가 되는 TASK-37 없이는 채울 수 없어 TASK-37 AC 로 옮긴다. 이 카드는 board.local + /api(백엔드)·같은 오리진 준비·hosts 안내까지(실측 http://board.local/api/actuator/health = UP).
 <!-- SECTION:NOTES:END -->

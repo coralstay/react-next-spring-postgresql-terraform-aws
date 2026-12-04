@@ -1119,6 +1119,19 @@ t36_proxy_agent_retry() {
   rc_is 2 && [ "$(ssh_count "setsid bash -lc 'make test'")" = 1 ] || { echo "원격 명령이 이미 돈 뒤에는 다시 하지 않는다"; calls; return 1; }
 }
 check "TASK-36#8 TASK-70#B1 맥 프록시(ssh·rsync)도 인증 단계의 agent 응답 끊김만 다시 하고, 원격 명령이 돈 뒤(종료 코드가 255 가 아님)에는 다시 돌리지 않는다" t36_proxy_agent_retry
+t36_retry_only_auth_stage() {
+  rm -rf "$TMP/agent-tmp"; mkdir -p "$TMP/agent-tmp"
+  fake_reset; echo started >"$FAKE_STATE/vm"
+  run_capture vm_run FAKE_MAKE_RC=255 FAKE_MAKE_STDERR="sign_and_send_pubkey: signing failed ... communication with agent failed" ./scripts/test.sh
+  if ! { rc_is 255 && [ "$(ssh_count "setsid bash -lc 'make test'")" = 1 ]; }; then echo "인증은 됐는데(원격 출력에 문구만) 다시 돌렸다"; calls; return 1; fi
+  fake_reset; echo started >"$FAKE_STATE/vm"
+  run_capture vm_run FAKE_MAKE_RC=255 FAKE_MAKE_STDERR="$(printf 'line%s\n' 1 2 3 4 5 6 7 8)
+communication with agent failed
+rocky@x: Permission denied (publickey)." TMPDIR="$TMP/agent-tmp" ./scripts/test.sh
+  if ! { rc_is 255 && [ "$(ssh_count "setsid bash -lc 'make test'")" = 1 ]; }; then echo "원격 출력 뒤쪽의 문구로 다시 돌렸다"; calls; return 1; fi
+  [ -z "$(ls -A "$TMP/agent-tmp")" ] || { echo "임시 파일이 남았다:"; ls -A "$TMP/agent-tmp"; return 1; }
+}
+check "TASK-36#8 TASK-70#B1 다시 하기는 인증 단계 실패(앞 몇 줄에 communication with agent failed 와 Permission denied (publickey)가 함께)일 때만 — 원격 명령이 그 문구를 내고 연결이 255 로 끊겨도 다시 돌리지 않는다" t36_retry_only_auth_stage
 t69_status_booting() {
   fake_reset; echo started >"$FAKE_STATE/vm"
   run_capture vm_run FAKE_VM_IP=192.168.64.7 FAKE_SSH_FAIL=1 ./scripts/vm.sh status  # ---- 75
@@ -1389,6 +1402,37 @@ t36_hosts_fix() {
   cmp -s /etc/hosts "$HF" && { echo "진짜 /etc/hosts 를 건드렸다?"; return 1; }; return 0
 }
 check "TASK-36#10 board.local 이 없거나 다른 IP 면 그대로 붙여 넣을 수정 명령을 안내한다(스크립트는 고치지 않는다 — 두 번 돌려도 한 줄, 다른 줄은 그대로)" t36_hosts_fix
+t36_hosts_fix_mixed() {
+  local cmd
+  printf '%s\n' '127.0.0.1 localhost board.local' '::1 localhost' '192.168.64.3 board.local # 옛 VM' '10.0.0.5 other.local board.local api.local' \
+    '10.0.0.6 board.localdomain' >"$HF"
+  cmd="$(bash -c 'source scripts/_hosts.sh; hosts_fix_cmd 192.168.64.9')"
+  cmd="${cmd#sudo }"; cmd="${cmd//\/etc\/hosts/$HF}"
+  if [ "$(uname -s)" = Darwin ]; then zsh -c "$cmd" && zsh -c "$cmd"; else bash -c "${cmd//sed -i \'\' /sed -i }" && bash -c "${cmd//sed -i \'\' /sed -i }"; fi || { echo "안내 명령 실행 실패: $cmd"; return 1; }
+  if ! { grep -qx '127.0.0.1 localhost' "$HF" && grep -qx '::1 localhost' "$HF" && grep -qx '10.0.0.5 other.local api.local' "$HF" \
+    && grep -qx '10.0.0.6 board.localdomain' "$HF" && ! grep -q '192.168.64.3' "$HF" \
+    && [ "$(grep -cE '(^|[[:space:]])board\.local([[:space:]]|$)' "$HF")" = 1 ] && grep -qx '192.168.64.9 board.local' "$HF"; }; then
+    echo "--- hosts:"; cat "$HF"; return 1
+  fi
+}
+check "TASK-36#10 hosts 수정 명령은 board.local 이름만 빼고(localhost 같은 다른 이름이 있는 줄은 남긴다) IP 만 남은 줄만 지운 뒤 새 줄을 더한다" t36_hosts_fix_mixed
+t36_hosts_ip_validated() {
+  local bad
+  for bad in '1.2.3.4; rm -rf ~' '1.2.3.4'"'"' && id' 'board.local' '1.2.3' ''; do
+    run_capture bash -c 'source scripts/_hosts.sh; hosts_fix_cmd "$1"' _ "$bad"
+    if ! { rc_is 1 && lacks_text "sudo"; }; then echo "검증 없이 명령을 만들었다: $bad"; return 1; fi
+    run_capture env HOSTS_FILE="$HF" bash -c 'source scripts/_hosts.sh; hosts_check "$1"' _ "$bad"
+    if ! { rc_is 1 && lacks_text "sudo sh"; }; then echo "hosts_check 가 이상한 IP 로 명령을 안내했다: $bad"; return 1; fi
+  done
+  fake_reset
+  lease "$N_HOST" '192.168.64.9;touch /tmp/x' 4a:8b:97:99:1c:30 0x69000000 >"$FAKE_STATE/leases"
+  run_capture vm_ip_of
+  if ! { rc_is 0 && [ -z "$OUT" ]; }; then echo "DHCP 임대의 이상한 IP 를 그대로 냈다: $OUT"; return 1; fi
+  lease "$N_HOST" 192.168.64.9 4a:8b:97:99:1c:30 0x69000000 >"$FAKE_STATE/leases"
+  run_capture vm_ip_of
+  [ "$OUT" = 192.168.64.9 ] || { echo "정상 IP 를 읽지 못했다: $OUT"; return 1; }
+}
+check "TASK-36#10 VM IP(DHCP 임대에서 읽은 값 포함)는 IPv4 형식만 쓴다 — 사람이 sudo 로 붙여 넣을 명령에 다른 글자가 들어가지 않게" t36_hosts_ip_validated
 check "TASK-36#10 hosts 수정 안내(관리자 권한)는 _hosts.sh 에만 있고 vm.sh·_vm.sh 에는 없다, 스크립트는 /etc/hosts 에 쓰지 않는다" sh -c '
   grep -q "source.*_hosts.sh" scripts/vm.sh && ! grep -n "/etc/hosts" scripts/vm.sh scripts/_vm.sh \
     && ! grep -vE "^[[:space:]]*#|printf|echo|sudo dscacheutil" scripts/_hosts.sh | grep -Eq ">>? *\"?(/etc/hosts|\\\$HOSTS_FILE)"'
@@ -1441,10 +1485,14 @@ t36_dev_proxy() {
 check "TASK-36#9 맥의 dev-db·dev-storage·dev-db-down 은 VM 사전 검사(신원 확인)·동기화 뒤 VM 안 make 로 돈다(비밀값은 ssh 명령줄에 없다), 끝나면 VM IP 를 알린다" t36_dev_proxy
 t36_e2e_proxy() {
   fake_reset; echo started >"$FAKE_STATE/vm"
-  run_capture vm_run FAKE_VM_IP=192.168.64.9 ./scripts/e2e.sh -g OTP
-  rc_is 0 && called "make e2e E2E_ARGS=" && called "-g OTP" && not_called "docker" && not_called "podman" && not_called "gradlew"
+  run_capture vm_run FAKE_VM_IP=192.168.64.9 ./scripts/e2e.sh -g "OTP flow" --headed
+  local want
+  want="$(bash -c 'source scripts/_vm.sh; vm_q "./scripts/e2e.sh $(vm_q -g) $(vm_q "OTP flow") $(vm_q --headed)"')"
+  if ! { rc_is 0 && called "setsid bash -lc $want" && not_called "docker" && not_called "podman" && not_called "gradlew"; }; then echo "기대: $want"; return 1; fi
+  bash -c 'eval "set -- $1"; [ "$#" = 3 ] && [ "$2" = "OTP flow" ]' _ "$(bash -c 'source scripts/_vm.sh; printf "%s %s %s" "$(vm_q -g)" "$(vm_q "OTP flow")" "$(vm_q --headed)"')" \
+    || { echo "인자 경계가 VM 에서 유지되지 않는다"; return 1; }
 }
-check "TASK-36#9 맥의 make e2e 는 VM 안에서 돈다(compose·백엔드·next dev·Playwright 모두 VM, 인자 전달)" t36_e2e_proxy
+check "TASK-36#9 맥의 make e2e 는 VM 안에서 돈다(compose·백엔드·next dev·Playwright 모두 VM, 인자는 하나씩 인용해 -g \"OTP flow\" 같은 공백도 그대로)" t36_e2e_proxy
 DS="$TMP/devstack"; mkdir -p "$DS/bin"
 cat >"$DS/bin/podman" <<'SH'
 #!/usr/bin/env bash

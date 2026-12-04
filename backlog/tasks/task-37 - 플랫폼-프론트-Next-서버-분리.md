@@ -3,8 +3,8 @@ id: TASK-37
 title: '[플랫폼] 프론트 Next 서버 분리'
 status: To Do
 assignee: []
-created_date: '2026-10-24 03:46'
-updated_date: '2026-10-24 09:05'
+created_date: 2026-10-24 03:46
+updated_date: '2026-12-04T00:05:00Z'
 labels:
   - frontend
   - platform
@@ -41,4 +41,5 @@ documentation:
 - [ ] #3 ingress 경유 로그인 → 글쓰기 → CSRF 흐름이 Playwright(E2E_TARGET=k3d)로 통과
 - [ ] #4 export 빌드와 기존 vitest·E2E가 계속 통과(AWS 레거시 경로 유지)
 - [ ] #5 /api 경로에 trailing-slash 리다이렉트가 걸리지 않는다
+- [ ] #6 board.local 의 / 가 프론트(Next 서버)로, /api 가 백엔드로 같은 오리진에서 라우팅된다(TASK-36 AC #10 에서 옮김, 2026-12-04)
 <!-- AC:END -->

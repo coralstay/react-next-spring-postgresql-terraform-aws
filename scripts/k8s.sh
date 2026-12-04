@@ -115,7 +115,13 @@ installed_version() { "$K3S_BIN" --version 2>/dev/null | awk 'NR == 1 { print $3
 wait_ready() {  # ---- 5
   local deadline out
   deadline=$(( $(date +%s) + $(timeout_seconds "$API_TIMEOUT") ))
-  k8s_log "k3s API 준비 대기(/readyz = ok, 최대 $API_TIMEOUT)"
+  k8s_log "k3s API 준비 대기(kubeconfig → /readyz = ok, 최대 $API_TIMEOUT)"
+  until sudo -n test -e /etc/rancher/k3s/k3s.yaml; do
+    [ "$(date +%s)" -lt "$deadline" ] \
+      || k8s_api_die "k3s 가 $API_TIMEOUT 안에 /etc/rancher/k3s/k3s.yaml 을 만들지 않았다(VM 안에서 systemctl status k3s·journalctl -u k3s -n 50 을 본다)" "(kubeconfig 없음)"
+    sleep "$API_POLL"
+  done
+  k8s_write_kubeconfig
   while :; do
     out="$(kc --request-timeout=10s get --raw /readyz 2>&1 || true)"
     [ "$out" = ok ] && break
@@ -132,10 +138,9 @@ ensure_k3s() {
     sudo -n "$K3S_INSTALL"
   fi
   if [ "$(k8s_state)" != running ]; then
-    k8s_log "k3s 시작(systemctl start k3s)"
-    sudo -n systemctl start k3s
+    k8s_log "k3s 시작(systemctl start --no-block k3s)"
+    sudo -n systemctl start --no-block k3s
   fi
-  k8s_write_kubeconfig
   wait_ready
 }
 
@@ -391,7 +396,9 @@ esac
 #   설명: backend/Dockerfile 의 FROM eclipse-temurin 은 짧은 이름이다. VM 의 기본 registries.conf 는 검색 레지스트리가 여럿이라 ssh(터미널 없음)에서
 #   podman 이 고르지 못하고 실패했다(2026-11-29 실측) — deploy/k8s/podman-registries.conf 로 docker.io 하나만 검색하게 한다.
 # 5 wait_ready
-#   설명: 서비스를 시작해도 API 서버는 수 초 뒤에 응답한다. /readyz 의 응답이 ok 일 때까지 K8S_API_POLL(기본 3)초 간격으로, 매번 10초 요청 제한
+#   설명: k3s 유닛은 Type=notify·TimeoutStartSec=0 이라 systemctl start 가 준비될 때까지(바쁜 VM 에서는 끝없이) 막힌다 — 그래서 시작은
+#   --no-block 으로 맡기고, 한 마감(K8S_API_TIMEOUT) 안에서 k3s 가 /etc/rancher/k3s/k3s.yaml 을 쓸 때까지 → kubeconfig 복사 → /readyz 를 기다린다.
+#   서비스를 시작해도 API 서버는 수 초 뒤에 응답한다. /readyz 의 응답이 ok 일 때까지 K8S_API_POLL(기본 3)초 간격으로, 매번 10초 요청 제한
 #   (--request-timeout)으로 묻고, K8S_API_TIMEOUT(기본 300s) 안에 안 되면 VM 부하와 해결을 알리고 실패한다(k8s_api_die). 그 뒤 노드 Ready.
 #   바쁜 VM 에서는 systemctl start 직후 바로 apply 하면 TLS handshake timeout 으로 실패했다(2026-11-30 실측) — 그래서 이 뒤의 up·profile·smoke 의
 #   kubectl 은 kcr(scripts/_k8s.sh)로 일시 오류를 다시 한다.

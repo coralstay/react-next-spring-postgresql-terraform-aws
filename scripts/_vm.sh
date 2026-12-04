@@ -102,7 +102,8 @@ vm_state() {  # ---- 10
 }
 
 # 게스트 IPv4: utmctl ip-address(QEMU 게스트 에이전트), 안 되면 맥의 DHCP 임대 파일(Apple 백엔드 NAT)에서 게스트 hostname 이 같은 최신 항목.
-# 임대의 name= 은 게스트가 DHCP 로 보낸 hostname 이다 — UTM VM 이름이 아니라 유일한 VM_HOSTNAME 으로 찾는다(TASK-69#2)
+# 임대의 name= 은 게스트가 DHCP 로 보낸 hostname 이다 — UTM VM 이름이 아니라 유일한 VM_HOSTNAME 으로 찾는다(TASK-69#2).
+# 결과는 IPv4 형식일 때만 낸다 — 임대 파일의 값이 hosts 수정 안내(사람이 관리자 권한으로 붙여 넣는 명령)에 들어가므로(TASK-36#10)
 vm_ip() {
   local ip
   ip="$("$UTMCTL" ip-address --hide "$VM_NAME" 2>/dev/null | grep -Eo '^[0-9]+(\.[0-9]+){3}$' | head -n1 || true)"
@@ -115,6 +116,7 @@ vm_ip() {
       /^\}/ { if (name == n && ip != "" && (best == "" || lease > bestlease)) { best = ip; bestlease = lease } }
       END { print best }' "$VM_DHCP_LEASES")"
   fi
+  [[ "$ip" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || ip=""
   printf '%s' "$ip"
 }
 
@@ -123,20 +125,22 @@ vm_ip() {
 VM_SSH_RETRIES="${VM_SSH_RETRIES:-2}"
 VM_SSH_RETRY_DELAY="${VM_SSH_RETRY_DELAY:-3}"
 vm_retry_agent() {
-  local errf rc n=0
+  local errf rc n=0 head
   errf="$(mktemp "${TMPDIR:-/tmp}/vm-ssh-agent.XXXXXX")"
+  # shellcheck disable=SC2064 # 의도: 지금의 경로로 트랩을 고정한다(함수가 끝난 뒤 지역 변수가 사라져도 지운다)
+  trap "rm -f '$errf'; trap - RETURN" RETURN
   while :; do
     rc=0
     { "$@" 2>&1 1>&3 3>&- | tee "$errf" >&2; rc="${PIPESTATUS[0]}"; } 3>&1 || true
-    if [ "$rc" = 255 ] && [ "$n" -lt "$VM_SSH_RETRIES" ] && grep -qF "communication with agent failed" "$errf" \
-      && ! grep -qF "agent refused operation" "$errf"; then
+    head="$(grep -v '^\*\*' "$errf" | head -n 4)"
+    if [ "$rc" = 255 ] && [ "$n" -lt "$VM_SSH_RETRIES" ] && grep -qF "communication with agent failed" <<<"$head" \
+      && grep -qF "Permission denied (publickey" <<<"$head" && ! grep -qF "agent refused operation" "$errf"; then
       n=$((n + 1))
       vm_warn "Secretive agent 응답이 끊겨 인증하지 못했다(원격 명령은 돌지 않았다) — ${VM_SSH_RETRY_DELAY}초 뒤 다시 ($n/$VM_SSH_RETRIES)"
       sleep "$VM_SSH_RETRY_DELAY"; : >"$errf"; continue
     fi
     break
   done
-  rm -f "$errf"
   return "$rc"
 }
 vm_ssh() { vm_retry_agent ssh -o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 -o ForwardAgent=no "$VM_SSH_HOST" "$@"; }  # ---- 11
@@ -716,8 +720,10 @@ EOF
 #   설명: ServerAlive 15초 × 4 로 연결이 끊기면 1분 안에 알아챈다. 오래 걸리는 cloud-init 대기 등이 끝없이 매달리지 않게 한다. BatchMode 라 암호를 묻지 않는다.
 #   vm_retry_agent: Secretive 는 가끔 짧게 읽혀 "sign_and_send_pubkey: signing failed ... communication with agent failed" 로 서명에 실패한다
 #   (2026-11-30 make k8s-stop 실측 — 몇 초 뒤 다시 하면 된다). vm_ssh·신원 확인(vm_verify_identity 는 vm_ssh)·프록시의 ssh·rsync 가 같이 쓴다.
-#   다시 하는 조건은 셋 다일 때뿐이다: 종료 코드 255(ssh 자신의 실패 — 원격 명령의 종료 코드는 그대로 전해지고 vm_remote_script·make 는
-#   255 를 내지 않는다), 표준 오류에 그 문구, agent refused operation 이 없음. 다시 돌려도 원격 명령이 두 번 돌지 않는 이유: agent 는 인증
+#   다시 하는 조건은 넷 다일 때뿐이다: 종료 코드 255(ssh 자신의 실패), 표준 오류 앞 4줄(ssh 의 post-quantum 경고 ** 줄은 빼고)에 그 문구와
+#   "Permission denied (publickey" 가 함께 — 인증 단계에서 끝났다, agent refused operation 이 없음. 터미널 없이 돌면 원격 명령의 표준 오류도
+#   같은 파일에 쌓이므로, 원격 명령이 그 문구를 낸 뒤 연결이 255 로 끊긴 경우를 다시 돌리지 않게 앞 몇 줄·인증 거부 문구까지 본다(TASK-36 리뷰).
+#   임시 파일은 RETURN 트랩으로 지운다. 다시 돌려도 원격 명령이 두 번 돌지 않는 이유: agent 는 인증
 #   (공개키 서명)에만 쓰이고 ForwardAgent=no 라 세션이 열린 뒤에는 agent 에 묻지 않는다 — 그 문구가 나왔다면 인증 단계에서 실패해 세션이
 #   열리지 않았고 원격 명령은 시작되지 않았다. 원격 명령이 같은 문구를 출력해도 종료 코드가 255 가 아니면 다시 하지 않는다.
 #   agent refused operation(맥 잠금 화면 — 다시 해도 같다)·그 밖의 오류는 다시 하지 않고 그대로 실패한다(fail-closed, 안내는 vm_ssh_fail_hint).

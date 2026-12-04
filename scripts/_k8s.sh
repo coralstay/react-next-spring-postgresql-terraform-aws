@@ -17,7 +17,7 @@
 #                               Testcontainers 컨테이너 없음, SonarQube 꺼짐(scripts/sonar.sh refuse-if-running), 예산 합계 ≤ limit(FORCE=1 만 통과)
 #   k8s_stop_if_running <누가>  k3s 가 떠 있으면(서비스 또는 남은 pod) k3s-killall 로 멈추고 출력한다(make test·test-integration·
 #                               backend-test·backend-build·e2e 시작 시, TASK-36#6). k3s 가 없으면(CI) 할 일이 없다.
-#                               맥에서 부르면(e2e) VM 이 켜져 있을 때만 신원 확인 뒤 ssh 로 VM 안에서 같은 일을 한다
+#                               맥에서 직접 부르면(./scripts/k8s.sh stop-if-running) VM 이 켜져 있을 때만 신원 확인 뒤 ssh 로 VM 안에서 같은 일을 한다
 #   k8s_write_kubeconfig      VM 안 k3s kubeconfig 를 ~/.kube/board-k3s.yaml(0600)로 복사
 #   kc <인자...>                kubectl --kubeconfig ~/.kube/board-k3s.yaml --context default — 사용자의 다른 kubeconfig 를 건드리지 않는다
 #   kcr [--stdin] <인자...>     kc 와 같되 k3s API 일시 오류(TLS handshake timeout·6443 연결 거부·Unable to connect·i/o timeout)면 간격을
@@ -182,11 +182,26 @@ k8s_api_die() {  # ---- 14
   해결: VM 이 한가할 때 다시(make k8s-up — 다시 돌려도 된다) · 켜 둔 다른 UTM VM 을 멈춘다 · 더 기다리려면 K8S_API_TIMEOUT=600s(재시도 횟수 K8S_API_RETRIES)"
 }
 
+k8s_secs() { case "$1" in *m) echo $(( ${1%m} * 60 )) ;; *s) echo "${1%s}" ;; *) echo "$1" ;; esac; }
+
 kcr() {
-  local errf rc n=0 delay="$K8S_API_RETRY_DELAY" in="" use_in=0 last
+  local errf rc n=0 delay="$K8S_API_RETRY_DELAY" in="" use_in=0 last a i ti=-1 deadline=0 rem
   if [ "${1:-}" = --stdin ]; then shift; use_in=1; in="$(cat)"; fi
+  local args=("$@")
+  case " $* " in *" rollout status "* | *" wait "*)  # ---- 15
+    for i in "${!args[@]}"; do
+      a="${args[$i]}"
+      case "$a" in --timeout=*) ti=$i; deadline=$(( $(date +%s) + $(k8s_secs "${a#--timeout=}") )) ;; esac
+    done ;;
+  esac
   errf="$(mktemp "${TMPDIR:-/tmp}/k8s-kc-err.XXXXXX")"
   while :; do
+    if [ "$ti" -ge 0 ] && [ "$n" -gt 0 ]; then
+      rem=$(( deadline - $(date +%s) ))
+      if [ "$rem" -lt 1 ]; then rm -f "$errf"; k8s_api_die "kubectl ${*:1:3} 의 ${args[$ti]#--timeout=} 마감이 일시 오류를 다시 하는 사이 지났다" "$last"; fi
+      args[ti]="--timeout=${rem}s"
+    fi
+    set -- "${args[@]}"
     rc=0
     if [ "$use_in" = 1 ]; then
       printf '%s\n' "$in" | kc "$@" 2>"$errf" || rc=$?
@@ -243,7 +258,8 @@ kcr() {
 #   설명: k3s-killall.sh(설치 스크립트가 만든다)는 서비스를 멈추고 pod·네트워크·마운트를 정리한다. /var/lib/rancher/k3s(데이터·PV)는 남는다.
 #   VM 사용자는 무비밀번호 sudo 다(cloud-init). -n 이라 암호를 묻지 않고 실패한다.
 # 12 맥에서 부를 때
-#   설명: make e2e 는 아직 맥에서 시작한다. VM 이 꺼져 있으면 멈출 k3s 도 없다. 켜져 있으면 신원 확인(TASK-69) 뒤 ssh 한 번으로 VM 안에서
+#   설명: make test·test-integration·e2e·backend-test·backend-build 는 맥이면 통째로 VM 으로 넘어가 VM 안에서 이 검사를 부른다(e2e 도
+#   TASK-36#9 부터). 이 분기는 맥에서 ./scripts/k8s.sh stop-if-running 을 직접 부를 때만 쓴다. VM 이 꺼져 있으면 멈출 k3s 도 없다. 켜져 있으면 신원 확인(TASK-69) 뒤 ssh 한 번으로 VM 안에서
 #   확인·정지한다(저장소 동기화 없이).
 # 13 k3s API 일시 오류
 #   설명: 바쁜 VM(부하 13 / vCPU 4, 맥도 바쁨 — 2026-11-30 실측)에서 k3s 를 막 켜면 /readyz 가 된 뒤에도 API 서버가 한동안 늦게 답한다:
@@ -256,4 +272,9 @@ kcr() {
 #   (기본 4)번 더 한다(모두 약 75초). 같은 요청을 다시 보내도 되는 호출만 쓴다 — apply·get·delete --ignore-not-found·rollout status·wait
 #   (rollout restart 는 두 번 돌면 재시작이 한 번 더 될 뿐이다). --stdin 은 입력(Secret YAML)을 셸 변수에 한 번 읽어 매번 다시 넘긴다 —
 #   디스크에 쓰지 않는다. 끝내 안 되면 시간을 더 늘리지 않고 VM 부하(uptime)·원인·해결을 알리고 실패한다(CPU 가 모자라면 기다려도 같다).
+#   관련: TASK-36#1
+# 15 기다리는 명령의 마감
+#   설명: rollout status·wait 는 --timeout 동안 기다린다. 일시 오류로 다시 할 때 처음 값을 그대로 넘기면 다시 할 때마다 마감이 처음부터라 전체가
+#   K8S_API_RETRIES 배 가까이 늘어난다. 처음 부를 때 마감 시각을 정해 두고, 다시 할 때는 남은 시간만 넘긴다(wait_traefik 과 같은 방식).
+#   남은 시간이 없으면 다시 하지 않고 k8s_api_die 로 실패한다.
 #   관련: TASK-36#1
