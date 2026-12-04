@@ -6,7 +6,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-06'
-# updated_date: '2026-11-30'
+# updated_date: '2026-12-04'
 # ---
 # shellcheck disable=SC2016 # sh -c '...' 안의 $ 는 하위 셸에서 풀린다
 # [설계 메모] 로컬 k3s 플랫폼 테스트 (TASK-36). scripts/test.sh 가 호출한다.
@@ -1100,6 +1100,19 @@ t_up_traefik_timeout() {
 check "TASK-36#1 TASK-36#10 Traefik 이 K8S_TRAEFIK_TIMEOUT 안에 준비되지 않으면 VM 부하(uptime)·해결을 알리고 실패한다(완료라고 하지 않는다)" t_up_traefik_timeout
 check "TASK-36#10 맥 → VM 으로 K8S_TRAEFIK_TIMEOUT 도 넘긴다" grep -q 'PASS_VARS=.*K8S_TRAEFIK_TIMEOUT' scripts/k8s.sh
 check "TASK-36#1 맥 → VM 으로 K8S_API_TIMEOUT 도 넘긴다" grep -q 'PASS_VARS=.*K8S_API_TIMEOUT' scripts/k8s.sh
+
+# TASK-36 DoD: 실제 VM·리뷰·실행에서 얻은 증거가 카드 Implementation Notes 에 남았는지 본다(D6 은 README 절)
+t36_card_notes() {
+  local card; card="$(find backlog/tasks -maxdepth 1 -name 'task-36 -*.md' | head -n1)"
+  [ -n "$card" ] || { echo "TASK-36 카드 없음"; return 1; }
+  awk '/^## Implementation Notes/ { f = 1 } f' "$card" | grep -qF -- "$1"
+}
+check "TASK-36#D1 커밋 훅 make test 녹색 기록이 노트에 있다" t36_card_notes "make test(VM) all tests passed"
+check "TASK-36#D2 실 VM 전체 주기(up→smoke→profile→stop→down) 결과가 노트에 있다" t36_card_notes "[DoD #2]"
+check "TASK-36#D3 맥에서 dev-db·dev-storage·e2e 실제 실행 결과가 노트에 있다" t36_card_notes "[DoD #3]"
+check "TASK-36#D4 k3d·Docker 흔적 grep 결과와 남긴 사유가 노트에 있다" t36_card_notes "[DoD #4]"
+check "TASK-36#D5 독립 리뷰 지적 반영 기록이 노트에 있다" t36_card_notes "독립 리뷰 서브에이전트 지적 반영"
+check "TASK-36#D6 README 로컬 k8s 절이 make k8s-up·board.local 을 안내한다" sh -c 'grep -q "make k8s-up" README.md && grep -q "board.local" README.md && ! grep -q "make k3d-" README.md'
 
 
 echo "k8s: $passes passed, $failures failed"

@@ -4,7 +4,7 @@ title: '[플랫폼] VM k3s 로컬 플랫폼 부트스트랩'
 status: In Progress
 assignee: []
 created_date: 2026-10-24 03:46
-updated_date: '2026-12-04T00:05:00Z'
+updated_date: '2026-12-04T00:15:00Z'
 labels:
   - platform
 dependencies:
@@ -43,7 +43,7 @@ k3d(k3s) 단일 노드 로컬 클러스터와 로컬 레지스트리를 만들�
 - [ ] #7 메모리 절차 강제(2): make k8s-up·k8s-profile 은 VM 메모리 부족(vm-min), Testcontainers 실행 중, SonarQube 실행 중, 프로필 합계 예산 초과면 이유와 해결법을 출력하고 실패(예산 초과는 FORCE=1로만 통과). 각 경우를 셸 테스트로 고정
 - [ ] #8 스모크 스크립트들도 같은 사전 검사 함수를 공유한다(검사를 우회하는 진입점이 없음)
 - [ ] #9 make dev-db·dev-storage·e2e(지금은 맥 Docker 전제)를 VM의 Podman으로 옮긴다 — 맥에서 실행하면 VM 안에서 podman compose 등으로 동작(유저 결정 2026-10-25)
-- [ ] #10 맥 브라우저 접근: 포트 포워딩 없이 VM IP로 Traefik에 접속하고, 맥 /etc/hosts에 이름 1개(board.local)를 둔다. VM IP가 바뀌면 make vm-start가 갱신 방법을 안내하고, / 는 프론트·/api 는 백엔드로 같은 오리진(유저 결정 2026-10-29, doc-4)
+- [ ] #10 맥 브라우저 접근: 포트 포워딩 없이 VM IP로 Traefik에 접속하고, 맥 /etc/hosts에 이름 1개(board.local)를 둔다. VM IP가 바뀌거나 hosts 가 없으면 make vm-start·vm-status·k8s-up 이 갱신 명령을 안내하고, board.local/api 는 백엔드로 간다(/ 의 프론트 라우팅은 TASK-37 로 옮김 — 2026-12-04)
 <!-- AC:END -->
 
 ## Definition of Done
@@ -143,4 +143,8 @@ AC#2의 '경고'는 AC#7(예산 초과 시 실패, FORCE=1로만 통과)이 우�
 - 리뷰: 심각 0. 반영 6건 — (1) ensure_k3s 의 systemctl start 가 Type=notify·TimeoutStartSec=0 이라 무한 대기 → --no-block + K8S_API_TIMEOUT 안에서 kubeconfig·/readyz 대기(블록하는 가짜 systemctl 테스트) (2) _hosts.sh 고칠 명령이 board.local 이 든 줄 전체(localhost 포함)를 지움 → 이름만 제거, IP 만 남은 줄만 삭제, vm_ip·hosts 는 IPv4 만 받음 (3) vm_retry_agent 가 원격 stderr 의 같은 문구로 원격 명령을 다시 돌릴 수 있음 → 첫 4줄에 agent 끊김 + Permission denied (publickey 둘 다 있을 때만, RETURN trap 으로 임시 파일 정리 (4) kcr 재시도가 --timeout 을 매번 처음부터 → 남은 시간만 (5) e2e.sh 인자 따옴표 유실 → 인자마다 quoting (6) application.properties MinIO 주석·_k8s.sh 노트.
 - 테스트: 맥 vm 139/0 · k8s 97/0 · repo 236/0 · deploy 157/0 · tools 42/0 · platform 107/0, VM 안 k8s 97/0, shellcheck 0. source-header 맥 20/2 는 Q001(DRAFT-31 에서 처리).
 - AC #10 범위 조정(2026-12-04, Claude 판단 — 유저 AFK 중 지시 "완성할 때까지 진행"): "/ 는 프론트" 는 프론트가 k8s 워크로드가 되는 TASK-37 없이는 채울 수 없어 TASK-37 AC 로 옮긴다. 이 카드는 board.local + /api(백엔드)·같은 오리진 준비·hosts 안내까지(실측 http://board.local/api/actuator/health = UP).
+
+[DoD #1] 커밋 c0143ba 의 커밋 훅 make test(VM) all tests passed(그 전 49272e3·1838f28·5f19701 도 같은 확인).
+[DoD #4] k3d·Docker grep(2026-11-30, 2단계 노트): k3d 는 역사 주석과 "없어졌다" 를 확인하는 테스트에만, Docker 는 의도적 레거시(docker-compose.yml 이름·AWS EC2 경로·podman 없는 리눅스 대체)만 — 사유는 2단계 노트.
+[DoD #5] 독립 리뷰 서브에이전트 지적 반영(위 "독립 리뷰 반영" 절).
 <!-- SECTION:NOTES:END -->
