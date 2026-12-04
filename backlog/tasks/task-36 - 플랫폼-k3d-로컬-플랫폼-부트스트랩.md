@@ -4,7 +4,7 @@ title: '[플랫폼] VM k3s 로컬 플랫폼 부트스트랩'
 status: In Progress
 assignee: []
 created_date: 2026-10-24 03:46
-updated_date: '2026-12-04T00:15:00Z'
+updated_date: '2026-12-04T00:37:00Z'
 labels:
   - platform
 dependencies:
@@ -34,26 +34,26 @@ k3d(k3s) 단일 노드 로컬 클러스터와 로컬 레지스트리를 만들�
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 make k8s-up 이 VM(rocky-dev) 안 k3s(고정 버전 v1.36.4+k3s1, SELinux enforcing·k3s-selinux)에서 core(Postgres·MinIO·backend)를 띄우고 make k8s-smoke 에서 /api/actuator/health 가 UP
-- [ ] #2 모든 pod에 requests/limits, 프로필 합계가 예산(core ~1.6GB)을 넘으면 스크립트가 경고
-- [ ] #3 Flyway 마이그레이션을 앱 기동과 분리한 Job으로 실행
-- [ ] #4 프로필을 끄면 리소스(PVC 포함)가 삭제되어 메모리가 회수된다(make k8s-profile), make k8s-stop 은 k3s 를 멈춰 메모리 회수(데이터 유지), make k8s-down 은 데이터까지 삭제
-- [ ] #5 make test 에 kustomize build + kubeconform 오프라인 검증 추가(증가 10초 미만)
-- [ ] #6 메모리 절차 강제(1): make test·make test-integration·backend-test·backend-build·e2e 는 시작할 때 k3s 가 떠 있으면 자동으로 멈추고 그 사실을 출력(커밋 훅의 make test 에도 적용)
-- [ ] #7 메모리 절차 강제(2): make k8s-up·k8s-profile 은 VM 메모리 부족(vm-min), Testcontainers 실행 중, SonarQube 실행 중, 프로필 합계 예산 초과면 이유와 해결법을 출력하고 실패(예산 초과는 FORCE=1로만 통과). 각 경우를 셸 테스트로 고정
-- [ ] #8 스모크 스크립트들도 같은 사전 검사 함수를 공유한다(검사를 우회하는 진입점이 없음)
-- [ ] #9 make dev-db·dev-storage·e2e(지금은 맥 Docker 전제)를 VM의 Podman으로 옮긴다 — 맥에서 실행하면 VM 안에서 podman compose 등으로 동작(유저 결정 2026-10-25)
-- [ ] #10 맥 브라우저 접근: 포트 포워딩 없이 VM IP로 Traefik에 접속하고, 맥 /etc/hosts에 이름 1개(board.local)를 둔다. VM IP가 바뀌거나 hosts 가 없으면 make vm-start·vm-status·k8s-up 이 갱신 명령을 안내하고, board.local/api 는 백엔드로 간다(/ 의 프론트 라우팅은 TASK-37 로 옮김 — 2026-12-04)
+- [x] #1 make k8s-up 이 VM(rocky-dev) 안 k3s(고정 버전 v1.36.4+k3s1, SELinux enforcing·k3s-selinux)에서 core(Postgres·MinIO·backend)를 띄우고 make k8s-smoke 에서 /api/actuator/health 가 UP
+- [x] #2 모든 pod에 requests/limits, 프로필 합계가 예산(core ~1.6GB)을 넘으면 스크립트가 경고
+- [x] #3 Flyway 마이그레이션을 앱 기동과 분리한 Job으로 실행
+- [x] #4 프로필을 끄면 리소스(PVC 포함)가 삭제되어 메모리가 회수된다(make k8s-profile), make k8s-stop 은 k3s 를 멈춰 메모리 회수(데이터 유지), make k8s-down 은 데이터까지 삭제
+- [x] #5 make test 에 kustomize build + kubeconform 오프라인 검증 추가(증가 10초 미만)
+- [x] #6 메모리 절차 강제(1): make test·make test-integration·backend-test·backend-build·e2e 는 시작할 때 k3s 가 떠 있으면 자동으로 멈추고 그 사실을 출력(커밋 훅의 make test 에도 적용)
+- [x] #7 메모리 절차 강제(2): make k8s-up·k8s-profile 은 VM 메모리 부족(vm-min), Testcontainers 실행 중, SonarQube 실행 중, 프로필 합계 예산 초과면 이유와 해결법을 출력하고 실패(예산 초과는 FORCE=1로만 통과). 각 경우를 셸 테스트로 고정
+- [x] #8 스모크 스크립트들도 같은 사전 검사 함수를 공유한다(검사를 우회하는 진입점이 없음)
+- [x] #9 make dev-db·dev-storage·e2e(지금은 맥 Docker 전제)를 VM의 Podman으로 옮긴다 — 맥에서 실행하면 VM 안에서 podman compose 등으로 동작(유저 결정 2026-10-25)
+- [x] #10 맥 브라우저 접근: 포트 포워딩 없이 VM IP로 Traefik에 접속하고, 맥 /etc/hosts에 이름 1개(board.local)를 둔다. VM IP가 바뀌거나 hosts 가 없으면 make vm-start·vm-status·k8s-up 이 갱신 명령을 안내하고, board.local/api 는 백엔드로 간다(/ 의 프론트 라우팅은 TASK-37 로 옮김 — 2026-12-04)
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 부모가 make test 를 다시 돌려 통과(rc=0) 로그 확인
-- [ ] #2 실 VM 에서 make k8s-up → k8s-smoke → k8s-profile → k8s-stop → k8s-down 을 실행해 결과(메모리·health)를 노트에 기록
-- [ ] #3 맥에서 make dev-db·dev-storage·e2e 를 실제로 실행해 VM Podman 으로 동작함을 확인
-- [ ] #4 k3d·Docker 전제 코드·문서가 남지 않음(grep 으로 확인, 의도적으로 남긴 레거시는 사유 기록)
-- [ ] #5 독립 서브에이전트 코드 리뷰 지적 반영
-- [ ] #6 README 로컬 k8s 절 갱신, final summary 작성
+- [x] #1 부모가 make test 를 다시 돌려 통과(rc=0) 로그 확인
+- [x] #2 실 VM 에서 make k8s-up → k8s-smoke → k8s-profile → k8s-stop → k8s-down 을 실행해 결과(메모리·health)를 노트에 기록
+- [x] #3 맥에서 make dev-db·dev-storage·e2e 를 실제로 실행해 VM Podman 으로 동작함을 확인
+- [x] #4 k3d·Docker 전제 코드·문서가 남지 않음(grep 으로 확인, 의도적으로 남긴 레거시는 사유 기록)
+- [x] #5 독립 서브에이전트 코드 리뷰 지적 반영
+- [x] #6 README 로컬 k8s 절 갱신, final summary 작성
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -148,3 +148,9 @@ AC#2의 '경고'는 AC#7(예산 초과 시 실패, FORCE=1로만 통과)이 우�
 [DoD #4] k3d·Docker grep(2026-11-30, 2단계 노트): k3d 는 역사 주석과 "없어졌다" 를 확인하는 테스트에만, Docker 는 의도적 레거시(docker-compose.yml 이름·AWS EC2 경로·podman 없는 리눅스 대체)만 — 사유는 2단계 노트.
 [DoD #5] 독립 리뷰 서브에이전트 지적 반영(위 "독립 리뷰 반영" 절).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+로컬 플랫폼을 맥 Docker·k3d 에서 개발 VM(board-rocky9.8, Rocky 9.8) 안 k3s 로 옮겼다. deploy/rocky/k3s-install.sh(v1.36.4+k3s1·sha256·k3s-selinux, SELinux enforcing 필수, AWS 와 공용), scripts/k8s.sh·_k8s.sh 로 make k8s-up·profile·smoke·stop·down·status, 공통 사전 검사(VM 메모리·Testcontainers·SonarQube·예산, FORCE=1)와 테스트 진입점의 자동 정지, podman save | k3s ctr import, 끈 프로필의 PVC·PV 회수(SELinux 때문에 스크립트가 직접). 실측 예산 k3s 1024·상한 2432·core 1600 MiB. 맥에서 board.local/api 로 접속(hosts 는 안내만), make dev-db·dev-storage·e2e 는 VM podman compose 로(e2e 8/8). 바쁜 VM 실측에서 드러난 결함(API 준비·kubectl 일시 오류·Traefik 대기·Secretive 일시 끊김·k3s 시작 무한 대기)과 테스트가 실제 k3s 저장소를 건드리던 격리 결함을 고쳤다. 남은 것: / 의 프론트 라우팅은 TASK-37, 맥 load 가 높으면(ebpf VM 동시 가동) 기동이 수 분 걸린다.
+<!-- SECTION:FINAL_SUMMARY:END -->
