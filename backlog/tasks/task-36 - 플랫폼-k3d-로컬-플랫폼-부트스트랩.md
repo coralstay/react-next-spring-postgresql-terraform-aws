@@ -1,10 +1,10 @@
 ---
 id: TASK-36
 title: '[플랫폼] VM k3s 로컬 플랫폼 부트스트랩'
-status: In Progress
+status: Done
 assignee: []
 created_date: 2026-10-24 03:46
-updated_date: '2026-12-04T00:37:00Z'
+updated_date: '2026-12-04T00:47:00Z'
 labels:
   - platform
 dependencies:
