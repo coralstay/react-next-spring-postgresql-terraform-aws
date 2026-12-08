@@ -4,7 +4,7 @@ title: '[테스트] 경계 지도·피라미드 계층 타깃·커버리지 게�
 status: In Progress
 assignee: []
 created_date: '2026-11-30T04:54:00Z'
-updated_date: '2026-12-08T08:47:00Z'
+updated_date: '2026-12-08T09:08:00Z'
 labels:
   - test
   - quality
@@ -35,16 +35,16 @@ dependencies: []
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 docs/test-boundaries.md 와 diagrams/test-boundaries.dot 이 13개 경계·경계별 테스트 종류·위치·make 타깃을 정의하고 README 가 가리킨다
-- [ ] #2 make test-unit · test-slice · test-contract · test-integration · test-e2e · test-nfr 계층 타깃이 있고 make test 는 앞 계층(빠른 것)만 묶는다
-- [ ] #3 백엔드 JaCoCo·프론트 vitest 커버리지 하한이 make 타깃에서 강제된다(Sonar 게이트와 같은 값)
-- [ ] #4 repo_test 가 각 경계에 테스트 표식이 최소 1개 있는지 검사한다(경계 지도와 실제 테스트의 어긋남 방지)
+- [x] #1 docs/test-boundaries.md 와 diagrams/test-boundaries.dot 이 13개 경계·경계별 테스트 종류·위치·make 타깃을 정의하고 README 가 가리킨다
+- [x] #2 make test-unit · test-slice · test-contract · test-integration · test-e2e · test-nfr 계층 타깃이 있고 make test 는 앞 계층(빠른 것)만 묶는다
+- [x] #3 백엔드 JaCoCo·프론트 vitest 커버리지 하한이 make 타깃에서 강제된다(Sonar 게이트와 같은 값)
+- [x] #4 repo_test 가 각 경계에 테스트 표식이 최소 1개 있는지 검사한다(경계 지도와 실제 테스트의 어긋남 방지)
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 make test(VM) 녹색 요약을 노트에 첨부
-- [ ] #2 독립 리뷰 서브에이전트 지적 반영
+- [x] #1 make test(VM) 녹색 요약을 노트에 첨부
+- [x] #2 독립 리뷰 서브에이전트 지적 반영
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -96,3 +96,9 @@ dependencies: []
 - [DoD #2] 독립 리뷰 서브에이전트 지적 반영: 깨진 것 없음, 중 2·하 3 → 모두 반영(분기 하한 여유 측정−0.5%p 내림: 백 0.82·프 91 / sonar.sh 스캔은 vitest 임계 끔 / 층 가드를 @Test 가 든 모든 클래스·슬라이스·컨테이너 표지로 넓히고 픽스처 6+4 / make test 구성 검사 정확 비교 / 경계마다 테스트 파일 필수).
 - 테스트: 맥 test-layers 54/0 · repo 240/0 · vm 139/0 · k8s 103/0, VM make test-coverage 통과.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+코드에서 사용자 화면까지 시스템 경계 13개와 사용자 여정 12개를 docs/test-boundaries.md·diagrams/test-boundaries.dot 에 정의하고, 테스트를 피라미드 계층별로 돌리는 make test-unit·slice·integration·contract·e2e·nfr·coverage 를 만들었다(백엔드 JUnit @Tag, 프론트 vitest projects — 계층 합 = 기존 888·577, make test 는 그대로). 커버리지 하한을 make·CI 에서 강제한다: 줄은 Sonar 게이트 값, 분기는 측정 − 0.5%p 내림(백 0.82·프 91) — 게이트까지의 차이는 TASK-72·74. 층 가드(태그와 슬라이스·컨테이너 표지 일치)와 경계 지도 검사(경계마다 실제 테스트 파일)가 지도와 코드의 어긋남을 막는다. 남은 것: 계약·비기능 계층은 아직 비어 있다(TASK-73·77), 첫 커밋 시도의 간헐 실패 1회는 원인 미확인.
+<!-- SECTION:FINAL_SUMMARY:END -->
