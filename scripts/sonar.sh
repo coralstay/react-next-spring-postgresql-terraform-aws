@@ -6,7 +6,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-06'
-# updated_date: '2026-11-06'
+# updated_date: '2026-12-08'
 # ---
 # [설계 메모] SonarQube 로컬 (TASK-67). make sonar-up·sonar-down·sonar-status 가 부른다. 공통 함수는 scripts/_sonar.sh, 서비스는 deploy/sonar/compose.yaml.
 #   up               compose up -d → /api/system/status UP 대기 → 자격 증명 → 접속 안내(9000 은 VM 루프백 — 맥은 ssh 터널)
@@ -75,7 +75,7 @@ cmd_scan() {
   (cd "$ROOT/backend" && SONAR_TOKEN="$token" SONAR_HOST_URL="$SONAR_HOST_URL" \
     ./gradlew --no-daemon -Pcoverage test jacocoTestReport sonar -Dsonar.qualitygate.wait=true --console=plain) || rc_b=$?
   sonar_log "프론트(board-frontend): vitest 커버리지(lcov) + sonar-scanner 컨테이너 (게이트 대기)"
-  if ! "$ROOT/scripts/frontend-deps.sh" || ! (cd "$ROOT/frontend" && npm run test:coverage); then
+  if ! "$ROOT/scripts/frontend-deps.sh" || ! (cd "$ROOT/frontend" && npm run test:coverage -- --coverage.thresholds.lines=0 --coverage.thresholds.branches=0); then  # ---- 5
     rc_f=1
   else
     if ! "$cli" image inspect "$SONAR_SCANNER_IMAGE" >/dev/null 2>&1; then
@@ -83,7 +83,7 @@ cmd_scan() {
     fi
     [ "$rc_f" != 0 ] || SONAR_TOKEN="$token" SONAR_HOST_URL="$SONAR_HOST_URL" "$cli" run --rm --network host --security-opt label=disable \
       -e SONAR_TOKEN -e SONAR_HOST_URL -v "$ROOT:/usr/src" -w /usr/src/frontend "$SONAR_SCANNER_IMAGE" \
-      -Dsonar.projectBaseDir=/usr/src/frontend -Dsonar.qualitygate.wait=true || rc_f=$?  # ---- 5
+      -Dsonar.projectBaseDir=/usr/src/frontend -Dsonar.qualitygate.wait=true || rc_f=$?  # ---- 6
   fi
   echo "==> [sonar] 결과: board-backend $([ "$rc_b" = 0 ] && echo 통과 || echo "실패(rc=$rc_b)") · board-frontend $([ "$rc_f" = 0 ] && echo 통과 || echo "실패(rc=$rc_f)") — $SONAR_HOST_URL/projects" >&2
   [ "$rc_b" = 0 ] && [ "$rc_f" = 0 ]
@@ -131,5 +131,8 @@ esac
 #   설명: CI(sonar.yml)용이다. 서비스 컨테이너가 뜰 때까지 기다린 뒤 자격 증명을 맞추고 래칫 품질 게이트를 만든다. 로컬 up 은 게이트를 만들지 않는다.
 # 4 Gradle 데몬 내리기
 #   설명: make test 가 남긴 데몬(약 800MB)을 먼저 내리고 분석은 --no-daemon 으로 돈다. 5GB VM 에서 SonarQube 와 같이 돌아야 하기 때문이다.
-# 5 스캐너 컨테이너 실행
+# 5 분석 때는 프론트 커버리지 하한을 끈다
+#   설명: vitest.config.mts 의 thresholds(TASK-71#3)는 make test-coverage·CI coverage job 이 판정한다. 여기서 하한 미달로 vitest 가 1 을 내면 스캐너가 돌지 않아
+#   PR 에 분석이 빠진다 — 하한을 0 으로 덮어 lcov 를 늘 만들고 판정은 Sonar 게이트에 맡긴다(백엔드도 여기서는 jacocoTestCoverageVerification 을 부르지 않는다).
+# 6 스캐너 컨테이너 실행
 #   설명: 저장소 전체를 붙인다 — 스캐너가 .git 으로 새 코드 줄을 가른다. 토큰은 -e 에 이름만 넘겨 환경변수로 전달하므로 인자에 값이 없다.

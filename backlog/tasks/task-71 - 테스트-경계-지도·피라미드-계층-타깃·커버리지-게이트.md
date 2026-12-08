@@ -4,7 +4,7 @@ title: '[테스트] 경계 지도·피라미드 계층 타깃·커버리지 게�
 status: In Progress
 assignee: []
 created_date: '2026-11-30T04:54:00Z'
-updated_date: '2026-12-08T04:43:00Z'
+updated_date: '2026-12-08T08:34:00Z'
 labels:
   - test
   - quality
@@ -83,4 +83,11 @@ dependencies: []
 ## VM 실행 (2026-12-08, 맥 → board-rocky9.8)
 - make test-unit rc=0 138s (백 127, 프 240) · make test-slice rc=0 160s (백 65, 프 337) · make test-integration rc=0 243s (백 696) · make test-coverage rc=0 356s
 - 맥 스위트: repo 238/0, vm 139/0, k8s 103/0, deploy 159/0, tools 42/0, platform 107/0, test_layers 51/0, source_header 20 passed·2 failed(기존 Q001 lint 2건 — TASK-78, strict lint 줄 수 478 → 478 그대로)
+
+## 리뷰 반영 (2026-12-08)
+- floor 여유: 0.1%p 내림은 분기 하나 차이라 동시성 테스트가 흔들면 CI coverage job(→ deploy.yml)이 빨개진다 → 규칙 "실측 − 0.5%p 를 정수 %로 내림": 백 BRANCH 0.82, 프 branches 91. test_layers_test 가 규칙·문서 표·설정 값 일치를 검사. make test-coverage(VM) rc=0.
+- sonar-scan: 프론트 test:coverage 에 --coverage.thresholds.lines=0 --coverage.thresholds.branches=0 — 하한 미달로 스캐너가 빠지지 않게, 판정은 Sonar 게이트(백엔드도 거기서 verification 을 부르지 않는다). 맥 확인: unit 프로젝트만 커버리지 → 하한 있음 rc=1, 끈 것 rc=0. sonar_test(VM) 92/0.
+- 층 태그 지킴이: @Test·@ParameterizedTest 가 있는 모든 .java, 표식 확대(@WebMvcTest·@DataJpaTest·@JsonTest·@RestClientTest·@ContextConfiguration·@Testcontainers·@SpringBootTest·*Container·OAuthProviderStub·ApplicationContextRunner·WireMock), 역방향 픽스처 scripts/test/fixtures/test-layers/{bad,good}.
+- B1 make -n test: MAKEFLAGS·MAKELEVEL 을 지우고 정확히 비교, MAKELEVEL=1 모의도.
+- 경계 지도: 경계마다 glob 하나 이상이 테스트 이름 파일에 맞아야 하고, '없음(카드)'와 테스트 파일 glob 이 같이 있으면 실패. 역방향 2개.
 <!-- SECTION:NOTES:END -->

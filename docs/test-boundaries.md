@@ -155,12 +155,16 @@ updated_date: '2026-12-08'
 | | Sonar 게이트 | 실측(2026-12-08, VM) | 하한 | 빈틈 |
 |---|---|---|---|---|
 | 백엔드 LINE | 88 | 94.69% (3123/3298) | 0.88 | — |
-| 백엔드 BRANCH | 88 | 83.25% (1277/1534) | **0.832**(실측 0.1%p 내림) | 빈틈 4.75%p — TASK-72 가 올린 뒤 `coverageFloor`를 지운다 |
+| 백엔드 BRANCH | 88 | 83.25% (1277/1534) | **0.82**(floor 규칙) | 빈틈 4.75%p — TASK-72 가 올린 뒤 `coverageFloor`를 지운다 |
 | 백엔드 Sonar 합산 | 88 | 91.06% | (Sonar) | — |
 | 프론트 lines | 92 | 96.71% (1677/1734) | 92 | — |
-| 프론트 branches | 92 | 91.87% (1379/1501) | **91.8**(실측 0.1%p 내림) | 빈틈 0.13%p — TASK-74 가 올린 뒤 `COVERAGE_FLOOR`를 지운다 |
+| 프론트 branches | 92 | 91.87% (1379/1501) | **91**(floor 규칙) | 빈틈 0.13%p — TASK-74 가 올린 뒤 `COVERAGE_FLOOR`를 지운다 |
 | 프론트 Sonar 합산 | 92 | 94.47% | (Sonar) | — |
 
+- **floor 규칙.** 게이트에 못 미치는 지표만 floor 를 두고, 값은 실측(%)에서 0.5%p 여유를 뺀 뒤 정수 %로 내린다. 동시성 테스트가 분기 한두 개를
+  흔들어도 CI `coverage` job(ci.yml → deploy.yml 이 재사용)이 빨개지지 않게 하려는 여유다. 실측이 올라 floor 가 게이트에 닿으면 floor 를 지운다.
+- `make sonar-scan`은 프론트 하한을 끄고(`--coverage.thresholds.lines=0 --coverage.thresholds.branches=0`) 돈다 — 백엔드도 거기서는
+  `jacocoTestCoverageVerification`을 부르지 않는다. 커버리지가 떨어져도 분석은 올라가고 판정은 Sonar 게이트가 한다.
 - 하한은 `backend/build.gradle.kts`(`coverageGate`·`coverageFloor`)와 `frontend/vitest.config.mts`(`COVERAGE_GATE`·`thresholds`)에 있고,
   `test_layers_test`(TASK-71#3)가 게이트 값이 Sonar 게이트와 같은지, 게이트보다 낮춘 하한이 있으면 이 절에 빈틈이 적혀 있는지 본다. Sonar 게이트는 낮추지 않는다.
 - 하한을 일부러 올려 검사가 살아 있는지 본다: `./gradlew -Pcoverage jacocoTestCoverageVerification -PcoverageMinimum=0.99`(올리기만 된다),

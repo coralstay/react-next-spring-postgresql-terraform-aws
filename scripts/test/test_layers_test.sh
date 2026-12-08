@@ -175,21 +175,42 @@ check "TASK-71#2 층 이름이 없으면 실패한다" t_no_arg
 check "TASK-71#2 build.gradle.kts 가 testLayer 속성으로 JUnit 태그를 고른다(unit 은 slice·integration 제외)" \
   sh -c "grep -q 'gradleProperty(\"testLayer\")' $GRADLE && grep -q 'excludeTags(\"slice\", \"integration\")' $GRADLE && grep -q 'includeTags(\"slice\")' $GRADLE && grep -q 'includeTags(\"integration\")' $GRADLE"
 check "TASK-71#2 @IntegrationTest 메타 애너테이션이 @Tag(\"integration\") 을 단다" grep -q '^@Tag("integration")' "$BTEST/support/IntegrationTest.java"
-t_tags_consistent() {
-  local f bad=0
+# 층 태그 지킴이: @Test 가 있는 모든 .java 클래스(이름과 무관)를 본다. 표식 문자열로 무엇을 띄우는지 가른다:
+#   컨테이너·전체 기동(@IntegrationTest·@SpringBootTest·@Testcontainers·*Container) → 통합 태그(@IntegrationTest 또는 @Tag("integration"))
+#   스프링 슬라이스·부분 컨텍스트·stub(@WebMvcTest·@DataJpaTest·@JsonTest·@RestClientTest·@ContextConfiguration·ApplicationContextRunner·WireMock·OAuthProviderStub)
+#     → slice 또는 integration 태그.  표식 없음 → 층 태그 없음(단위)
+tags_guard() {  # <디렉터리>
+  local f bad=0 integ slice
   while IFS= read -r f; do
-    if grep -qE '^@(IntegrationTest|SpringBootTest)' "$f"; then
-      grep -q '^@Tag("slice")' "$f" && { echo "$f: 통합 테스트에 slice 태그"; bad=1; }
-      grep -q '^@SpringBootTest' "$f" && ! grep -q '^@Tag("integration")' "$f" && { echo "$f: @SpringBootTest 를 직접 쓰면 @Tag(\"integration\") 을 단다"; bad=1; }
-    elif grep -qE 'ApplicationContextRunner|WireMockServer|new WireMock' "$f"; then
-      grep -q '^@Tag("slice")' "$f" || { echo "$f: 부분 컨텍스트·stub 서버를 쓰는 테스트는 @Tag(\"slice\")"; bad=1; }
+    grep -qE '@(Test|ParameterizedTest|RepeatedTest|TestFactory)\b' "$f" || continue
+    integ=0; slice=0
+    grep -qE '^\s*@IntegrationTest\b|^\s*@Tag\("integration"\)' "$f" && integ=1
+    grep -qE '^\s*@Tag\("slice"\)' "$f" && slice=1
+    if grep -qE '@IntegrationTest\b|@SpringBootTest\b|@Testcontainers\b|GenericContainer|PostgreSQLContainer|MinIOContainer' "$f"; then
+      [ "$integ" = 1 ] && [ "$slice" = 0 ] || { echo "$f: 컨테이너·전체 기동 테스트는 통합 태그만(@IntegrationTest 또는 @Tag(\"integration\"))"; bad=1; }
+    elif grep -qE '@(WebMvcTest|DataJpaTest|JsonTest|RestClientTest|ContextConfiguration)\b|ApplicationContextRunner|WireMock|OAuthProviderStub' "$f"; then
+      [ "$integ" = 1 ] || [ "$slice" = 1 ] || { echo "$f: 스프링 슬라이스·부분 컨텍스트·stub 테스트에 층 태그(slice)가 없다 — 단위 층에 섞인다"; bad=1; }
     else
-      grep -qE '^@Tag\("(slice|integration)"\)' "$f" && { echo "$f: 스프링·컨테이너 없는 테스트에 층 태그"; bad=1; }
+      [ "$integ" = 0 ] && [ "$slice" = 0 ] || { echo "$f: 스프링·컨테이너 없는 테스트에 층 태그"; bad=1; }
     fi
-  done < <(find "$BTEST" -name '*Test.java' ! -path '*/support/IntegrationTest.java')
+  done < <(find "$1" -name '*.java' ! -path '*/support/IntegrationTest.java')
   return "$bad"
 }
-check "TASK-71#2 백엔드 테스트 클래스의 층 태그가 소스와 맞다(통합=@IntegrationTest, 슬라이스=부분 컨텍스트·stub, 나머지=태그 없음)" t_tags_consistent
+t_tags_consistent() { tags_guard "$BTEST"; }
+check "TASK-71#2 백엔드 테스트 클래스(@Test 가 있는 모든 .java)의 층 태그가 소스와 맞다(통합=컨테이너·전체 기동, 슬라이스=스프링 슬라이스·부분 컨텍스트·stub, 나머지=태그 없음)" t_tags_consistent
+# 역방향: 픽스처(scripts/test/fixtures/test-layers/*.java)마다 지킴이가 잡아야 한다 — 이름이 *Test.java 가 아닌 것도
+FX=scripts/test/fixtures/test-layers
+t_guard_catches() {
+  local f d
+  for f in "$FX"/bad/*.java; do
+    d="$(mktemp -d "$TMP/g.XXXX")"; cp "$f" "$d/"
+    if tags_guard "$d" >/dev/null 2>&1; then echo "지킴이가 $f 를 놓쳤다"; return 1; fi
+  done
+  d="$(mktemp -d "$TMP/g.XXXX")"; cp "$FX"/good/*.java "$d/"
+  tags_guard "$d" || { echo "올바르게 태그한 픽스처까지 막았다"; return 1; }
+  [ "$(find "$FX/bad" -name '*.java' | wc -l)" -ge 5 ]
+}
+check "TASK-71#2 층 태그 지킴이는 태그 없는 @WebMvcTest·@Testcontainers·*Container·OAuthProviderStub·@ContextConfiguration 클래스(이름 무관)와 slice 태그 컨테이너 테스트를 잡는다(역방향 픽스처)" t_guard_catches
 
 # 프론트 층 나누기: vitest projects(unit = lib·hooks·루트 설정 테스트, slice = app·components 렌더 + MSW)
 check "TASK-71#2 vitest.config.mts 가 unit·slice 프로젝트를 정의한다" \
@@ -227,7 +248,14 @@ PY
 check "TASK-71#2 프론트 테스트 파일마다 vitest 프로젝트 하나(unit 또는 slice)에만 든다" t_vitest_partition
 
 # TASK-71#B1 커밋 훅의 make test 는 그대로(빠른 집합) — 무거운 층은 별도 타깃
-check "TASK-71#2 TASK-71#B1 make test 는 여전히 scripts/test.sh 하나만 부른다" sh -c '[ "$(make -n --no-print-directory test 2>/dev/null | grep -v "^make")" = "./scripts/test.sh" ]'
+# make 가 make test 안에서 돌 때(VM: make test → test.sh → 이 스위트)도 같은 결과가 나오게 make 환경변수를 지우고 정확히 비교한다
+make_n_test() { env -u MAKEFLAGS -u MAKELEVEL -u MFLAGS make -n --no-print-directory test 2>/dev/null; }
+t_make_test_unchanged() {
+  local out
+  out="$(make_n_test)"; [ "$out" = "./scripts/test.sh" ] || { echo "make -n test: [$out]"; return 1; }
+  out="$(MAKELEVEL=1 MAKEFLAGS=w make_n_test)"; [ "$out" = "./scripts/test.sh" ] || { echo "MAKELEVEL=1 에서 make -n test: [$out]"; return 1; }
+}
+check "TASK-71#2 TASK-71#B1 make test 는 여전히 scripts/test.sh 한 줄만 부른다(정확히 비교, 중첩 make 에서도)" t_make_test_unchanged
 check "TASK-71#2 TASK-71#B1 커밋 훅 testCommand 는 그대로 make test" \
   sh -c 'python3 -c "import json;print(json.load(open(\".claude-code-agile-hooks.json\"))[\"testCommand\"])" | grep -qx "make test"'
 check "TASK-71#2 TASK-71#B1 scripts/test.sh 는 층 필터·커버리지·E2E·자리표시 층을 부르지 않는다(전체 gradle test·npm test 그대로)" \
@@ -274,6 +302,32 @@ t_floor_gap_documented() {
   done < <(sed -nE 's/^const COVERAGE_FLOOR = \{(.*)\};$/\1/p' "$VITEST" | grep -oE '[0-9]+(\.[0-9]+)?')
 }
 check "TASK-71#3 게이트보다 낮춘 하한(실측 floor)은 게이트 미만이고, 그 값과 빈틈이 경계 지도 커버리지 절에 적혀 있다" t_floor_gap_documented
+t_floor_headroom() {
+  # floor 규칙: 실측(%)에서 0.5%p 여유를 뺀 값을 정수 %로 내린다 — 동시성 테스트의 분기 한두 개 흔들림으로 CI coverage job 이 빨개지지 않게
+  python3 - "$DOC" "$GRADLE" "$VITEST" <<'PY'
+import math, re, sys
+doc, gradle, vitest = (open(p, encoding="utf-8").read() for p in sys.argv[1:4])
+rows = re.findall(r"^\| (백엔드|프론트) (\S+) \| \d+ \| ([\d.]+)% [^|]*\| \*\*([\d.]+)\*\*", doc, flags=re.M)
+cfg = [float(v) * 100 for v in re.findall(r'"(0\.\d+)"', (re.search(r"^val coverageFloor = mapOf\((.*)\)$", gradle, re.M) or ["", ""])[1])]
+cfg += [float(v) for v in re.findall(r"[\d.]+", (re.search(r"^const COVERAGE_FLOOR = \{(.*)\};$", vitest, re.M) or ["", ""])[1])]
+bad = []
+doc_floors = []
+for side, metric, measured, floor in rows:
+    f = float(floor) * (100 if float(floor) < 1 else 1)
+    doc_floors.append(round(f, 3))
+    want = math.floor(float(measured) - 0.5)
+    if abs(f - want) > 1e-9:
+        bad.append(f"{side} {metric}: floor {f:g}% ≠ 내림(실측 {measured}% - 0.5%p) = {want}%")
+if sorted(doc_floors) != sorted(round(c, 3) for c in cfg):
+    bad.append(f"문서 floor {sorted(doc_floors)} ≠ 설정 floor {sorted(cfg)}")
+if not rows:
+    bad.append("커버리지 표에 floor(**값**) 행이 없다")
+print("\n".join(bad)); sys.exit(1 if bad else 0)
+PY
+}
+check "TASK-71#3 floor 는 실측에서 0.5%p 여유를 두고 정수 %로 내린 값이고, 문서 표와 build.gradle.kts·vitest.config.mts 값이 같다" t_floor_headroom
+check "TASK-71#3 make sonar-scan 의 프론트 커버리지는 하한을 끈다(판정은 Sonar 게이트 — 하한 실패로 분석이 빠지지 않게)" \
+  sh -c 'grep -qF "npm run test:coverage -- --coverage.thresholds.lines=0 --coverage.thresholds.branches=0" scripts/sonar.sh && ! grep -qE "gradlew[^#]*jacocoTestCoverageVerification" scripts/sonar.sh'
 check "TASK-71#3 CI 가 make test-coverage 를 돌린다(ci.yml)" grep -qE '^\s+run: make test-coverage$' .github/workflows/ci.yml
 
 echo "test-layers: $passes passed, $failures failed"

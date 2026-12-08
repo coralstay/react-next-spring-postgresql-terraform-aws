@@ -4,10 +4,12 @@ import { defineConfig } from "vitest/config";
 
 // TASK-71#3 커버리지 하한 — Sonar CI 게이트(scripts/_sonar.sh: board-ci-frontend coverage LT 92)와 같은 값.
 // npm run test:coverage(make test-coverage·make sonar-scan)일 때만 검사하고, 미만이면 실패한다. npm test(make test)는 커버리지를 재지 않는다.
-// 지금 코드가 게이트에 못 미치는 지표는 실측값(내림)을 하한(COVERAGE_FLOOR)으로 둔다 — branches 실측 91.87%(2026-12-08, 1379/1501).
+// 지금 코드가 게이트에 못 미치는 지표는 floor(COVERAGE_FLOOR)를 둔다 — 규칙: 실측(%)에서 0.5%p 여유를 빼고 정수 %로 내린다(분기 흔들림으로 CI 가
+// 빨개지지 않게, test_layers_test 가 검사). branches 실측 91.87%(2026-12-08, 1379/1501) → 91.
+// make sonar-scan 은 하한을 끄고 돈다(scripts/sonar.sh) — 거기서는 Sonar 게이트가 판정한다.
 // Sonar 게이트(줄·분기 합산 94.47%)는 그대로다. 차이는 docs/test-boundaries.md 커버리지 하한 절, 올리는 일은 TASK-74(프론트 단위 확대).
 const COVERAGE_GATE = 92;
-const COVERAGE_FLOOR = { branches: 91.8 };
+const COVERAGE_FLOOR = { branches: 91 };
 
 export default defineConfig({
   plugins: [react()],

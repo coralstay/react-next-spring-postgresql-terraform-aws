@@ -224,6 +224,7 @@ def rx(g):
             j = g.index("}", i); out += "(?:" + "|".join(map(re.escape, g[i + 1:j].split(","))) + ")"; i = j + 1
         else: out += re.escape(g[i]); i += 1
     return re.compile(out + r"\Z")
+TEST_NAME = re.compile(r"(Test\.java|\.test\.tsx?|\.spec\.ts|_test\.sh|\.tftest\.hcl|_test\.mjs)\Z")
 secs = re.split(r"^### (B\d+)\. ", text, flags=re.M)[1:]
 bad = [] if len(secs) == 26 else [f"경계가 13개가 아니다({len(secs) // 2})"]
 for i in range(0, len(secs), 2):
@@ -235,10 +236,17 @@ for i in range(0, len(secs), 2):
     none = re.search(r"없음\(카드 TASK-\d+\)", m.group(1))
     if not globs and not none:
         bad.append(f"{bid}: 테스트 경로 glob 도 '없음(카드 TASK-N)'도 없다")
+    tests_hit = []
     for g in globs:
         r = rx(g)
-        if not any(r.match(f) for f in files):
+        hit = [f for f in files if r.match(f)]
+        if not hit:
             bad.append(f"{bid}: '{g}' 에 맞는 파일이 없다")
+        tests_hit += [f for f in hit if TEST_NAME.search(f)]
+    if globs and not none and not tests_hit:
+        bad.append(f"{bid}: glob 이 테스트 파일(*Test.java·*.test.ts(x)·*.spec.ts·*_test.sh·*.tftest.hcl·*_test.mjs)에 하나도 맞지 않는다(도우미만)")
+    if none and tests_hit:
+        bad.append(f"{bid}: '없음(카드 …)'인데 적은 위치에 테스트 파일이 있다: {tests_hit[:3]}")
 for b in bad: print(b)
 sys.exit(1 if bad else 0)
 PY
@@ -253,6 +261,19 @@ t_boundary_locations_rejects_drift() {
   rm -rf "$d"; [ "$rc" != 0 ]
 }
 check "TASK-71#4 없는 경로를 적은 경계 지도는 이 검사에 걸린다(역방향)" t_boundary_locations_rejects_drift
+# 역방향: 경계 위치를 도우미 파일(테스트 이름 아님)만으로 바꾼 지도, '없음(카드)'인데 테스트 파일 glob 을 적은 지도는 실패해야 한다
+map_variant() {  # <경계 번호> <새 위치 값> → 그 경계의 '- 위치:' 줄만 바꾼 임시 지도로 검사, 실패하면 0
+  local d rc; d="$(mktemp -d)"
+  awk -v h="### B$1. " -v loc="$2" 'index($0, h) == 1 { f = 1 } /^### / && index($0, h) != 1 { f = 0 } f && /^- 위치: / { $0 = "- 위치: " loc } { print }' \
+    docs/test-boundaries.md >"$d/map.md"
+  grep -qF -- "- 위치: $2" "$d/map.md" || { rm -rf "$d"; echo "변형 실패"; return 1; }
+  t_boundary_locations "$d/map.md" >/dev/null 2>&1; rc=$?
+  rm -rf "$d"; [ "$rc" != 0 ]
+}
+check "TASK-71#4 도우미 파일에만 맞는 glob 으로는 경계를 덮었다고 볼 수 없다(역방향: B5 = support/OAuthProviderStub.java 만)" \
+  map_variant 5 '`backend/src/test/java/com/example/board/support/OAuthProviderStub.java`'
+check "TASK-71#4 테스트 파일이 있는 위치를 '없음(카드)'로 적으면 걸린다(역방향: B7 = 없음 + frontend/src/lib/*.test.ts)" \
+  map_variant 7 '없음(카드 TASK-74) `frontend/src/lib/*.test.ts`'
 
 echo "repo tests: ${passes} passed, ${failures} failed"
 [ "$failures" -eq 0 ]
@@ -265,3 +286,5 @@ echo "repo tests: ${passes} passed, ${failures} failed"
 # 3 경계 지도 위치 검사
 #   설명: '- 위치:' 줄의 백틱 glob(**·*·?·{a,b})을 git ls-files(추적 + 무시되지 않은 새 파일)에 맞춰 본다. glob 마다 파일이 하나 이상 있어야 하고,
 #   테스트가 아직 없는 경계는 '없음(카드 TASK-N)'으로 적는다. 테스트를 옮기거나 지우고 지도를 고치지 않으면 여기서 걸린다.
+#   경계마다 glob 하나 이상은 테스트 이름 파일(*Test.java·*.test.ts(x)·*.spec.ts·*_test.sh·*.tftest.hcl·*_test.mjs)에 맞아야 한다(도우미만으로는 안 된다).
+#   '없음(카드)'와 함께 적은 glob 이 테스트 파일에 맞으면 모순이라 실패한다.

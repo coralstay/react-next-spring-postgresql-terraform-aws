@@ -6,7 +6,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-06'
-# updated_date: '2026-11-29'
+# updated_date: '2026-12-08'
 # ---
 # shellcheck disable=SC2016,SC2015 # sh -c '...' 안의 $ 는 하위 셸에서 풀린다, A && B || C 는 실패 출력용
 # [설계 메모] SonarQube 로컬·CI 테스트 (TASK-67). scripts/test.sh 가 호출한다.
@@ -529,7 +529,7 @@ t_scan_ok() {
   run_capture scan_run
   rc_is 0 || return 1
   called "gradlew --no-daemon -Pcoverage test jacocoTestReport sonar -Dsonar.qualitygate.wait=true --console=plain token=set host=http://localhost:9000" \
-    && called "npm run test:coverage token=" && called "podman build -t board-sonar-scanner:" && called "podman-run-env SONAR_TOKEN=set" \
+    && called "npm run test:coverage -- --coverage.thresholds.lines=0 --coverage.thresholds.branches=0 token=" && called "podman build -t board-sonar-scanner:" && called "podman-run-env SONAR_TOKEN=set" \
     && grep -q "^podman run --rm --network host --security-opt label=disable -e SONAR_TOKEN -e SONAR_HOST_URL -v $TR:/usr/src" "$FAKE_STATE/calls.log" \
     && grep -q -- "-Dsonar.projectBaseDir=/usr/src/frontend -Dsonar.qualitygate.wait=true" "$FAKE_STATE/calls.log" \
     && lacks_text "$(cat "$CFG_DIR/token")" && ! grep -qF "$(cat "$CFG_DIR/token")" "$FAKE_STATE/calls.log"
