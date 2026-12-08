@@ -389,14 +389,23 @@ make sonar-down     # 내리기(메모리 회수, 분석 이력은 남는다). m
 
 ```bash
 make test   # = scripts/test.sh : 리포 검증 + 배포 스크립트 + k8s 매니페스트·k3s 절차 + Terraform(fmt·validate·test) + 백엔드(./gradlew test) + 프론트(npm test)
-make test-integration  # Testcontainers 통합 테스트(백엔드)만
-make e2e    # Playwright E2E (느림, make test 에 없음) — 아래
+make test-unit         # 단위 층만: 백엔드 태그 없는 JUnit + 프론트 vitest unit(lib·hooks)
+make test-slice        # 슬라이스 층만: 백엔드 @Tag("slice")(부분 컨텍스트·stub) + 프론트 vitest slice(페이지·컴포넌트 + MSW)
+make test-integration  # 통합 층만: 백엔드 @IntegrationTest(Testcontainers PostgreSQL·MinIO)
+make test-coverage     # 커버리지 하한(JaCoCo LINE·BRANCH, vitest thresholds — Sonar CI 게이트 값, CI coverage job)
+make test-e2e          # = make e2e : Playwright E2E (느림, make test 에 없음) — 아래
+make test-contract     # 계약·비기능·플랫폼 실측·변이(test-nfr·test-platform·test-mutation)는 아직 없음 — 담당 카드를 알리고 0
 make smoke  # 배포 스모크: SMOKE_BASE_URL=https://<cloudfront> make smoke (없으면 SKIP)
 ```
 
+테스트 경계 지도: [docs/test-boundaries.md](docs/test-boundaries.md) — 코드에서 사용자 화면까지 13개 경계마다 테스트 종류·위치·make 타깃·빈틈,
+층 나누기 규칙(백엔드 JUnit 태그·프론트 vitest 프로젝트), 커버리지 하한, 사용자 여정 목록(TASK-71). `make test`는 커밋 훅이 부르는 지금의 전체 집합 그대로이고
+무거운 층(E2E·커버리지·비기능·변이)은 별도 타깃으로만 돈다.
+
 - 백엔드: JUnit 5 + Testcontainers(PostgreSQL, MinIO — 컨테이너는 각각 하나를 모든 통합 테스트가 같이 쓴다). 컨테이너 런타임이 필요하다 — 개발 VM 은 Podman 사용자 소켓(`DOCKER_HOST`), CI 는 Docker.
 - 프론트: Vitest + Testing Library(`frontend/src/**/*.test.ts(x)`).
-- 리포: `scripts/test/repo_test.sh` (Makefile 타깃, hooks 설정, gitignore, 문서, 다이어그램이 원본과 같은지 등 골격 검증)
+- 리포: `scripts/test/repo_test.sh` (Makefile 타깃, hooks 설정, gitignore, 문서, 다이어그램이 원본과 같은지, 경계 지도의 테스트 위치가 실제 파일과 맞는지 등 골격 검증)
+- 테스트 층: `scripts/test/test_layers_test.sh` (가짜 gradlew·npm 으로 층 타깃이 그 층만 돌리는지, JUnit 태그·vitest 프로젝트 분류, 커버리지 하한 = Sonar 게이트, `make test` 불변)
 - 배포: `scripts/test/deploy_test.sh` (DRY_RUN·가짜 aws/docker로 배포 스크립트, 워크플로 actionlint, shellcheck, 가짜 HTTP 서버로 `smoke_test.sh` 검증)
 - 로컬 도구: `scripts/test/tools_test.sh` (가짜 dot 으로 `build-diagrams.py --check`의 렌더 환경 고정, `scripts/_proc.sh` 프로세스 그룹 정리(TERM → KILL),
   가짜 npm 으로 `frontend-deps.sh`, 임시 Makefile 복사본으로 `.env`가 배포 타깃에 섞이지 않는지, Next.js 취약 버전 아님)

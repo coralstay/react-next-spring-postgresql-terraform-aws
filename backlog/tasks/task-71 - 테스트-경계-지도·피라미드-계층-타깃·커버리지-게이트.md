@@ -4,7 +4,7 @@ title: '[테스트] 경계 지도·피라미드 계층 타깃·커버리지 게�
 status: In Progress
 assignee: []
 created_date: '2026-11-30T04:54:00Z'
-updated_date: '2026-12-08T03:57:00Z'
+updated_date: '2026-12-08T04:43:00Z'
 labels:
   - test
   - quality
@@ -59,3 +59,28 @@ dependencies: []
 ### Plan
 1. 경계 지도 문서·다이어그램 2. 계층 타깃 3. 커버리지 하한 4. 경계-테스트 대응 검사
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+## 도구 선택 (2026-12-08, 4절)
+- 백엔드 층 나누기: JUnit 5 @Tag (이름 규칙·패키지 대신)
+  - [왜] 통합 테스트 89클래스가 이미 @IntegrationTest 메타 애너테이션 하나로 모여 있다 — 태그 한 줄로 끝나고 클래스 이름·위치를 바꾸지 않는다. 이름 규칙(*IT)은 89개 파일 이름을 바꿔야 하고 Gradle 필터가 이름에 묶인다.
+  - [동작] @IntegrationTest 에 @Tag("integration"), ApplicationContextRunner·WireMock 만 쓰는 8클래스에 @Tag("slice"), 나머지 22클래스는 태그 없음 = 단위. ./gradlew test -PtestLayer=unit|slice|integration 이 includeTags/excludeTags 로 고르고, 속성이 없으면 전체(make test 그대로).
+  - [확인] test_layers_test.sh TASK-71#2(소스 문자열로 태그 분류 검사). VM 실행: unit 22클래스·127, slice 8클래스·65, integration 89클래스·696 = 888(기존 전체와 같다).
+  - [한계] ApplicationContextRunner·@SpringBootTest·WireMock 문자열 밖의 방식으로 스프링·컨테이너를 띄우는 테스트는 태그 검사가 못 잡는다. @WebMvcTest·@DataJpaTest 슬라이스는 아직 없다(TASK-72).
+- 프론트 층 나누기: vitest projects (include/exclude 두 설정 파일 대신)
+  - [왜] 한 설정 파일에서 공통 옵션(jsdom·setup·alias·coverage)을 extends: true 로 같이 쓰고, npm test 는 그대로 둘 다 돈다.
+  - [동작] unit = src/lib·src/hooks·src/*.test, slice = src/app·src/components. make test-unit/slice 가 npm test -- --project <층>. 루트 include 는 지웠다 — extends: true 가 루트 include 를 프로젝트 include 에 더해 41파일이 두 프로젝트에 다 들었다(실측: 82).
+  - [확인] vitest list: unit 9 + slice 32 = 41. VM: unit 240 + slice 337 = 577. test_layers_test 가 모든 테스트 파일이 한 프로젝트에만 드는지 검사.
+  - [한계] lib 테스트 일부도 MSW 를 쓴다(api·errors·uploads) — 네트워크 흉내가 있어도 화면 렌더가 없으면 unit 으로 본다.
+- 커버리지 하한: JaCoCo violationRules + vitest coverage.thresholds
+  - [왜] 기준(백 88·프 92)이 PR 의 Sonar 게이트에만 있었다.
+  - [동작] make test-coverage(scripts/test-layer.sh coverage): gradle -Pcoverage test jacocoTestReport jacocoTestCoverageVerification(LINE·BRANCH) + npm run test:coverage(lines·branches). CI 는 별도 coverage job(make test 에 넣지 않는다, B1).
+  - [확인] 실측(VM, 2026-12-08): 백 LINE 94.69%(3123/3298)·BRANCH 83.25%(1277/1534)·Sonar 합산 91.06%, 프 lines 96.71%(1677/1734)·branches 91.87%(1379/1501)·합산 94.47%. 하한: 백 LINE 0.88, BRANCH 0.832(실측 floor), 프 lines 92, branches 91.8(실측 floor). make test-coverage rc=0. 하한을 올린 실행은 실패: -PcoverageMinimum=0.99 → "lines covered ratio is 0.94, but expected minimum is 0.99" BUILD FAILED, --coverage.thresholds.lines=99 → "Coverage for lines (96.71%) does not meet global threshold (99%)" rc=1.
+  - [한계] 분기 빈틈 백 4.75%p(TASK-72)·프 0.13%p(TASK-74) — floor 를 지울 때까지 분기는 게이트 값이 아니다. Sonar 게이트는 그대로. 커버리지는 단언의 질을 보지 않는다(변이, TASK-74).
+
+## VM 실행 (2026-12-08, 맥 → board-rocky9.8)
+- make test-unit rc=0 138s (백 127, 프 240) · make test-slice rc=0 160s (백 65, 프 337) · make test-integration rc=0 243s (백 696) · make test-coverage rc=0 356s
+- 맥 스위트: repo 238/0, vm 139/0, k8s 103/0, deploy 159/0, tools 42/0, platform 107/0, test_layers 51/0, source_header 20 passed·2 failed(기존 Q001 lint 2건 — TASK-78, strict lint 줄 수 478 → 478 그대로)
+<!-- SECTION:NOTES:END -->

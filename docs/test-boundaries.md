@@ -1,0 +1,185 @@
+---
+title: docs/test-boundaries
+description: 테스트 경계 지도 — 백엔드 도메인 코드에서 사용자 화면까지 13개 시스템 경계마다 건너는 것·테스트 종류·위치·make 타깃·빈틈, 테스트 피라미드 층(단위·슬라이스·통합·계약·E2E·비기능)과 층 나누기 규칙, 커버리지 하한, 사용자 여정 목록
+authors: [coralstay]
+license: AGPL-3.0-only
+status: draft
+task: TASK-71
+created_date: '2026-12-08'
+updated_date: '2026-12-08'
+---
+# 테스트 경계 지도
+
+코드에서 사용자 화면까지를 13개 경계로 나누고, 경계마다 어떤 테스트가 어디에 있고 어떤 `make` 타깃이 그것을 돌리는지 적는다(TASK-71).
+다른 테스트 카드(TASK-72~77)는 이 지도에서 자기 경계의 빈틈을 메운다. 개요와 실행 방법은 [README](../README.md#테스트)에 있다.
+
+<!--dot:test-boundaries-->
+<p align="center"><img src="diagrams/test-boundaries.svg" alt="테스트 경계 지도 — 백엔드 도메인 코드에서 사용자 화면까지 13개 경계(B1~B13)와 경계별 테스트 층·make 타깃. 초록은 테스트가 두텁고, 파랑은 일부만, 빨강은 아직 없는 경계(담당 카드)"></p>
+<!--/dot:test-boundaries-->
+
+- 원본은 [`diagrams/test-boundaries.dot`](../diagrams/test-boundaries.dot)이다. 그림은 `make diagrams`로 다시 만든다.
+- 지도와 실제 테스트가 어긋나지 않게 `make test`(repo_test, `TASK-71#4`)가 경계마다 `- 위치:` 줄의 glob이 실제 파일에 맞는지 본다.
+  테스트가 아직 없는 경계는 `없음(카드 TASK-N)`으로 적는다. 테스트를 옮기거나 지우면 이 문서도 같이 고친다.
+
+## 층(피라미드)과 make 타깃
+
+| 층 | 백엔드(JUnit) | 프론트(vitest) | 타깃 | `make test`에 있나 |
+|---|---|---|---|---|
+| 단위 | 태그 없는 클래스(스프링·컨테이너 없음) 22클래스·127개 | 프로젝트 `unit`(lib·hooks·설정) 9파일 | `make test-unit` | 있다 |
+| 슬라이스 | `@Tag("slice")` — `ApplicationContextRunner` 부분 컨텍스트·stub 서버 8클래스·65개 | 프로젝트 `slice`(페이지·컴포넌트 렌더 + MSW) 32파일 | `make test-slice` | 있다 |
+| 통합 | `@Tag("integration")` = `@IntegrationTest`(전체 기동 + Testcontainers PostgreSQL·MinIO) 89클래스·696개 | — | `make test-integration` | 있다 |
+| 계약 | 없음(TASK-73) | 없음(TASK-73) | `make test-contract`(안내 후 0) | 없다 |
+| E2E | Playwright chromium 8시나리오(로컬 스택) | | `make test-e2e` = `make e2e` | 없다(느리다) |
+| 비기능 | 없음(TASK-77) | | `make test-nfr`(안내 후 0) | 없다 |
+| 플랫폼 실측 | 없음(TASK-76) | | `make test-platform`(안내 후 0) | 없다 |
+| 변이 | 없음(TASK-74) | | `make test-mutation`(안내 후 0) | 없다 |
+| 커버리지 하한 | JaCoCo LINE·BRANCH | vitest `coverage.thresholds` | `make test-coverage`(CI `coverage` job) | 없다 |
+
+개수는 2026-12-08 VM 실행 기준이다(백엔드 전체 888 = 127 + 65 + 696). 셸·인프라 스위트(`scripts/test/*_test.sh`, Terraform test)는 층 타깃이 아니라 `make test`가 돌린다.
+
+**`make test`는 그대로다(TASK-71#B1).** 커밋 훅이 부르는 `make test`는 지금까지의 전체 집합(셸 스위트·Terraform·백엔드 전체·프론트 전체)을 그대로 돌리고,
+층 필터·커버리지·E2E·비기능 같은 무거운 층을 더하지 않는다(8GB 맥·5GB VM). 무거운 층은 위의 별도 타깃으로만 돈다.
+층 타깃은 맥에서 실행하면 다른 테스트 타깃처럼 개발 VM 안에서 돈다(`vm_proxy_if_mac`). 돌릴 것이 없는 자리표시 층은 VM 으로 넘기지 않는다.
+
+## 층 나누기 규칙
+
+- **백엔드 — JUnit 5 `@Tag`.** `@IntegrationTest` 메타 애너테이션이 `@Tag("integration")`을 달아, 통합 테스트 89클래스는 파일을 고치지 않고 통합 층이 된다.
+  부분 컨텍스트(`ApplicationContextRunner`)나 stub 서버(WireMock)만 쓰는 클래스에는 `@Tag("slice")`를 직접 단다. 둘 다 아니면 단위다.
+  `./gradlew test -PtestLayer=unit|slice|integration`이 태그를 고른다(`unit` = slice·integration 제외). 속성이 없으면 전체다.
+  - 이름 규칙(`*IT`·패키지) 대신 태그를 고른 이유: 통합 테스트가 이미 `@IntegrationTest` 하나로 모여 있어 한 줄로 끝나고, 클래스 이름·위치를 바꾸지 않는다.
+  - 태그를 빠뜨린 스프링 테스트가 단위 층에 섞이지 않게 `test_layers_test`(TASK-71#2)가 소스를 본다: `@IntegrationTest`·`@SpringBootTest`면 통합,
+    `ApplicationContextRunner`·WireMock 을 쓰면 `@Tag("slice")`, 나머지는 층 태그 없음.
+- **프론트 — vitest `projects`.** `frontend/vitest.config.mts`의 `unit`(`src/lib/**`·`src/hooks/**`·`src/*.test.*`)과 `slice`(`src/app/**`·`src/components/**`).
+  `npm test`는 둘 다 돌고, `npm test -- --project unit`이 하나만 고른다. `test_layers_test`가 모든 테스트 파일이 한 프로젝트에만 드는지 본다.
+  - 루트에 `include`를 두지 않는다 — `extends: true`가 루트 `include`를 프로젝트 `include`에 더해 모든 파일이 두 프로젝트에 다 들었다(TASK-71 실측).
+  - 페이지·컴포넌트 테스트는 MSW 로 API 를 흉내 내고 jsdom 에 렌더하는 "화면 단위"라 슬라이스로 본다. 실제 백엔드와는 붙지 않는다(그것은 B6 계약·B9 E2E).
+
+## 경계
+
+### B1. 백엔드 도메인·서비스 단위
+- 건너는 것: 메서드 호출 — 순수 도메인 규칙(닉네임·태그 이름·전화번호 정규화·JWT 서명·OAuth 사용자 정보 매핑·오류 코드 변환).
+- 테스트 종류: JUnit 단위(스프링·컨테이너 없음, 태그 없음).
+- 위치: `backend/src/test/java/com/example/board/auth/oauth/*UserInfoMapperTest.java` · `backend/src/test/java/com/example/board/auth/{jwt,local,identity}/*Test.java` · `backend/src/test/java/com/example/board/{tag,sms}/*NamesTest.java` · `backend/src/test/java/com/example/board/common/{DbErrors,CaseInsensitiveEnumConverter,ValidationMessage}Test.java`
+- make 타깃: `make test-unit`
+- 현황·빈틈: 22클래스·127개. 서비스 계층(PostService·AdminUserService 등)의 단위 테스트는 거의 없고 통합 테스트로만 덮인다 — TASK-72.
+
+### B2. 백엔드 HTTP·보안 필터
+- 건너는 것: HTTP 요청 → 필터 체인(CSRF·세션·Bearer JWT·역할 재확인·클라이언트 IP) → 컨트롤러 → JSON 오류 계약.
+- 테스트 종류: 통합(실제 포트 + MockMvc 없는 HTTP, 보안 매트릭스), 일부 단위(필터·IP 해석).
+- 위치: `backend/src/test/java/com/example/board/security/*Test.java` · `backend/src/test/java/com/example/board/admin/AdminSecurityMatrixTest.java` · `backend/src/test/java/com/example/board/common/{ErrorContract,ParameterError,PagingLimit,RequestBodyLimit,RequestBodyStrictness}Test.java`
+- make 타깃: `make test-integration` · `make test-unit`
+- 현황·빈틈: 경로·역할 매트릭스는 통합으로 두텁다. `@WebMvcTest` 슬라이스가 없어 필터 하나를 바꿔도 전체 기동 테스트를 돌려야 한다 — TASK-72.
+
+### B3. 영속성 (PostgreSQL·Flyway·락)
+- 건너는 것: JPA·JDBC SQL, Flyway 마이그레이션(스키마·pg_trgm), 행 잠금·ShedLock, DB 오류·타임아웃.
+- 테스트 종류: 통합(Testcontainers PostgreSQL 18, 동시성 경합 테스트 포함).
+- 위치: `backend/src/test/java/com/example/board/{post,user}/*SchemaTest.java` · `backend/src/test/java/com/example/board/common/{MigrationJob,SchedulerLock,DbFailure,DbTimeoutDefaults,PgTrgmFailureAnalyzer,SqlErrorLogPrivacy}Test.java` · `backend/src/test/java/com/example/board/**/*RaceTest.java` · `backend/src/test/java/com/example/board/post/PostLikeVisibilityLockTest.java`
+- make 타깃: `make test-integration`
+- 현황·빈틈: 실제 PostgreSQL 로 두텁다. `@DataJpaTest` 슬라이스가 없어 리포지터리 쿼리만 빠르게 보는 길이 없다 — TASK-72.
+
+### B4. 객체 저장소 (MinIO)
+- 건너는 것: S3 presigned PUT·HeadObject·태그·삭제(첨부 이미지), 저장소 실패·타임아웃, 고아·대기 첨부 정리.
+- 테스트 종류: 통합(Testcontainers MinIO), 슬라이스(S3 클라이언트 타임아웃·업로드 설정 — 부분 컨텍스트).
+- 위치: `backend/src/test/java/com/example/board/attachment/*Test.java`
+- make 타깃: `make test-integration` · `make test-slice`
+- 현황·빈틈: MinIO 로 실제 S3 프로토콜을 지난다. 실제 AWS S3·CloudFront 의 권한·CORS 는 배포 후에만 보인다(B13).
+
+### B5. 외부 OAuth·SMS
+- 건너는 것: OAuth 제공자(토큰·userinfo·JWKS — Google·GitHub·Naver·Kakao·Cognito), SMS 발송(AWS End User Messaging).
+- 테스트 종류: 통합(WireMock 제공자 stub, 메모리 SMS 수신함), 슬라이스(HTTP 클라이언트 타임아웃), 단위(사용자 정보 매핑).
+- 위치: `backend/src/test/java/com/example/board/auth/oauth/*Test.java` · `backend/src/test/java/com/example/board/sms/*Test.java` · `backend/src/test/java/com/example/board/auth/phone/*Test.java` · `backend/src/test/java/com/example/board/support/OAuthProviderStub.java`
+- make 타깃: `make test-integration` · `make test-slice` · `make test-unit`
+- 현황·빈틈: 모두 stub 이다 — 실제 제공자의 응답 형식이 바뀌면 잡지 못한다(수동 확인: docs/oauth-setup.md·docs/sms-setup.md).
+
+### B6. 백엔드↔프론트 API 계약
+- 건너는 것: JSON 요청·응답 모양, 오류 코드, 쿠키·CSRF 헤더 — 백엔드 컨트롤러와 프론트 `src/lib/*.ts` 사이.
+- 테스트 종류: 계약 테스트(OpenAPI 스키마 대조) — 아직 없다.
+- 위치: 없음(카드 TASK-73)
+- make 타깃: `make test-contract`
+- 현황·빈틈: 프론트 MSW 핸들러(`frontend/src/test/*.ts`)는 손으로 쓴 흉내라 백엔드와 어긋나도 둘 다 녹색이다. 지금은 E2E 8시나리오만 둘을 실제로 붙인다.
+
+### B7. 프론트 단위 (lib·hooks)
+- 건너는 것: 함수·훅 호출 — API 클라이언트(fetch·CSRF·재시도), 인증 상태, 임시 저장, 태그·업로드 규칙, next.config.
+- 테스트 종류: vitest 프로젝트 `unit`(jsdom, 일부 MSW).
+- 위치: `frontend/src/lib/*.test.ts` · `frontend/src/hooks/*.test.tsx` · `frontend/src/next-config.test.ts`
+- make 타깃: `make test-unit`
+- 현황·빈틈: 9파일. `board.ts`·`validation.ts`·`admin.ts` 등은 단위 테스트 없이 페이지 테스트로만 덮인다 — TASK-74.
+
+### B8. 프론트 페이지·컴포넌트
+- 건너는 것: 사용자 입력(Testing Library) → React 화면 → fetch(MSW 가 받는다) → 화면 갱신·라우팅.
+- 테스트 종류: vitest 프로젝트 `slice`(jsdom 렌더 + MSW).
+- 위치: `frontend/src/app/**/*.test.tsx` · `frontend/src/components/**/*.test.tsx`
+- make 타깃: `make test-slice`
+- 현황·빈틈: 32파일로 두텁다. 접근성은 역할 테스트(`a11y-roles.test.tsx`)뿐이고 axe 자동 검사가 없다 — TASK-74.
+
+### B9. 브라우저 E2E
+- 건너는 것: 실제 브라우저 → next dev → 실제 백엔드 → PostgreSQL·MinIO(전 구간).
+- 테스트 종류: Playwright(chromium, 직렬 시나리오), 격리된 compose 스택.
+- 위치: `frontend/e2e/*.spec.ts`
+- make 타깃: `make test-e2e` · `make e2e`
+- 현황·빈틈: 8시나리오, chromium 하나, CI 밖(로컬·VM 에서만). 아래 사용자 여정 중 빈 곳·여러 브라우저·k3s 대상은 TASK-75.
+
+### B10. 빌드·이미지
+- 건너는 것: 소스 → bootJar·백엔드 이미지(Dockerfile, arm64)·프론트 정적 export(`out/`) → ECR·S3.
+- 테스트 종류: 셸 스위트(배포 스크립트 DRY_RUN·가짜 docker/aws·shellcheck·actionlint), CI 의 bootJar·`npm run build`.
+- 위치: `scripts/test/deploy_test.sh` · `scripts/test/tools_test.sh`
+- make 타깃: `make test`
+- 현황·빈틈: 이미지를 실제로 띄워 health UP 을 보는 테스트가 없다 — TASK-76(`make test-platform`).
+
+### B11. 인프라 코드 (Terraform·k8s 매니페스트)
+- 건너는 것: Terraform 모듈·루트 스택(AWS 리소스), kustomize 매니페스트(k3s), CloudFront Function, 비용 상한.
+- 테스트 종류: `terraform test`(mock_provider, 오프라인)·validate·fmt, kubeconform 스키마 검증·예산, CloudFront Function Node 실행, Infracost 상한.
+- 위치: `infra/**/*.tftest.hcl` · `scripts/test/{k8s,platform,cost}_test.sh` · `scripts/test/cf_function_test.mjs`
+- make 타깃: `make test`
+- 현황·빈틈: 정적 검사로 두텁다. 실제 apply 결과는 보지 않는다(비용·권한 — 유저 몫).
+
+### B12. 플랫폼·런타임 (VM·k3s)
+- 건너는 것: 맥 → Rocky 개발 VM(UTM·ssh·rsync) → k3s 설치·프로필·Pod 기동 → ServiceLB·Traefik.
+- 테스트 종류: 셸 스위트(가짜 utmctl·ssh·systemctl·k3s·kubectl), 실측은 수동 `make k8s-smoke`.
+- 위치: `scripts/test/vm_test.sh` · `scripts/test/k8s_test.sh`
+- make 타깃: `make test` · `make k8s-smoke` · `make test-platform`
+- 현황·빈틈: 절차는 가짜 명령으로 고정돼 있지만 실제 k3s 위 기동·스모크는 자동이 아니다 — TASK-76.
+
+### B13. 비기능·배포 후 (보안·성능·접근성·스모크)
+- 건너는 것: 운영 URL(CloudFront → S3·EC2) — 응답 시간·오류율, 보안 헤더·취약점, 접근성, 배포 직후 동작.
+- 테스트 종류: 배포 스모크(읽기 전용, 수동 `make smoke`), 운영 안전 설정 검사(백엔드 기동 시). 부하·DAST·axe 는 없다.
+- 위치: `scripts/test/smoke_test.sh` · `backend/src/test/java/com/example/board/security/ProductionSafetyCheckTest.java`
+- make 타깃: `make test-nfr` · `make smoke`
+- 현황·빈틈: 부하(k6)·DAST(ZAP)·배포 후 자동 확인 — TASK-77. 자동 접근성 검사 — TASK-74.
+
+## 커버리지 하한
+
+`make test-coverage`가 백엔드 전체 테스트(JaCoCo)와 프론트 전체 테스트(vitest v8)를 커버리지와 함께 돌리고 하한 미만이면 실패한다. CI 는 `coverage` job 이 같은 타깃을 돈다.
+하한 값의 기준은 Sonar CI 게이트(`scripts/_sonar.sh`의 `board-ci-* coverage`)다. Sonar 의 `coverage`는 줄·분기를 합친 한 숫자라, 여기서는 줄·분기에 각각 건다.
+
+| | Sonar 게이트 | 실측(2026-12-08, VM) | 하한 | 빈틈 |
+|---|---|---|---|---|
+| 백엔드 LINE | 88 | 94.69% (3123/3298) | 0.88 | — |
+| 백엔드 BRANCH | 88 | 83.25% (1277/1534) | **0.832**(실측 0.1%p 내림) | 빈틈 4.75%p — TASK-72 가 올린 뒤 `coverageFloor`를 지운다 |
+| 백엔드 Sonar 합산 | 88 | 91.06% | (Sonar) | — |
+| 프론트 lines | 92 | 96.71% (1677/1734) | 92 | — |
+| 프론트 branches | 92 | 91.87% (1379/1501) | **91.8**(실측 0.1%p 내림) | 빈틈 0.13%p — TASK-74 가 올린 뒤 `COVERAGE_FLOOR`를 지운다 |
+| 프론트 Sonar 합산 | 92 | 94.47% | (Sonar) | — |
+
+- 하한은 `backend/build.gradle.kts`(`coverageGate`·`coverageFloor`)와 `frontend/vitest.config.mts`(`COVERAGE_GATE`·`thresholds`)에 있고,
+  `test_layers_test`(TASK-71#3)가 게이트 값이 Sonar 게이트와 같은지, 게이트보다 낮춘 하한이 있으면 이 절에 빈틈이 적혀 있는지 본다. Sonar 게이트는 낮추지 않는다.
+- 하한을 일부러 올려 검사가 살아 있는지 본다: `./gradlew -Pcoverage jacocoTestCoverageVerification -PcoverageMinimum=0.99`(올리기만 된다),
+  `npx vitest run --coverage --coverage.thresholds.lines=99`. 둘 다 실패해야 한다(TASK-71 노트).
+- 커버리지는 단언의 질을 보지 않는다 — 변이 테스트(TASK-74, `make test-mutation`)가 보완한다.
+
+## 사용자 여정
+
+TASK-75(E2E 확대)가 이 목록을 시나리오로 옮긴다. "E2E"는 지금 `frontend/e2e/smoke.spec.ts`에 있는지, "아래 층"은 E2E 가 없을 때 그 여정을 덮는 테스트다.
+
+- J1 LOCAL 가입 → 로그아웃 → 로그인. E2E: 있음. 아래 층: `SignupTest`·`LoginTest`, `signup.test.tsx`·`login.test.tsx`.
+- J2 소셜 로그인(OAuth) 첫 로그인 → 계정 생성, 콜백 오류 안내. E2E: 없음(제공자 stub 필요). 아래 층: `OAuth2LoginTest`·`NaverKakaoLoginTest`, `callback.test.tsx`.
+- J3 휴대폰 OTP 로그인, 민감 작업 전 휴대폰 재확인(step-up). E2E: OTP 로그인만. 아래 층: `PhoneVerifyTest`·`PhoneStepUpTest`, `step-up.test.tsx`.
+- J4 계정 화면에서 로그인 수단 연결·해제(마지막 수단 해제 거부). E2E: 없음. 아래 층: `IdentityLinkTest`, `account.test.tsx`.
+- J5 글쓰기: 카테고리·태그·이미지 첨부 → 등록, 작성 중 임시 저장·이탈 경고. E2E: 등록·첨부만. 아래 층: `PostWriteTest`·`AttachmentFlowTest`, `post-editor.test.tsx`·`session-draft.test.tsx`.
+- J6 글 수정(동시 수정 충돌 안내)·삭제(확인 창). E2E: 삭제만. 아래 층: `PostConcurrentModificationTest`, `editor-errors.test.tsx`.
+- J7 목록·태그·검색·인기순 정렬·페이지 이동. E2E: 목록·태그·검색. 아래 층: `PostSearchTest`·`PostPopularSortTest`, `post-list.test.tsx`.
+- J8 글 보기 → 좋아요(실패 시 되돌림)·댓글. E2E: 있음. 아래 층: `PostLikeTest`·`CommentApiTest`, `like-rollback.test.tsx`.
+- J9 남의 글: 수정·삭제 버튼 없음, API 403. E2E: 있음. 아래 층: `AuthorizationTest`, `post-permissions.test.tsx`.
+- J10 관리자: 사용자 정지 → 그 사용자 다음 쓰기·로그인 거부, 세션 폐기, 카테고리·글 관리. E2E: 정지만. 아래 층: `AdminUserApiTest`·`AdminCategoryApiTest`·`AdminPostApiTest`, `admin.test.tsx`.
+- J11 세션 만료·토큰 갱신·오프라인·서버 오류 화면. E2E: 없음. 아래 층: `RefreshTest`·`ExpiredBearerTest`, `session-expiry.test.tsx`·`offline.test.tsx`·`error-pages.test.tsx`.
+- J12 운영 URL 첫 화면·API health·정적 페이지 경로(CloudFront). E2E: 없음(배포 후). 아래 층: `smoke_test.sh`(수동 `make smoke`), `cf_function_test.mjs`.

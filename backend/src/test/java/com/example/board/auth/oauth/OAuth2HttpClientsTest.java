@@ -5,7 +5,7 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-11-06'
+// updated_date: '2026-12-08'
 // ---
 package com.example.board.auth.oauth;
 
@@ -24,6 +24,7 @@ import java.util.Date;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -53,6 +54,8 @@ import com.nimbusds.jwt.SignedJWT;
  * TASK-25#3 BE-21 OAuth 제공자 HTTP 호출(토큰·userinfo·JWKS)의 연결·읽기 타임아웃. 설정({@code app.oauth2.http.*})의 기본값·검증과,
  * 응답을 늦게 주는 로컬 서버(WireMock 지연)에 대해 세 클라이언트가 읽기 타임아웃 안에 실패하는지 본다.
  */
+// TASK-71#2 슬라이스 층(make test-slice): 스프링 부분 컨텍스트(ApplicationContextRunner)·stub 서버만 쓰고 전체 기동·컨테이너는 없다
+@Tag("slice")
 class OAuth2HttpClientsTest {
 
 	static final Duration READ_TIMEOUT = Duration.ofMillis(500);

@@ -5,7 +5,7 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-11-06'
+// updated_date: '2026-12-08'
 // ---
 package com.example.board.sms;
 
@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -30,6 +31,8 @@ import software.amazon.awssdk.services.pinpointsmsvoicev2.model.SendTextMessageR
 
 /** TASK-7#1 SmsSender 구현(콘솔·메모리·End User Messaging)과 설정({@code app.sms.provider})에 따른 선택. */
 @ExtendWith(OutputCaptureExtension.class)
+// TASK-71#2 슬라이스 층(make test-slice): 스프링 부분 컨텍스트(ApplicationContextRunner)·stub 서버만 쓰고 전체 기동·컨테이너는 없다
+@Tag("slice")
 class SmsSenderTest {
 
 	private final ApplicationContextRunner context = new ApplicationContextRunner()

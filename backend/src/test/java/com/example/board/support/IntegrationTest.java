@@ -5,7 +5,7 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-11-06'
+// updated_date: '2026-12-08'
 // ---
 package com.example.board.support;
 
@@ -15,6 +15,7 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
+import org.junit.jupiter.api.Tag;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 
@@ -30,6 +31,8 @@ import com.example.board.TestcontainersConfiguration;
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
 @Documented
+// TASK-71#2 이 애너테이션을 쓰는 클래스는 모두 통합 층이다(make test-integration = gradle -PtestLayer=integration). JUnit 이 메타 애너테이션의 @Tag 를 읽는다
+@Tag("integration")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
 		properties = { "app.admin.email=" + IntegrationTest.ADMIN_EMAIL,
 				"app.public-base-url=" + IntegrationTest.PUBLIC_BASE_URL,

@@ -2,6 +2,13 @@ import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
+// TASK-71#3 커버리지 하한 — Sonar CI 게이트(scripts/_sonar.sh: board-ci-frontend coverage LT 92)와 같은 값.
+// npm run test:coverage(make test-coverage·make sonar-scan)일 때만 검사하고, 미만이면 실패한다. npm test(make test)는 커버리지를 재지 않는다.
+// 지금 코드가 게이트에 못 미치는 지표는 실측값(내림)을 하한(COVERAGE_FLOOR)으로 둔다 — branches 실측 91.87%(2026-12-08, 1379/1501).
+// Sonar 게이트(줄·분기 합산 94.47%)는 그대로다. 차이는 docs/test-boundaries.md 커버리지 하한 절, 올리는 일은 TASK-74(프론트 단위 확대).
+const COVERAGE_GATE = 92;
+const COVERAGE_FLOOR = { branches: 91.8 };
+
 export default defineConfig({
   plugins: [react()],
   resolve: {
@@ -11,7 +18,16 @@ export default defineConfig({
     environment: "jsdom",
     globals: false,
     setupFiles: ["./vitest.setup.ts"],
-    include: ["src/**/*.test.{ts,tsx}"],
+    // TASK-71#2 피라미드 층: npm test(= make test)는 두 프로젝트를 모두 돈다. make test-unit·test-slice 가 --project 로 하나만 고른다.
+    //   unit  = 순수 로직(lib·hooks·설정) — 화면 렌더 없음.  slice = 페이지·컴포넌트 렌더 + MSW 로 API 를 흉내 낸 화면 단위(docs/test-boundaries.md)
+    // 루트에 include 를 두지 않는다 — extends: true 가 루트 include 를 프로젝트 include 에 더해(배열 병합) 모든 파일이 두 프로젝트에 다 든다(TASK-71 실측).
+    // 프로젝트 include 는 name 다음 줄 한 줄로 둔다 — test_layers_test 가 모든 테스트 파일이 한 프로젝트에만 드는지 이 줄을 읽어 검사한다.
+    projects: [
+      { extends: true, test: { name: "unit",
+        include: ["src/lib/**/*.test.{ts,tsx}", "src/hooks/**/*.test.{ts,tsx}", "src/*.test.{ts,tsx}"] } },
+      { extends: true, test: { name: "slice",
+        include: ["src/app/**/*.test.{ts,tsx}", "src/components/**/*.test.{ts,tsx}"] } },
+    ],
     // 파일의 첫 테스트는 jsdom·모듈 로딩(콜드 스타트)까지 떠안아, make test 가 백엔드 빌드와 겹치면 기본 5초를 넘겼다(TASK-29 리뷰).
     // 실제로 멈춘 테스트는 그대로 잡히고 느린 머신에서만 여유를 준다. 워커 수도 코어 절반으로 묶어 부하를 줄인다.
     testTimeout: 15_000,
@@ -26,6 +42,10 @@ export default defineConfig({
       reportsDirectory: "coverage",
       include: ["src/**/*.{ts,tsx}"],
       exclude: ["src/**/*.test.{ts,tsx}"],
+      thresholds: {
+        lines: COVERAGE_GATE,
+        branches: Math.min(COVERAGE_GATE, COVERAGE_FLOOR.branches),
+      },
     },
   },
 });

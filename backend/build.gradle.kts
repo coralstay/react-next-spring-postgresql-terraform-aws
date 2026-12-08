@@ -69,6 +69,23 @@ tasks.withType<Test> {
 	useJUnitPlatform()
 }
 
+// TASK-71#2 테스트 피라미드 층: -PtestLayer=unit|slice|integration (없거나 all 이면 전체 — make test 는 그대로 전체다, TASK-71#B1).
+// 층은 JUnit 태그로 나눈다: integration = @IntegrationTest 메타 애너테이션(전체 기동 + Testcontainers), slice = 클래스의 @Tag("slice")
+// (ApplicationContextRunner 부분 컨텍스트·stub 서버), unit = 둘 다 아닌 클래스(스프링·컨테이너 없음). 기준은 docs/test-boundaries.md.
+val testLayer: String = providers.gradleProperty("testLayer").getOrElse("all")
+tasks.test {
+	inputs.property("testLayer", testLayer)
+	useJUnitPlatform {
+		when (testLayer) {
+			"all" -> {}
+			"unit" -> excludeTags("slice", "integration")
+			"slice" -> includeTags("slice")
+			"integration" -> includeTags("integration")
+			else -> throw GradleException("알 수 없는 testLayer=$testLayer (unit|slice|integration|all)")
+		}
+	}
+}
+
 // TASK-67#4 커버리지(JaCoCo XML)는 분석 때만(-Pcoverage) — 평소 make test 에는 에이전트를 붙이지 않는다
 jacoco {
 	toolVersion = "0.8.16"
@@ -84,6 +101,30 @@ tasks.jacocoTestReport {
 	reports {
 		xml.required = true
 		html.required = false
+	}
+}
+
+// TASK-71#3 커버리지 하한 — Sonar CI 게이트(scripts/_sonar.sh: board-ci-backend coverage LT 88)와 같은 값을 LINE·BRANCH 에 건다.
+// make test-coverage 가 ./gradlew -Pcoverage test jacocoTestReport jacocoTestCoverageVerification 으로 부르고, 미만이면 실패한다.
+// 지금 코드가 게이트에 못 미치는 카운터는 실측값(0.1%p 내림)을 하한(coverageFloor)으로 둔다 — BRANCH 실측 83.25%(2026-12-08, 1277/1534).
+// Sonar 게이트(줄·분기 합산 91.06%)는 그대로다. 차이는 docs/test-boundaries.md 커버리지 하한 절, 올리는 일은 TASK-72(단위·슬라이스 확대).
+// -PcoverageMinimum=<0~1> 은 하한을 올리기만 한다(일부러 실패시켜 검사가 살아 있는지 확인할 때) — 낮출 수 없다.
+val coverageGate = "0.88"
+val coverageFloor = mapOf("BRANCH" to "0.832")
+val coverageRaise = providers.gradleProperty("coverageMinimum").orNull
+fun coverageMinimum(counter: String): java.math.BigDecimal =
+	listOfNotNull(coverageFloor[counter] ?: coverageGate, coverageRaise).maxOf { it.toBigDecimal() }
+tasks.jacocoTestCoverageVerification {
+	violationRules {
+		for (c in listOf("LINE", "BRANCH")) {
+			rule {
+				limit {
+					counter = c
+					value = "COVEREDRATIO"
+					minimum = coverageMinimum(c)
+				}
+			}
+		}
 	}
 }
 

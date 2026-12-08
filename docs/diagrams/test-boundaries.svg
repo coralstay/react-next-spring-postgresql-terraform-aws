@@ -1,0 +1,231 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg data-generated-by="scripts/build-diagrams.py" role="img" aria-label="테스트 경계 지도 — 백엔드 도메인 코드에서 사용자 화면까지 13개 경계(B1~B13)와 경계별 테스트 층·make 타깃. 초록은 테스트가 두텁고, 파랑은 일부만, 빨강은 아직 없는 경계(담당 카드)" width="1606" height="437"
+ viewBox="0.00 0.00 1606.00 437.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<style>svg { --d-ink: #1f2328; --d-muted: #59636e; --d-line: #8c959f; --d-surface: #ffffff; --d-surface-2: #f6f8fa; --d-accent: #0969da; --d-accent-bg: #ddf4ff; --d-aws: #bc4c00; --d-aws-bg: #fff1e5; --d-ext: #8250df; --d-ext-bg: #fbefff; --d-data: #1a7f37; --d-data-bg: #dafbe1; --d-warn: #cf222e; --d-bg: #ffffff; }
+@media (prefers-color-scheme: dark) { svg { --d-ink: #e6edf3; --d-muted: #9198a1; --d-line: #656c76; --d-surface: #151b23; --d-surface-2: #1c2128; --d-accent: #4493f8; --d-accent-bg: #0c2d6b; --d-aws: #f0883e; --d-aws-bg: #3d1e0b; --d-ext: #ab7df8; --d-ext-bg: #2b1b4a; --d-data: #3fb950; --d-data-bg: #0f2d19; --d-warn: #f85149; --d-bg: #0d1117; } }
+text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", Helvetica, Arial, sans-serif; }</style>
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(21.6 415.6)">
+<title>test_boundaries</title>
+<polygon stroke="none" points="-21.6,21.6 -21.6,-415.6 1584.17,-415.6 1584.17,21.6 -21.6,21.6" style="fill:var(--d-bg)"/>
+<g id="clust1" class="cluster">
+<title>cluster_backend</title>
+<path d="M20,-222C20,-222 366.19,-222 366.19,-222 372.19,-222 378.19,-228 378.19,-234 378.19,-234 378.19,-292 378.19,-292 378.19,-298 372.19,-304 366.19,-304 366.19,-304 20,-304 20,-304 14,-304 8,-298 8,-292 8,-292 8,-234 8,-234 8,-228 14,-222 20,-222" style="fill:var(--d-surface-2);stroke:var(--d-line)"/>
+<text xml:space="preserve" text-anchor="middle" x="193.09" y="-289.55" font-size="11.00" style="fill:var(--d-muted)">백엔드 (Spring Boot)</text>
+</g>
+<g id="clust2" class="cluster">
+<title>cluster_deps</title>
+<path d="M220.78,-8C220.78,-8 394.31,-8 394.31,-8 400.31,-8 406.31,-14 406.31,-20 406.31,-20 406.31,-202 406.31,-202 406.31,-208 400.31,-214 394.31,-214 394.31,-214 220.78,-214 220.78,-214 214.78,-214 208.78,-208 208.78,-202 208.78,-202 208.78,-20 208.78,-20 208.78,-14 214.78,-8 220.78,-8" style="fill:var(--d-surface-2);stroke:var(--d-line)"/>
+<text xml:space="preserve" text-anchor="middle" x="307.55" y="-199.55" font-size="11.00" style="fill:var(--d-muted)">백엔드가 기대는 것</text>
+</g>
+<g id="clust3" class="cluster">
+<title>cluster_frontend</title>
+<path d="M502.56,-109C502.56,-109 768.12,-109 768.12,-109 774.12,-109 780.12,-115 780.12,-121 780.12,-121 780.12,-179 780.12,-179 780.12,-185 774.12,-191 768.12,-191 768.12,-191 502.56,-191 502.56,-191 496.56,-191 490.56,-185 490.56,-179 490.56,-179 490.56,-121 490.56,-121 490.56,-115 496.56,-109 502.56,-109" style="fill:var(--d-surface-2);stroke:var(--d-line)"/>
+<text xml:space="preserve" text-anchor="middle" x="635.34" y="-176.55" font-size="11.00" style="fill:var(--d-muted)">프론트 (Next.js 정적 export)</text>
+</g>
+<g id="clust4" class="cluster">
+<title>cluster_delivery</title>
+<path d="M823.12,-169C823.12,-169 1250.71,-169 1250.71,-169 1256.71,-169 1262.71,-175 1262.71,-181 1262.71,-181 1262.71,-301 1262.71,-301 1262.71,-307 1256.71,-313 1250.71,-313 1250.71,-313 823.12,-313 823.12,-313 817.12,-313 811.12,-307 811.12,-301 811.12,-301 811.12,-181 811.12,-181 811.12,-175 817.12,-169 823.12,-169" style="fill:var(--d-surface-2);stroke:var(--d-line)"/>
+<text xml:space="preserve" text-anchor="middle" x="1036.92" y="-298.55" font-size="11.00" style="fill:var(--d-muted)">빌드·배포·실행 환경</text>
+</g>
+<g id="clust5" class="cluster">
+<title>cluster_legend</title>
+<path fill="none" d="M38,-312C38,-312 599.22,-312 599.22,-312 605.22,-312 611.22,-318 611.22,-324 611.22,-324 611.22,-374 611.22,-374 611.22,-380 605.22,-386 599.22,-386 599.22,-386 38,-386 38,-386 32,-386 26,-380 26,-374 26,-374 26,-324 26,-324 26,-318 32,-312 38,-312" style="stroke:var(--d-line)"/>
+<text xml:space="preserve" text-anchor="middle" x="318.61" y="-371.55" font-size="11.00" style="fill:var(--d-muted)">범례</text>
+</g>
+<g id="node1" class="node">
+<title>b1</title>
+<path stroke-width="1.2" d="M114.28,-273.94C114.28,-273.94 28,-273.94 28,-273.94 22,-273.94 16,-267.94 16,-261.94 16,-261.94 16,-242.06 16,-242.06 16,-236.06 22,-230.06 28,-230.06 28,-230.06 114.28,-230.06 114.28,-230.06 120.28,-230.06 126.28,-236.06 126.28,-242.06 126.28,-242.06 126.28,-261.94 126.28,-261.94 126.28,-267.94 120.28,-273.94 114.28,-273.94" style="fill:var(--d-accent-bg);stroke:var(--d-accent)"/>
+<text xml:space="preserve" text-anchor="middle" x="71.14" y="-260.12" font-size="10.00" style="fill:var(--d-ink)">B1 도메인·서비스 단위</text>
+<text xml:space="preserve" text-anchor="middle" x="71.14" y="-248.12" font-size="10.00" style="fill:var(--d-ink)">JUnit 태그 없음</text>
+<text xml:space="preserve" text-anchor="middle" x="71.14" y="-236.12" font-size="10.00" style="fill:var(--d-ink)">make test&#45;unit</text>
+</g>
+<g id="node2" class="node">
+<title>b2</title>
+<path stroke-width="1.2" d="M358.19,-274.04C358.19,-274.04 256.91,-274.04 256.91,-274.04 250.91,-274.04 244.91,-268.04 244.91,-262.04 244.91,-262.04 244.91,-241.96 244.91,-241.96 244.91,-235.96 250.91,-229.96 256.91,-229.96 256.91,-229.96 358.19,-229.96 358.19,-229.96 364.19,-229.96 370.19,-235.96 370.19,-241.96 370.19,-241.96 370.19,-262.04 370.19,-262.04 370.19,-268.04 364.19,-274.04 358.19,-274.04" style="fill:var(--d-accent-bg);stroke:var(--d-accent)"/>
+<text xml:space="preserve" text-anchor="middle" x="307.55" y="-260.22" font-size="10.00" style="fill:var(--d-ink)">B2 HTTP·보안 필터</text>
+<text xml:space="preserve" text-anchor="middle" x="307.55" y="-248.22" font-size="10.00" style="fill:var(--d-ink)">통합(보안 매트릭스) · 단위</text>
+<text xml:space="preserve" text-anchor="middle" x="307.55" y="-236.03" font-size="10.00" style="fill:var(--d-ink)">make test&#45;integration</text>
+</g>
+<g id="edge1" class="edge">
+<title>b1&#45;&gt;b2</title>
+<path fill="none" d="M126.8,-252C159.36,-252 201.04,-252 236.06,-252" style="stroke:var(--d-line)"/>
+<polygon points="235.83,-254.45 242.83,-252 235.83,-249.55 235.83,-254.45" style="fill:var(--d-line);stroke:var(--d-line)"/>
+<text xml:space="preserve" text-anchor="middle" x="171.53" y="-254.7" font-size="9.00" style="fill:var(--d-muted)">컨트롤러</text>
+</g>
+<g id="node3" class="node">
+<title>b3</title>
+<path stroke-width="1.2" d="M386.31,-121.94C386.31,-121.94 228.78,-121.94 228.78,-121.94 222.78,-121.94 216.78,-115.94 216.78,-109.94 216.78,-109.94 216.78,-90.06 216.78,-90.06 216.78,-84.06 222.78,-78.06 228.78,-78.06 228.78,-78.06 386.31,-78.06 386.31,-78.06 392.31,-78.06 398.31,-84.06 398.31,-90.06 398.31,-90.06 398.31,-109.94 398.31,-109.94 398.31,-115.94 392.31,-121.94 386.31,-121.94" style="fill:var(--d-data-bg);stroke:var(--d-data)"/>
+<text xml:space="preserve" text-anchor="middle" x="307.55" y="-108.12" font-size="10.00" style="fill:var(--d-ink)">B3 영속성</text>
+<text xml:space="preserve" text-anchor="middle" x="307.55" y="-96.12" font-size="10.00" style="fill:var(--d-ink)">PostgreSQL·Flyway·락</text>
+<text xml:space="preserve" text-anchor="middle" x="307.55" y="-84.12" font-size="10.00" style="fill:var(--d-ink)">Testcontainers · make test&#45;integration</text>
+</g>
+<g id="edge2" class="edge">
+<title>b1&#45;&gt;b3</title>
+<path fill="none" d="M91.74,-229.68C116.52,-202.74 161.65,-157.73 208.78,-131 211.96,-129.2 215.26,-127.48 218.63,-125.86" style="stroke:var(--d-line)"/>
+<polygon points="219.41,-128.2 224.76,-123.06 217.37,-123.74 219.41,-128.2" style="fill:var(--d-line);stroke:var(--d-line)"/>
+<text xml:space="preserve" text-anchor="middle" x="171.53" y="-179.21" font-size="9.00" style="fill:var(--d-muted)">JPA·SQL</text>
+</g>
+<g id="node4" class="node">
+<title>b4</title>
+<path stroke-width="1.2" d="M386.31,-59.95C386.31,-59.95 228.78,-59.95 228.78,-59.95 222.78,-59.95 216.78,-53.95 216.78,-47.95 216.78,-47.95 216.78,-28.05 216.78,-28.05 216.78,-22.05 222.78,-16.05 228.78,-16.05 228.78,-16.05 386.31,-16.05 386.31,-16.05 392.31,-16.05 398.31,-22.05 398.31,-28.05 398.31,-28.05 398.31,-47.95 398.31,-47.95 398.31,-53.95 392.31,-59.95 386.31,-59.95" style="fill:var(--d-data-bg);stroke:var(--d-data)"/>
+<text xml:space="preserve" text-anchor="middle" x="307.55" y="-46.12" font-size="10.00" style="fill:var(--d-ink)">B4 객체 저장소</text>
+<text xml:space="preserve" text-anchor="middle" x="307.55" y="-34.12" font-size="10.00" style="fill:var(--d-ink)">MinIO(S3 호환)</text>
+<text xml:space="preserve" text-anchor="middle" x="307.55" y="-22.12" font-size="10.00" style="fill:var(--d-ink)">Testcontainers · make test&#45;integration</text>
+</g>
+<g id="edge3" class="edge">
+<title>b1&#45;&gt;b4</title>
+<path fill="none" d="M80.92,-229.7C92.35,-202.46 114.22,-155.86 142.28,-122.25 166.54,-93.18 175.39,-86.86 208.78,-69 212.09,-67.23 215.52,-65.54 219.03,-63.93" style="stroke:var(--d-line)"/>
+<polygon points="219.99,-66.18 225.43,-61.13 218.03,-61.69 219.99,-66.18" style="fill:var(--d-line);stroke:var(--d-line)"/>
+<text xml:space="preserve" text-anchor="middle" x="171.53" y="-123.45" font-size="9.00" style="fill:var(--d-muted)">presign·HEAD</text>
+</g>
+<g id="node5" class="node">
+<title>b5</title>
+<path stroke-width="1.2" d="M374.31,-183.94C374.31,-183.94 240.78,-183.94 240.78,-183.94 234.78,-183.94 228.78,-177.94 228.78,-171.94 228.78,-171.94 228.78,-152.06 228.78,-152.06 228.78,-146.06 234.78,-140.06 240.78,-140.06 240.78,-140.06 374.31,-140.06 374.31,-140.06 380.31,-140.06 386.31,-146.06 386.31,-152.06 386.31,-152.06 386.31,-171.94 386.31,-171.94 386.31,-177.94 380.31,-183.94 374.31,-183.94" style="fill:var(--d-accent-bg);stroke:var(--d-accent)"/>
+<text xml:space="preserve" text-anchor="middle" x="307.55" y="-170.12" font-size="10.00" style="fill:var(--d-ink)">B5 외부 OAuth·SMS</text>
+<text xml:space="preserve" text-anchor="middle" x="307.55" y="-158.12" font-size="10.00" style="fill:var(--d-ink)">WireMock stub · 메모리 수신함</text>
+<text xml:space="preserve" text-anchor="middle" x="307.55" y="-146.12" font-size="10.00" style="fill:var(--d-ink)">make test&#45;integration · test&#45;slice</text>
+</g>
+<g id="edge4" class="edge">
+<title>b1&#45;&gt;b5</title>
+<path fill="none" d="M126.8,-231.01C160.78,-217.97 204.67,-201.12 240.57,-187.33" style="stroke:var(--d-line)"/>
+<polygon points="241.04,-189.78 246.69,-184.98 239.28,-185.2 241.04,-189.78" style="fill:var(--d-line);stroke:var(--d-line)"/>
+<text xml:space="preserve" text-anchor="middle" x="171.53" y="-225.59" font-size="9.00" style="fill:var(--d-muted)">토큰·발송</text>
+</g>
+<g id="node6" class="node">
+<title>b6</title>
+<path stroke-width="2" d="M590.09,-243.04C590.09,-243.04 515.06,-243.04 515.06,-243.04 509.06,-243.04 503.06,-237.04 503.06,-231.04 503.06,-231.04 503.06,-210.96 503.06,-210.96 503.06,-204.96 509.06,-198.96 515.06,-198.96 515.06,-198.96 590.09,-198.96 590.09,-198.96 596.09,-198.96 602.09,-204.96 602.09,-210.96 602.09,-210.96 602.09,-231.04 602.09,-231.04 602.09,-237.04 596.09,-243.04 590.09,-243.04" style="fill:var(--d-surface);stroke:var(--d-warn)"/>
+<text xml:space="preserve" text-anchor="middle" x="552.58" y="-229.22" font-size="10.00" style="fill:var(--d-ink)">B6 백↔프 API 계약</text>
+<text xml:space="preserve" text-anchor="middle" x="552.58" y="-217.22" font-size="10.00" style="fill:var(--d-ink)">없음 — TASK&#45;73</text>
+<text xml:space="preserve" text-anchor="middle" x="552.58" y="-205.03" font-size="10.00" style="fill:var(--d-ink)">make test&#45;contract</text>
+</g>
+<g id="edge5" class="edge">
+<title>b2&#45;&gt;b6</title>
+<path fill="none" d="M370.5,-244.1C408.55,-239.24 456.94,-233.07 494.13,-228.33" style="stroke:var(--d-line)"/>
+<polygon points="494.23,-230.78 500.86,-227.47 493.61,-225.92 494.23,-230.78" style="fill:var(--d-line);stroke:var(--d-line)"/>
+<text xml:space="preserve" text-anchor="middle" x="448.44" y="-241.06" font-size="9.00" style="fill:var(--d-muted)">JSON·쿠키·CSRF</text>
+</g>
+<g id="node10" class="node">
+<title>b10</title>
+<path stroke-width="1.2" d="M954.9,-221.32C954.9,-221.32 831.12,-221.32 831.12,-221.32 825.12,-221.32 819.12,-215.32 819.12,-209.32 819.12,-209.32 819.12,-188.68 819.12,-188.68 819.12,-182.68 825.12,-176.68 831.12,-176.68 831.12,-176.68 954.9,-176.68 954.9,-176.68 960.9,-176.68 966.9,-182.68 966.9,-188.68 966.9,-188.68 966.9,-209.32 966.9,-209.32 966.9,-215.32 960.9,-221.32 954.9,-221.32" style="fill:var(--d-accent-bg);stroke:var(--d-accent)"/>
+<text xml:space="preserve" text-anchor="middle" x="893.01" y="-207.5" font-size="10.00" style="fill:var(--d-ink)">B10 빌드·이미지</text>
+<text xml:space="preserve" text-anchor="middle" x="893.01" y="-195.5" font-size="10.00" style="fill:var(--d-ink)">bootJar·정적 export·Dockerfile</text>
+<text xml:space="preserve" text-anchor="middle" x="893.01" y="-183.5" font-size="10.00" style="fill:var(--d-ink)">make test (deploy 스위트)</text>
+</g>
+<g id="edge14" class="edge">
+<title>b2&#45;&gt;b10</title>
+<path fill="none" stroke-dasharray="5,2" d="M370.62,-253.37C384.97,-253.63 400.17,-253.87 414.31,-254 444.64,-254.29 452.23,-254.24 482.56,-254 539.75,-253.56 554.32,-257.77 611.22,-252 682.29,-244.79 762.25,-228.92 818.61,-216.42" style="stroke:var(--d-line)"/>
+<text xml:space="preserve" text-anchor="middle" x="638.72" y="-253.44" font-size="9.00" style="fill:var(--d-muted)">빌드 입력</text>
+</g>
+<g id="node8" class="node">
+<title>b8</title>
+<path stroke-width="1.2" d="M760.12,-160.57C760.12,-160.57 682.84,-160.57 682.84,-160.57 676.84,-160.57 670.84,-154.57 670.84,-148.57 670.84,-148.57 670.84,-129.43 670.84,-129.43 670.84,-123.43 676.84,-117.43 682.84,-117.43 682.84,-117.43 760.12,-117.43 760.12,-117.43 766.12,-117.43 772.12,-123.43 772.12,-129.43 772.12,-129.43 772.12,-148.57 772.12,-148.57 772.12,-154.57 766.12,-160.57 760.12,-160.57" style="fill:var(--d-data-bg);stroke:var(--d-data)"/>
+<text xml:space="preserve" text-anchor="middle" x="721.48" y="-146.75" font-size="10.00" style="fill:var(--d-ink)">B8 페이지·컴포넌트</text>
+<text xml:space="preserve" text-anchor="middle" x="721.48" y="-134.75" font-size="10.00" style="fill:var(--d-ink)">vitest slice + MSW</text>
+<text xml:space="preserve" text-anchor="middle" x="721.48" y="-123.5" font-size="10.00" style="fill:var(--d-ink)">make test&#45;slice</text>
+</g>
+<g id="edge6" class="edge">
+<title>b6&#45;&gt;b8</title>
+<path fill="none" d="M603.02,-198.89C605.8,-197.59 608.54,-196.29 611.22,-195 630.97,-185.49 652.49,-174.58 671.16,-164.94" style="stroke:var(--d-line)"/>
+<polygon points="672,-167.26 677.09,-161.86 669.75,-162.91 672,-167.26" style="fill:var(--d-line);stroke:var(--d-line)"/>
+</g>
+<g id="node7" class="node">
+<title>b7</title>
+<path stroke-width="1.2" d="M594.59,-160.57C594.59,-160.57 510.56,-160.57 510.56,-160.57 504.56,-160.57 498.56,-154.57 498.56,-148.57 498.56,-148.57 498.56,-129.43 498.56,-129.43 498.56,-123.43 504.56,-117.43 510.56,-117.43 510.56,-117.43 594.59,-117.43 594.59,-117.43 600.59,-117.43 606.59,-123.43 606.59,-129.43 606.59,-129.43 606.59,-148.57 606.59,-148.57 606.59,-154.57 600.59,-160.57 594.59,-160.57" style="fill:var(--d-accent-bg);stroke:var(--d-accent)"/>
+<text xml:space="preserve" text-anchor="middle" x="552.58" y="-146.75" font-size="10.00" style="fill:var(--d-ink)">B7 프론트 단위</text>
+<text xml:space="preserve" text-anchor="middle" x="552.58" y="-134.75" font-size="10.00" style="fill:var(--d-ink)">lib·hooks · vitest unit</text>
+<text xml:space="preserve" text-anchor="middle" x="552.58" y="-123.5" font-size="10.00" style="fill:var(--d-ink)">make test&#45;unit</text>
+</g>
+<g id="edge7" class="edge">
+<title>b7&#45;&gt;b8</title>
+<path fill="none" d="M606.84,-139C624.47,-139 644.16,-139 662.14,-139" style="stroke:var(--d-line)"/>
+<polygon points="661.76,-141.45 668.76,-139 661.76,-136.55 661.76,-141.45" style="fill:var(--d-line);stroke:var(--d-line)"/>
+</g>
+<g id="node9" class="node">
+<title>b9</title>
+<path stroke-width="1.2" d="M1079.68,-160.57C1079.68,-160.57 994.9,-160.57 994.9,-160.57 988.9,-160.57 982.9,-154.57 982.9,-148.57 982.9,-148.57 982.9,-129.43 982.9,-129.43 982.9,-123.43 988.9,-117.43 994.9,-117.43 994.9,-117.43 1079.68,-117.43 1079.68,-117.43 1085.68,-117.43 1091.68,-123.43 1091.68,-129.43 1091.68,-129.43 1091.68,-148.57 1091.68,-148.57 1091.68,-154.57 1085.68,-160.57 1079.68,-160.57" style="fill:var(--d-accent-bg);stroke:var(--d-accent)"/>
+<text xml:space="preserve" text-anchor="middle" x="1037.29" y="-146.75" font-size="10.00" style="fill:var(--d-ink)">B9 브라우저 E2E</text>
+<text xml:space="preserve" text-anchor="middle" x="1037.29" y="-134.75" font-size="10.00" style="fill:var(--d-ink)">Playwright chromium</text>
+<text xml:space="preserve" text-anchor="middle" x="1037.29" y="-123.5" font-size="10.00" style="fill:var(--d-ink)">make test&#45;e2e</text>
+</g>
+<g id="edge8" class="edge">
+<title>b8&#45;&gt;b9</title>
+<path fill="none" d="M772.55,-139C827.23,-139 914.86,-139 973.95,-139" style="stroke:var(--d-line)"/>
+<polygon points="973.94,-141.45 980.94,-139 973.94,-136.55 973.94,-141.45" style="fill:var(--d-line);stroke:var(--d-line)"/>
+<text xml:space="preserve" text-anchor="middle" x="795.62" y="-141.7" font-size="9.00" style="fill:var(--d-muted)">화면</text>
+</g>
+<g id="edge15" class="edge">
+<title>b8&#45;&gt;b10</title>
+<path fill="none" stroke-dasharray="5,2" d="M772.43,-156.68C789.62,-162.76 809.12,-169.66 827.31,-176.1" style="stroke:var(--d-line)"/>
+</g>
+<g id="node14" class="node">
+<title>user</title>
+<ellipse stroke-width="1.2" cx="1520.66" cy="-160" rx="41.92" ry="23.22" style="fill:var(--d-ext-bg);stroke:var(--d-ext)"/>
+<text xml:space="preserve" text-anchor="middle" x="1520.66" y="-162.6" font-size="10.00" style="fill:var(--d-ext)">사용자</text>
+<text xml:space="preserve" text-anchor="middle" x="1520.66" y="-150.6" font-size="10.00" style="fill:var(--d-ext)">(브라우저)</text>
+</g>
+<g id="edge9" class="edge">
+<title>b9&#45;&gt;user</title>
+<path fill="none" d="M1092.11,-141.35C1186.11,-145.45 1378.84,-153.86 1469.91,-157.83" style="stroke:var(--d-line)"/>
+<polygon points="1469.78,-160.28 1476.88,-158.13 1470,-155.38 1469.78,-160.28" style="fill:var(--d-line);stroke:var(--d-line)"/>
+</g>
+<g id="node12" class="node">
+<title>b12</title>
+<path stroke-width="1.2" d="M1242.71,-220.94C1242.71,-220.94 1119.68,-220.94 1119.68,-220.94 1113.68,-220.94 1107.68,-214.94 1107.68,-208.94 1107.68,-208.94 1107.68,-189.06 1107.68,-189.06 1107.68,-183.06 1113.68,-177.06 1119.68,-177.06 1119.68,-177.06 1242.71,-177.06 1242.71,-177.06 1248.71,-177.06 1254.71,-183.06 1254.71,-189.06 1254.71,-189.06 1254.71,-208.94 1254.71,-208.94 1254.71,-214.94 1248.71,-220.94 1242.71,-220.94" style="fill:var(--d-accent-bg);stroke:var(--d-accent)"/>
+<text xml:space="preserve" text-anchor="middle" x="1181.2" y="-207.12" font-size="10.00" style="fill:var(--d-ink)">B12 플랫폼·런타임</text>
+<text xml:space="preserve" text-anchor="middle" x="1181.2" y="-195.12" font-size="10.00" style="fill:var(--d-ink)">VM·k3s 스크립트 · k8s 스모크</text>
+<text xml:space="preserve" text-anchor="middle" x="1181.2" y="-183.12" font-size="10.00" style="fill:var(--d-ink)">make test&#45;platform (TASK&#45;76)</text>
+</g>
+<g id="edge10" class="edge">
+<title>b10&#45;&gt;b12</title>
+<path fill="none" d="M967.34,-199C1007.62,-199 1057.67,-199 1099.12,-199" style="stroke:var(--d-line)"/>
+<polygon points="1099.04,-201.45 1106.04,-199 1099.04,-196.55 1099.04,-201.45" style="fill:var(--d-line);stroke:var(--d-line)"/>
+<text xml:space="preserve" text-anchor="middle" x="1037.29" y="-201.7" font-size="9.00" style="fill:var(--d-muted)">이미지·out/</text>
+</g>
+<g id="node11" class="node">
+<title>b11</title>
+<path stroke-width="1.2" d="M952.65,-282.57C952.65,-282.57 833.37,-282.57 833.37,-282.57 827.37,-282.57 821.37,-276.57 821.37,-270.57 821.37,-270.57 821.37,-251.43 821.37,-251.43 821.37,-245.43 827.37,-239.43 833.37,-239.43 833.37,-239.43 952.65,-239.43 952.65,-239.43 958.65,-239.43 964.65,-245.43 964.65,-251.43 964.65,-251.43 964.65,-270.57 964.65,-270.57 964.65,-276.57 958.65,-282.57 952.65,-282.57" style="fill:var(--d-data-bg);stroke:var(--d-data)"/>
+<text xml:space="preserve" text-anchor="middle" x="893.01" y="-268.75" font-size="10.00" style="fill:var(--d-ink)">B11 인프라 코드</text>
+<text xml:space="preserve" text-anchor="middle" x="893.01" y="-256.75" font-size="10.00" style="fill:var(--d-ink)">Terraform test · kubeconform</text>
+<text xml:space="preserve" text-anchor="middle" x="893.01" y="-245.5" font-size="10.00" style="fill:var(--d-ink)">make test</text>
+</g>
+<g id="edge11" class="edge">
+<title>b11&#45;&gt;b12</title>
+<path fill="none" d="M965.12,-245.59C1005.7,-236.8 1056.73,-225.75 1098.9,-216.61" style="stroke:var(--d-line)"/>
+<polygon points="1099.41,-219.01 1105.73,-215.13 1098.37,-214.22 1099.41,-219.01" style="fill:var(--d-line);stroke:var(--d-line)"/>
+<text xml:space="preserve" text-anchor="middle" x="1037.29" y="-243.65" font-size="9.00" style="fill:var(--d-muted)">리소스</text>
+</g>
+<g id="node13" class="node">
+<title>b13</title>
+<path stroke-width="2" d="M1398.74,-218.04C1398.74,-218.04 1299.71,-218.04 1299.71,-218.04 1293.71,-218.04 1287.71,-212.04 1287.71,-206.04 1287.71,-206.04 1287.71,-185.96 1287.71,-185.96 1287.71,-179.96 1293.71,-173.96 1299.71,-173.96 1299.71,-173.96 1398.74,-173.96 1398.74,-173.96 1404.74,-173.96 1410.74,-179.96 1410.74,-185.96 1410.74,-185.96 1410.74,-206.04 1410.74,-206.04 1410.74,-212.04 1404.74,-218.04 1398.74,-218.04" style="fill:var(--d-surface);stroke:var(--d-warn)"/>
+<text xml:space="preserve" text-anchor="middle" x="1349.23" y="-204.22" font-size="10.00" style="fill:var(--d-ink)">B13 비기능·배포 후</text>
+<text xml:space="preserve" text-anchor="middle" x="1349.23" y="-192.22" font-size="10.00" style="fill:var(--d-ink)">보안·성능·접근성·스모크</text>
+<text xml:space="preserve" text-anchor="middle" x="1349.23" y="-180.03" font-size="10.00" style="fill:var(--d-ink)">make test&#45;nfr (TASK&#45;77)</text>
+</g>
+<g id="edge12" class="edge">
+<title>b12&#45;&gt;b13</title>
+<path fill="none" d="M1255.02,-197.68C1262.82,-197.54 1270.75,-197.4 1278.52,-197.26" style="stroke:var(--d-line)"/>
+<polygon points="1278.41,-199.71 1285.36,-197.14 1278.32,-194.81 1278.41,-199.71" style="fill:var(--d-line);stroke:var(--d-line)"/>
+</g>
+<g id="edge13" class="edge">
+<title>b13&#45;&gt;user</title>
+<path fill="none" d="M1411.39,-183C1431.62,-178.7 1453.8,-173.99 1472.78,-169.96" style="stroke:var(--d-line)"/>
+<polygon points="1473.17,-172.38 1479.5,-168.53 1472.15,-167.59 1473.17,-172.38" style="fill:var(--d-line);stroke:var(--d-line)"/>
+<text xml:space="preserve" text-anchor="middle" x="1444.74" y="-181.78" font-size="9.00" style="fill:var(--d-muted)">운영 URL</text>
+</g>
+<g id="node15" class="node">
+<title>lg_ok</title>
+<path stroke-width="1.2" d="M96.28,-356C96.28,-356 46,-356 46,-356 40,-356 34,-350 34,-344 34,-344 34,-332 34,-332 34,-326 40,-320 46,-320 46,-320 96.28,-320 96.28,-320 102.28,-320 108.28,-326 108.28,-332 108.28,-332 108.28,-344 108.28,-344 108.28,-350 102.28,-356 96.28,-356" style="fill:var(--d-data-bg);stroke:var(--d-data)"/>
+<text xml:space="preserve" text-anchor="middle" x="71.14" y="-334.5" font-size="10.00" style="fill:var(--d-ink)">테스트 두텁다</text>
+</g>
+<g id="node16" class="node">
+<title>lg_part</title>
+<path stroke-width="1.2" d="M340.19,-356C340.19,-356 274.91,-356 274.91,-356 268.91,-356 262.91,-350 262.91,-344 262.91,-344 262.91,-332 262.91,-332 262.91,-326 268.91,-320 274.91,-320 274.91,-320 340.19,-320 340.19,-320 346.19,-320 352.19,-326 352.19,-332 352.19,-332 352.19,-344 352.19,-344 352.19,-350 346.19,-356 340.19,-356" style="fill:var(--d-accent-bg);stroke:var(--d-accent)"/>
+<text xml:space="preserve" text-anchor="middle" x="307.55" y="-334.6" font-size="10.00" style="fill:var(--d-ink)">일부만(빈틈 있음)</text>
+</g>
+<g id="node17" class="node">
+<title>lg_none</title>
+<path stroke-width="2" d="M591.22,-356C591.22,-356 513.94,-356 513.94,-356 507.94,-356 501.94,-350 501.94,-344 501.94,-344 501.94,-332 501.94,-332 501.94,-326 507.94,-320 513.94,-320 513.94,-320 591.22,-320 591.22,-320 597.22,-320 603.22,-326 603.22,-332 603.22,-332 603.22,-344 603.22,-344 603.22,-350 597.22,-356 591.22,-356" style="fill:var(--d-surface);stroke:var(--d-warn)"/>
+<text xml:space="preserve" text-anchor="middle" x="552.58" y="-334.6" font-size="10.00" style="fill:var(--d-ink)">아직 없음(담당 카드)</text>
+</g>
+</g>
+</svg>

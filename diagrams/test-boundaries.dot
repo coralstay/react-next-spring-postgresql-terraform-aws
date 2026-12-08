@@ -1,0 +1,64 @@
+// alt: 테스트 경계 지도 — 백엔드 도메인 코드에서 사용자 화면까지 13개 경계(B1~B13)와 경계별 테스트 층·make 타깃. 초록은 테스트가 두텁고, 파랑은 일부만, 빨강은 아직 없는 경계(담당 카드)
+digraph test_boundaries {
+  graph [rankdir=LR, fontname="Helvetica", fontsize=11, fontcolor="#f00001", nodesep=0.25, ranksep=0.45, pad=0.3, newrank=true]
+  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fontcolor="#f00001", color="#f00003", fillcolor="#f00004", penwidth=1.2, margin="0.12,0.06"]
+  edge  [fontname="Helvetica", fontsize=9, fontcolor="#f00002", color="#f00003", arrowsize=0.7]
+
+  subgraph cluster_backend {
+    label="백엔드 (Spring Boot)"; style="rounded,filled"; color="#f00003"; fillcolor="#f00005"; fontcolor="#f00002"
+    b1 [label="B1 도메인·서비스 단위\nJUnit 태그 없음\nmake test-unit", color="#f00006", fillcolor="#f00007"]
+    b2 [label="B2 HTTP·보안 필터\n통합(보안 매트릭스) · 단위\nmake test-integration", color="#f00006", fillcolor="#f00007"]
+  }
+
+  subgraph cluster_deps {
+    label="백엔드가 기대는 것"; style="rounded,filled"; color="#f00003"; fillcolor="#f00005"; fontcolor="#f00002"
+    b3 [label="B3 영속성\nPostgreSQL·Flyway·락\nTestcontainers · make test-integration", color="#f0000c", fillcolor="#f0000d"]
+    b4 [label="B4 객체 저장소\nMinIO(S3 호환)\nTestcontainers · make test-integration", color="#f0000c", fillcolor="#f0000d"]
+    b5 [label="B5 외부 OAuth·SMS\nWireMock stub · 메모리 수신함\nmake test-integration · test-slice", color="#f00006", fillcolor="#f00007"]
+  }
+
+  b6 [label="B6 백↔프 API 계약\n없음 — TASK-73\nmake test-contract", color="#f0000e", fillcolor="#f00004", penwidth=2]
+
+  subgraph cluster_frontend {
+    label="프론트 (Next.js 정적 export)"; style="rounded,filled"; color="#f00003"; fillcolor="#f00005"; fontcolor="#f00002"
+    b7 [label="B7 프론트 단위\nlib·hooks · vitest unit\nmake test-unit", color="#f00006", fillcolor="#f00007"]
+    b8 [label="B8 페이지·컴포넌트\nvitest slice + MSW\nmake test-slice", color="#f0000c", fillcolor="#f0000d"]
+  }
+
+  b9 [label="B9 브라우저 E2E\nPlaywright chromium\nmake test-e2e", color="#f00006", fillcolor="#f00007"]
+
+  subgraph cluster_delivery {
+    label="빌드·배포·실행 환경"; style="rounded,filled"; color="#f00003"; fillcolor="#f00005"; fontcolor="#f00002"
+    b10 [label="B10 빌드·이미지\nbootJar·정적 export·Dockerfile\nmake test (deploy 스위트)", color="#f00006", fillcolor="#f00007"]
+    b11 [label="B11 인프라 코드\nTerraform test · kubeconform\nmake test", color="#f0000c", fillcolor="#f0000d"]
+    b12 [label="B12 플랫폼·런타임\nVM·k3s 스크립트 · k8s 스모크\nmake test-platform (TASK-76)", color="#f00006", fillcolor="#f00007"]
+  }
+
+  b13 [label="B13 비기능·배포 후\n보안·성능·접근성·스모크\nmake test-nfr (TASK-77)", color="#f0000e", fillcolor="#f00004", penwidth=2]
+
+  user [label="사용자\n(브라우저)", shape=ellipse, color="#f0000a", fillcolor="#f0000b", fontcolor="#f0000a"]
+
+  b1 -> b2 [label="컨트롤러"]
+  b1 -> b3 [label="JPA·SQL"]
+  b1 -> b4 [label="presign·HEAD"]
+  b1 -> b5 [label="토큰·발송"]
+  b2 -> b6 [label="JSON·쿠키·CSRF"]
+  b6 -> b8
+  b7 -> b8
+  b8 -> b9 [label="화면"]
+  b9 -> user
+  b10 -> b12 [label="이미지·out/"]
+  b11 -> b12 [label="리소스"]
+  b12 -> b13
+  b13 -> user [label="운영 URL"]
+  b2 -> b10 [style=dashed, arrowhead=none, label="빌드 입력"]
+  b8 -> b10 [style=dashed, arrowhead=none]
+
+  subgraph cluster_legend {
+    label="범례"; style="rounded"; color="#f00003"; fontcolor="#f00002"
+    lg_ok [label="테스트 두텁다", color="#f0000c", fillcolor="#f0000d"]
+    lg_part [label="일부만(빈틈 있음)", color="#f00006", fillcolor="#f00007"]
+    lg_none [label="아직 없음(담당 카드)", color="#f0000e", fillcolor="#f00004", penwidth=2]
+    lg_ok -> lg_part -> lg_none [style=invis]
+  }
+}

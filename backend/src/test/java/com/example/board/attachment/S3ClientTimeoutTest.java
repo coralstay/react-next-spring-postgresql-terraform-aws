@@ -5,7 +5,7 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-11-06'
+// updated_date: '2026-12-08'
 // ---
 package com.example.board.attachment;
 
@@ -23,6 +23,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
@@ -41,6 +42,8 @@ import software.amazon.awssdk.services.s3.S3Client;
  * TASK-26#3 BE-35 첨부 S3 클라이언트의 호출 전체(apiCallTimeout)·시도별(apiCallAttemptTimeout) 타임아웃 (TASK-25#4 SMS 와 같은 방식).
  * 기본값·설정·검증과, 응답하지 않는 S3 에 대해 confirm 의 HeadObject 가 503 {@code storage_unavailable} 로 제한 시간 안에 끝나는지 본다.
  */
+// TASK-71#2 슬라이스 층(make test-slice): 스프링 부분 컨텍스트(ApplicationContextRunner)·stub 서버만 쓰고 전체 기동·컨테이너는 없다
+@Tag("slice")
 class S3ClientTimeoutTest {
 
 	@Configuration(proxyBeanMethods = false)

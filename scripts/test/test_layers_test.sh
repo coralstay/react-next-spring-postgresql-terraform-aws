@@ -1,0 +1,280 @@
+#!/usr/bin/env bash
+# ---
+# title: test_layers_test
+# description: 테스트 피라미드 계층(TASK-71) 테스트 — 경계 지도 문서·다이어그램·README 링크, make 계층 타깃(test-unit·slice·integration·coverage·e2e·자리표시 contract·nfr·platform·mutation)이 맞는 층만 돌리는지(가짜 gradlew·npm), 백엔드 JUnit 태그·프론트 vitest 프로젝트 분류, 커버리지 하한이 Sonar 게이트와 같은지, make test 는 그대로인지 검증
+# authors: [coralstay]
+# license: AGPL-3.0-only
+# status: draft
+# task: TASK-71
+# created_date: '2026-12-08'
+# updated_date: '2026-12-08'
+# ---
+# shellcheck disable=SC2016 # sh -c '...' 안의 $ 는 하위 셸에서 풀린다
+# [왜] 커버리지 기준(백 88·프 92)이 PR 의 Sonar 게이트에만 있었고, 테스트를 층별로 돌릴 수 없어 make test 하나(전체)뿐이었다(TASK-71, 2026-11-30 조사:
+#   단위 약 134·전체 기동 통합 약 90클래스, 계약 0 — 마름모꼴). 층을 나눈 규칙(태그·vitest 프로젝트)은 새 테스트가 생길 때마다 어긋날 수 있다.
+# [동작] 준비: 임시 루트에 scripts/test-layer.sh·_vm.sh 를 복사하고 gradlew·npm·k8s.sh·sonar.sh·frontend-deps.sh·e2e.sh 를 호출만 적는 가짜로 둔다
+#   → 실행: 층마다 test-layer.sh <층>(VM_PROXY=0) → 단언: 넘긴 gradle 속성·vitest 프로젝트, 사전 검사 순서, 자리표시 층의 안내·종료 코드 0.
+#   정적 검사: Makefile·build.gradle.kts·vitest.config.mts·IntegrationTest.java·테스트 소스의 태그, docs/test-boundaries.md·diagrams/test-boundaries.dot,
+#   scripts/_sonar.sh 의 게이트 값. 경계별 테스트 위치 glob 이 실제 파일과 맞는지(TASK-71#4)는 repo_test.sh 가 본다.
+# [확인] 이 파일 자체(scripts/test.sh 가 부른다). 실제 gradle·vitest 실행 결과와 층별 개수는 TASK-71 카드 노트에 있다.
+# [한계] 실제 gradle·vitest·Testcontainers 는 부르지 않는다 — JUnit 태그 필터가 실제로 몇 개를 고르는지는 make test-unit 등 실행으로만 확인된다.
+#   태그 분류 검사는 소스 문자열(ApplicationContextRunner·@IntegrationTest·@SpringBootTest)로 하므로, 다른 방식으로 컨텍스트를 띄우는 테스트는 잡지 못한다.
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cd "$ROOT" || exit 1
+
+failures=0
+passes=0
+OUT=""
+RC=0
+
+check() {
+  local name="$1"; shift
+  local out
+  if out="$("$@" 2>&1)"; then
+    passes=$((passes + 1)); echo "  ok   - $name"
+  else
+    failures=$((failures + 1)); echo "  FAIL - $name"
+    printf '%s\n' "$out" | sed 's/^/         | /' | tail -40
+  fi
+}
+run_capture() { OUT="$("$@" 2>&1)"; RC=$?; }
+has_text() { grep -qF -- "$1" <<<"$OUT" || { echo "missing text: $1"; echo "--- output:"; echo "$OUT"; return 1; }; }
+rc_is() { [ "$RC" = "$1" ] || { echo "rc=$RC (기대 $1)"; echo "$OUT"; return 1; }; }
+has_make_target() { grep -Eq "^$1:" Makefile; }
+
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+
+DOC=docs/test-boundaries.md
+DOT=diagrams/test-boundaries.dot
+GRADLE=backend/build.gradle.kts
+VITEST=frontend/vitest.config.mts
+BTEST=backend/src/test/java/com/example/board
+
+echo "test-layers tests"
+
+# ================================================================ TASK-71#1 경계 지도 문서·다이어그램·README
+check "TASK-71#1 $DOC 가 있고 source-header 헤더(license AGPL-3.0-only)를 갖는다" \
+  sh -c "head -n1 $DOC | grep -qx -- '---' && sed -n '2,12p' $DOC | grep -qx 'license: AGPL-3.0-only' && sed -n '2,12p' $DOC | grep -q '^title: '"
+boundary_ids() { sed -nE 's/^### B([0-9]+)\. .*/\1/p' "$DOC"; }
+check "TASK-71#1 경계 지도에 경계가 B1..B13 순서대로 13개" sh -c '[ "$(sed -nE "s/^### B([0-9]+)\. .*/\1/p" '"$DOC"' | tr "\n" " ")" = "1 2 3 4 5 6 7 8 9 10 11 12 13 " ]'
+t_boundary_fields() {
+  python3 - "$DOC" <<'PY'
+import re, sys
+text = open(sys.argv[1], encoding="utf-8").read()
+secs = re.split(r"^### (B\d+)\. ", text, flags=re.M)[1:]
+bad = []
+for i in range(0, len(secs), 2):
+    bid, body = secs[i], secs[i + 1].split("\n## ")[0]
+    for field in ("건너는 것", "테스트 종류", "위치", "make 타깃", "현황·빈틈"):
+        if not re.search(rf"^- {field}: \S", body, flags=re.M):
+            bad.append(f"{bid}: '- {field}:' 줄 없음")
+for b in bad:
+    print(b)
+sys.exit(1 if bad else 0)
+PY
+}
+check "TASK-71#1 경계마다 건너는 것·테스트 종류·위치·make 타깃·현황·빈틈이 있다" t_boundary_fields
+t_boundary_make_targets() {
+  local id line t bad=0
+  for id in $(boundary_ids); do
+    line="$(awk -v h="### B$id. " 'index($0, h) == 1 { f = 1; next } /^##/ { f = 0 } f && /^- make 타깃:/' "$DOC")"
+    while IFS= read -r t; do
+      [ -n "$t" ] || continue
+      has_make_target "$t" || { echo "B$id: make $t 타깃이 Makefile 에 없다"; bad=1; }
+    done < <(grep -oE 'make [a-z0-9-]+' <<<"$line" | awk '{ print $2 }')
+    grep -qE 'make [a-z0-9-]+' <<<"$line" || { echo "B$id: make 타깃이 없다"; bad=1; }
+  done
+  return "$bad"
+}
+check "TASK-71#1 경계마다 적은 make 타깃이 Makefile 에 실제로 있다" t_boundary_make_targets
+t_dot_nodes() {
+  local id bad=0
+  for id in $(boundary_ids); do
+    grep -Eq "^[[:space:]]*b${id}[[:space:]]*\\[" "$DOT" || { echo "$DOT 에 노드 b$id 가 없다"; bad=1; }
+  done
+  [ "$(grep -cE '^[[:space:]]*b[0-9]+[[:space:]]*\[' "$DOT")" = 13 ] || { echo "$DOT 의 경계 노드가 13개가 아니다"; bad=1; }
+  return "$bad"
+}
+check "TASK-71#1 $DOT 가 경계 노드 b1..b13 을 문서와 같게 갖는다" t_dot_nodes
+check "TASK-71#1 $DOT 는 // alt: 줄과 센티넬 색(#f000xx)만 쓴다" \
+  sh -c "head -n1 $DOT | grep -q '^// alt: ' && ! grep -oE '(color|fillcolor|fontcolor|bgcolor)=\"#[0-9a-fA-F]{6}\"' $DOT | grep -viE '\"#f000[0-9a-f]{2}\"'"
+check "TASK-71#1 렌더된 docs/diagrams/test-boundaries.svg 가 있고 문서가 <!--dot:test-boundaries--> 블록으로 쓴다" \
+  sh -c "test -f docs/diagrams/test-boundaries.svg && grep -q '<!--dot:test-boundaries-->' $DOC && grep -q '<!--/dot:test-boundaries-->' $DOC"
+check "TASK-71#1 사용자 여정 목록(J1..)이 5개 이상 있다(TASK-75 E2E 의 입력)" \
+  sh -c "awk '/^## 사용자 여정/ { f = 1; next } /^## / { f = 0 } f' $DOC | grep -cE '^- J[0-9]+ ' | awk '{ exit !(\$1 >= 5) }'"
+check "TASK-71#1 README 테스트 절이 경계 지도(docs/test-boundaries.md)를 가리킨다" grep -qF '(docs/test-boundaries.md)' README.md
+
+# ================================================================ TASK-71#2 계층 타깃
+for t in test-unit test-slice test-integration test-contract test-e2e test-nfr test-platform test-mutation test-coverage; do
+  check "TASK-71#2 make $t 타깃" has_make_target "$t"
+done
+for l in unit slice contract nfr platform mutation coverage; do
+  check "TASK-71#2 make test-$l 은 scripts/test-layer.sh $l 을 부른다" sh -c "make -n test-$l | grep -qx './scripts/test-layer.sh $l'"
+done
+check "TASK-71#2 make test-integration 은 scripts/test-integration.sh(통합 층만)를 부른다" sh -c 'make -n test-integration | grep -qx "./scripts/test-integration.sh"'
+check "TASK-71#2 make test-e2e 는 make e2e 와 같은 scripts/e2e.sh 를 부른다" sh -c 'make -n test-e2e | grep -q "scripts/e2e.sh"'
+check "TASK-71#2 scripts/test-layer.sh 는 실행 가능하고 맥이면 VM 으로 넘긴다(vm_proxy_if_mac)" \
+  sh -c 'test -x scripts/test-layer.sh && grep -q "vm_proxy_if_mac" scripts/test-layer.sh'
+check "TASK-71#2 scripts/test-integration.sh 는 gradle 통합 태그 층만 돌린다(-PtestLayer=integration)" grep -q 'gradlew test -PtestLayer=integration' scripts/test-integration.sh
+
+# 임시 루트: test-layer.sh 만 진짜, 나머지는 호출만 적는 가짜
+TR="$TMP/tr"
+mkdir -p "$TR/scripts" "$TR/backend" "$TR/frontend" "$TR/bin" "$TR/state"
+cp scripts/test-layer.sh scripts/_vm.sh "$TR/scripts/"
+for s in k8s sonar frontend-deps e2e; do
+  printf '#!/usr/bin/env bash\necho "%s $*" >>"%s/state/calls.log"\n' "$s" "$TR" >"$TR/scripts/$s.sh"
+done
+printf '#!/usr/bin/env bash\necho "gradlew $*" >>"%s/state/calls.log"\n' "$TR" >"$TR/backend/gradlew"
+printf '#!/usr/bin/env bash\necho "npm $*" >>"%s/state/calls.log"\n' "$TR" >"$TR/bin/npm"
+chmod +x "$TR/scripts/"*.sh "$TR/backend/gradlew" "$TR/bin/npm"
+layer_run() { : >"$TR/state/calls.log"; run_capture env VM_PROXY=0 VM_HOST_OS=Linux PATH="$TR/bin:$PATH" "$TR/scripts/test-layer.sh" "$@"; }
+calls() { cat "$TR/state/calls.log"; }
+called() { grep -qF -- "$1" "$TR/state/calls.log" || { echo "호출 없음: $1"; calls; return 1; }; }
+not_called() { ! grep -qF -- "$1" "$TR/state/calls.log" || { echo "호출되면 안 됨: $1"; calls; return 1; }; }
+first_line() { grep -nF -- "$1" "$TR/state/calls.log" | head -1 | cut -d: -f1; }
+preflight_first() {
+  local k s g
+  k="$(first_line "k8s stop-if-running make test-$1")"
+  s="$(first_line "sonar refuse-if-running make test-$1")"; g="$(first_line "gradlew")"
+  [ -n "$k" ] && [ -n "$s" ] && [ -n "$g" ] && [ "$k" -lt "$g" ] && [ "$s" -lt "$g" ] || { echo "k3s 정지($k)·SonarQube 거부($s)가 gradle($g)보다 먼저여야 한다"; calls; return 1; }
+}
+
+t_unit() {
+  layer_run unit
+  rc_is 0 && called "gradlew test -PtestLayer=unit" && called "npm test -- --project unit" && not_called "-Pcoverage" && preflight_first unit
+}
+check "TASK-71#2 test-unit: gradle 단위 층(-PtestLayer=unit)과 vitest unit 프로젝트만, gradle 전에 k3s 정지·SonarQube 거부" t_unit
+t_slice() {
+  layer_run slice
+  rc_is 0 && called "gradlew test -PtestLayer=slice" && called "npm test -- --project slice" && not_called "PtestLayer=unit" && preflight_first slice
+}
+check "TASK-71#2 test-slice: gradle 슬라이스 층(-PtestLayer=slice)과 vitest slice 프로젝트만" t_slice
+t_coverage() {
+  layer_run coverage
+  rc_is 0 && called "gradlew -Pcoverage test jacocoTestReport jacocoTestCoverageVerification" && called "npm run test:coverage" \
+    && not_called "PtestLayer" && preflight_first coverage
+}
+check "TASK-71#3 test-coverage: gradle 전체 + JaCoCo 하한 검사, vitest 전체 + 커버리지 하한(층 필터 없음)" t_coverage
+placeholder() {
+  layer_run "$1"
+  rc_is 0 && has_text "아직 없음" && has_text "$2" && [ ! -s "$TR/state/calls.log" ] || { echo "자리표시 층은 아무것도 돌리지 않는다"; calls; return 1; }
+}
+check "TASK-71#2 test-contract: 아직 없음 — TASK-73 안내 후 0(가짜 테스트를 돌리지 않는다)" placeholder contract TASK-73
+check "TASK-71#2 test-nfr: 아직 없음 — TASK-77 안내 후 0" placeholder nfr TASK-77
+check "TASK-71#2 test-platform: 아직 없음 — TASK-76 안내 후 0" placeholder platform TASK-76
+check "TASK-71#2 test-mutation: 아직 없음 — TASK-74 안내 후 0" placeholder mutation TASK-74
+t_unknown() { layer_run bogus; [ "$RC" != 0 ] && has_text "unit" && [ ! -s "$TR/state/calls.log" ]; }
+check "TASK-71#2 모르는 층 이름은 사용법을 보이고 실패한다(아무것도 돌리지 않는다)" t_unknown
+t_no_arg() { layer_run; [ "$RC" != 0 ] && [ ! -s "$TR/state/calls.log" ]; }
+check "TASK-71#2 층 이름이 없으면 실패한다" t_no_arg
+
+# 백엔드 층 나누기: JUnit 태그(integration = @IntegrationTest 메타 애너테이션, slice = 클래스의 @Tag("slice")), 태그 없음 = 단위
+check "TASK-71#2 build.gradle.kts 가 testLayer 속성으로 JUnit 태그를 고른다(unit 은 slice·integration 제외)" \
+  sh -c "grep -q 'gradleProperty(\"testLayer\")' $GRADLE && grep -q 'excludeTags(\"slice\", \"integration\")' $GRADLE && grep -q 'includeTags(\"slice\")' $GRADLE && grep -q 'includeTags(\"integration\")' $GRADLE"
+check "TASK-71#2 @IntegrationTest 메타 애너테이션이 @Tag(\"integration\") 을 단다" grep -q '^@Tag("integration")' "$BTEST/support/IntegrationTest.java"
+t_tags_consistent() {
+  local f bad=0
+  while IFS= read -r f; do
+    if grep -qE '^@(IntegrationTest|SpringBootTest)' "$f"; then
+      grep -q '^@Tag("slice")' "$f" && { echo "$f: 통합 테스트에 slice 태그"; bad=1; }
+      grep -q '^@SpringBootTest' "$f" && ! grep -q '^@Tag("integration")' "$f" && { echo "$f: @SpringBootTest 를 직접 쓰면 @Tag(\"integration\") 을 단다"; bad=1; }
+    elif grep -qE 'ApplicationContextRunner|WireMockServer|new WireMock' "$f"; then
+      grep -q '^@Tag("slice")' "$f" || { echo "$f: 부분 컨텍스트·stub 서버를 쓰는 테스트는 @Tag(\"slice\")"; bad=1; }
+    else
+      grep -qE '^@Tag\("(slice|integration)"\)' "$f" && { echo "$f: 스프링·컨테이너 없는 테스트에 층 태그"; bad=1; }
+    fi
+  done < <(find "$BTEST" -name '*Test.java' ! -path '*/support/IntegrationTest.java')
+  return "$bad"
+}
+check "TASK-71#2 백엔드 테스트 클래스의 층 태그가 소스와 맞다(통합=@IntegrationTest, 슬라이스=부분 컨텍스트·stub, 나머지=태그 없음)" t_tags_consistent
+
+# 프론트 층 나누기: vitest projects(unit = lib·hooks·루트 설정 테스트, slice = app·components 렌더 + MSW)
+check "TASK-71#2 vitest.config.mts 가 unit·slice 프로젝트를 정의한다" \
+  sh -c "grep -q 'projects:' $VITEST && grep -q 'name: \"unit\"' $VITEST && grep -q 'name: \"slice\"' $VITEST"
+t_vitest_partition() {
+  python3 - "$VITEST" <<'PY'
+import pathlib, re, sys
+cfg = open(sys.argv[1], encoding="utf-8").read()
+def globs(name):
+    m = re.search(r'name: "%s"[^\n]*\n\s*include: \[([^\]]*)\]' % name, cfg)
+    if not m:
+        sys.exit(f"{name} 프로젝트의 include 를 찾지 못했다(name 다음 줄에 include: [...] 한 줄)")
+    return re.findall(r'"([^"]+)"', m.group(1))
+def rx(g):
+    out, i = "", 0
+    while i < len(g):
+        if g.startswith("**/", i): out += "(?:.*/)?"; i += 3
+        elif g[i] == "*": out += "[^/]*"; i += 1
+        elif g[i] == "{":
+            j = g.index("}", i); out += "(?:" + "|".join(map(re.escape, g[i + 1:j].split(","))) + ")"; i = j + 1
+        else: out += re.escape(g[i]); i += 1
+    return re.compile(out + r"\Z")
+proj = {n: [rx(g) for g in globs(n)] for n in ("unit", "slice")}
+root = pathlib.Path("frontend")
+bad = []
+for p in sorted(root.glob("src/**/*.test.*")):
+    rel = p.relative_to(root).as_posix()
+    hit = [n for n, rs in proj.items() if any(r.match(rel) for r in rs)]
+    if len(hit) != 1:
+        bad.append(f"{rel}: 프로젝트 {hit or '없음'}")
+for b in bad: print(b)
+sys.exit(1 if bad else 0)
+PY
+}
+check "TASK-71#2 프론트 테스트 파일마다 vitest 프로젝트 하나(unit 또는 slice)에만 든다" t_vitest_partition
+
+# TASK-71#B1 커밋 훅의 make test 는 그대로(빠른 집합) — 무거운 층은 별도 타깃
+check "TASK-71#2 TASK-71#B1 make test 는 여전히 scripts/test.sh 하나만 부른다" sh -c '[ "$(make -n --no-print-directory test 2>/dev/null | grep -v "^make")" = "./scripts/test.sh" ]'
+check "TASK-71#2 TASK-71#B1 커밋 훅 testCommand 는 그대로 make test" \
+  sh -c 'python3 -c "import json;print(json.load(open(\".claude-code-agile-hooks.json\"))[\"testCommand\"])" | grep -qx "make test"'
+check "TASK-71#2 TASK-71#B1 scripts/test.sh 는 층 필터·커버리지·E2E·자리표시 층을 부르지 않는다(전체 gradle test·npm test 그대로)" \
+  sh -c '! grep -qE "test-layer\.sh|PtestLayer|Pcoverage|test:coverage|e2e\.sh|--project" scripts/test.sh && grep -q "gradlew test --console=plain" scripts/test.sh && grep -qx "  npm test" scripts/test.sh'
+check "TASK-71#2 TASK-71#B1 scripts/test.sh 가 이 스위트를 부른다" grep -q 'scripts/test/test_layers_test.sh' scripts/test.sh
+
+# ================================================================ TASK-71#3 커버리지 하한 = Sonar CI 게이트
+sonar_gate() { awk -v g="board-ci-$1" '$1 == g && $2 == "coverage" { print $4 }' scripts/_sonar.sh; }
+t_backend_floor() {
+  local gate; gate="$(sonar_gate backend)"
+  [ -n "$gate" ] || { echo "scripts/_sonar.sh 에 board-ci-backend coverage 가 없다"; return 1; }
+  grep -q 'jacocoTestCoverageVerification' "$GRADLE" || { echo "jacocoTestCoverageVerification 설정 없음"; return 1; }
+  grep -qE "coverageGate = \"0\.$gate\"" "$GRADLE" || { echo "build.gradle.kts 의 coverageGate 가 Sonar 게이트 0.$gate 와 다르다"; grep -n coverageGate "$GRADLE"; return 1; }
+  if ! grep -qF 'for (c in listOf("LINE", "BRANCH"))' "$GRADLE" || ! grep -qF 'value = "COVEREDRATIO"' "$GRADLE"; then
+    echo "LINE·BRANCH COVEREDRATIO 규칙이 있어야 한다"; return 1
+  fi
+}
+check "TASK-71#3 백엔드 JaCoCo violationRules(LINE·BRANCH)의 게이트 값이 Sonar CI 게이트(board-ci-backend coverage)와 같다" t_backend_floor
+t_frontend_floor() {
+  local gate; gate="$(sonar_gate frontend)"
+  [ -n "$gate" ] || { echo "scripts/_sonar.sh 에 board-ci-frontend coverage 가 없다"; return 1; }
+  grep -qE "COVERAGE_GATE = $gate\b" "$VITEST" || { echo "vitest.config.mts 의 COVERAGE_GATE 가 Sonar 게이트 $gate 와 다르다"; grep -n COVERAGE_GATE "$VITEST"; return 1; }
+  if ! grep -q 'thresholds:' "$VITEST" || ! grep -qE '^\s+lines: ' "$VITEST" || ! grep -qE '^\s+branches: ' "$VITEST"; then
+    echo "thresholds 의 lines·branches 가 없다"; return 1
+  fi
+}
+check "TASK-71#3 프론트 vitest coverage.thresholds(lines·branches)의 게이트 값이 Sonar CI 게이트(board-ci-frontend coverage)와 같다" t_frontend_floor
+t_floor_gap_documented() {
+  # 지금 코드가 게이트에 못 미치는 지표만 실측값(내림)을 하한(floor)으로 두고, 그 값과 빈틈을 경계 지도 문서의 커버리지 절에 적는다.
+  # floor 는 게이트보다 낮아야 한다(높이는 것은 게이트 값을 바꾸는 일이다 — Sonar 와 같이 바꾼다)
+  local sec v bgate fgate
+  sec="$(awk '/^## 커버리지 하한/ { f = 1; next } /^## / { f = 0 } f' "$DOC")"
+  [ -n "$sec" ] || { echo "$DOC 에 '## 커버리지 하한' 절이 없다"; return 1; }
+  bgate="0.$(sonar_gate backend)"; fgate="$(sonar_gate frontend)"
+  floor_ok() {  # <이름> <floor> <게이트>
+    awk -v a="$2" -v b="$3" 'BEGIN { exit !(a < b) }' || { echo "$1 floor $2 가 게이트 $3 보다 낮지 않다"; return 1; }
+    if ! grep -qF "**$2**" <<<"$sec" || ! grep -q '빈틈' <<<"$sec"; then echo "$1 floor $2 와 빈틈이 커버리지 절에 없다"; return 1; fi
+  }
+  while IFS= read -r v; do
+    [ -z "$v" ] || floor_ok 백엔드 "$v" "$bgate" || return 1
+  done < <(sed -nE 's/^val coverageFloor = mapOf\((.*)\)$/\1/p' "$GRADLE" | grep -oE '"0\.[0-9]+"' | tr -d '"')
+  while IFS= read -r v; do
+    [ -z "$v" ] || floor_ok 프론트 "$v" "$fgate" || return 1
+  done < <(sed -nE 's/^const COVERAGE_FLOOR = \{(.*)\};$/\1/p' "$VITEST" | grep -oE '[0-9]+(\.[0-9]+)?')
+}
+check "TASK-71#3 게이트보다 낮춘 하한(실측 floor)은 게이트 미만이고, 그 값과 빈틈이 경계 지도 커버리지 절에 적혀 있다" t_floor_gap_documented
+check "TASK-71#3 CI 가 make test-coverage 를 돌린다(ci.yml)" grep -qE '^\s+run: make test-coverage$' .github/workflows/ci.yml
+
+echo "test-layers: $passes passed, $failures failed"
+[ "$failures" -eq 0 ]

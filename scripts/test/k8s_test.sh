@@ -6,7 +6,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-06'
-# updated_date: '2026-12-04'
+# updated_date: '2026-12-08'
 # ---
 # shellcheck disable=SC2016 # sh -c '...' 안의 $ 는 하위 셸에서 풀린다
 # [설계 메모] 로컬 k3s 플랫폼 테스트 (TASK-36). scripts/test.sh 가 호출한다.
@@ -442,7 +442,7 @@ mkdir -p "$TR/scripts/test" "$TR/backend" "$TR/frontend" "$TR/infra" "$TR/bin" "
 cp scripts/test.sh scripts/test-integration.sh scripts/e2e.sh scripts/_proc.sh scripts/k8s.sh scripts/_k8s.sh scripts/_vm.sh scripts/_hosts.sh "$TR/scripts/"
 cp deploy/rocky/k3s-install.sh "$TR/deploy/rocky/"
 mkdir -p "$TR/deploy/k8s"; cp deploy/k8s/budgets.txt "$TR/deploy/k8s/"
-for s in repo_test source_header_test deploy_test tools_test k8s_test vm_test platform_test cost_test sonar_test; do
+for s in repo_test source_header_test deploy_test tools_test k8s_test vm_test platform_test cost_test sonar_test test_layers_test; do
   printf '#!/usr/bin/env bash\necho "suite %s" >>"$FAKE_STATE/calls.log"\n' "$s" >"$TR/scripts/test/$s.sh"
 done
 printf '[ "${FAKE_RESTART_K3S:-0}" = 1 ] && echo running >"$FAKE_STATE/k3s"\nexit 0\n' >>"$TR/scripts/test/k8s_test.sh"  # ---- 21

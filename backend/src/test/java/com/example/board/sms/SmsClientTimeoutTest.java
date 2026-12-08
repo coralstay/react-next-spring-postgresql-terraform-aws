@@ -5,7 +5,7 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-11-06'
+// updated_date: '2026-12-08'
 // ---
 package com.example.board.sms;
 
@@ -22,6 +22,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
@@ -38,6 +39,8 @@ import software.amazon.awssdk.services.pinpointsmsvoicev2.PinpointSmsVoiceV2Clie
  * TASK-25#4 BE-24 End User Messaging 클라이언트의 호출 전체(apiCallTimeout)·시도별(apiCallAttemptTimeout) 타임아웃. 기본값·설정·검증과,
  * 응답하지 않는 로컬 HTTP 서버에 대해 발송이 기존 실패 계약(SmsDeliveryException → 503 sms_unavailable)으로 제한 시간 안에 끝나는지 본다.
  */
+// TASK-71#2 슬라이스 층(make test-slice): 스프링 부분 컨텍스트(ApplicationContextRunner)·stub 서버만 쓰고 전체 기동·컨테이너는 없다
+@Tag("slice")
 class SmsClientTimeoutTest {
 
 	private final ApplicationContextRunner context = new ApplicationContextRunner()

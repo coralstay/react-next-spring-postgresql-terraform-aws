@@ -5,7 +5,7 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-11-06'
+// updated_date: '2026-12-08'
 // ---
 package com.example.board.retention;
 
@@ -14,6 +14,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.Duration;
 
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -25,6 +26,8 @@ import org.springframework.context.annotation.Configuration;
  * TASK-27#1 정리 작업 설정({@code app.retention.*})은 기동 시 검증한다: 기간·건수는 양수, 실행당 최대 시간은 스케줄 락 lockAtMostFor(30분)보다
  * 충분히 짧은 20분 이하.
  */
+// TASK-71#2 슬라이스 층(make test-slice): 스프링 부분 컨텍스트(ApplicationContextRunner)·stub 서버만 쓰고 전체 기동·컨테이너는 없다
+@Tag("slice")
 class RetentionPropertiesTest {
 
 	@Configuration(proxyBeanMethods = false)

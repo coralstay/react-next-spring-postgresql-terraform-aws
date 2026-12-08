@@ -1,17 +1,19 @@
 # ---
 # title: ci
-# description: PR·main 외 브랜치 push 에서 make test 와 백엔드 bootJar·프론트 정적 빌드를 돌리는 CI 워크플로(deploy.yml 이 재사용)
+# description: PR·main 외 브랜치 push 에서 make test 와 백엔드 bootJar·프론트 정적 빌드, 커버리지 하한(make test-coverage)을 돌리는 CI 워크플로(deploy.yml 이 재사용)
 # authors: [coralstay]
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-06'
-# updated_date: '2026-11-06'
+# updated_date: '2026-12-08'
 # ---
 # [설계 메모]
 # CI (TASK-17#4): PR 과 main 이 아닌 브랜치 push 에서 전체 테스트(make test)와 빌드를 돌린다.
 # make test = repo·배포 스크립트(shellcheck·actionlint·dry-run) + k8s 매니페스트(kustomize·kubeconform)·k3s 절차 + terraform fmt·validate·test(mock, 자격 증명 없음)
 #           + 백엔드(Testcontainers: 러너의 Docker) + 프론트(vitest).
 # deploy.yml 이 workflow_call 로 재사용한다(main 배포 전 같은 테스트).
+# TASK-71#3 커버리지 하한(make test-coverage: JaCoCo LINE·BRANCH + vitest thresholds, Sonar CI 게이트와 같은 값)은 별도 job 으로 test 와 나란히 돈다 —
+# make test 에 넣지 않는다(TASK-71#B1, 커밋 훅이 느려진다). 전체 테스트를 한 번 더 돌지만 다른 러너라 벽시계 시간은 늘지 않는다.
 # 액션은 메이저 버전 태그로 고정한다(공식·검증된 배포자만 씀). SHA 고정이 필요하면 Dependabot 과 함께 바꾼다(README).
 name: ci
 
@@ -121,6 +123,30 @@ jobs:
       - name: Build frontend (static export)
         working-directory: frontend
         run: npm run build
+
+  coverage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: gradle
+          cache-dependency-path: |
+            backend/*.gradle*
+            backend/gradle/wrapper/gradle-wrapper.properties
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Coverage floors (JaCoCo + vitest thresholds)
+        run: make test-coverage
 
 # ======== 노트 ========
 # 1 main 만 취소하지 않는 동시 실행

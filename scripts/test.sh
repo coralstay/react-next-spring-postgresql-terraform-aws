@@ -6,7 +6,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-06'
-# updated_date: '2026-11-26'
+# updated_date: '2026-12-08'
 # ---
 # [설계 메모] 리포·Terraform·백엔드·프론트 테스트를 한 번에 실행한다. 로컬 `make test`와 CI가 같이 쓴다.
 # Terraform 은 fmt 검사 + 루트 스택(infra/bootstrap, infra/main, infra/platform)과 tests/*.tftest.hcl 이 있는 모듈마다 init(-backend=false)·validate·test(mock_provider, 오프라인). terraform 이 없으면 경고 후 건너뛴다.
@@ -53,6 +53,9 @@ echo "==> cost"
 
 echo "==> sonar"
 "$ROOT/scripts/test/sonar_test.sh"
+
+echo "==> test-layers"
+"$ROOT/scripts/test/test_layers_test.sh"
 
 echo "==> terraform"
 if command -v terraform >/dev/null 2>&1; then

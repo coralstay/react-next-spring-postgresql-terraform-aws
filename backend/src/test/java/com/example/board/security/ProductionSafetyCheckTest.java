@@ -5,7 +5,7 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-11-06'
+// updated_date: '2026-12-08'
 // ---
 package com.example.board.security;
 
@@ -16,6 +16,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.util.Map;
 
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.WebApplicationType;
@@ -30,6 +31,8 @@ import com.example.board.BoardApplication;
 
 /** TASK-21 운영 모드 판정과 기동 시 안전 설정 검사 (doc-2 BE-8). */
 @ExtendWith(OutputCaptureExtension.class)
+// TASK-71#2 슬라이스 층(make test-slice): 스프링 부분 컨텍스트(ApplicationContextRunner)·stub 서버만 쓰고 전체 기동·컨테이너는 없다
+@Tag("slice")
 class ProductionSafetyCheckTest {
 
 	static final String DEV_JWT = "dev-only-insecure-jwt-secret-change-me-0123456789";

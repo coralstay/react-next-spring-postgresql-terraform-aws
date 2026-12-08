@@ -6,7 +6,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-06'
-# updated_date: '2026-11-06'
+# updated_date: '2026-12-08'
 # ---
 # shellcheck disable=SC2016 # sh -c '...' 안의 $ 는 하위 셸에서 풀린다
 # [설계 메모] 리포 골격 검증 테스트 (TASK-1). scripts/test.sh 가 호출한다.
@@ -206,6 +206,54 @@ check "TASK-19#3 ci.yml 은 SHELLCHECK_VERSION 을 고정한다" grep -Eq '^\s*S
 check "TASK-19#3 ci.yml 은 shellcheck tarball 을 sha256 으로 검증한다" sh -c 'grep -Eq "^\s*SHELLCHECK_SHA256: [0-9a-f]{64}$" .github/workflows/ci.yml && grep -Eq "^\s*echo .*SHELLCHECK_SHA256.*\| sha256sum -c -$" .github/workflows/ci.yml'
 check "TASK-19#3 deploy_test.sh 는 로컬 shellcheck 버전을 ci.yml 고정값과 비교한다" sh -c 'grep -q "shellcheck --version" scripts/test/deploy_test.sh && grep -Eq "^\s*SHELLCHECK_VERSION=.*ci.yml" scripts/test/deploy_test.sh'
 
+# TASK-71#4 경계 지도(docs/test-boundaries.md)의 경계마다 '- 위치:' 줄의 테스트 경로 glob 이 실제 파일에 맞거나, 없으면 '없음(카드 TASK-N)'으로 적는다
+t_boundary_locations() {
+  python3 - "${1:-docs/test-boundaries.md}" <<'PY'  # ---- 3
+import re, subprocess, sys
+text = open(sys.argv[1], encoding="utf-8").read()
+files = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard"],
+                       capture_output=True, text=True, check=True).stdout.splitlines()
+def rx(g):
+    out, i = "", 0
+    while i < len(g):
+        if g.startswith("**/", i): out += "(?:.*/)?"; i += 3
+        elif g.startswith("**", i): out += ".*"; i += 2
+        elif g[i] == "*": out += "[^/]*"; i += 1
+        elif g[i] == "?": out += "[^/]"; i += 1
+        elif g[i] == "{":
+            j = g.index("}", i); out += "(?:" + "|".join(map(re.escape, g[i + 1:j].split(","))) + ")"; i = j + 1
+        else: out += re.escape(g[i]); i += 1
+    return re.compile(out + r"\Z")
+secs = re.split(r"^### (B\d+)\. ", text, flags=re.M)[1:]
+bad = [] if len(secs) == 26 else [f"경계가 13개가 아니다({len(secs) // 2})"]
+for i in range(0, len(secs), 2):
+    bid, body = secs[i], secs[i + 1].split("\n## ")[0]
+    m = re.search(r"^- 위치: (.*)$", body, flags=re.M)
+    if not m:
+        bad.append(f"{bid}: '- 위치:' 줄 없음"); continue
+    globs = re.findall(r"`([^`]+)`", m.group(1))
+    none = re.search(r"없음\(카드 TASK-\d+\)", m.group(1))
+    if not globs and not none:
+        bad.append(f"{bid}: 테스트 경로 glob 도 '없음(카드 TASK-N)'도 없다")
+    for g in globs:
+        r = rx(g)
+        if not any(r.match(f) for f in files):
+            bad.append(f"{bid}: '{g}' 에 맞는 파일이 없다")
+for b in bad: print(b)
+sys.exit(1 if bad else 0)
+PY
+}
+check "TASK-71#4 경계 지도의 경계마다 테스트 경로 glob 이 실제 파일에 맞거나 '없음(카드 TASK-N)'이다(지도와 실제 테스트의 어긋남 방지)" t_boundary_locations
+# 역방향: 경계 하나에 없는 경로를 더한 지도(임시 복사본)는 실패해야 한다 — 같은 저장소 파일 목록으로 본다
+t_boundary_locations_rejects_drift() {
+  local d rc; d="$(mktemp -d)"
+  awk '!done && /^- 위치: `/ { sub(/^- 위치: /, "- 위치: `nope/does-not-exist/*Test.java` · "); done = 1 } { print }' docs/test-boundaries.md >"$d/map.md"
+  grep -q 'nope/does-not-exist' "$d/map.md" || { rm -rf "$d"; echo "변형 실패"; return 1; }
+  t_boundary_locations "$d/map.md" >/dev/null 2>&1; rc=$?
+  rm -rf "$d"; [ "$rc" != 0 ]
+}
+check "TASK-71#4 없는 경로를 적은 경계 지도는 이 검사에 걸린다(역방향)" t_boundary_locations_rejects_drift
+
 echo "repo tests: ${passes} passed, ${failures} failed"
 [ "$failures" -eq 0 ]
 
@@ -214,3 +262,6 @@ echo "repo tests: ${passes} passed, ${failures} failed"
 #   설명: example.env·secrets.example.txt 의 모든 키(주석 처리된 선택 키 포함)를 뽑아 README 시크릿 목록에 하나씩 있는지 본다. 키를 더하고 문서를 빠뜨리면 실패한다.
 # 2 색 센티넬만 바꾸기
 #   설명: 첫 번째 강조색(#f00006)을 경고색(#f0000e)으로 바꾼다. 글자는 그대로이고 색 토큰만 달라, --check 가 구조 비교로 이 차이를 잡는지 본다.
+# 3 경계 지도 위치 검사
+#   설명: '- 위치:' 줄의 백틱 glob(**·*·?·{a,b})을 git ls-files(추적 + 무시되지 않은 새 파일)에 맞춰 본다. glob 마다 파일이 하나 이상 있어야 하고,
+#   테스트가 아직 없는 경계는 '없음(카드 TASK-N)'으로 적는다. 테스트를 옮기거나 지우고 지도를 고치지 않으면 여기서 걸린다.

@@ -6,7 +6,7 @@
 # 문법 오류면 타깃이 실패한다. compose(podman compose 의 docker-compose 공급자)는 같은 디렉터리의 .env 를 스스로도 읽지만 셸 환경변수가 우선한다.
 LOCAL_ENV = local_env="$$(./scripts/local-env.sh .env)" && eval "$$local_env" &&
 
-.PHONY: help test test-integration vm-create vm-start vm-stop vm-status vm-ssh vm-authorize k8s-up k8s-profile k8s-smoke k8s-stop k8s-down k8s-status dev-db dev-storage dev-db-down backend-run backend-test backend-build frontend-install frontend-dev frontend-test frontend-build \
+.PHONY: help test test-unit test-slice test-integration test-contract test-e2e test-nfr test-platform test-mutation test-coverage vm-create vm-start vm-stop vm-status vm-ssh vm-authorize k8s-up k8s-profile k8s-smoke k8s-stop k8s-down k8s-status dev-db dev-storage dev-db-down backend-run backend-test backend-build frontend-install frontend-dev frontend-test frontend-build \
 	deploy deploy-backend deploy-frontend put-secrets tf-outputs smoke e2e diagrams cost cost-diff sonar-up sonar-down sonar-status sonar-scan
 
 help: ## 타깃 목록
@@ -15,8 +15,35 @@ help: ## 타깃 목록
 test: ## 리포·k8s 매니페스트·Terraform·백엔드·프론트 테스트 일괄 실행 (떠 있는 k3s 는 먼저 멈춘다)
 	./scripts/test.sh
 
-test-integration: ## Testcontainers 통합 테스트(백엔드) (떠 있는 k3s 는 먼저 멈춘다)
+# --- 테스트 피라미드 계층 (TASK-71, docs/test-boundaries.md). make test 는 커밋 훅이 부르는 기존 전체 집합 그대로다(TASK-71#B1 — 무거운 층을 더하지 않는다).
+# 층 타깃은 그 층만 돈다: 백엔드는 JUnit 태그(-PtestLayer), 프론트는 vitest 프로젝트(unit·slice). 맥이면 VM 안에서 돈다(vm_proxy_if_mac).
+# 아직 테스트가 없는 층(contract·nfr·platform·mutation)은 담당 카드를 알리고 0 으로 끝난다.
+test-unit: ## 단위 층만: 백엔드 태그 없는 JUnit(스프링·컨테이너 없음) + 프론트 vitest unit(lib·hooks)
+	./scripts/test-layer.sh unit
+
+test-slice: ## 슬라이스 층만: 백엔드 @Tag("slice")(부분 컨텍스트·stub 서버) + 프론트 vitest slice(페이지·컴포넌트 렌더 + MSW)
+	./scripts/test-layer.sh slice
+
+test-integration: ## 통합 층만: 백엔드 @Tag("integration")(@IntegrationTest — 전체 기동 + Testcontainers PostgreSQL·MinIO) (떠 있는 k3s 는 먼저 멈춘다)
 	./scripts/test-integration.sh
+
+test-contract: ## 계약 층(백엔드↔프론트 API) — 아직 없음(TASK-73)
+	./scripts/test-layer.sh contract
+
+test-e2e: ## E2E 층 = make e2e (Playwright, 로컬 스택, 느림). E2E_ARGS 로 인자 전달
+	./scripts/e2e.sh $(E2E_ARGS)
+
+test-nfr: ## 비기능 층(부하·DAST·배포 후 확인) — 아직 없음(TASK-77)
+	./scripts/test-layer.sh nfr
+
+test-platform: ## 플랫폼 실측 층(이미지 기동·k3s 스모크) — 아직 없음(TASK-76)
+	./scripts/test-layer.sh platform
+
+test-mutation: ## 변이 테스트(Stryker·PIT) — 아직 없음(TASK-74)
+	./scripts/test-layer.sh mutation
+
+test-coverage: ## 커버리지 하한 강제: 백엔드 JaCoCo LINE·BRANCH + 프론트 vitest thresholds (Sonar CI 게이트와 같은 값, 전체 테스트를 돈다)
+	./scripts/test-layer.sh coverage
 
 # --- 로컬 k3s 플랫폼 (TASK-36, README 로컬 k8s). k3s 는 Rocky 개발 VM 안 systemd 서비스다(부팅 때 켜지지 않는다). 모든 타깃이
 # scripts/k8s.sh 를 거치고(맥이면 VM 안에서 돈다), 띄우거나 쓰는 타깃(up·profile·smoke)은 같은 사전 검사(VM 메모리·Testcontainers·SonarQube·
