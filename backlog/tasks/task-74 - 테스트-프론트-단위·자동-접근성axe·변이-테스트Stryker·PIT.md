@@ -1,7 +1,7 @@
 ---
-id: DRAFT-27
+id: TASK-74
 title: '[테스트] 프론트 단위·자동 접근성(axe)·변이 테스트(Stryker·PIT)'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-11-30T04:54:00Z'
 updated_date: '2026-11-30T04:54:00Z'

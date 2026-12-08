@@ -1,7 +1,7 @@
 ---
-id: DRAFT-30
+id: TASK-77
 title: '[테스트] 비기능 — 부하(k6)·DAST(ZAP)·배포 후 자동 확인'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-11-30T04:54:00Z'
 updated_date: '2026-11-30T04:54:00Z'

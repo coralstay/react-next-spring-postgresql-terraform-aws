@@ -1,7 +1,7 @@
 ---
-id: DRAFT-31
+id: TASK-78
 title: '[품질] source-header Q001 4절([왜][동작][확인][한계]) 적용'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-11-30T04:54:00Z'
 updated_date: '2026-11-30T04:54:00Z'

@@ -1,14 +1,15 @@
 ---
-id: DRAFT-28
+id: TASK-75
 title: '[테스트] E2E 확대 — 사용자 여정·여러 브라우저·k3s 대상'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-11-30T04:54:00Z'
-updated_date: '2026-11-30T04:54:00Z'
+updated_date: '2026-12-08T02:39:00Z'
 labels:
   - test
   - e2e
-dependencies: []
+dependencies:
+  - TASK-37
 ---
 
 ## Description

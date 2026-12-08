@@ -1,7 +1,7 @@
 ---
-id: DRAFT-24
+id: TASK-71
 title: '[테스트] 경계 지도·피라미드 계층 타깃·커버리지 게이트'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-11-30T04:54:00Z'
 updated_date: '2026-11-30T04:54:00Z'

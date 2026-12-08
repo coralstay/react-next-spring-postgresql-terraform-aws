@@ -1,7 +1,7 @@
 ---
-id: DRAFT-29
+id: TASK-76
 title: '[테스트] 빌드·이미지·플랫폼 실측 테스트(이미지 기동·k3s 스모크 자동)'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-11-30T04:54:00Z'
 updated_date: '2026-11-30T04:54:00Z'

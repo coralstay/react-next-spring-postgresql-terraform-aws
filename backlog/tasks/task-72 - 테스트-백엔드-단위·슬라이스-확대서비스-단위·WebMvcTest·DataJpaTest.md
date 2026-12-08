@@ -1,7 +1,7 @@
 ---
-id: DRAFT-25
+id: TASK-72
 title: '[테스트] 백엔드 단위·슬라이스 확대(서비스 단위·@WebMvcTest·@DataJpaTest)'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-11-30T04:54:00Z'
 updated_date: '2026-11-30T04:54:00Z'
