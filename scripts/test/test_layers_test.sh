@@ -330,5 +330,14 @@ check "TASK-71#3 make sonar-scan 의 프론트 커버리지는 하한을 끈다(
   sh -c 'grep -qF "npm run test:coverage -- --coverage.thresholds.lines=0 --coverage.thresholds.branches=0" scripts/sonar.sh && ! grep -qE "gradlew[^#]*jacocoTestCoverageVerification" scripts/sonar.sh'
 check "TASK-71#3 CI 가 make test-coverage 를 돌린다(ci.yml)" grep -qE '^\s+run: make test-coverage$' .github/workflows/ci.yml
 
+# TASK-71 DoD: 실행·리뷰 증거가 카드 Implementation Notes 에 남았는지 본다
+t71_card_notes() {
+  local card; card="$(find backlog/tasks -maxdepth 1 -name 'task-71 -*.md' | head -n1)"
+  [ -n "$card" ] || { echo "TASK-71 카드 없음"; return 1; }
+  awk '/^## Implementation Notes/ { f = 1 } f' "$card" | grep -qF -- "$1"
+}
+check "TASK-71#D1 커밋 훅 make test 녹색 기록이 노트에 있다" t71_card_notes "make test(VM) all tests passed"
+check "TASK-71#D2 독립 리뷰 지적 반영 기록이 노트에 있다" t71_card_notes "독립 리뷰 서브에이전트 지적 반영"
+
 echo "test-layers: $passes passed, $failures failed"
 [ "$failures" -eq 0 ]

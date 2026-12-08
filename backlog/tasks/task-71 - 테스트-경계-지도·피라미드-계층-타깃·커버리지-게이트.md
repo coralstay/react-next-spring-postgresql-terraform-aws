@@ -4,7 +4,7 @@ title: '[테스트] 경계 지도·피라미드 계층 타깃·커버리지 게�
 status: In Progress
 assignee: []
 created_date: '2026-11-30T04:54:00Z'
-updated_date: '2026-12-08T08:34:00Z'
+updated_date: '2026-12-08T08:47:00Z'
 labels:
   - test
   - quality
@@ -90,4 +90,9 @@ dependencies: []
 - 층 태그 지킴이: @Test·@ParameterizedTest 가 있는 모든 .java, 표식 확대(@WebMvcTest·@DataJpaTest·@JsonTest·@RestClientTest·@ContextConfiguration·@Testcontainers·@SpringBootTest·*Container·OAuthProviderStub·ApplicationContextRunner·WireMock), 역방향 픽스처 scripts/test/fixtures/test-layers/{bad,good}.
 - B1 make -n test: MAKEFLAGS·MAKELEVEL 을 지우고 정확히 비교, MAKELEVEL=1 모의도.
 - 경계 지도: 경계마다 glob 하나 이상이 테스트 이름 파일에 맞아야 하고, '없음(카드)'와 테스트 파일 glob 이 같이 있으면 실패. 역방향 2개.
+
+### 검증·리뷰 (2026-12-08)
+- [DoD #1] 커밋 1c7e61f·7c5ee37 의 커밋 훅 make test(VM) all tests passed. 첫 시도 1회 간헐 실패(출력이 잘려 원인 미확인, 같은 트리 재실행 rc=0) — 다음 재발 때 전체 로그로 확인.
+- [DoD #2] 독립 리뷰 서브에이전트 지적 반영: 깨진 것 없음, 중 2·하 3 → 모두 반영(분기 하한 여유 측정−0.5%p 내림: 백 0.82·프 91 / sonar.sh 스캔은 vitest 임계 끔 / 층 가드를 @Test 가 든 모든 클래스·슬라이스·컨테이너 표지로 넓히고 픽스처 6+4 / make test 구성 검사 정확 비교 / 경계마다 테스트 파일 필수).
+- 테스트: 맥 test-layers 54/0 · repo 240/0 · vm 139/0 · k8s 103/0, VM make test-coverage 통과.
 <!-- SECTION:NOTES:END -->
