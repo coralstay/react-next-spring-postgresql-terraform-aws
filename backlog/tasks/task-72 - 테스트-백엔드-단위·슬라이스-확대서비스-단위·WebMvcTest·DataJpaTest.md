@@ -4,7 +4,7 @@ title: '[테스트] 백엔드 단위·슬라이스 확대(서비스 단위·@Web
 status: In Progress
 assignee: []
 created_date: '2026-11-30T04:54:00Z'
-updated_date: '2026-12-08T09:39:00Z'
+updated_date: '2026-12-09T01:10:00Z'
 labels:
   - test
   - backend
@@ -56,3 +56,63 @@ dependencies: []
 ### Plan
 1. 서비스별 단위 2. 컨트롤러 슬라이스 3. 저장소 슬라이스 4. 계층 수 비교
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+## 통합 실행 결과 (2026-12-09, VM)
+
+### 개수 (백엔드 JUnit, 층별)
+| 층 | 전(TASK-71) | 후 |
+|---|---|---|
+| 단위 | 22클래스·127 | 52클래스·639 |
+| 슬라이스 | 8클래스·65 | 16클래스·162 |
+| 통합 | 89클래스·696 | 95클래스·739 (`@DataJpaTest` 6클래스 포함) |
+| 합계 | 888 | 1540, 실패 0 |
+
+- AC #4: 단위 + 슬라이스 801 > 통합 739.
+- 커버리지(`gradlew -Pcoverage test jacocoTestReport jacocoTestCoverageVerification`, 전체): BRANCH 83.25% → **91.53%**(1404/1534), LINE 94.69% → **97.30%**(3209/3298). 게이트 0.88 을 넘었다.
+  백엔드 BRANCH floor 를 0.82 → 0.91(실측 − 0.5%p 내림)로 올렸다 — 게이트 위의 floor 라 "래칫"(docs/test-boundaries.md 커버리지 하한 절, test_layers_test 가 빈틈·래칫을 구분해 검사).
+
+### 통합 단계에서 고친 것
+- 컴파일: `AccountRepositoriesJpaTest` 람다 안의 `get(10, SECONDS)`(검사 예외) → `orTimeout(10, SECONDS).join()`. 그 밖의 Boot 4 패키지 이름·`@MockitoBean` 이름·`@DataJpaTest` 의 JdbcTemplate·ClockEntityListener·SQLState 는 그대로 맞았다.
+- CSRF 슬라이스 도우미: 인증 슬라이스 16개가 403 csrf. spring-security-test `csrf()` 는 체인의 저장소를 세션 저장소(X-CSRF-TOKEN)로 바꿔 끼우고 캐시된 컨텍스트에 남긴다.
+  `AuthWebSliceSupport.xsrf()`(XSRF-TOKEN 쿠키 = X-XSRF-TOKEN 헤더, 실제 CookieCsrfTokenRepository 더블 서브밋)로 바꿨다.
+- JPA 컨테이너 `@DirtiesContext(AFTER_CLASS)`: `@DataJpaTest` 6클래스가 각자 PostgreSQL 컨테이너를 띄우고 컨텍스트 캐시에 남아, 첫 통합 층 실행이 16분·기존 시간 민감 테스트 3개 실패
+  (AuthRateLimitTest Retry-After 891 > 890, DbFailureTest 36초 > 30초·statement timeout). 단독 실행은 녹색. 클래스마다 컨텍스트·컨테이너를 닫자 통합 층 3분 30초·실패 0.
+- Q001 줄 이동: 새 테스트 45파일의 `// TASK-72: 요약` 줄이 헤더 `// ---` 와 `[왜]` 사이에 있어 source-header lint Q001. 그 줄은 테스트 구조 훅이 요구하므로 첫 주석 블록 끝([한계] 뒤)으로 옮겼다 — 두 규칙 모두 통과.
+
+### 더한 단위 테스트 227개 (AC #4 를 넘기려고, 실제 분기·경계값)
+- `common/PropertiesRulesUnitTest`: app.rate-limit·jwt·sms·uploads·otp 설정 레코드의 기본값·정규화·거부 규칙.
+- `common/RequestValidationRulesUnitTest`: 요청 레코드 Bean Validation 경계(제목 100·본문 20000·댓글 2000·닉네임 2~20·slug 2~30·순서 0~10000·첨부 10·사유 500).
+- `common/RateLimiterUnitTest`: 잠금 순서, 가장 늦게 풀리는 규칙, Retry-After 초 올림, REQUIRED·REQUIRES_NEW, 빈 예약 해제.
+- `auth/oauth/OAuth2LoginFailureHandlerUnitTest`: 오류 코드 모양, 연결·로그인 리다이렉트, 로그 사슬 깊이 상한.
+- `@Email` 참고: Hibernate `@Email` 은 로컬 부분을 64자로 제한한다 — 가입 이메일의 `@Size(max = 320)` 는 그보다 먼저 걸리는 일이 없다(버그 아님, 이중 방어).
+
+### 결정: `@DataJpaTest` 저장소 슬라이스는 통합 층으로 센다
+- [왜] 저장소 쿼리(검색·정렬·잠금·제약)는 실제 PostgreSQL 이어야 의미가 있어 컨테이너가 필요하다. 층 지킴이(test_layers_test, TASK-71#2)는 컨테이너를 쓰는 테스트를 통합 태그로만 허용한다.
+- [동작] 6클래스에 `@Tag("integration")` + `@DataJpaTest` + `@AutoConfigureTestDatabase(NONE)` + 클래스별 PostgreSQL 컨테이너(`@ServiceConnection`) + `@DirtiesContext(AFTER_CLASS)`. `make test-integration` 이 돌린다.
+- [확인] test_layers_test 56/0, 통합 층 95클래스·739 녹색. AC #4 는 이들을 통합으로 세고도 충족(801 > 739).
+- [한계] 전체 기동보다 가볍지만 컨테이너 기동 비용은 같다 — 빠른 층(make test-unit·test-slice)에는 들지 않는다. 전용 태그(예: `repository`)는 지킴이·빌드 변경이 필요해 하지 않았다.
+
+### 도구 선택
+- Mockito(서비스 단위)
+  - [왜] 서비스 분기 대부분이 전체 기동 통합으로만 덮여 느리고 원인 위치가 흐렸다.
+  - [동작] 저장소·Clock(고정)·저장소/SMS/OAuth 클라이언트를 목·가짜로 두고 JUnit 5 + AssertJ 로 분기(권한·상태·경계값·오류)를 본다. 태그 없음 = 단위 층.
+  - [확인] 단위 층 52클래스·639 녹색(`gradlew test -PtestLayer=unit`, 17초).
+  - [한계] SQL 의미·트랜잭션 경합·스프링 프록시(@Transactional·@PreAuthorize)는 보지 않는다 — 슬라이스·통합이 본다.
+- `@WebMvcTest`(컨트롤러 슬라이스)
+  - [왜] HTTP 계약(상태·오류 본문·검증·CSRF)을 바꿀 때마다 전체 기동이 필요했다.
+  - [동작] 컨트롤러 + MockMvc, 서비스는 `@MockitoBean`. 인증 슬라이스는 실제 SecurityConfig 체인, 게시판·관리자·첨부는 최소 보안 설정. `@Tag("slice")`.
+  - [확인] 슬라이스 층 16클래스·162 녹색(21초).
+  - [한계] Spring Session JDBC·CurrentUserFilter 와의 실제 순서·전체 보안 매트릭스는 통합이 계속 맡는다.
+- `@DataJpaTest` + Testcontainers(저장소 슬라이스)
+  - [왜] 저장소 쿼리만 빠르게 볼 길이 없었다. H2 는 PostgreSQL 전용 SQL(pg_trgm·FOR SHARE·SKIP LOCKED)을 못 돌린다.
+  - [동작] JPA·Flyway·JdbcTemplate 만 올리고 postgres:18-alpine 컨테이너에 운영 마이그레이션 적용, 테스트마다 롤백(잠금 테스트는 트랜잭션 밖).
+  - [확인] 6클래스 녹색, 통합 층 실행 3분 30초.
+  - [한계] 컨테이너가 필요해 VM 에서만 돈다. 위 결정대로 통합 층으로 센다.
+
+### 검사
+- test_layers_test 56/0, repo_test 240/0(경계 지도 glob 포함), source_header_test 20/2(알려진 TASK-68#3·#D1, 새 파일 lint 오류 0).
+- docs/test-boundaries.md: 층 개수·B1~B3 위치·커버리지 절 갱신, 다이어그램 다시 렌더(B1·B2 초록, B3 에 @DataJpaTest).
+<!-- SECTION:NOTES:END -->

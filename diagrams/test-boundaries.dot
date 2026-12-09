@@ -6,13 +6,13 @@ digraph test_boundaries {
 
   subgraph cluster_backend {
     label="백엔드 (Spring Boot)"; style="rounded,filled"; color="#f00003"; fillcolor="#f00005"; fontcolor="#f00002"
-    b1 [label="B1 도메인·서비스 단위\nJUnit 태그 없음\nmake test-unit", color="#f00006", fillcolor="#f00007"]
-    b2 [label="B2 HTTP·보안 필터\n통합(보안 매트릭스) · 단위\nmake test-integration", color="#f00006", fillcolor="#f00007"]
+    b1 [label="B1 도메인·서비스 단위\nJUnit 태그 없음 · 서비스 Mockito\nmake test-unit", color="#f0000c", fillcolor="#f0000d"]
+    b2 [label="B2 HTTP·보안 필터\n@WebMvcTest 슬라이스 · 통합 · 단위\nmake test-slice · test-integration", color="#f0000c", fillcolor="#f0000d"]
   }
 
   subgraph cluster_deps {
     label="백엔드가 기대는 것"; style="rounded,filled"; color="#f00003"; fillcolor="#f00005"; fontcolor="#f00002"
-    b3 [label="B3 영속성\nPostgreSQL·Flyway·락\nTestcontainers · make test-integration", color="#f0000c", fillcolor="#f0000d"]
+    b3 [label="B3 영속성\nPostgreSQL·Flyway·락\n@DataJpaTest · Testcontainers · make test-integration", color="#f0000c", fillcolor="#f0000d"]
     b4 [label="B4 객체 저장소\nMinIO(S3 호환)\nTestcontainers · make test-integration", color="#f0000c", fillcolor="#f0000d"]
     b5 [label="B5 외부 OAuth·SMS\nWireMock stub · 메모리 수신함\nmake test-integration · test-slice", color="#f00006", fillcolor="#f00007"]
   }

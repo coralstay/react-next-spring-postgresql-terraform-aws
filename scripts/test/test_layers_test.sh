@@ -7,7 +7,7 @@
 # status: draft
 # task: TASK-71
 # created_date: '2026-12-08'
-# updated_date: '2026-12-08'
+# updated_date: '2026-12-09'
 # ---
 # shellcheck disable=SC2016 # sh -c '...' 안의 $ 는 하위 셸에서 풀린다
 # [왜] 커버리지 기준(백 88·프 92)이 PR 의 Sonar 게이트에만 있었고, 테스트를 층별로 돌릴 수 없어 make test 하나(전체)뿐이었다(TASK-71, 2026-11-30 조사:
@@ -285,14 +285,16 @@ t_frontend_floor() {
 check "TASK-71#3 프론트 vitest coverage.thresholds(lines·branches)의 게이트 값이 Sonar CI 게이트(board-ci-frontend coverage)와 같다" t_frontend_floor
 t_floor_gap_documented() {
   # 지금 코드가 게이트에 못 미치는 지표만 실측값(내림)을 하한(floor)으로 두고, 그 값과 빈틈을 경계 지도 문서의 커버리지 절에 적는다.
-  # floor 는 게이트보다 낮아야 한다(높이는 것은 게이트 값을 바꾸는 일이다 — Sonar 와 같이 바꾼다)
+  # 게이트 미만 floor 는 빈틈이라 그 값과 '빈틈' 을 적는다. 게이트 이상 floor 는 래칫(TASK-72 — 실측이 게이트를 넘은 뒤 떨어지지 않게 묶는다)이라
+  # 그 값과 '래칫' 을 적는다. 어느 쪽이든 Sonar 게이트 값 자체는 바꾸지 않는다
   local sec v bgate fgate
   sec="$(awk '/^## 커버리지 하한/ { f = 1; next } /^## / { f = 0 } f' "$DOC")"
   [ -n "$sec" ] || { echo "$DOC 에 '## 커버리지 하한' 절이 없다"; return 1; }
   bgate="0.$(sonar_gate backend)"; fgate="$(sonar_gate frontend)"
   floor_ok() {  # <이름> <floor> <게이트>
-    awk -v a="$2" -v b="$3" 'BEGIN { exit !(a < b) }' || { echo "$1 floor $2 가 게이트 $3 보다 낮지 않다"; return 1; }
-    if ! grep -qF "**$2**" <<<"$sec" || ! grep -q '빈틈' <<<"$sec"; then echo "$1 floor $2 와 빈틈이 커버리지 절에 없다"; return 1; fi
+    local kind=래칫
+    awk -v a="$2" -v b="$3" 'BEGIN { exit !(a < b) }' && kind=빈틈
+    if ! grep -qF "**$2**" <<<"$sec" || ! grep -q "$kind" <<<"$sec"; then echo "$1 floor $2 와 $kind 이(가) 커버리지 절에 없다"; return 1; fi
   }
   while IFS= read -r v; do
     [ -z "$v" ] || floor_ok 백엔드 "$v" "$bgate" || return 1
@@ -301,7 +303,7 @@ t_floor_gap_documented() {
     [ -z "$v" ] || floor_ok 프론트 "$v" "$fgate" || return 1
   done < <(sed -nE 's/^const COVERAGE_FLOOR = \{(.*)\};$/\1/p' "$VITEST" | grep -oE '[0-9]+(\.[0-9]+)?')
 }
-check "TASK-71#3 게이트보다 낮춘 하한(실측 floor)은 게이트 미만이고, 그 값과 빈틈이 경계 지도 커버리지 절에 적혀 있다" t_floor_gap_documented
+check "TASK-71#3 TASK-72#4 실측 floor 는 그 값과 함께 게이트 미만이면 빈틈, 게이트 이상이면 래칫으로 경계 지도 커버리지 절에 적혀 있다" t_floor_gap_documented
 t_floor_headroom() {
   # floor 규칙: 실측(%)에서 0.5%p 여유를 뺀 값을 정수 %로 내린다 — 동시성 테스트의 분기 한두 개 흔들림으로 CI coverage job 이 빨개지지 않게
   python3 - "$DOC" "$GRADLE" "$VITEST" <<'PY'

@@ -6,7 +6,7 @@ license: AGPL-3.0-only
 status: draft
 task: TASK-71
 created_date: '2026-12-08'
-updated_date: '2026-12-08'
+updated_date: '2026-12-09'
 ---
 # 테스트 경계 지도
 
@@ -25,9 +25,9 @@ updated_date: '2026-12-08'
 
 | 층 | 백엔드(JUnit) | 프론트(vitest) | 타깃 | `make test`에 있나 |
 |---|---|---|---|---|
-| 단위 | 태그 없는 클래스(스프링·컨테이너 없음) 22클래스·127개 | 프로젝트 `unit`(lib·hooks·설정) 9파일 | `make test-unit` | 있다 |
-| 슬라이스 | `@Tag("slice")` — `ApplicationContextRunner` 부분 컨텍스트·stub 서버 8클래스·65개 | 프로젝트 `slice`(페이지·컴포넌트 렌더 + MSW) 32파일 | `make test-slice` | 있다 |
-| 통합 | `@Tag("integration")` = `@IntegrationTest`(전체 기동 + Testcontainers PostgreSQL·MinIO) 89클래스·696개 | — | `make test-integration` | 있다 |
+| 단위 | 태그 없는 클래스(스프링·컨테이너 없음 — 서비스는 Mockito 가짜) 52클래스·639개 | 프로젝트 `unit`(lib·hooks·설정) 9파일 | `make test-unit` | 있다 |
+| 슬라이스 | `@Tag("slice")` — `@WebMvcTest` 컨트롤러 슬라이스·`ApplicationContextRunner` 부분 컨텍스트·stub 서버 16클래스·162개 | 프로젝트 `slice`(페이지·컴포넌트 렌더 + MSW) 32파일 | `make test-slice` | 있다 |
+| 통합 | `@Tag("integration")` = `@IntegrationTest`(전체 기동 + Testcontainers PostgreSQL·MinIO) 89클래스 + `@DataJpaTest` 저장소 슬라이스(컨테이너) 6클래스 = 95클래스·739개 | — | `make test-integration` | 있다 |
 | 계약 | 없음(TASK-73) | 없음(TASK-73) | `make test-contract`(안내 후 0) | 없다 |
 | E2E | Playwright chromium 8시나리오(로컬 스택) | | `make test-e2e` = `make e2e` | 없다(느리다) |
 | 비기능 | 없음(TASK-77) | | `make test-nfr`(안내 후 0) | 없다 |
@@ -35,7 +35,7 @@ updated_date: '2026-12-08'
 | 변이 | 없음(TASK-74) | | `make test-mutation`(안내 후 0) | 없다 |
 | 커버리지 하한 | JaCoCo LINE·BRANCH | vitest `coverage.thresholds` | `make test-coverage`(CI `coverage` job) | 없다 |
 
-개수는 2026-12-08 VM 실행 기준이다(백엔드 전체 888 = 127 + 65 + 696). 셸·인프라 스위트(`scripts/test/*_test.sh`, Terraform test)는 층 타깃이 아니라 `make test`가 돌린다.
+개수는 2026-12-09 VM 실행 기준이다(백엔드 전체 1540 = 639 + 162 + 739, TASK-72 전 888 = 127 + 65 + 696). 단위 + 슬라이스(801)가 통합(739)보다 많다(TASK-72#4). 셸·인프라 스위트(`scripts/test/*_test.sh`, Terraform test)는 층 타깃이 아니라 `make test`가 돌린다.
 
 **`make test`는 그대로다(TASK-71#B1).** 커밋 훅이 부르는 `make test`는 지금까지의 전체 집합(셸 스위트·Terraform·백엔드 전체·프론트 전체)을 그대로 돌리고,
 층 필터·커버리지·E2E·비기능 같은 무거운 층을 더하지 않는다(8GB 맥·5GB VM). 무거운 층은 위의 별도 타깃으로만 돈다.
@@ -48,7 +48,9 @@ updated_date: '2026-12-08'
   `./gradlew test -PtestLayer=unit|slice|integration`이 태그를 고른다(`unit` = slice·integration 제외). 속성이 없으면 전체다.
   - 이름 규칙(`*IT`·패키지) 대신 태그를 고른 이유: 통합 테스트가 이미 `@IntegrationTest` 하나로 모여 있어 한 줄로 끝나고, 클래스 이름·위치를 바꾸지 않는다.
   - 태그를 빠뜨린 스프링 테스트가 단위 층에 섞이지 않게 `test_layers_test`(TASK-71#2)가 소스를 본다: `@IntegrationTest`·`@SpringBootTest`면 통합,
-    `ApplicationContextRunner`·WireMock 을 쓰면 `@Tag("slice")`, 나머지는 층 태그 없음.
+    `ApplicationContextRunner`·WireMock·`@WebMvcTest`를 쓰면 `@Tag("slice")`, 나머지는 층 태그 없음.
+  - `@DataJpaTest` 저장소 슬라이스는 전체 기동은 아니지만 PostgreSQL 컨테이너를 띄우므로 지킴이 규칙대로 `@Tag("integration")`이다(통합 층에서 센다).
+    클래스마다 `@DirtiesContext(AFTER_CLASS)`로 컨텍스트와 컨테이너를 닫는다 — 컨텍스트 캐시에 남으면 5GB VM 에서 시간 민감 통합 테스트가 흔들렸다(TASK-72 실측).
 - **프론트 — vitest `projects`.** `frontend/vitest.config.mts`의 `unit`(`src/lib/**`·`src/hooks/**`·`src/*.test.*`)과 `slice`(`src/app/**`·`src/components/**`).
   `npm test`는 둘 다 돌고, `npm test -- --project unit`이 하나만 고른다. `test_layers_test`가 모든 테스트 파일이 한 프로젝트에만 드는지 본다.
   - 루트에 `include`를 두지 않는다 — `extends: true`가 루트 `include`를 프로젝트 `include`에 더해 모든 파일이 두 프로젝트에 다 들었다(TASK-71 실측).
@@ -59,23 +61,25 @@ updated_date: '2026-12-08'
 ### B1. 백엔드 도메인·서비스 단위
 - 건너는 것: 메서드 호출 — 순수 도메인 규칙(닉네임·태그 이름·전화번호 정규화·JWT 서명·OAuth 사용자 정보 매핑·오류 코드 변환).
 - 테스트 종류: JUnit 단위(스프링·컨테이너 없음, 태그 없음).
-- 위치: `backend/src/test/java/com/example/board/auth/oauth/*UserInfoMapperTest.java` · `backend/src/test/java/com/example/board/auth/{jwt,local,identity}/*Test.java` · `backend/src/test/java/com/example/board/{tag,sms}/*NamesTest.java` · `backend/src/test/java/com/example/board/common/{DbErrors,CaseInsensitiveEnumConverter,ValidationMessage}Test.java`
+- 위치: `backend/src/test/java/com/example/board/auth/oauth/*UserInfoMapperTest.java` · `backend/src/test/java/com/example/board/auth/{jwt,local,identity}/*Test.java` · `backend/src/test/java/com/example/board/{tag,sms}/*NamesTest.java` · `backend/src/test/java/com/example/board/common/{DbErrors,CaseInsensitiveEnumConverter,ValidationMessage}Test.java` · `backend/src/test/java/com/example/board/{post,comment,tag}/*ServiceTest.java` · `backend/src/test/java/com/example/board/{admin,attachment,retention,security,common}/*UnitTest.java` · `backend/src/test/java/com/example/board/auth/{phone,token}/*Test.java` · `backend/src/test/java/com/example/board/common/{PropertiesRules,RequestValidationRules,RateLimiter}UnitTest.java`
 - make 타깃: `make test-unit`
-- 현황·빈틈: 22클래스·127개. 서비스 계층(PostService·AdminUserService 등)의 단위 테스트는 거의 없고 통합 테스트로만 덮인다 — TASK-72.
+- 현황·빈틈: 52클래스·639개(TASK-72). 서비스(post·comment·like·tag·attachment·admin·auth·retention)마다 저장소·시계·저장소 클라이언트를 Mockito 가짜로 두고 권한·상태·경계값·오류 분기를 본다.
+  설정 레코드·요청 검증·한도기·OAuth 실패 처리도 경계값 표로 단위에 있다. 실제 SQL 의미·트랜잭션 경합은 B3 가 맡는다.
 
 ### B2. 백엔드 HTTP·보안 필터
 - 건너는 것: HTTP 요청 → 필터 체인(CSRF·세션·Bearer JWT·역할 재확인·클라이언트 IP) → 컨트롤러 → JSON 오류 계약.
-- 테스트 종류: 통합(실제 포트 + MockMvc 없는 HTTP, 보안 매트릭스), 일부 단위(필터·IP 해석).
-- 위치: `backend/src/test/java/com/example/board/security/*Test.java` · `backend/src/test/java/com/example/board/admin/AdminSecurityMatrixTest.java` · `backend/src/test/java/com/example/board/common/{ErrorContract,ParameterError,PagingLimit,RequestBodyLimit,RequestBodyStrictness}Test.java`
-- make 타깃: `make test-integration` · `make test-unit`
-- 현황·빈틈: 경로·역할 매트릭스는 통합으로 두텁다. `@WebMvcTest` 슬라이스가 없어 필터 하나를 바꿔도 전체 기동 테스트를 돌려야 한다 — TASK-72.
+- 테스트 종류: `@WebMvcTest` 슬라이스(컨트롤러별 요청 검증·오류 계약·상태 코드·CSRF), 통합(실제 포트 + MockMvc 없는 HTTP, 보안 매트릭스), 단위(필터·IP 해석·JSON 오류).
+- 위치: `backend/src/test/java/com/example/board/security/*Test.java` · `backend/src/test/java/com/example/board/admin/AdminSecurityMatrixTest.java` · `backend/src/test/java/com/example/board/common/{ErrorContract,ParameterError,PagingLimit,RequestBodyLimit,RequestBodyStrictness}Test.java` · `backend/src/test/java/com/example/board/**/*SliceTest.java` · `backend/src/test/java/com/example/board/auth/*WebMvcTest.java`
+- make 타깃: `make test-slice` · `make test-integration` · `make test-unit`
+- 현황·빈틈: 경로·역할 매트릭스는 통합으로 두텁다. 컨트롤러 슬라이스는 TASK-72 가 더했다 — 인증 슬라이스는 실제 SecurityConfig 체인(CSRF 는 실제 쿠키 저장소로 더블 서브밋),
+  게시판·관리자·첨부 슬라이스는 최소 보안 설정(`BoardWebSliceSecurity` 등)이라 CurrentUserFilter·Spring Session 과의 관계는 통합이 계속 맡는다.
 
 ### B3. 영속성 (PostgreSQL·Flyway·락)
 - 건너는 것: JPA·JDBC SQL, Flyway 마이그레이션(스키마·pg_trgm), 행 잠금·ShedLock, DB 오류·타임아웃.
-- 테스트 종류: 통합(Testcontainers PostgreSQL 18, 동시성 경합 테스트 포함).
-- 위치: `backend/src/test/java/com/example/board/{post,user}/*SchemaTest.java` · `backend/src/test/java/com/example/board/common/{MigrationJob,SchedulerLock,DbFailure,DbTimeoutDefaults,PgTrgmFailureAnalyzer,SqlErrorLogPrivacy}Test.java` · `backend/src/test/java/com/example/board/**/*RaceTest.java` · `backend/src/test/java/com/example/board/post/PostLikeVisibilityLockTest.java`
+- 테스트 종류: 통합(Testcontainers PostgreSQL 18, 동시성 경합 테스트 포함), `@DataJpaTest` 저장소 슬라이스(같은 이미지 컨테이너, Flyway 스키마 — 층은 통합).
+- 위치: `backend/src/test/java/com/example/board/{post,user}/*SchemaTest.java` · `backend/src/test/java/com/example/board/common/{MigrationJob,SchedulerLock,DbFailure,DbTimeoutDefaults,PgTrgmFailureAnalyzer,SqlErrorLogPrivacy}Test.java` · `backend/src/test/java/com/example/board/**/*RaceTest.java` · `backend/src/test/java/com/example/board/post/PostLikeVisibilityLockTest.java` · `backend/src/test/java/com/example/board/**/*JpaTest.java`
 - make 타깃: `make test-integration`
-- 현황·빈틈: 실제 PostgreSQL 로 두텁다. `@DataJpaTest` 슬라이스가 없어 리포지터리 쿼리만 빠르게 보는 길이 없다 — TASK-72.
+- 현황·빈틈: 실제 PostgreSQL 로 두텁다. 저장소 쿼리(검색·정렬·잠금·제약)는 `@DataJpaTest` 6클래스가 전체 기동 없이 본다(TASK-72). 컨테이너를 띄우므로 통합 층이다.
 
 ### B4. 객체 저장소 (MinIO)
 - 건너는 것: S3 presigned PUT·HeadObject·태그·삭제(첨부 이미지), 저장소 실패·타임아웃, 고아·대기 첨부 정리.
@@ -152,21 +156,23 @@ updated_date: '2026-12-08'
 `make test-coverage`가 백엔드 전체 테스트(JaCoCo)와 프론트 전체 테스트(vitest v8)를 커버리지와 함께 돌리고 하한 미만이면 실패한다. CI 는 `coverage` job 이 같은 타깃을 돈다.
 하한 값의 기준은 Sonar CI 게이트(`scripts/_sonar.sh`의 `board-ci-* coverage`)다. Sonar 의 `coverage`는 줄·분기를 합친 한 숫자라, 여기서는 줄·분기에 각각 건다.
 
-| | Sonar 게이트 | 실측(2026-12-08, VM) | 하한 | 빈틈 |
+| | Sonar 게이트 | 실측(2026-12-09, VM) | 하한 | 빈틈·래칫 |
 |---|---|---|---|---|
-| 백엔드 LINE | 88 | 94.69% (3123/3298) | 0.88 | — |
-| 백엔드 BRANCH | 88 | 83.25% (1277/1534) | **0.82**(floor 규칙) | 빈틈 4.75%p — TASK-72 가 올린 뒤 `coverageFloor`를 지운다 |
-| 백엔드 Sonar 합산 | 88 | 91.06% | (Sonar) | — |
+| 백엔드 LINE | 88 | 97.30% (3209/3298) | 0.88 | — (TASK-71 때 94.69%) |
+| 백엔드 BRANCH | 88 | 91.53% (1404/1534) | **0.91**(floor 규칙) | 래칫 — 게이트 88 을 넘었다(TASK-71 때 83.25% → floor 0.82). floor 가 게이트 위라 떨어지지 않게 묶는다 |
+| 백엔드 Sonar 합산 | 88 | — (TASK-72 뒤 다시 재지 않았다, TASK-71 때 91.06%) | (Sonar) | — |
 | 프론트 lines | 92 | 96.71% (1677/1734) | 92 | — |
 | 프론트 branches | 92 | 91.87% (1379/1501) | **91**(floor 규칙) | 빈틈 0.13%p — TASK-74 가 올린 뒤 `COVERAGE_FLOOR`를 지운다 |
 | 프론트 Sonar 합산 | 92 | 94.47% | (Sonar) | — |
 
-- **floor 규칙.** 게이트에 못 미치는 지표만 floor 를 두고, 값은 실측(%)에서 0.5%p 여유를 뺀 뒤 정수 %로 내린다. 동시성 테스트가 분기 한두 개를
-  흔들어도 CI `coverage` job(ci.yml → deploy.yml 이 재사용)이 빨개지지 않게 하려는 여유다. 실측이 올라 floor 가 게이트에 닿으면 floor 를 지운다.
+- **floor 규칙.** floor 값은 실측(%)에서 0.5%p 여유를 뺀 뒤 정수 %로 내린다. 동시성 테스트가 분기 한두 개를
+  흔들어도 CI `coverage` job(ci.yml → deploy.yml 이 재사용)이 빨개지지 않게 하려는 여유다. 게이트에 못 미치는 floor 는 **빈틈**(게이트보다 낮춘 하한)이고,
+  게이트를 넘은 지표에 둔 floor 는 **래칫**(게이트보다 높인 하한 — 다시 떨어지지 않게 묶는다)이다. 백엔드 BRANCH 는 TASK-72 로 빈틈(0.82)에서 래칫(0.91)이 됐다.
+  `test_layers_test`(TASK-71#3)가 규칙·문서·설정이 같은지와, floor 가 게이트 아래면 빈틈·위면 래칫이 이 절에 적혀 있는지 본다.
 - `make sonar-scan`은 프론트 하한을 끄고(`--coverage.thresholds.lines=0 --coverage.thresholds.branches=0`) 돈다 — 백엔드도 거기서는
   `jacocoTestCoverageVerification`을 부르지 않는다. 커버리지가 떨어져도 분석은 올라가고 판정은 Sonar 게이트가 한다.
 - 하한은 `backend/build.gradle.kts`(`coverageGate`·`coverageFloor`)와 `frontend/vitest.config.mts`(`COVERAGE_GATE`·`thresholds`)에 있고,
-  `test_layers_test`(TASK-71#3)가 게이트 값이 Sonar 게이트와 같은지, 게이트보다 낮춘 하한이 있으면 이 절에 빈틈이 적혀 있는지 본다. Sonar 게이트는 낮추지 않는다.
+  `test_layers_test`(TASK-71#3)가 게이트 값이 Sonar 게이트와 같은지 본다. Sonar 게이트는 낮추지 않는다.
 - 하한을 일부러 올려 검사가 살아 있는지 본다: `./gradlew -Pcoverage jacocoTestCoverageVerification -PcoverageMinimum=0.99`(올리기만 된다),
   `npx vitest run --coverage --coverage.thresholds.lines=99`. 둘 다 실패해야 한다(TASK-71 노트).
 - 커버리지는 단언의 질을 보지 않는다 — 변이 테스트(TASK-74, `make test-mutation`)가 보완한다.
