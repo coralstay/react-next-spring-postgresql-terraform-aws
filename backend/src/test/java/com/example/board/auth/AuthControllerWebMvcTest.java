@@ -6,11 +6,11 @@
 // status: draft
 // task: TASK-72
 // created_date: '2026-12-08'
-// updated_date: '2026-12-08'
+// updated_date: '2026-12-09'
 // ---
 // [왜] 카드 AC 2. 인증 API 의 HTTP 계약은 전체 기동 통합 테스트(LoginTest·SignupTest·RefreshTest·CsrfTest)로만 확인됐다. 필터 하나·검증 하나를 바꿔도
 //   컨테이너를 띄워야 했다. 서비스는 목으로 두고 HTTP 계약(상태·오류 본문·CSRF·Bearer 경로)만 빠르게 본다.
-// [동작] 준비: @WebMvcTest(인증 컨트롤러들) + 실제 SecurityConfig(AuthWebSliceSupport.SliceConfig), 서비스·저장소 목 →
+// [동작] 준비: @WebMvcTest(인증 컨트롤러들) + 실제 SecurityConfig(support.SecuritySliceConfiguration), 서비스·저장소 목 →
 //   실행: MockMvc 요청(CSRF 헤더 유무, Bearer 실제 토큰, 세션) → 단언: 상태 코드, JSON {status, error, message, fields}, 세션·쿠키, 서비스 호출 인자.
 // [확인] 이 파일. 실행: ./scripts/vm.sh run 'cd backend && ./gradlew test -PtestLayer=slice --tests "com.example.board.auth.*"'.
 //   마지막 실행 결과는 TASK-72 카드 노트.
@@ -57,6 +57,7 @@ import com.example.board.auth.phone.PhoneAuthController;
 import com.example.board.auth.token.TokenResponse;
 import com.example.board.auth.token.TokenService;
 import com.example.board.common.RateLimitedException;
+import com.example.board.support.SecuritySliceConfiguration;
 import com.example.board.user.AuthProvider;
 import com.example.board.user.Role;
 import com.example.board.user.User;
@@ -68,7 +69,7 @@ import com.example.board.user.UserStatus;
 @Tag("slice")
 @WebMvcTest(controllers = { AuthController.class, CsrfController.class, StepUpController.class,
 		PhoneAuthController.class, IdentityController.class })
-@Import(AuthWebSliceSupport.SliceConfig.class)
+@Import(SecuritySliceConfiguration.class)
 class AuthControllerWebMvcTest extends AuthWebSliceSupport {
 
 	static final AuthUser ALICE = new AuthUser(1L, Role.USER, UserStatus.ACTIVE);
@@ -391,6 +392,8 @@ class AuthControllerWebMvcTest extends AuthWebSliceSupport {
 	@Test
 	@DisplayName("TASK-72#2 TASK-24#2 관리자 경로: DB 에서 강등된 토큰(토큰은 ADMIN)은 403 forbidden, 익명은 401")
 	void adminPathUsesFreshRole() throws Exception {
+		when(users.findRoleAndStatusById(1L)).thenReturn(Optional.of(new RoleAndStatus(Role.USER, UserStatus.ACTIVE)));
+
 		error(mvc.perform(get("/admin/users").with(bearer(new AuthUser(1L, Role.ADMIN, UserStatus.ACTIVE)))), 403,
 				"forbidden");
 		error(mvc.perform(get("/admin/users")), 401, "unauthorized");

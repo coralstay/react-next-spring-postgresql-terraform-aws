@@ -4,7 +4,7 @@ title: '[테스트] 백엔드 단위·슬라이스 확대(서비스 단위·@Web
 status: In Progress
 assignee: []
 created_date: '2026-11-30T04:54:00Z'
-updated_date: '2026-12-09T01:10:00Z'
+updated_date: '2026-12-09T09:41:00Z'
 labels:
   - test
   - backend
@@ -115,4 +115,28 @@ dependencies: []
 ### 검사
 - test_layers_test 56/0, repo_test 240/0(경계 지도 glob 포함), source_header_test 20/2(알려진 TASK-68#3·#D1, 새 파일 lint 오류 0).
 - docs/test-boundaries.md: 층 개수·B1~B3 위치·커버리지 절 갱신, 다이어그램 다시 렌더(B1·B2 초록, B3 에 @DataJpaTest).
+
+## 독립 리뷰 지적 반영 (2026-12-09, 커밋 38018f8 뒤)
+- MEDIUM 슬라이스 보안 어긋남: 게시판·첨부·관리자 슬라이스의 베낀 체인(BoardWebSliceSecurity·AttachmentSliceSecurity·AdminSliceSecurity)을 지웠다.
+  `support/SecuritySliceConfiguration`(운영 SecurityConfig·SessionLogin·OwnershipChecker 그대로 + 고정 Clock·JwtTokenService·등록 0개 OAuth)과
+  `support/SecuritySliceSupport`(UserRepository·UserSessions·IdentityResolver 목, DB 가 principal 과 같은 역할·상태를 돌려주는 기본 스텁, xsrf()·login()·bearer()·session())로
+  모든 컨트롤러 슬라이스가 같은 운영 체인을 쓴다. 운영 체인이어야 통과하는 테스트를 묶음마다 더했다: 정지 세션의 글·좋아요·댓글·첨부·관리자 쓰기 403 suspended,
+  DB 에서 강등된 ADMIN 의 /admin/** 403·includeHidden 거짓, 지워진 계정 401, Bearer 쓰기 CSRF 면제(글·첨부). 운영 체인의 XSRF-TOKEN 쿠키 때문에 VID 단언은 쿠키 이름으로 바꿨다.
+  슬라이스 컨텍스트도 `@DirtiesContext(AFTER_CLASS)`(상위 클래스) — 16개가 캐시에 남자 전체 실행에서 DbFailureTest 기동이 statement timeout 으로 깨졌다.
+- MED-LOW floor 검사: 빈틈·래칫 종류를 그 floor 값이 있는 표 행에서 본다. vitest thresholds.branches 를 `Math.min(gate, floor)` → `COVERAGE_FLOOR.branches`(적힌 그대로).
+  test_layers_test 에 vitest 식 검사와 역방향(행 종류가 틀린 지도·문서/설정 floor 불일치·Math.min 설정)을 더했다.
+- LOW 지킴이: `@DataJpaTest` 는 통합 태그만(slice 태그면 실패) — 역방향 픽스처 bad/JpaSliceTaggedTest.java, good/RepositoryJpaTest.java.
+- LOW 잘못된 주장: AdminUserServiceUnitTest 정지 성공은 InOrder(getTransaction → refresh 폐기 → 감사 → commit → 세션 삭제)로 커밋 뒤 세션 삭제를 실제로 확인한다.
+- 이메일 길이(선택): 가입 이메일 `@Size(max = 320)` 는 Hibernate `@Email` 의 로컬 부분 64자 제한이 먼저 걸려 사실상 닿지 않는다 — 그대로 둔다(이중 방어, 버그 아님).
+
+### 실행 결과 (VM)
+- 슬라이스 층 16클래스·168 녹색(OAuth2HttpClientsTest JWKS 타임아웃 1회 흔들림 — 단독 재실행 녹색). 통합 층 739 중 AuthRateLimitTest.stepUpSlidingWindow 1회 실패(아래).
+- make test-coverage: 백엔드 1546·실패 0, BRANCH 91.53%(1404/1534)·LINE 97.30% — floor 0.91 통과. 프론트 577 녹색.
+- make test(VM) all tests passed — 백엔드 JUnit 1546(단위 639·슬라이스 168·통합 739)·실패 0, vitest 41파일·577, repo 240·source-header 20·deploy 155·tools 42·vm 142·platform 107·cost 68·sonar 92·test-layers 58, Terraform test 모두 녹색.
+- 맥: test_layers_test 58/0, repo_test 240/0, source_header_test 20/2(알려진 TASK-68#3·#D1), shellcheck scripts/*.sh·scripts/test/*.sh 통과.
+
+### 남은 것(범위 밖, 확인 필요)
+- AuthRateLimitTest.stepUpSlidingWindow 의 상한 870~890 은 벽시계 지연에 따라 891 이 나올 수 있다(MutableClock = 실제 시각 + 오프셋, Retry-After 올림). 느린 VM 에서 두 번 891. 기존 테스트라 고치지 않았다.
+
+- TASK-72 AuthRateLimitTest.stepUpSlidingWindow 흔들림(891 > 상한 890) 원인: MutableClock 은 실제 시각 + 오프셋이라 요청 사이 실제 지연이 기대 창에 섞이고, Retry-After 는 초 올림이라 느린 VM 에서 1초 넘쳤다. 수정: MutableClock.freeze()(advance 만 움직이고 reset() 이 푼다)를 더하고 이 테스트는 첫 실패 전에 시계를 멈춰 첫 차단 정확히 10초·두 번째 정확히 890초로 단언한다(창이 1초라도 틀리면 실패 — 폭을 넓히지 않고 오히려 좁혔다). VM 에서 클래스 5회 실행 5/5 녹색. OAuth2HttpClientsTest(JWKS 응답 타임아웃 'Request cancelled')는 전체 슬라이스 실행에서 1회 실패, 단독 재실행 녹색 — 손대지 않았다.
 <!-- SECTION:NOTES:END -->

@@ -5,7 +5,7 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-11-06'
+// updated_date: '2026-12-09'
 // ---
 package com.example.board.auth;
 
@@ -285,6 +285,7 @@ class AuthRateLimitTest {
 			+ " 그 뒤 한 번 더 시도할 수 있고 다시 막힌다")
 	void stepUpSlidingWindow() {
 		User user = localUser(auth.signedUp());
+		clock.freeze();
 		assertThat(stepUp(fixtures.stepUpBearer(user), WRONG).statusCode()).isEqualTo(401);  // ---- 3
 		clock.advance(Duration.ofMinutes(14).plusSeconds(50));
 		for (int i = 0; i < 4; i++) {
@@ -292,11 +293,11 @@ class AuthRateLimitTest {
 		}
 
 		HttpResponse<String> blocked = stepUp(fixtures.stepUpBearer(user), AuthClient.PASSWORD);
-		assertRateLimited(blocked, 1, 10);
+		assertRateLimited(blocked, 10, 10);
 
 		clock.advance(Duration.ofSeconds(Long.parseLong(blocked.headers().firstValue("Retry-After").orElseThrow())));
 		assertThat(stepUp(fixtures.stepUpBearer(user), WRONG).statusCode()).as("t0 실패가 창 밖으로 나가 한 번 더").isEqualTo(401);
-		assertRateLimited(stepUp(fixtures.stepUpBearer(user), AuthClient.PASSWORD), 870, 890);
+		assertRateLimited(stepUp(fixtures.stepUpBearer(user), AuthClient.PASSWORD), 890, 890);  // ---- 4
 	}
 
 	@Test
@@ -328,3 +329,7 @@ class AuthRateLimitTest {
 // 3 시도마다 새 제한 토큰
 //   설명: access 토큰 수명도 15분이라 14분 50초를 건너뛰면 처음 토큰이 만료된다. 그래서 시도마다 같은 사용자의 새 제한 토큰을
 //   받는다. 제한은 사용자 단위라 결과는 같다.
+// 4 멈춘 시계로 정확한 초
+//   설명: MutableClock 은 실제 시각 + 오프셋이라 요청 사이 실제 지연이 섞이고 Retry-After 는 초 올림이라, 느린 VM 에서 상한 890 을 넘는 891 이
+//   나왔다(TASK-72). 이 테스트는 첫 실패 전에 시계를 멈춰(freeze — advance 만 움직인다) 첫 차단은 정확히 10초, 두 번째는 정확히 890초
+//   (t0+14:50 실패가 창 밖으로 나갈 때까지)다. 창 계산이 1초라도 틀리면 실패한다. @AfterEach reset() 이 시계를 푼다.

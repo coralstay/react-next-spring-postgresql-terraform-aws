@@ -26,7 +26,7 @@ updated_date: '2026-12-09'
 | 층 | 백엔드(JUnit) | 프론트(vitest) | 타깃 | `make test`에 있나 |
 |---|---|---|---|---|
 | 단위 | 태그 없는 클래스(스프링·컨테이너 없음 — 서비스는 Mockito 가짜) 52클래스·639개 | 프로젝트 `unit`(lib·hooks·설정) 9파일 | `make test-unit` | 있다 |
-| 슬라이스 | `@Tag("slice")` — `@WebMvcTest` 컨트롤러 슬라이스·`ApplicationContextRunner` 부분 컨텍스트·stub 서버 16클래스·162개 | 프로젝트 `slice`(페이지·컴포넌트 렌더 + MSW) 32파일 | `make test-slice` | 있다 |
+| 슬라이스 | `@Tag("slice")` — `@WebMvcTest` 컨트롤러 슬라이스·`ApplicationContextRunner` 부분 컨텍스트·stub 서버 16클래스·168개 | 프로젝트 `slice`(페이지·컴포넌트 렌더 + MSW) 32파일 | `make test-slice` | 있다 |
 | 통합 | `@Tag("integration")` = `@IntegrationTest`(전체 기동 + Testcontainers PostgreSQL·MinIO) 89클래스 + `@DataJpaTest` 저장소 슬라이스(컨테이너) 6클래스 = 95클래스·739개 | — | `make test-integration` | 있다 |
 | 계약 | 없음(TASK-73) | 없음(TASK-73) | `make test-contract`(안내 후 0) | 없다 |
 | E2E | Playwright chromium 8시나리오(로컬 스택) | | `make test-e2e` = `make e2e` | 없다(느리다) |
@@ -35,7 +35,7 @@ updated_date: '2026-12-09'
 | 변이 | 없음(TASK-74) | | `make test-mutation`(안내 후 0) | 없다 |
 | 커버리지 하한 | JaCoCo LINE·BRANCH | vitest `coverage.thresholds` | `make test-coverage`(CI `coverage` job) | 없다 |
 
-개수는 2026-12-09 VM 실행 기준이다(백엔드 전체 1540 = 639 + 162 + 739, TASK-72 전 888 = 127 + 65 + 696). 단위 + 슬라이스(801)가 통합(739)보다 많다(TASK-72#4). 셸·인프라 스위트(`scripts/test/*_test.sh`, Terraform test)는 층 타깃이 아니라 `make test`가 돌린다.
+개수는 2026-12-09 VM 실행 기준이다(백엔드 전체 1546 = 639 + 168 + 739, TASK-72 전 888 = 127 + 65 + 696). 단위 + 슬라이스(807)가 통합(739)보다 많다(TASK-72#4). 셸·인프라 스위트(`scripts/test/*_test.sh`, Terraform test)는 층 타깃이 아니라 `make test`가 돌린다.
 
 **`make test`는 그대로다(TASK-71#B1).** 커밋 훅이 부르는 `make test`는 지금까지의 전체 집합(셸 스위트·Terraform·백엔드 전체·프론트 전체)을 그대로 돌리고,
 층 필터·커버리지·E2E·비기능 같은 무거운 층을 더하지 않는다(8GB 맥·5GB VM). 무거운 층은 위의 별도 타깃으로만 돈다.
@@ -71,8 +71,8 @@ updated_date: '2026-12-09'
 - 테스트 종류: `@WebMvcTest` 슬라이스(컨트롤러별 요청 검증·오류 계약·상태 코드·CSRF), 통합(실제 포트 + MockMvc 없는 HTTP, 보안 매트릭스), 단위(필터·IP 해석·JSON 오류).
 - 위치: `backend/src/test/java/com/example/board/security/*Test.java` · `backend/src/test/java/com/example/board/admin/AdminSecurityMatrixTest.java` · `backend/src/test/java/com/example/board/common/{ErrorContract,ParameterError,PagingLimit,RequestBodyLimit,RequestBodyStrictness}Test.java` · `backend/src/test/java/com/example/board/**/*SliceTest.java` · `backend/src/test/java/com/example/board/auth/*WebMvcTest.java`
 - make 타깃: `make test-slice` · `make test-integration` · `make test-unit`
-- 현황·빈틈: 경로·역할 매트릭스는 통합으로 두텁다. 컨트롤러 슬라이스는 TASK-72 가 더했다 — 인증 슬라이스는 실제 SecurityConfig 체인(CSRF 는 실제 쿠키 저장소로 더블 서브밋),
-  게시판·관리자·첨부 슬라이스는 최소 보안 설정(`BoardWebSliceSecurity` 등)이라 CurrentUserFilter·Spring Session 과의 관계는 통합이 계속 맡는다.
+- 현황·빈틈: 경로·역할 매트릭스는 통합으로 두텁다. 컨트롤러 슬라이스(TASK-72)는 모두 운영 SecurityConfig 체인을 그대로 올린다(`support/SecuritySliceConfiguration`·`SecuritySliceSupport` —
+  CurrentUserFilter·정지/step-up 쓰기 필터·Bearer·CSRF 쿠키 더블 서브밋). Spring Session JDBC·SessionLoginRecheckFilter 의 실제 세션 저장소와의 관계는 통합이 계속 맡는다.
 
 ### B3. 영속성 (PostgreSQL·Flyway·락)
 - 건너는 것: JPA·JDBC SQL, Flyway 마이그레이션(스키마·pg_trgm), 행 잠금·ShedLock, DB 오류·타임아웃.

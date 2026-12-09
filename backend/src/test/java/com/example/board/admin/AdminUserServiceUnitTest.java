@@ -6,7 +6,7 @@
 // status: draft
 // task: TASK-72
 // created_date: '2026-12-08'
-// updated_date: '2026-12-08'
+// updated_date: '2026-12-09'
 // ---
 // [왜] 관리자 사용자 관리의 분기는 전체 기동 통합(AdminUserApiTest·AdminSuspendSessionFailureTest 등)으로만 덮였다. 카드 AC 1:
 //   자기 자신·ADMIN 거절, 없는 사용자 404, 정지 뒤 세션 삭제 실패의 200 + warnings, 목록의 로그인 수단 묶기, 검색어 변환 경계.
@@ -22,6 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -46,6 +47,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.mockito.InOrder;
 import org.springframework.transaction.PlatformTransactionManager;
 
 import com.example.board.auth.AuthUser;
@@ -78,6 +80,8 @@ class AdminUserServiceUnitTest {
 
 	private AdminAudit audit;
 
+	private PlatformTransactionManager transactions;
+
 	private AdminUserService service;
 
 	@BeforeEach
@@ -87,8 +91,9 @@ class AdminUserServiceUnitTest {
 		refreshTokens = mock(RefreshTokenRepository.class);
 		sessions = mock(UserSessions.class);
 		audit = mock(AdminAudit.class);
+		transactions = mock(PlatformTransactionManager.class);
 		service = new AdminUserService(users, identities, refreshTokens, sessions, audit,
-				mock(PlatformTransactionManager.class), Clock.fixed(NOW, ZoneOffset.UTC));
+				transactions, Clock.fixed(NOW, ZoneOffset.UTC));
 		when(users.saveAndFlush(any(User.class))).thenAnswer(call -> call.getArgument(0));
 	}
 
@@ -135,7 +140,7 @@ class AdminUserServiceUnitTest {
 	}
 
 	@Test
-	@DisplayName("TASK-72#1 정지 성공: SUSPENDED + refresh 전부 폐기(고정 시각) + 감사 USER_SUSPEND(사유) + 커밋 뒤 세션 삭제, warnings 빈 배열")
+	@DisplayName("TASK-72#1 정지 성공: SUSPENDED + refresh 전부 폐기(고정 시각) + 감사 USER_SUSPEND(사유) + 트랜잭션 커밋(목 트랜잭션 관리자의 commit) 뒤에 세션 삭제(InOrder), warnings 빈 배열")
 	void suspendSuccess() {
 		User target = user(5L, Role.USER);
 		when(users.findByIdForUpdate(5L)).thenReturn(Optional.of(target));
@@ -147,9 +152,13 @@ class AdminUserServiceUnitTest {
 		assertThat(response.user().status()).isEqualTo("SUSPENDED");
 		assertThat(response.user().providers()).containsExactly(AuthProvider.LOCAL, AuthProvider.GOOGLE);
 		assertThat(response.warnings()).isEmpty();
-		verify(refreshTokens).revokeAllOfUser(5L, NOW);
-		verify(audit).record(1L, AdminAction.Type.USER_SUSPEND, 5L, "스팸");
-		verify(sessions).deleteAll(5L);
+		InOrder order = inOrder(transactions, refreshTokens, audit, sessions);
+		order.verify(transactions).getTransaction(any());
+		order.verify(refreshTokens).revokeAllOfUser(5L, NOW);
+		order.verify(audit).record(1L, AdminAction.Type.USER_SUSPEND, 5L, "스팸");
+		order.verify(transactions).commit(any());
+		order.verify(sessions).deleteAll(5L);
+		verify(sessions).deleteAll(anyLong());
 	}
 
 	@Test

@@ -6,10 +6,10 @@
 // status: draft
 // task: TASK-72
 // created_date: '2026-12-08'
-// updated_date: '2026-12-08'
+// updated_date: '2026-12-09'
 // ---
 // [왜] 태그 목록의 limit 경계·접두어 처리·응답 모양은 통합 테스트(CategoryTagApiTest)로만 확인됐다(카드 AC 2).
-// [동작] 준비: @WebMvcTest(TagController) + BoardWebSliceSecurity + JdbcTemplate @MockitoBean(행 매퍼는 목 ResultSet 에 실제로 적용) →
+// [동작] 준비: @WebMvcTest(TagController) + 운영 SecurityConfig 체인(support.SecuritySliceConfiguration — CurrentUserFilter·정지/step-up 쓰기 필터·Bearer·CSRF 쿠키·PUBLIC_GETS·/admin/**) + JdbcTemplate @MockitoBean(행 매퍼는 목 ResultSet 에 실제로 적용) →
 //   실행: GET /tags?q=&limit= → 단언: 400 validation fields.limit, SQL 에 넘긴 LIKE 패턴·limit, 응답 [{name, postCount}].
 // [확인] 이 파일. 실행: ./scripts/vm.sh run 'cd backend && ./gradlew test -PtestLayer=slice --tests "com.example.board.tag.*"' — 결과는 카드 노트.
 // [한계] 집계 SQL(보이는 글만·글 수 순·이름 순) 자체는 PostRepositoryJpaTest(저장소 슬라이스, 실제 PostgreSQL)가 본다.
@@ -36,23 +36,19 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.web.servlet.MockMvc;
 
-import com.example.board.post.BoardWebSliceSecurity;
+import com.example.board.support.SecuritySliceConfiguration;
+import com.example.board.support.SecuritySliceSupport;
 
 @Tag("slice")
 @WebMvcTest(controllers = TagController.class)
-@Import(BoardWebSliceSecurity.class)
-class TagControllerSliceTest {
-
-	@Autowired
-	private MockMvc mvc;
+@Import(SecuritySliceConfiguration.class)
+class TagControllerSliceTest extends SecuritySliceSupport {
 
 	@MockitoBean
 	private JdbcTemplate jdbc;

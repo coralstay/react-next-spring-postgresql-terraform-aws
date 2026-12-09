@@ -5,7 +5,7 @@
 # authors: [coralstay]
 # license: AGPL-3.0-only
 # status: draft
-# task: TASK-71
+# task: TASK-71, TASK-72
 # created_date: '2026-12-08'
 # updated_date: '2026-12-09'
 # ---
@@ -177,6 +177,7 @@ check "TASK-71#2 build.gradle.kts 가 testLayer 속성으로 JUnit 태그를 고
 check "TASK-71#2 @IntegrationTest 메타 애너테이션이 @Tag(\"integration\") 을 단다" grep -q '^@Tag("integration")' "$BTEST/support/IntegrationTest.java"
 # 층 태그 지킴이: @Test 가 있는 모든 .java 클래스(이름과 무관)를 본다. 표식 문자열로 무엇을 띄우는지 가른다:
 #   컨테이너·전체 기동(@IntegrationTest·@SpringBootTest·@Testcontainers·*Container) → 통합 태그(@IntegrationTest 또는 @Tag("integration"))
+#   @DataJpaTest 도 통합만(TASK-72 리뷰): 컨테이너를 @Import 한 설정(BoardJpaSliceConfiguration 등)에서 받으면 이 파일에 *Container 문자열이 없다
 #   스프링 슬라이스·부분 컨텍스트·stub(@WebMvcTest·@DataJpaTest·@JsonTest·@RestClientTest·@ContextConfiguration·ApplicationContextRunner·WireMock·OAuthProviderStub)
 #     → slice 또는 integration 태그.  표식 없음 → 층 태그 없음(단위)
 tags_guard() {  # <디렉터리>
@@ -186,7 +187,7 @@ tags_guard() {  # <디렉터리>
     integ=0; slice=0
     grep -qE '^\s*@IntegrationTest\b|^\s*@Tag\("integration"\)' "$f" && integ=1
     grep -qE '^\s*@Tag\("slice"\)' "$f" && slice=1
-    if grep -qE '@IntegrationTest\b|@SpringBootTest\b|@Testcontainers\b|GenericContainer|PostgreSQLContainer|MinIOContainer' "$f"; then
+    if grep -qE '@IntegrationTest\b|@SpringBootTest\b|@Testcontainers\b|GenericContainer|PostgreSQLContainer|MinIOContainer|@DataJpaTest\b' "$f"; then
       [ "$integ" = 1 ] && [ "$slice" = 0 ] || { echo "$f: 컨테이너·전체 기동 테스트는 통합 태그만(@IntegrationTest 또는 @Tag(\"integration\"))"; bad=1; }
     elif grep -qE '@(WebMvcTest|DataJpaTest|JsonTest|RestClientTest|ContextConfiguration)\b|ApplicationContextRunner|WireMock|OAuthProviderStub' "$f"; then
       [ "$integ" = 1 ] || [ "$slice" = 1 ] || { echo "$f: 스프링 슬라이스·부분 컨텍스트·stub 테스트에 층 태그(slice)가 없다 — 단위 층에 섞인다"; bad=1; }
@@ -210,7 +211,7 @@ t_guard_catches() {
   tags_guard "$d" || { echo "올바르게 태그한 픽스처까지 막았다"; return 1; }
   [ "$(find "$FX/bad" -name '*.java' | wc -l)" -ge 5 ]
 }
-check "TASK-71#2 층 태그 지킴이는 태그 없는 @WebMvcTest·@Testcontainers·*Container·OAuthProviderStub·@ContextConfiguration 클래스(이름 무관)와 slice 태그 컨테이너 테스트를 잡는다(역방향 픽스처)" t_guard_catches
+check "TASK-71#2 TASK-72#3 층 태그 지킴이는 태그 없는 @WebMvcTest·@Testcontainers·*Container·OAuthProviderStub·@ContextConfiguration 클래스(이름 무관)와 slice 태그 컨테이너 테스트·slice 태그 @DataJpaTest 를 잡는다(역방향 픽스처)" t_guard_catches
 
 # 프론트 층 나누기: vitest projects(unit = lib·hooks·루트 설정 테스트, slice = app·components 렌더 + MSW)
 check "TASK-71#2 vitest.config.mts 가 unit·slice 프로젝트를 정의한다" \
@@ -292,9 +293,12 @@ t_floor_gap_documented() {
   [ -n "$sec" ] || { echo "$DOC 에 '## 커버리지 하한' 절이 없다"; return 1; }
   bgate="0.$(sonar_gate backend)"; fgate="$(sonar_gate frontend)"
   floor_ok() {  # <이름> <floor> <게이트>
-    local kind=래칫
+    local kind=래칫 row
     awk -v a="$2" -v b="$3" 'BEGIN { exit !(a < b) }' && kind=빈틈
-    if ! grep -qF "**$2**" <<<"$sec" || ! grep -q "$kind" <<<"$sec"; then echo "$1 floor $2 와 $kind 이(가) 커버리지 절에 없다"; return 1; fi
+    # 종류(빈틈·래칫)는 절 어디가 아니라 그 floor 값이 있는 표 행에 있어야 한다(TASK-72 리뷰: 절 전체를 보면 늘 통과했다)
+    row="$(grep -F "**$2**" <<<"$sec" | grep '^| '"$1"' ' | head -1)"
+    [ -n "$row" ] || { echo "$1 floor $2 가 커버리지 표의 $1 행에 없다"; return 1; }
+    grep -q "| $kind" <<<"$row" || { echo "$1 floor $2 행의 마지막 칸이 $kind 로 시작하지 않는다: $row"; return 1; }
   }
   while IFS= read -r v; do
     [ -z "$v" ] || floor_ok 백엔드 "$v" "$bgate" || return 1
@@ -328,6 +332,36 @@ print("\n".join(bad)); sys.exit(1 if bad else 0)
 PY
 }
 check "TASK-71#3 floor 는 실측에서 0.5%p 여유를 두고 정수 %로 내린 값이고, 문서 표와 build.gradle.kts·vitest.config.mts 값이 같다" t_floor_headroom
+t_frontend_floor_enforced() {
+  # vitest thresholds 가 floor 를 적힌 그대로 건다 — Math.min(게이트, floor) 같은 식은 게이트 위의 floor 를 조용히 깎는다(TASK-72 리뷰)
+  if grep -qE '^const COVERAGE_FLOOR = \{[^}]*branches' "$VITEST"; then
+    grep -qE '^\s+branches: COVERAGE_FLOOR\.branches,$' "$VITEST" || { echo "thresholds.branches 가 COVERAGE_FLOOR.branches 그대로가 아니다"; grep -n 'branches:' "$VITEST"; return 1; }
+  else
+    grep -qE '^\s+branches: COVERAGE_GATE,$' "$VITEST" || { echo "floor 가 없으면 thresholds.branches 는 COVERAGE_GATE"; return 1; }
+  fi
+  grep -qE '^\s+lines: COVERAGE_GATE,$' "$VITEST" || { echo "thresholds.lines 가 COVERAGE_GATE 가 아니다"; return 1; }
+  ! grep -qE 'Math\.(min|max)\(' "$VITEST" || { echo "thresholds 에 Math.min/max 식 — floor 를 그대로 걸어라"; return 1; }
+}
+check "TASK-72#4 vitest thresholds 는 floor 를 적힌 그대로 건다(게이트로 깎지 않는다)" t_frontend_floor_enforced
+# 역방향: floor 검사들이 실제로 무는지 — 어긋난 지도·설정 사본으로 돌리면 실패해야 한다
+# shellcheck disable=SC2030,SC2031 # 사본 경로는 (…) 하위 셸에서만 바꾼다 — 원본 DOC·VITEST 는 그대로 둔다
+t_floor_checks_bite() {
+  local d; d="$(mktemp -d "$TMP/floor.XXXX")"
+  # 래칫 행을 빈틈으로 바꾼 지도(다른 행에 빈틈이 있어도 잡아야 한다)
+  sed -E '/^\| 백엔드 BRANCH /s/\| 래칫/| 빈틈/' "$DOC" >"$d/kind.md"
+  grep -q '^| 백엔드 BRANCH .*| 빈틈' "$d/kind.md" || { echo "변형 실패(kind)"; return 1; }
+  if (DOC="$d/kind.md"; t_floor_gap_documented >/dev/null 2>&1); then echo "행의 종류가 틀린 지도를 놓쳤다"; return 1; fi
+  # floor 값을 문서에서만 바꾼 지도(설정과 어긋남)
+  sed -E '/^\| 백엔드 BRANCH /s/\*\*0\.91\*\*/**0.90**/' "$DOC" >"$d/value.md"
+  if (DOC="$d/value.md"; t_floor_headroom >/dev/null 2>&1); then echo "문서·설정 floor 불일치를 놓쳤다"; return 1; fi
+  # Math.min 으로 floor 를 깎는 vitest 설정
+  sed -E 's/^([[:space:]]+)branches: COVERAGE_FLOOR\.branches,$/\1branches: Math.min(COVERAGE_GATE, COVERAGE_FLOOR.branches),/' "$VITEST" >"$d/vitest.mts"
+  grep -q 'Math.min' "$d/vitest.mts" || { echo "변형 실패(vitest)"; return 1; }
+  if (VITEST="$d/vitest.mts"; t_frontend_floor_enforced >/dev/null 2>&1); then echo "Math.min 으로 깎은 floor 를 놓쳤다"; return 1; fi
+  # 올바른 원본은 통과한다
+  t_floor_gap_documented >/dev/null && t_frontend_floor_enforced >/dev/null
+}
+check "TASK-72#4 floor 검사는 행의 종류가 틀린 지도·문서와 설정이 어긋난 floor·Math.min 으로 깎은 vitest 설정을 잡는다(역방향)" t_floor_checks_bite
 check "TASK-71#3 make sonar-scan 의 프론트 커버리지는 하한을 끈다(판정은 Sonar 게이트 — 하한 실패로 분석이 빠지지 않게)" \
   sh -c 'grep -qF "npm run test:coverage -- --coverage.thresholds.lines=0 --coverage.thresholds.branches=0" scripts/sonar.sh && ! grep -qE "gradlew[^#]*jacocoTestCoverageVerification" scripts/sonar.sh'
 check "TASK-71#3 CI 가 make test-coverage 를 돌린다(ci.yml)" grep -qE '^\s+run: make test-coverage$' .github/workflows/ci.yml

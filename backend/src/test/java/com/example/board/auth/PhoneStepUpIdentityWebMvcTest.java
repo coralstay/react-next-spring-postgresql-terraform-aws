@@ -6,11 +6,11 @@
 // status: draft
 // task: TASK-72
 // created_date: '2026-12-08'
-// updated_date: '2026-12-08'
+// updated_date: '2026-12-09'
 // ---
 // [왜] 카드 AC 2. 휴대폰 로그인(TASK-7 규칙 B4 제한 세션, TASK-25 AC 5 실패 시 OTP 되돌리기), step-up, 계정 연결 시작의 HTTP 계약은
 //   PhoneVerify*Test·PhoneStepUpTest·IdentitiesApiTest(통합)로만 확인됐다.
-// [동작] 준비: AuthControllerWebMvcTest 와 같은 @WebMvcTest·SliceConfig(같은 캐시 컨텍스트), PhoneOtpService·PhoneIdentityService·IdentityService·
+// [동작] 준비: AuthControllerWebMvcTest 와 같은 @WebMvcTest·SecuritySliceConfiguration(같은 캐시 컨텍스트), PhoneOtpService·PhoneIdentityService·IdentityService·
 //   LocalAccountService·TokenService 목 → 실행: MockMvc 요청(세션·Bearer·CSRF) → 단언: 상태, JSON 오류 코드, 리다이렉트, 목 호출(release·issueForLogin 인자).
 // [확인] 이 파일. 실행: ./scripts/vm.sh run 'cd backend && ./gradlew test -PtestLayer=slice --tests "com.example.board.auth.*"'.
 //   마지막 실행 결과는 TASK-72 카드 노트.
@@ -45,6 +45,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.ResultActions;
 
+import com.example.board.support.SecuritySliceConfiguration;
 import com.example.board.auth.identity.IdentityController;
 import com.example.board.auth.identity.IdentityInUseException;
 import com.example.board.auth.identity.IdentityService;
@@ -63,7 +64,7 @@ import com.example.board.user.UserStatus;
 @Tag("slice")
 @WebMvcTest(controllers = { AuthController.class, CsrfController.class, StepUpController.class,
 		PhoneAuthController.class, IdentityController.class })
-@Import(AuthWebSliceSupport.SliceConfig.class)
+@Import(SecuritySliceConfiguration.class)
 class PhoneStepUpIdentityWebMvcTest extends AuthWebSliceSupport {
 
 	static final AuthUser ALICE = new AuthUser(1L, Role.USER, UserStatus.ACTIVE);

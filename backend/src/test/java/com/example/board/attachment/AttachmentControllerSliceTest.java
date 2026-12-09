@@ -6,15 +6,15 @@
 // status: draft
 // task: TASK-72
 // created_date: '2026-12-08'
-// updated_date: '2026-12-08'
+// updated_date: '2026-12-09'
 // ---
 // [왜] 첨부 API 의 요청 검증·오류 계약은 MinIO 까지 띄우는 통합 테스트(AttachmentPresignTest 등)로만 덮였다. 카드 AC 2.
-// [동작] 준비: @WebMvcTest(AttachmentController) + 운영 ApiExceptionHandler 등(슬라이스가 올린다) + 아래 AttachmentSliceSecurity(인증 필요·CSRF spa·
-//   JsonSecurityErrorHandler 만 옮김), AttachmentService 는 @MockitoBean → 실행: MockMvc → 단언: 상태 코드·오류 본문·Retry-After·서비스에 넘긴 값.
+// [동작] 준비: @WebMvcTest(AttachmentController) + 운영 ApiExceptionHandler 등(슬라이스가 올린다) + 운영 SecurityConfig 체인(support.SecuritySliceConfiguration — CurrentUserFilter·정지/step-up 쓰기 필터·Bearer·CSRF 쿠키·PUBLIC_GETS·/admin/**),
+//   AttachmentService 는 @MockitoBean(인증은 SecuritySliceSupport.login(세션)·bearer(실제 토큰), CSRF 는 xsrf()(쿠키 = 헤더)) → 실행: MockMvc → 단언: 상태 코드·오류 본문·Retry-After·서비스에 넘긴 값.
 // [확인] 이 파일. 실행: ./scripts/vm.sh run 'cd backend && ./gradlew test -PtestLayer=slice --tests "com.example.board.attachment.*"'.
 //   마지막 실행 결과는 TASK-72 카드 노트.
-// [한계] 운영 보안 체인 전체(정지·step-up 쓰기 필터, Bearer, 세션)와 실제 저장소는 없다 — 통합 테스트가 계속 맡는다.
-// TASK-72: 첨부 컨트롤러 @WebMvcTest 슬라이스(서비스 목, 최소 보안 설정)
+// [한계] Spring Session JDBC·SessionLoginRecheckFilter 의 실제 세션 저장소는 목이다(통합 테스트가 본다). 실제 객체 저장소(MinIO)는 없다 — 통합 테스트가 맡는다.
+// TASK-72: 첨부 컨트롤러 @WebMvcTest 슬라이스(서비스 목, 운영 보안 체인)
 package com.example.board.attachment;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -22,8 +22,6 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -35,28 +33,20 @@ import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.context.annotation.Bean;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
-import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
-import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import org.springframework.context.annotation.Import;
+import com.example.board.support.SecuritySliceConfiguration;
+import com.example.board.support.SecuritySliceSupport;
 import com.example.board.attachment.AttachmentResponses.AttachmentView;
 import com.example.board.attachment.AttachmentResponses.Presigned;
 import com.example.board.auth.AuthUser;
-import com.example.board.auth.AuthUserAuthentication;
 import com.example.board.common.RateLimitedException;
-import com.example.board.security.JsonSecurityErrorHandler;
 import com.example.board.user.Role;
 import com.example.board.user.UserStatus;
 
@@ -64,30 +54,8 @@ import com.example.board.user.UserStatus;
 /** TASK-72#2 첨부 컨트롤러 슬라이스. */
 @Tag("slice")
 @WebMvcTest(controllers = AttachmentController.class)
-class AttachmentControllerSliceTest {
-
-	/** 운영 SecurityConfig 중 첨부 경로에 닿는 규칙(인증 필요·CSRF)만 옮긴 최소 체인. */
-	@TestConfiguration(proxyBeanMethods = false)
-	@EnableWebSecurity
-	static class AttachmentSliceSecurity {
-
-		@Bean
-		SecurityFilterChain attachmentSliceSecurityFilterChain(HttpSecurity http) throws Exception {
-			JsonSecurityErrorHandler errors = new JsonSecurityErrorHandler();
-			http.csrf(csrf -> csrf.spa().csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse()))
-				.requestCache(cache -> cache.disable())
-				.formLogin(AbstractHttpConfigurer::disable)
-				.httpBasic(AbstractHttpConfigurer::disable)
-				.logout(AbstractHttpConfigurer::disable)
-				.exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(errors).accessDeniedHandler(errors))
-				.authorizeHttpRequests(authorize -> authorize.requestMatchers("/error").permitAll().anyRequest().authenticated());
-			return http.build();
-		}
-
-	}
-
-	@Autowired
-	private MockMvc mvc;
+@Import(SecuritySliceConfiguration.class)
+class AttachmentControllerSliceTest extends SecuritySliceSupport {
 
 	@MockitoBean
 	private AttachmentService attachments;
@@ -95,17 +63,17 @@ class AttachmentControllerSliceTest {
 	private static final AuthUser USER = new AuthUser(7L, Role.USER, UserStatus.ACTIVE);
 
 	private static RequestPostProcessor user() {
-		return authentication(AuthUserAuthentication.of(USER));
+		return login(USER);
 	}
 
 	private static MockHttpServletRequestBuilder presign(String json) {
-		return post("/attachments/presign").with(user()).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(json);
+		return post("/attachments/presign").with(user()).with(xsrf()).contentType(MediaType.APPLICATION_JSON).content(json);
 	}
 
 	@Test
 	@DisplayName("TASK-72#2 익명은 401 unauthorized, 로그인했어도 CSRF 가 없으면 403 csrf — 서비스는 부르지 않는다")
 	void authAndCsrf() throws Exception {
-		mvc.perform(post("/attachments/presign").with(csrf())
+		mvc.perform(post("/attachments/presign").with(xsrf())
 			.contentType(MediaType.APPLICATION_JSON)
 			.content("{\"contentType\":\"image/png\",\"size\":1}"))
 			.andExpect(status().isUnauthorized())
@@ -166,27 +134,47 @@ class AttachmentControllerSliceTest {
 	@DisplayName("TASK-72#2 confirm: 성공 200, 서비스 403·410·503 은 각 코드의 ErrorContract 본문, 숫자 아닌 id 는 400 fields.id")
 	void confirm() throws Exception {
 		when(attachments.confirm(1L, USER)).thenReturn(new AttachmentView(1L, "/uploads/7/x.png", "image/png", 10, "CONFIRMED"));
-		mvc.perform(post("/attachments/1/confirm").with(user()).with(csrf()))
+		mvc.perform(post("/attachments/1/confirm").with(user()).with(xsrf()))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.status").value("CONFIRMED"))
 			.andExpect(jsonPath("$.url").value("/uploads/7/x.png"));
 
 		when(attachments.confirm(2L, USER)).thenThrow(AttachmentService.forbidden());
-		mvc.perform(post("/attachments/2/confirm").with(user()).with(csrf()))
+		mvc.perform(post("/attachments/2/confirm").with(user()).with(xsrf()))
 			.andExpect(status().isForbidden())
 			.andExpect(jsonPath("$.error").value(AttachmentService.FORBIDDEN));
 		when(attachments.confirm(3L, USER)).thenThrow(AttachmentService.expired());
-		mvc.perform(post("/attachments/3/confirm").with(user()).with(csrf()))
+		mvc.perform(post("/attachments/3/confirm").with(user()).with(xsrf()))
 			.andExpect(status().isGone())
 			.andExpect(jsonPath("$.status").value(410))
 			.andExpect(jsonPath("$.error").value(AttachmentService.EXPIRED));
 		when(attachments.confirm(4L, USER)).thenThrow(new StorageUnavailableException(new RuntimeException("io")));
-		mvc.perform(post("/attachments/4/confirm").with(user()).with(csrf()))
+		mvc.perform(post("/attachments/4/confirm").with(user()).with(xsrf()))
 			.andExpect(status().is(HttpStatus.SERVICE_UNAVAILABLE.value()))
 			.andExpect(jsonPath("$.error").value(StorageUnavailableException.CODE));
-		mvc.perform(post("/attachments/abc/confirm").with(user()).with(csrf()))
+		mvc.perform(post("/attachments/abc/confirm").with(user()).with(xsrf()))
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.fields.id").exists());
+	}
+
+	@Test
+	@DisplayName("TASK-72#2 TASK-2#B3 운영 체인: 정지 계정의 presign·confirm 은 403 suspended, Bearer 는 CSRF 없이 통과한다")
+	void suspendedAndBearer() throws Exception {
+		RequestPostProcessor suspended = login(new AuthUser(7L, Role.USER, UserStatus.SUSPENDED));
+
+		mvc.perform(post("/attachments/presign").with(suspended).with(xsrf()).contentType(MediaType.APPLICATION_JSON)
+			.content("{\"contentType\":\"image/png\",\"size\":10,\"filename\":\"a.png\"}"))
+			.andExpect(status().isForbidden())
+			.andExpect(jsonPath("$.error").value("suspended"));
+		mvc.perform(post("/attachments/1/confirm").with(suspended).with(xsrf()))
+			.andExpect(status().isForbidden())
+			.andExpect(jsonPath("$.error").value("suspended"));
+		verify(attachments, never()).presign(any(), any());
+
+		mvc.perform(post("/attachments/presign").with(bearer(USER)).contentType(MediaType.APPLICATION_JSON)
+			.content("{\"contentType\":\"image/png\",\"size\":10,\"filename\":\"a.png\"}"))
+			.andExpect(status().isOk());
+		verify(attachments).presign(eq(USER), any());
 	}
 
 	// == Coverage ==

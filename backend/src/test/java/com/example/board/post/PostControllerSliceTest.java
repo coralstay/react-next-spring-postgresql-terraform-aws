@@ -6,18 +6,17 @@
 // status: draft
 // task: TASK-72
 // created_date: '2026-12-08'
-// updated_date: '2026-12-08'
+// updated_date: '2026-12-09'
 // ---
 // [왜] 글 API 의 요청 검증·오류 계약(ErrorContract 모양 {status, error, message, fields?})·상태 코드는 전체 기동 통합 테스트로만 확인됐다(카드 AC 2).
 //   컨트롤러·검증 메시지 하나를 고쳐도 컨테이너 두 개(PostgreSQL·MinIO)를 띄워야 했다.
 // [동작] 준비: @WebMvcTest(PostController, PostLikeController) + 운영 ApiExceptionHandler·InputIntegrityConfiguration(슬라이스가 자동으로 올린다)
-//   + BoardWebSliceSecurity(최소 보안) + 실제 ViewerKeys, PostService(빈 이름 postService — @PreAuthorize 식이 부른다)·PostViewService·PostLikeService 는
-//   @MockitoBean → 실행: MockMvc 요청(인증은 AuthUserAuthentication, CSRF 는 csrf()) → 단언: 상태 코드·오류 본문·Location·Set-Cookie·
+//   + 운영 SecurityConfig 체인(support.SecuritySliceConfiguration — CurrentUserFilter·정지/step-up 쓰기 필터·Bearer·CSRF 쿠키·PUBLIC_GETS·/admin/**) + 실제 ViewerKeys, PostService(빈 이름 postService — @PreAuthorize 식이 부른다)·PostViewService·PostLikeService 는
+//   @MockitoBean → 실행: MockMvc 요청(인증은 SecuritySliceSupport.login(세션)·bearer(실제 토큰), CSRF 는 xsrf()(쿠키 = 헤더)) → 단언: 상태 코드·오류 본문·Location·Set-Cookie·
 //   서비스에 넘긴 PostQuery·호출 여부.
 // [확인] 이 파일. 실행: ./scripts/vm.sh run 'cd backend && ./gradlew test -PtestLayer=slice --tests "com.example.board.post.*"' — 결과는 카드 노트.
-// [한계] 보안 체인은 운영 SecurityConfig 가 아니라 BoardWebSliceSecurity(공개 GET·CSRF·JSON 401/403·메서드 보안만)다 — CurrentUserFilter·정지/제한 세션
-//   필터·Bearer JWT·요청 본문 크기 필터·DB 장애 필터는 통합 테스트가 맡는다. 서비스는 목이라 SQL·트랜잭션은 돌지 않는다. context-path(/api)는 MockMvc 에 없다.
-// TASK-72: 글·좋아요 컨트롤러 @WebMvcTest 슬라이스(서비스 목, 최소 보안 설정)
+// [한계] Spring Session JDBC·SessionLoginRecheckFilter 의 실제 세션 저장소는 목이다(통합 테스트가 본다). 요청 본문 크기 필터·DB 장애 필터는 통합 테스트가 맡는다. 서비스는 목이라 SQL·트랜잭션은 돌지 않는다. context-path(/api)는 MockMvc 에 없다.
+// TASK-72: 글·좋아요 컨트롤러 @WebMvcTest 슬라이스(서비스 목, 운영 보안 체인)
 package com.example.board.post;
 
 import static com.example.board.post.PostUnitFixtures.NOW;
@@ -33,18 +32,18 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -52,19 +51,21 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.QueryTimeoutException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.security.core.Authentication;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import com.example.board.user.UserRepository.RoleAndStatus;
+import com.example.board.user.UserStatus;
+import com.example.board.user.Role;
+import com.example.board.support.SecuritySliceConfiguration;
+import com.example.board.support.SecuritySliceSupport;
 import com.example.board.auth.AuthUser;
-import com.example.board.auth.AuthUserAuthentication;
 import com.example.board.common.PageResponse;
 import com.example.board.common.RateLimitedException;
 import com.example.board.post.PostLikeService.LikeResponse;
@@ -73,11 +74,8 @@ import com.example.board.post.PostResponses.PostDetail;
 
 @Tag("slice")
 @WebMvcTest(controllers = { PostController.class, PostLikeController.class })
-@Import({ BoardWebSliceSecurity.class, ViewerKeys.class })
-class PostControllerSliceTest {
-
-	@Autowired
-	private MockMvc mvc;
+@Import({ SecuritySliceConfiguration.class, ViewerKeys.class })
+class PostControllerSliceTest extends SecuritySliceSupport {
 
 	@MockitoBean(name = "postService")
 	private PostService posts;
@@ -88,8 +86,8 @@ class PostControllerSliceTest {
 	@MockitoBean
 	private PostLikeService likes;
 
-	private static Authentication as(AuthUser user) {
-		return AuthUserAuthentication.of(user);
+	private static RequestPostProcessor as(AuthUser user) {
+		return login(user);
 	}
 
 	private static PostDetail detail(long id, boolean deleted, boolean hidden) {
@@ -105,8 +103,8 @@ class PostControllerSliceTest {
 			.andExpect(jsonPath("$.message").isString());
 	}
 
-	private ResultActions postJson(String body, Authentication auth) throws Exception {
-		return mvc.perform(post("/posts").with(authentication(auth)).with(csrf())
+	private ResultActions postJson(String body, RequestPostProcessor auth) throws Exception {
+		return mvc.perform(post("/posts").with(auth).with(xsrf())
 			.contentType(MediaType.APPLICATION_JSON)
 			.content(body));
 	}
@@ -131,7 +129,7 @@ class PostControllerSliceTest {
 		mvc.perform(get("/posts").param("tag", "  Spring  Boot ").param("category", " free ").param("q", "  검색  ")
 			.param("includeHidden", "true")).andExpect(status().isOk()).andExpect(jsonPath("$.items").isArray());
 		mvc.perform(get("/posts").param("includeHidden", "true").param("sort", "POPULAR").param("tag", " ")
-			.with(authentication(as(admin(9))))).andExpect(status().isOk());
+			.with(as(admin(9)))).andExpect(status().isOk());
 
 		ArgumentCaptor<PostQuery> query = ArgumentCaptor.forClass(PostQuery.class);
 		verify(posts, org.mockito.Mockito.times(2)).list(query.capture(), eq(0), eq(20));
@@ -141,7 +139,7 @@ class PostControllerSliceTest {
 	}
 
 	@Test
-	@DisplayName("TASK-72#2 상세: 익명은 VID 쿠키를 받고, 집계되면 viewCount+1 로 200")
+	@DisplayName("TASK-72#2 상세: 익명은 VID 쿠키를 받고(운영 체인의 XSRF-TOKEN 쿠키와 같이), 집계되면 viewCount+1 로 200")
 	void getCountsViewForAnonymous() throws Exception {
 		when(posts.get(5L, null)).thenReturn(detail(5, false, false));
 		when(views.record(eq(5L), anyString())).thenReturn(true);
@@ -149,7 +147,7 @@ class PostControllerSliceTest {
 		mvc.perform(get("/posts/5"))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.viewCount").value(8))
-			.andExpect(header().string(HttpHeaders.SET_COOKIE, org.hamcrest.Matchers.startsWith("VID=")));
+			.andExpect(cookie().exists("VID"));
 		ArgumentCaptor<String> key = ArgumentCaptor.forClass(String.class);
 		verify(views).record(eq(5L), key.capture());
 		assertThat(key.getValue()).startsWith("s:");
@@ -161,10 +159,10 @@ class PostControllerSliceTest {
 		when(posts.get(5L, member(1))).thenReturn(detail(5, false, false));
 		when(views.record(5L, "u:1")).thenThrow(new QueryTimeoutException("timeout"));
 
-		mvc.perform(get("/posts/5").with(authentication(as(member(1)))))
+		mvc.perform(get("/posts/5").with(as(member(1))))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.viewCount").value(7))
-			.andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE));
+			.andExpect(cookie().doesNotExist("VID"));
 	}
 
 	@Test
@@ -175,8 +173,8 @@ class PostControllerSliceTest {
 		when(posts.get(eq(7L), any())).thenReturn(detail(7, false, false));
 		when(views.record(eq(7L), anyString())).thenReturn(false);
 
-		mvc.perform(get("/posts/5").with(authentication(as(admin(9))))).andExpect(jsonPath("$.deleted").value(true));
-		mvc.perform(get("/posts/6").with(authentication(as(admin(9))))).andExpect(jsonPath("$.hidden").value(true));
+		mvc.perform(get("/posts/5").with(as(admin(9)))).andExpect(jsonPath("$.deleted").value(true));
+		mvc.perform(get("/posts/6").with(as(admin(9)))).andExpect(jsonPath("$.hidden").value(true));
 		mvc.perform(get("/posts/7")).andExpect(jsonPath("$.viewCount").value(7));
 		verify(views, never()).record(eq(5L), anyString());
 		verify(views, never()).record(eq(6L), anyString());
@@ -194,9 +192,9 @@ class PostControllerSliceTest {
 	@Test
 	@DisplayName("TASK-72#2 작성: 익명은 401 unauthorized(JSON), 로그인했어도 CSRF 토큰이 없으면 403 csrf")
 	void createRequiresAuthAndCsrf() throws Exception {
-		expectError(mvc.perform(post("/posts").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+		expectError(mvc.perform(post("/posts").with(xsrf()).contentType(MediaType.APPLICATION_JSON)
 			.content("{\"title\":\"t\",\"content\":\"c\"}")), 401, "unauthorized");
-		expectError(mvc.perform(post("/posts").with(authentication(as(member(1))))
+		expectError(mvc.perform(post("/posts").with(as(member(1)))
 			.contentType(MediaType.APPLICATION_JSON)
 			.content("{\"title\":\"t\",\"content\":\"c\"}")), 403, "csrf");
 		verifyNoInteractions(posts);
@@ -246,17 +244,17 @@ class PostControllerSliceTest {
 		when(posts.update(eq(5L), any(), any())).thenReturn(detail(5, false, false));
 		String body = "{\"title\":\"새 제목\"}";
 
-		expectError(mvc.perform(patch("/posts/404").with(authentication(as(member(1)))).with(csrf())
+		expectError(mvc.perform(patch("/posts/404").with(as(member(1))).with(xsrf())
 			.contentType(MediaType.APPLICATION_JSON)
 			.content(body)), 404, PostService.NOT_FOUND);
-		expectError(mvc.perform(patch("/posts/5").with(authentication(as(member(2)))).with(csrf())
+		expectError(mvc.perform(patch("/posts/5").with(as(member(2))).with(xsrf())
 			.contentType(MediaType.APPLICATION_JSON)
 			.content(body)), 403, "forbidden");
-		expectError(mvc.perform(delete("/posts/5").with(authentication(as(member(2)))).with(csrf())), 403, "forbidden");
-		mvc.perform(patch("/posts/5").with(authentication(as(member(1)))).with(csrf())
+		expectError(mvc.perform(delete("/posts/5").with(as(member(2))).with(xsrf())), 403, "forbidden");
+		mvc.perform(patch("/posts/5").with(as(member(1))).with(xsrf())
 			.contentType(MediaType.APPLICATION_JSON)
 			.content(body)).andExpect(status().isOk());
-		mvc.perform(delete("/posts/5").with(authentication(as(admin(9)))).with(csrf()))
+		mvc.perform(delete("/posts/5").with(as(admin(9))).with(xsrf()))
 			.andExpect(status().isNoContent());
 		verify(posts).delete(5L, admin(9));
 		verify(posts, never()).delete(5L, member(2));
@@ -267,7 +265,7 @@ class PostControllerSliceTest {
 	void updateBodyValidation() throws Exception {
 		when(posts.ownerOf(eq(5L), any())).thenReturn(1L);
 
-		expectError(mvc.perform(patch("/posts/5").with(authentication(as(member(1)))).with(csrf())
+		expectError(mvc.perform(patch("/posts/5").with(as(member(1))).with(xsrf())
 			.contentType(MediaType.APPLICATION_JSON)
 			.content("{\"title\":\"\",\"content\":\" \"}")), 400, "validation")
 			.andExpect(jsonPath("$.fields.title").isString())
@@ -281,17 +279,56 @@ class PostControllerSliceTest {
 		when(likes.unlike(5L, member(1))).thenReturn(new LikeResponse(false, 2));
 		when(likes.like(6L, member(1))).thenThrow(PostService.notFound());
 
-		expectError(mvc.perform(post("/posts/5/like").with(csrf())), 401, "unauthorized");
-		mvc.perform(post("/posts/5/like").with(authentication(as(member(1)))).with(csrf()))
+		expectError(mvc.perform(post("/posts/5/like").with(xsrf())), 401, "unauthorized");
+		mvc.perform(post("/posts/5/like").with(as(member(1))).with(xsrf()))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.liked").value(true))
 			.andExpect(jsonPath("$.likeCount").value(3));
-		mvc.perform(delete("/posts/5/like").with(authentication(as(member(1)))).with(csrf()))
+		mvc.perform(delete("/posts/5/like").with(as(member(1))).with(xsrf()))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.liked").value(false))
 			.andExpect(jsonPath("$.likeCount").value(2));
-		expectError(mvc.perform(post("/posts/6/like").with(authentication(as(member(1)))).with(csrf())), 404,
+		expectError(mvc.perform(post("/posts/6/like").with(as(member(1))).with(xsrf())), 404,
 				PostService.NOT_FOUND);
+	}
+
+	@Test
+	@DisplayName("TASK-72#2 TASK-2#B3 운영 체인: 정지 계정(세션)의 글쓰기·좋아요는 CSRF 가 맞아도 403 suspended 이고 서비스는 부르지 않는다, 읽기는 200")
+	void suspendedSessionCannotWrite() throws Exception {
+		AuthUser suspended = new AuthUser(1L, Role.USER, UserStatus.SUSPENDED);
+		when(posts.get(5L, suspended)).thenReturn(detail(5, false, false));
+
+		expectError(postJson("{\"title\":\"t\",\"content\":\"c\"}", as(suspended)), 403, "suspended");
+		expectError(mvc.perform(post("/posts/5/like").with(as(suspended)).with(xsrf())), 403, "suspended");
+		mvc.perform(get("/posts/5").with(as(suspended))).andExpect(status().isOk());
+		verify(posts, never()).create(any(), any());
+		verifyNoInteractions(likes);
+	}
+
+	@Test
+	@DisplayName("TASK-72#2 TASK-24#2 운영 체인: 세션은 ADMIN 이어도 DB 에서 강등됐으면(CurrentUserFilter) includeHidden 은 거짓, 계정이 지워졌으면 쓰기는 401")
+	void currentUserFilterRefreshesPrincipal() throws Exception {
+		when(posts.list(any(), anyInt(), anyInt())).thenReturn(new PageResponse<>(List.of(), 0, 20, 0, 0));
+		when(users.findRoleAndStatusById(9L)).thenReturn(Optional.of(new RoleAndStatus(Role.USER, UserStatus.ACTIVE)));
+		when(users.findRoleAndStatusById(1L)).thenReturn(Optional.empty());
+
+		mvc.perform(get("/posts").param("includeHidden", "true").with(as(admin(9)))).andExpect(status().isOk());
+		expectError(postJson("{\"title\":\"t\",\"content\":\"c\"}", as(member(1))), 401, "unauthorized");
+
+		ArgumentCaptor<PostQuery> query = ArgumentCaptor.forClass(PostQuery.class);
+		verify(posts).list(query.capture(), eq(0), eq(20));
+		assertThat(query.getValue().includeHidden()).isFalse();
+	}
+
+	@Test
+	@DisplayName("TASK-72#2 TASK-3#3 운영 체인: Bearer 토큰 글쓰기는 CSRF 면제라 X-XSRF-TOKEN 없이 201, 세션 글쓰기는 CSRF 가 없으면 403 csrf")
+	void bearerWriteIsCsrfExempt() throws Exception {
+		when(posts.create(eq(member(1)), any())).thenReturn(detail(5, false, false));
+
+		mvc.perform(post("/posts").with(bearer(member(1))).contentType(MediaType.APPLICATION_JSON)
+			.content("{\"title\":\"t\",\"content\":\"c\"}")).andExpect(status().isCreated());
+		expectError(mvc.perform(post("/posts").with(as(member(1))).contentType(MediaType.APPLICATION_JSON)
+			.content("{\"title\":\"t\",\"content\":\"c\"}")), 403, "csrf");
 	}
 
 	// == Coverage ==

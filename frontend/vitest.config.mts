@@ -6,6 +6,7 @@ import { defineConfig } from "vitest/config";
 // npm run test:coverage(make test-coverage·make sonar-scan)일 때만 검사하고, 미만이면 실패한다. npm test(make test)는 커버리지를 재지 않는다.
 // 지금 코드가 게이트에 못 미치는 지표는 floor(COVERAGE_FLOOR)를 둔다 — 규칙: 실측(%)에서 0.5%p 여유를 빼고 정수 %로 내린다(분기 흔들림으로 CI 가
 // 빨개지지 않게, test_layers_test 가 검사). branches 실측 91.87%(2026-12-08, 1379/1501) → 91.
+// floor 는 적힌 그대로 건다(게이트로 깎지 않는다 — 게이트 위의 floor 는 래칫, TASK-72 리뷰, test_layers_test 가 검사).
 // make sonar-scan 은 하한을 끄고 돈다(scripts/sonar.sh) — 거기서는 Sonar 게이트가 판정한다.
 // Sonar 게이트(줄·분기 합산 94.47%)는 그대로다. 차이는 docs/test-boundaries.md 커버리지 하한 절, 올리는 일은 TASK-74(프론트 단위 확대).
 const COVERAGE_GATE = 92;
@@ -46,7 +47,7 @@ export default defineConfig({
       exclude: ["src/**/*.test.{ts,tsx}"],
       thresholds: {
         lines: COVERAGE_GATE,
-        branches: Math.min(COVERAGE_GATE, COVERAGE_FLOOR.branches),
+        branches: COVERAGE_FLOOR.branches,
       },
     },
   },

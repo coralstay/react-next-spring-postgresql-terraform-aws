@@ -6,18 +6,17 @@
 // status: draft
 // task: TASK-72
 // created_date: '2026-12-08'
-// updated_date: '2026-12-08'
+// updated_date: '2026-12-09'
 // ---
 // [왜] 관리자 API 의 요청 검증·오류 계약은 전체 기동 통합(AdminUserApiTest·AdminCategoryApiTest·AdminSecurityMatrixTest)으로만 덮였다.
 //   카드 AC 2: 컨트롤러가 요청 검증·ErrorContract·상태 코드를 지키는지를 서비스 없이 빠르게 본다.
 // [동작] 준비: @WebMvcTest(관리자 컨트롤러 4개) + 운영 ApiExceptionHandler·InputIntegrityConfiguration·ParameterConfiguration(슬라이스가 올린다)
-//   + 아래 AdminSliceSecurity(운영 SecurityConfig 의 /admin/** hasRole(ADMIN)·CSRF spa·JsonSecurityErrorHandler 만 옮김), 서비스·저장소는 @MockitoBean
-//   → 실행: MockMvc(인증은 AuthUserAuthentication, CSRF 는 csrf()) → 단언: 상태 코드, 오류 본문(status·error·message·fields), 서비스에 넘긴 값.
+//   + 운영 SecurityConfig 체인(support.SecuritySliceConfiguration — CurrentUserFilter·정지/step-up 쓰기 필터·Bearer·CSRF 쿠키·PUBLIC_GETS·/admin/**), 서비스·저장소는 @MockitoBean
+//   → 실행: MockMvc(인증은 SecuritySliceSupport.login(세션)·bearer(실제 토큰), CSRF 는 xsrf()(쿠키 = 헤더)) → 단언: 상태 코드, 오류 본문(status·error·message·fields), 서비스에 넘긴 값.
 // [확인] 이 파일. 실행: ./scripts/vm.sh run 'cd backend && ./gradlew test -PtestLayer=slice --tests "com.example.board.admin.*"'.
 //   마지막 실행 결과는 TASK-72 카드 노트.
-// [한계] 운영 보안 체인 전체(CurrentUserFilter 의 DB 최신 역할 재확인, 정지 세션 쓰기 필터, Bearer JWT, 세션)는 올리지 않는다 — 그 조합은
-//   AdminSecurityMatrixTest(통합)가 계속 맡는다. 여기서 401/403 은 슬라이스용 최소 체인의 결과다.
-// TASK-72: 관리자 컨트롤러 @WebMvcTest 슬라이스(서비스·저장소 목, 최소 보안 설정)
+// [한계] Spring Session JDBC·SessionLoginRecheckFilter 의 실제 세션 저장소는 목이다(통합 테스트가 본다). 경로·역할 전체 매트릭스는 AdminSecurityMatrixTest(통합)가 계속 맡는다.
+// TASK-72: 관리자 컨트롤러 @WebMvcTest 슬라이스(서비스·저장소 목, 운영 보안 체인)
 package com.example.board.admin;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -25,9 +24,8 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -38,39 +36,32 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.context.annotation.Bean;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
-import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
-import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import org.springframework.context.annotation.Import;
+import com.example.board.user.UserRepository.RoleAndStatus;
+import com.example.board.support.SecuritySliceConfiguration;
+import com.example.board.support.SecuritySliceSupport;
 import com.example.board.auth.AuthUser;
-import com.example.board.auth.AuthUserAuthentication;
 import com.example.board.category.CategoryController.CategoryResponse;
 import com.example.board.common.ApiException;
 import com.example.board.common.PageResponse;
-import com.example.board.security.JsonSecurityErrorHandler;
 import com.example.board.user.AuthProvider;
 import com.example.board.user.Role;
 import com.example.board.user.User;
-import com.example.board.user.UserRepository;
 import com.example.board.user.UserStatus;
 
 // == AC/DoD ==
@@ -78,35 +69,8 @@ import com.example.board.user.UserStatus;
 @Tag("slice")
 @WebMvcTest(controllers = { AdminUserController.class, AdminPostController.class, AdminCategoryController.class,
 		AdminActionController.class })
-class AdminControllersSliceTest {
-
-	/** 운영 SecurityConfig 에서 관리자 경로에 닿는 규칙만 옮긴 최소 체인. */
-	@TestConfiguration(proxyBeanMethods = false)
-	@EnableWebSecurity
-	static class AdminSliceSecurity {
-
-		@Bean
-		SecurityFilterChain adminSliceSecurityFilterChain(HttpSecurity http) throws Exception {
-			JsonSecurityErrorHandler errors = new JsonSecurityErrorHandler();
-			http.csrf(csrf -> csrf.spa().csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse()))
-				.requestCache(cache -> cache.disable())
-				.formLogin(AbstractHttpConfigurer::disable)
-				.httpBasic(AbstractHttpConfigurer::disable)
-				.logout(AbstractHttpConfigurer::disable)
-				.exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(errors).accessDeniedHandler(errors))
-				.authorizeHttpRequests(authorize -> authorize.requestMatchers("/error")
-					.permitAll()
-					.requestMatchers("/admin/**")
-					.hasRole("ADMIN")
-					.anyRequest()
-					.authenticated());
-			return http.build();
-		}
-
-	}
-
-	@Autowired
-	private MockMvc mvc;
+@Import(SecuritySliceConfiguration.class)
+class AdminControllersSliceTest extends SecuritySliceSupport {
 
 	@MockitoBean
 	private AdminUserService users;
@@ -120,17 +84,14 @@ class AdminControllersSliceTest {
 	@MockitoBean
 	private AdminActionRepository actions;
 
-	@MockitoBean
-	private UserRepository userRepository;
-
 	private static final AuthUser ADMIN = new AuthUser(1L, Role.ADMIN, UserStatus.ACTIVE);
 
 	private static RequestPostProcessor admin() {
-		return authentication(AuthUserAuthentication.of(ADMIN));
+		return login(ADMIN);
 	}
 
 	private static RequestPostProcessor user() {
-		return authentication(AuthUserAuthentication.of(new AuthUser(2L, Role.USER, UserStatus.ACTIVE)));
+		return login(new AuthUser(2L, Role.USER, UserStatus.ACTIVE));
 	}
 
 	private static AdminUserService.AdminUserResponse row(long id, String status) {
@@ -207,7 +168,7 @@ class AdminControllersSliceTest {
 		when(users.suspend(any(), eq(5L), isNull()))
 			.thenReturn(new AdminUserService.SuspendResponse(row(5L, "SUSPENDED"),
 					List.of(AdminUserService.SESSION_REVOKE_FAILED)));
-		mvc.perform(post("/admin/users/5/suspend").with(admin()).with(csrf()))
+		mvc.perform(post("/admin/users/5/suspend").with(admin()).with(xsrf()))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.id").value(5))
 			.andExpect(jsonPath("$.status").value("SUSPENDED"))
@@ -218,16 +179,16 @@ class AdminControllersSliceTest {
 	@DisplayName("TASK-72#2 사유 경계: 500자는 서비스로 넘기고 501자는 400 validation fields.reason, 알 수 없는 필드도 400 fields")
 	void reasonValidation() throws Exception {
 		when(users.unsuspend(any(), eq(5L), any())).thenReturn(row(5L, "ACTIVE"));
-		mvc.perform(post("/admin/users/5/unsuspend").with(admin()).with(csrf())
+		mvc.perform(post("/admin/users/5/unsuspend").with(admin()).with(xsrf())
 			.contentType(MediaType.APPLICATION_JSON)
 			.content("{\"reason\":\"" + "가".repeat(500) + "\"}")).andExpect(status().isOk());
-		mvc.perform(post("/admin/users/5/unsuspend").with(admin()).with(csrf())
+		mvc.perform(post("/admin/users/5/unsuspend").with(admin()).with(xsrf())
 			.contentType(MediaType.APPLICATION_JSON)
 			.content("{\"reason\":\"" + "가".repeat(501) + "\"}"))
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.error").value("validation"))
 			.andExpect(jsonPath("$.fields.reason").value("사유는 500자 이하여야 합니다"));
-		mvc.perform(post("/admin/users/5/sessions/revoke").with(admin()).with(csrf())
+		mvc.perform(post("/admin/users/5/sessions/revoke").with(admin()).with(xsrf())
 			.contentType(MediaType.APPLICATION_JSON)
 			.content("{\"reason\":\"x\",\"extra\":1}"))
 			.andExpect(status().isBadRequest())
@@ -239,13 +200,13 @@ class AdminControllersSliceTest {
 	void serviceErrorContract() throws Exception {
 		when(users.revokeSessions(any(), eq(1L), any())).thenThrow(new ApiException(HttpStatus.CONFLICT,
 				AdminUserService.CANNOT_REVOKE_SELF, "자기 자신의 세션은 여기서 끊을 수 없습니다"));
-		mvc.perform(post("/admin/users/1/sessions/revoke").with(admin()).with(csrf()))
+		mvc.perform(post("/admin/users/1/sessions/revoke").with(admin()).with(xsrf()))
 			.andExpect(status().isConflict())
 			.andExpect(jsonPath("$.status").value(409))
 			.andExpect(jsonPath("$.error").value("cannot_revoke_self"))
 			.andExpect(jsonPath("$.message").value("자기 자신의 세션은 여기서 끊을 수 없습니다"))
 			.andExpect(jsonPath("$.fields").doesNotExist());
-		mvc.perform(post("/admin/users/abc/suspend").with(admin()).with(csrf()))
+		mvc.perform(post("/admin/users/abc/suspend").with(admin()).with(xsrf()))
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.fields.id").exists());
 	}
@@ -257,7 +218,7 @@ class AdminControllersSliceTest {
 			.andExpect(status().isMethodNotAllowed())
 			.andExpect(jsonPath("$.error").value("method_not_allowed"))
 			.andExpect(header().exists("Allow"));
-		mvc.perform(post("/admin/users/5/suspend").with(admin()).with(csrf())
+		mvc.perform(post("/admin/users/5/suspend").with(admin()).with(xsrf())
 			.contentType(MediaType.APPLICATION_JSON)
 			.content("{"))
 			.andExpect(status().isBadRequest())
@@ -272,7 +233,7 @@ class AdminControllersSliceTest {
 		Instant at = Instant.parse("2026-12-08T00:00:00Z");
 		when(posts.hide(any(), eq(5L), eq("광고")))
 			.thenReturn(new AdminPostService.AdminPostResponse(5L, true, false, at, null));
-		mvc.perform(post("/admin/posts/5/hide").with(admin()).with(csrf())
+		mvc.perform(post("/admin/posts/5/hide").with(admin()).with(xsrf())
 			.contentType(MediaType.APPLICATION_JSON)
 			.content("{\"reason\":\"광고\"}"))
 			.andExpect(status().isOk())
@@ -280,12 +241,12 @@ class AdminControllersSliceTest {
 			.andExpect(jsonPath("$.deleted").value(false));
 		when(posts.unhide(any(), eq(5L), isNull()))
 			.thenReturn(new AdminPostService.AdminPostResponse(5L, false, false, null, null));
-		mvc.perform(post("/admin/posts/5/unhide").with(admin()).with(csrf()))
+		mvc.perform(post("/admin/posts/5/unhide").with(admin()).with(xsrf()))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.hidden").value(false));
 		when(posts.restore(any(), eq(9L), any()))
 			.thenThrow(new ApiException(HttpStatus.NOT_FOUND, "post_not_found", "글을 찾을 수 없습니다"));
-		mvc.perform(post("/admin/posts/9/restore").with(admin()).with(csrf()))
+		mvc.perform(post("/admin/posts/9/restore").with(admin()).with(xsrf()))
 			.andExpect(status().isNotFound())
 			.andExpect(jsonPath("$.error").value("post_not_found"));
 	}
@@ -296,18 +257,18 @@ class AdminControllersSliceTest {
 	@DisplayName("TASK-72#2 카테고리 만들기 201, 고치기 200, 지우기 204(본문 없음)")
 	void categoryStatusCodes() throws Exception {
 		when(categories.create(any(), any())).thenReturn(new CategoryResponse(3L, "news", "뉴스", 1, false));
-		mvc.perform(post("/admin/categories").with(admin()).with(csrf())
+		mvc.perform(post("/admin/categories").with(admin()).with(xsrf())
 			.contentType(MediaType.APPLICATION_JSON)
 			.content("{\"slug\":\"news\",\"name\":\"뉴스\"}"))
 			.andExpect(status().isCreated())
 			.andExpect(jsonPath("$.id").value(3));
 		when(categories.update(any(), eq(3L), any())).thenReturn(new CategoryResponse(3L, "news", "새 이름", 1, true));
-		mvc.perform(patch("/admin/categories/3").with(admin()).with(csrf())
+		mvc.perform(patch("/admin/categories/3").with(admin()).with(xsrf())
 			.contentType(MediaType.APPLICATION_JSON)
 			.content("{\"adminOnly\":true}"))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.adminOnly").value(true));
-		mvc.perform(delete("/admin/categories/3").with(admin()).with(csrf()))
+		mvc.perform(delete("/admin/categories/3").with(admin()).with(xsrf()))
 			.andExpect(status().isNoContent())
 			.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().string(""));
 		verify(categories).delete(any(), eq(3L));
@@ -316,7 +277,7 @@ class AdminControllersSliceTest {
 	@Test
 	@DisplayName("TASK-72#2 카테고리 본문 검증: slug 형식·이름 공백·sortOrder 범위(0~10000) 위반은 400 validation + 필드별 메시지, 서비스는 부르지 않는다")
 	void categoryValidation() throws Exception {
-		mvc.perform(post("/admin/categories").with(admin()).with(csrf())
+		mvc.perform(post("/admin/categories").with(admin()).with(xsrf())
 			.contentType(MediaType.APPLICATION_JSON)
 			.content("{\"slug\":\"Bad Slug\",\"name\":\"   \",\"sortOrder\":10001}"))
 			.andExpect(status().isBadRequest())
@@ -324,13 +285,13 @@ class AdminControllersSliceTest {
 			.andExpect(jsonPath("$.fields.slug").value(AdminCategoryRequests.SLUG_MESSAGE))
 			.andExpect(jsonPath("$.fields.name").value("이름을 입력하세요"))
 			.andExpect(jsonPath("$.fields.sortOrder").value(AdminCategoryRequests.SORT_ORDER_MESSAGE));
-		mvc.perform(post("/admin/categories").with(admin()).with(csrf())
+		mvc.perform(post("/admin/categories").with(admin()).with(xsrf())
 			.contentType(MediaType.APPLICATION_JSON)
 			.content("{\"slug\":\"ok\",\"sortOrder\":-1}"))
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.fields.name").exists())
 			.andExpect(jsonPath("$.fields.sortOrder").exists());
-		mvc.perform(patch("/admin/categories/3").with(admin()).with(csrf())
+		mvc.perform(patch("/admin/categories/3").with(admin()).with(xsrf())
 			.contentType(MediaType.APPLICATION_JSON)
 			.content("{\"slug\":\"a\"}"))
 			.andExpect(status().isBadRequest())
@@ -344,7 +305,7 @@ class AdminControllersSliceTest {
 	void categoryConflict() throws Exception {
 		when(categories.create(any(), any()))
 			.thenThrow(new ApiException(HttpStatus.CONFLICT, AdminCategoryService.SLUG_TAKEN, "이미 쓰는 slug 입니다"));
-		mvc.perform(post("/admin/categories").with(admin()).with(csrf())
+		mvc.perform(post("/admin/categories").with(admin()).with(xsrf())
 			.contentType(MediaType.APPLICATION_JSON)
 			.content("{\"slug\":\"news\",\"name\":\"뉴스\"}"))
 			.andExpect(status().isConflict())
@@ -365,7 +326,7 @@ class AdminControllersSliceTest {
 		when(actions.findAllByOrderByCreatedAtDescIdDesc(PageRequest.of(0, 20))).thenReturn(page);
 		User admin = User.create("관리자");
 		ReflectionTestUtils.setField(admin, "id", 1L);
-		when(userRepository.findAllById(any())).thenReturn(List.of(admin));
+		when(super.users.findAllById(any())).thenReturn(List.of(admin));
 
 		mvc.perform(get("/admin/actions").with(admin()))
 			.andExpect(status().isOk())
@@ -377,6 +338,21 @@ class AdminControllersSliceTest {
 		mvc.perform(get("/admin/actions").param("size", "101").with(admin()))
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.fields.size").exists());
+	}
+
+	@Test
+	@DisplayName("TASK-72#2 TASK-24#2 운영 체인 /admin/**: 세션은 ADMIN 이어도 DB 에서 강등됐으면 403 forbidden, 정지된 ADMIN 의 쓰기는 403 suspended")
+	void adminRuleUsesFreshRoleAndSuspension() throws Exception {
+		when(super.users.findRoleAndStatusById(1L)).thenReturn(Optional.of(new RoleAndStatus(Role.USER, UserStatus.ACTIVE)));
+		mvc.perform(get("/admin/users").with(admin()))
+			.andExpect(status().isForbidden())
+			.andExpect(jsonPath("$.error").value("forbidden"));
+
+		RequestPostProcessor suspendedAdmin = login(new AuthUser(3L, Role.ADMIN, UserStatus.SUSPENDED));
+		mvc.perform(post("/admin/posts/5/hide").with(suspendedAdmin).with(xsrf()))
+			.andExpect(status().isForbidden())
+			.andExpect(jsonPath("$.error").value("suspended"));
+		verifyNoInteractions(posts);
 	}
 
 	// == Coverage ==
