@@ -375,5 +375,14 @@ t71_card_notes() {
 check "TASK-71#D1 커밋 훅 make test 녹색 기록이 노트에 있다" t71_card_notes "make test(VM) all tests passed"
 check "TASK-71#D2 독립 리뷰 지적 반영 기록이 노트에 있다" t71_card_notes "독립 리뷰 서브에이전트 지적 반영"
 
+# TASK-72 DoD: 실행·리뷰 증거가 카드 Implementation Notes 에 남았는지 본다
+t72_card_notes() {
+  local card; card="$(find backlog/tasks -maxdepth 1 -name 'task-72 -*.md' | head -n1)"
+  [ -n "$card" ] || { echo "TASK-72 카드 없음"; return 1; }
+  awk '/^## Implementation Notes/ { f = 1 } f' "$card" | grep -qF -- "$1"
+}
+check "TASK-72#D1 make test(VM) 녹색 기록이 노트에 있다" t72_card_notes "make test(VM) all tests passed"
+check "TASK-72#D2 독립 리뷰 지적 반영 기록이 노트에 있다" t72_card_notes "독립 리뷰 서브에이전트 지적 반영"
+
 echo "test-layers: $passes passed, $failures failed"
 [ "$failures" -eq 0 ]

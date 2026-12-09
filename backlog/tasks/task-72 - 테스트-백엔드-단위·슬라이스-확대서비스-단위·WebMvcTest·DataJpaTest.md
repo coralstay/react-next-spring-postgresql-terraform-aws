@@ -4,7 +4,7 @@ title: '[테스트] 백엔드 단위·슬라이스 확대(서비스 단위·@Web
 status: In Progress
 assignee: []
 created_date: '2026-11-30T04:54:00Z'
-updated_date: '2026-12-09T09:41:00Z'
+updated_date: '2026-12-09T09:52:00Z'
 labels:
   - test
   - backend
@@ -139,4 +139,6 @@ dependencies: []
 - AuthRateLimitTest.stepUpSlidingWindow 의 상한 870~890 은 벽시계 지연에 따라 891 이 나올 수 있다(MutableClock = 실제 시각 + 오프셋, Retry-After 올림). 느린 VM 에서 두 번 891. 기존 테스트라 고치지 않았다.
 
 - TASK-72 AuthRateLimitTest.stepUpSlidingWindow 흔들림(891 > 상한 890) 원인: MutableClock 은 실제 시각 + 오프셋이라 요청 사이 실제 지연이 기대 창에 섞이고, Retry-After 는 초 올림이라 느린 VM 에서 1초 넘쳤다. 수정: MutableClock.freeze()(advance 만 움직이고 reset() 이 푼다)를 더하고 이 테스트는 첫 실패 전에 시계를 멈춰 첫 차단 정확히 10초·두 번째 정확히 890초로 단언한다(창이 1초라도 틀리면 실패 — 폭을 넓히지 않고 오히려 좁혔다). VM 에서 클래스 5회 실행 5/5 녹색. OAuth2HttpClientsTest(JWKS 응답 타임아웃 'Request cancelled')는 전체 슬라이스 실행에서 1회 실패, 단독 재실행 녹색 — 손대지 않았다.
+
+[DoD #2] 독립 리뷰 서브에이전트 지적 반영(2026-12-09, 커밋 fd4d4b2): 출시를 막는 것 없음, 중 2·하 3 → 모두 반영 — (1) 복사한 보안 체인 3개 삭제·실제 SecurityConfig 공용 슬라이스(정지 사용자 쓰기 403·강등 관리자 403·Bearer CSRF 면제 테스트) (2) 빈틈/래칫 검사를 하한 줄에서, vitest 하한 그대로 강제 (3) @DataJpaTest 는 integration 태그 강제 (4) 커밋 뒤 세션 삭제 InOrder (5) 이메일 길이는 기록만. 빈 테스트 표본 10개 중 9개가 의도한 변이를 잡음(나머지 1개 = (4) 로 고침).
 <!-- SECTION:NOTES:END -->
