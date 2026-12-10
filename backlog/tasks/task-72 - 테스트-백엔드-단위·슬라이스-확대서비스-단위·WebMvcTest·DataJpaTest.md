@@ -1,10 +1,10 @@
 ---
 id: TASK-72
 title: '[테스트] 백엔드 단위·슬라이스 확대(서비스 단위·@WebMvcTest·@DataJpaTest)'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-11-30T04:54:00Z'
-updated_date: '2026-12-09T10:06:00Z'
+updated_date: '2026-12-10T02:34:00Z'
 labels:
   - test
   - backend
