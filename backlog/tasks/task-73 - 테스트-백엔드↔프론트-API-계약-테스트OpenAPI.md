@@ -4,7 +4,7 @@ title: '[테스트] 백엔드↔프론트 API 계약 테스트(OpenAPI)'
 status: In Progress
 assignee: []
 created_date: '2026-11-30T04:54:00Z'
-updated_date: '2026-12-10T12:37:00Z'
+updated_date: '2026-12-10T12:52:00Z'
 labels:
   - test
   - contract
@@ -32,17 +32,17 @@ dependencies: []
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 백엔드가 OpenAPI 스펙을 생성하고 커밋된 contract/openapi.json 과 다르면 테스트가 실패한다
-- [ ] #2 프론트 API 클라이언트 타입이 스펙에서 생성되고, 생성물이 낡으면 테스트가 실패한다
-- [ ] #3 프론트 MSW 핸들러의 모든 응답이 스펙 스키마(성공·오류 본문)로 검증되고 어긋나면 실패한다
-- [ ] #4 오류 계약(ErrorContract 코드 목록)이 스펙에 포함되고 프론트 오류 매핑이 그 목록과 일치한다
+- [x] #1 백엔드가 OpenAPI 스펙을 생성하고 커밋된 contract/openapi.json 과 다르면 테스트가 실패한다
+- [x] #2 프론트 API 클라이언트 타입이 스펙에서 생성되고, 생성물이 낡으면 테스트가 실패한다
+- [x] #3 프론트 MSW 핸들러의 모든 응답이 스펙 스키마(성공·오류 본문)로 검증되고 어긋나면 실패한다
+- [x] #4 오류 계약(ErrorContract 코드 목록)이 스펙에 포함되고 프론트 오류 매핑이 그 목록과 일치한다
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 필드 변경 변이로 계약 테스트가 실패하는 출력을 노트에 첨부
-- [ ] #2 make test(VM) 녹색 요약을 노트에 첨부
-- [ ] #3 독립 리뷰 서브에이전트 지적 반영
+- [x] #1 필드 변경 변이로 계약 테스트가 실패하는 출력을 노트에 첨부
+- [x] #2 make test(VM) 녹색 요약을 노트에 첨부
+- [x] #3 독립 리뷰 서브에이전트 지적 반영
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -140,3 +140,9 @@ make test(VM) all tests passed
 
 [DoD #3] 독립 리뷰 서브에이전트 지적 반영(2026-12-10, 커밋 e922589): 심각 0 · 중 3 · 하 4 → 모두 반영 — 인증 응답 실제 스키마 + 형태 없는 2xx 금지, 통합 테스트 모든 /api 응답 스펙 검증(747 테스트 실제 어긋남 0), 모의 안 된 연산 검출 reporter(허용 2, 사유), CsrfToken 무시 순서, operationId 결정성, OAuth 콜백 코드 백엔드 수집. 반영 뒤 make test(VM) 전체 통과(백엔드 1573·프론트 594).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+백엔드↔프론트 사이의 가장 큰 테스트 빈칸(손으로 쓴 MSW 모의)을 OpenAPI 계약으로 메웠다. springdoc-openapi 3.2.0(테스트 의존만)이 만든 스펙을 contract/openapi.json 으로 고정하고 다르면 실패, openapi-typescript 7.13.0 으로 프론트 타입을 생성·신선도 검사, ajv 로 프론트 591+ 테스트의 모든 모의 요청·응답을 스펙 검증, 통합 테스트 747개의 실제 /api 응답도 같은 스펙으로 검증, 모의 안 된 연산은 전체 실행에서 실패, 오류 코드 목록과 errors.ts 를 양방향 일치. 실제로 찾은 어긋남: 프론트에 없던 오류 코드 2개(cannot_revoke_self·cannot_revoke_admin), springdoc 이 잘못 적은 201·202 와 요청 레코드 이름 충돌, 모의의 틀린 오류 코드·필드. 실행 코드 동작 변경 없음(문서용 어노테이션만). 남은 한계: 엔드포인트별로 어떤 오류 코드를 내는지는 스펙에 없다.
+<!-- SECTION:FINAL_SUMMARY:END -->
