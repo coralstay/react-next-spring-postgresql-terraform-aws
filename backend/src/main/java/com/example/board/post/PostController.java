@@ -5,9 +5,14 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-11-06'
+// updated_date: '2026-12-10'
 // ---
-// [설계 메모] 게시글 API (TASK-8). 목록·상세는 공개(익명 가능, SecurityConfig permitAll). 쓰기는 인증 필요(세션이면 CSRF), 정지 계정·제한 세션은 보안 체인의 공통 필터가 403 으로 막는다.
+// [왜] 게시글 API (TASK-8). 목록·상세는 공개(익명 가능, SecurityConfig permitAll). 쓰기는 인증 필요(세션이면 CSRF), 정지 계정·제한 세션은 보안 체인의 공통 필터가 403 으로 막는다.
+// [동작] 목록(GET /posts: 카테고리·태그·검색어·정렬·페이지) → PostService 조회 → PageResponse, 상세(GET /posts/{id}) → 조회수 집계 후 PostDetail,
+//   작성(POST, 201 + Location) · 부분 수정(PATCH) · 삭제(DELETE, 204). @ApiResponse 는 계약 스펙(OpenAPI)에 201 을 알리는 문서용이다(TASK-73) —
+//   springdoc 은 ResponseEntity.created 를 보지 못해 200 으로 적었다. 동작은 바뀌지 않는다(운영 클래스패스에는 애너테이션이 없다).
+// [확인] PostWriteTest·PostReadTest·PostControllerSliceTest, 계약: OpenApiContractTest(contract/openapi.json 의 POST /posts 201).
+// [한계] 응답 상태를 애너테이션과 코드에 두 번 적는다 — 코드만 바꾸면 스펙이 틀린다(프론트 MSW 모의의 201 과 맞춰 본 것은 계약 테스트다).
 package com.example.board.post;
 
 import java.net.URI;
@@ -42,6 +47,8 @@ import com.example.board.common.SqlErrors;
 import com.example.board.post.PostResponses.PostDetail;
 import com.example.board.post.PostResponses.PostSummary;
 import com.example.board.tag.TagNames;
+
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 
 @RestController
 public class PostController {
@@ -108,6 +115,7 @@ public class PostController {
 
 	/** 작성 (TASK-8#3). 201 + Location + 상세. */
 	@PostMapping("/posts")
+	@ApiResponse(responseCode = "201", description = "작성됨(Location 헤더)", useReturnTypeSchema = true)
 	public ResponseEntity<PostDetail> create(@Valid @RequestBody PostRequests.Create request,
 			@AuthenticationPrincipal AuthUser user) {
 		PostDetail created = posts.create(user, request);

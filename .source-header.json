@@ -31,6 +31,8 @@
     "backend/gradle/wrapper/**",
     "backend/src/main/resources/db/migration/**",
     "deploy/k8s/schemas/**",
-    "scripts/test/fixtures/**"
+    "scripts/test/fixtures/**",
+    "contract/openapi.json",
+    "frontend/src/lib/api-schema.gen.ts"
   ]
 }

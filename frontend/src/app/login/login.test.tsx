@@ -5,8 +5,12 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-11-06'
+// updated_date: '2026-12-10'
 // ---
+// [왜] 로그인은 세 수단(LOCAL·소셜·휴대폰 OTP)과 잠금·한도 오류가 얽혀 화면에서 쉽게 어긋난다(TASK-13#3·TASK-32#2).
+// [동작] 준비: MSW 로 /api/auth/** 응답(계약 스펙에 맞는 모의 — OTP challengeId 는 UUID, TASK-73 검사) → 실행: 탭·입력·제출·가짜 타이머 → 단언: 요청 본문·안내·카운트다운·잠금.
+// [확인] 이 파일(vitest slice 프로젝트, make test·make test-slice).
+// [한계] 실제 SMS 발송·OAuth 제공자는 보지 않는다(B5).
 import { act, renderHook, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -149,7 +153,7 @@ describe("TASK-13#3 로그인 화면 /login/", () => {
       anonymous(),
       csrfHandler(),
       http.post("*/api/auth/phone/otp", () =>
-        HttpResponse.json({ challengeId: "ch-1", expiresIn: 180 }, { status: 202 }),
+        HttpResponse.json({ challengeId: "00000000-0000-4000-8000-000000000001", expiresIn: 180 }, { status: 202 }),
       ),
       http.post("*/api/auth/phone/verify", async ({ request }) => {
         verifyBody = await request.json();
@@ -165,7 +169,7 @@ describe("TASK-13#3 로그인 화면 /login/", () => {
     await userEvent.click(screen.getByRole("button", { name: "확인" }));
 
     await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/account/"));
-    expect(verifyBody).toEqual({ challengeId: "ch-1", code: "123456" });
+    expect(verifyBody).toEqual({ challengeId: "00000000-0000-4000-8000-000000000001", code: "123456" });
   });
 });
 
@@ -182,7 +186,7 @@ describe("TASK-13#3 휴대폰 OTP 카운트다운 (가짜 타이머)", () => {
     server.use(
       csrfHandler(),
       http.post("*/api/auth/phone/otp", () =>
-        HttpResponse.json({ challengeId: "ch-1", expiresIn: 180 }, { status: 202 }),
+        HttpResponse.json({ challengeId: "00000000-0000-4000-8000-000000000001", expiresIn: 180 }, { status: 202 }),
       ),
     );
     renderWithQuery(<PhoneOtpForm onVerified={vi.fn()} />);
@@ -364,7 +368,7 @@ describe("TASK-32#2 OTP 5회 실패 뒤 다시 받기 안내", () => {
       handlers: [
         csrfHandler(),
         http.post("*/api/auth/phone/otp", () => {
-          const challengeId = `ch-${next++}`;
+          const challengeId = `00000000-0000-4000-8000-00000000000${next++}`;
           sent.push(challengeId);
           return HttpResponse.json({ challengeId, expiresIn: 180 }, { status: 202 });
         }),
@@ -441,7 +445,7 @@ describe("TASK-32#2 OTP 5회 실패 뒤 다시 받기 안내", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "인증번호 다시 받기" }));
     await waitFor(() => expect(screen.queryByTestId("otp-locked")).not.toBeInTheDocument());
-    expect(otp.sent).toEqual(["ch-1", "ch-2"]);
+    expect(otp.sent).toEqual(["00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"]);
     const input = screen.getByLabelText("인증번호");
     expect(input).toBeEnabled();
 
@@ -449,7 +453,7 @@ describe("TASK-32#2 OTP 5회 실패 뒤 다시 받기 안내", () => {
     await userEvent.type(input, "123456");
     await userEvent.click(screen.getByRole("button", { name: "확인" }));
     await waitFor(() => expect(onVerified).toHaveBeenCalled());
-    expect(otp.verified.at(-1)).toEqual({ challengeId: "ch-2", code: "123456" });
+    expect(otp.verified.at(-1)).toEqual({ challengeId: "00000000-0000-4000-8000-000000000002", code: "123456" });
   });
 
   it("TASK-32#2 잠긴 뒤 다시 받기가 429 면 남은 시간 동안 버튼을 막고 잠금 안내는 남긴다", async () => {
@@ -463,7 +467,7 @@ describe("TASK-32#2 OTP 5회 실패 뒤 다시 받기 안내", () => {
               { status: 429, error: "rate_limited", message: "잠시 후" },
               { status: 429, headers: { "Retry-After": "40" } },
             )
-          : HttpResponse.json({ challengeId: "ch-1", expiresIn: 180 }, { status: 202 }),
+          : HttpResponse.json({ challengeId: "00000000-0000-4000-8000-000000000001", expiresIn: 180 }, { status: 202 }),
       ),
     );
     renderWithQuery(<PhoneOtpForm onVerified={vi.fn()} />);

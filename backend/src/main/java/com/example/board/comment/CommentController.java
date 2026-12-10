@@ -5,9 +5,13 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-11-06'
+// updated_date: '2026-12-10'
 // ---
-// [설계 메모] 댓글 API (TASK-9#1). 목록은 공개(SecurityConfig permitAll), 작성·삭제는 인증 + (세션이면) CSRF, 정지·제한 세션은 공통 필터가 막는다.
+// [왜] 댓글 API (TASK-9#1). 목록은 공개(SecurityConfig permitAll), 작성·삭제는 인증 + (세션이면) CSRF, 정지·제한 세션은 공통 필터가 막는다.
+// [동작] 목록(GET /posts/{postId}/comments, 페이지) → CommentService → PageResponse, 작성(POST, 201 + Location) · 삭제(DELETE /comments/{id}, 204, soft delete).
+//   @ApiResponse 는 계약 스펙(OpenAPI)에 201 을 알리는 문서용이다(TASK-73, springdoc 은 ResponseEntity.created 를 보지 못한다). 동작은 바뀌지 않는다.
+// [확인] CommentApiTest·CommentControllerSliceTest, 계약: OpenApiContractTest(contract/openapi.json 의 POST /posts/{postId}/comments 201).
+// [한계] 응답 상태를 애너테이션과 코드에 두 번 적는다 — 코드만 바꾸면 스펙이 틀린다.
 package com.example.board.comment;
 
 import java.net.URI;
@@ -32,6 +36,8 @@ import com.example.board.auth.AuthUser;
 import com.example.board.common.PageResponse;
 import com.example.board.common.Paging;
 
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+
 @RestController
 public class CommentController {
 
@@ -52,6 +58,7 @@ public class CommentController {
 
 	/** 작성. 201 + Location({@code /api/comments/{id}}) + 댓글. */
 	@PostMapping("/posts/{postId}/comments")
+	@ApiResponse(responseCode = "201", description = "작성됨(Location 헤더)", useReturnTypeSchema = true)
 	public ResponseEntity<CommentResponse> create(@PathVariable Long postId, @Valid @RequestBody CommentRequest request,
 			@AuthenticationPrincipal AuthUser user) {
 		CommentResponse created = comments.create(postId, user, request);

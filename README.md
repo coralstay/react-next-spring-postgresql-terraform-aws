@@ -394,7 +394,9 @@ make test-slice        # 슬라이스 층만: 백엔드 @Tag("slice")(부분 컨
 make test-integration  # 통합 층만: 백엔드 @IntegrationTest(Testcontainers PostgreSQL·MinIO)
 make test-coverage     # 커버리지 하한(JaCoCo LINE·BRANCH, vitest thresholds — Sonar CI 게이트 값, CI coverage job)
 make test-e2e          # = make e2e : Playwright E2E (느림, make test 에 없음) — 아래
-make test-contract     # 계약·비기능·플랫폼 실측·변이(test-nfr·test-platform·test-mutation)는 아직 없음 — 담당 카드를 알리고 0
+make test-contract     # 계약 층: 백엔드 OpenAPI 스펙 생성·contract/openapi.json 비교 + 프론트 생성 타입·오류 매핑·MSW 모의 스펙 검사(TASK-73)
+make contract-update   # 백엔드 API 를 바꾼 뒤: contract/openapi.json 과 frontend/src/lib/api-schema.gen.ts 를 다시 만든다
+# 비기능·플랫폼 실측·변이(test-nfr·test-platform·test-mutation)는 아직 없음 — 담당 카드를 알리고 0
 make smoke  # 배포 스모크: SMOKE_BASE_URL=https://<cloudfront> make smoke (없으면 SKIP)
 ```
 

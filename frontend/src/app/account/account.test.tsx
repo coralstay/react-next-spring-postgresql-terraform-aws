@@ -5,8 +5,12 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-11-06'
+// updated_date: '2026-12-10'
 // ---
+// [왜] 내 계정 화면은 로그인 수단 연결·해제·step-up 처럼 실수하면 계정을 잃는 흐름이라 화면 단위로 고정한다(TASK-13#5·TASK-32#1).
+// [동작] 준비: MSW 로 /api/me·identities·auth 응답(계약 스펙에 맞는 모의 — TASK-73 검사) → 실행: 화면 렌더·클릭·입력 → 단언: 목록·다이얼로그·요청 본문·안내 문구.
+// [확인] 이 파일(vitest slice 프로젝트, make test·make test-slice).
+// [한계] 실제 OAuth 왕복·백엔드 동작은 보지 않는다(B5·B9).
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -130,7 +134,7 @@ describe("TASK-13#5 내 계정: 연결", () => {
       csrfHandler(),
       identitiesHandler(() => current),
       http.post("*/api/auth/phone/otp", () =>
-        HttpResponse.json({ challengeId: "ch-9", expiresIn: 180 }, { status: 202 }),
+        HttpResponse.json({ challengeId: "00000000-0000-4000-8000-000000000009", expiresIn: 180 }, { status: 202 }),
       ),
       http.post("*/api/auth/phone/verify", ({ request }) => {
         verifyUrl = request.url;

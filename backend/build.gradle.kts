@@ -49,6 +49,9 @@ dependencies {
 	implementation("net.javacrumbs.shedlock:shedlock-spring:7.10.1")
 	implementation("net.javacrumbs.shedlock:shedlock-provider-jdbc-template:7.10.1")
 	runtimeOnly("org.postgresql:postgresql")
+	// TASK-73#1 계약 스펙의 스키마 이름(@Schema(name))만 — 컴파일 때만 쓰고 운영 jar 에는 넣지 않는다(애너테이션이 없어도 동작은 같다).
+	// 버전은 springdoc 3.2.0 이 쓰는 swagger-core 와 같다
+	compileOnly("io.swagger.core.v3:swagger-annotations-jakarta:2.2.55")
 	testImplementation("org.springframework.boot:spring-boot-starter-actuator-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-data-jpa-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-flyway-test")
@@ -62,6 +65,9 @@ dependencies {
 	testImplementation("org.testcontainers:testcontainers-minio")
 	// OAuth 제공자(토큰·userinfo·JWKS) stub (TASK-4#5). standalone 은 Jetty·Jackson 을 shade 해 앱 의존성과 충돌하지 않는다.
 	testImplementation("org.wiremock:wiremock-standalone:3.13.2")
+	// TASK-73#1 API 계약(OpenAPI) 스펙 생성 — 테스트에만 둔다(운영 앱에 /v3/api-docs 를 열지 않는다). 3.2.x 는 Boot 4.1.x 로 빌드된 마지막 줄
+	// (3.2.0 의 parent 4.1.2, 3.2.1 부터 4.2.0). 계약 테스트가 contract/openapi.json 으로 고정한다(docs/test-boundaries.md B6).
+	testImplementation("org.springdoc:springdoc-openapi-starter-webmvc-api:3.2.0")
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
@@ -69,7 +75,7 @@ tasks.withType<Test> {
 	useJUnitPlatform()
 }
 
-// TASK-71#2 테스트 피라미드 층: -PtestLayer=unit|slice|integration (없거나 all 이면 전체 — make test 는 그대로 전체다, TASK-71#B1).
+// TASK-71#2 테스트 피라미드 층: -PtestLayer=unit|slice|integration|contract (없거나 all 이면 전체 — make test 는 그대로 전체다, TASK-71#B1).
 // 층은 JUnit 태그로 나눈다: integration = @IntegrationTest 메타 애너테이션(전체 기동 + Testcontainers), slice = 클래스의 @Tag("slice")
 // (ApplicationContextRunner 부분 컨텍스트·stub 서버), unit = 둘 다 아닌 클래스(스프링·컨테이너 없음). 기준은 docs/test-boundaries.md.
 val testLayer: String = providers.gradleProperty("testLayer").getOrElse("all")
@@ -81,8 +87,25 @@ tasks.test {
 			"unit" -> excludeTags("slice", "integration")
 			"slice" -> includeTags("slice")
 			"integration" -> includeTags("integration")
-			else -> throw GradleException("알 수 없는 testLayer=$testLayer (unit|slice|integration|all)")
+			// TASK-73 계약 층: @Tag("contract") — 스펙 생성(통합 컨텍스트)·오류 코드 스캔 규칙(단위). 다른 층 필터와 겹친다(태그를 더 단 것뿐이다)
+			"contract" -> includeTags("contract")
+			else -> throw GradleException("알 수 없는 testLayer=$testLayer (unit|slice|integration|contract|all)")
 		}
+	}
+}
+
+// TASK-73#1 API 계약 스펙: OpenApiContractTest 가 저장소 루트 contract/openapi.json 과 비교한다. -PcontractUpdate 면(make contract-update) 비교 대신 다시 쓴다.
+// 커밋 파일과 main 소스(오류 코드 스캔)를 입력으로 둬서, 파일만 바뀌어도 테스트가 UP-TO-DATE 로 건너뛰지 않는다.
+val contractDir = layout.projectDirectory.dir("../contract")
+val contractUpdate: Boolean = providers.gradleProperty("contractUpdate").map { it != "false" }.getOrElse(false)
+tasks.test {
+	systemProperty("contract.dir", contractDir.asFile.path)
+	systemProperty("contract.update", contractUpdate.toString())
+	inputs.property("contractUpdate", contractUpdate)
+	inputs.files(contractDir.file("openapi.json")).withPropertyName("contractSpec")
+	inputs.dir("src/main/java").withPropertyName("mainSources")
+	if (contractUpdate) {
+		outputs.upToDateWhen { false }
 	}
 }
 

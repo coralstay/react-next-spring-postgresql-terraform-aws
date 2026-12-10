@@ -5,23 +5,38 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-11-06'
+// updated_date: '2026-12-10'
 // ---
-// [설계 메모] 백엔드 API fetch 래퍼(decision-5: 브라우저는 SESSION 쿠키 + CSRF).
-//
-// - 모든 요청은 같은 오리진의 `/api` 아래로 간다(운영은 CloudFront `/api/*`, 개발은 next dev rewrite).
-// - `credentials: 'include'` 로 SESSION 쿠키를 보낸다.
-// - 상태를 바꾸는 메서드(POST/PUT/PATCH/DELETE)는 `XSRF-TOKEN` 쿠키 값을 `X-XSRF-TOKEN` 헤더로 보낸다. 쿠키가 없으면
-//   `GET /api/auth/csrf` 로 먼저 받는다. 토큰은 로그인·OTP 검증·step-up·OAuth 콜백 뒤 회전하고 로그아웃 뒤 지워지므로
-//   **요청마다 쿠키를 다시 읽는다**(캐시하지 않는다). 그래도 403 `csrf` 가 오면 토큰을 다시 받아 한 번만 재시도한다.
-// - CSRF 토큰을 받은 뒤에도 쿠키가 없으면(쿠키 차단) 보내지 않고 `cookies_blocked`(TASK-30#2).
-// - 쓰기 메서드는 호출 전체(403 `csrf` 재시도 포함)에 35초 타임아웃(`MUTATION_TIMEOUT_MS`), 지나면 `timeout`(TASK-30#3).
-//   CSRF 토큰 GET 은 따로 10초(`CSRF_TOKEN_TIMEOUT_MS`). 호출자 취소는 AbortError 그대로.
-// - 오류 응답 `{status, error, message, fields?}` 는 `ApiError` 로 바꾼다. 429 는 `Retry-After`(초)를 담는다.
-//   `error` 가 계약 형식(`^[a-z0-9_]+$`)이 아니거나 본문이 JSON 이 아니면(프록시 HTML, Spring 기본 오류) 코드는 `http_<상태>`,
-//   문장은 상태 범위별 한국어다 — 영어 `statusText`·HTML 원문을 화면에 올리지 않는다(TASK-28#2).
+// [왜] 백엔드 API fetch 래퍼(decision-5: 브라우저는 SESSION 쿠키 + CSRF). 모든 화면이 같은 규칙으로 쿠키·CSRF·타임아웃·오류를 다뤄야 한다.
+// [동작] 입력: 경로·메서드·본문·쿼리 → 아래 규칙대로 fetch → 출력: JSON 본문 또는 ApiError.
+//   - 모든 요청은 같은 오리진의 `/api` 아래로 간다(운영은 CloudFront `/api/*`, 개발은 next dev rewrite).
+//   - `credentials: 'include'` 로 SESSION 쿠키를 보낸다.
+//   - 상태를 바꾸는 메서드(POST/PUT/PATCH/DELETE)는 `XSRF-TOKEN` 쿠키 값을 `X-XSRF-TOKEN` 헤더로 보낸다. 쿠키가 없으면
+//     `GET /api/auth/csrf` 로 먼저 받는다. 토큰은 로그인·OTP 검증·step-up·OAuth 콜백 뒤 회전하고 로그아웃 뒤 지워지므로
+//     **요청마다 쿠키를 다시 읽는다**(캐시하지 않는다). 그래도 403 `csrf` 가 오면 토큰을 다시 받아 한 번만 재시도한다.
+//   - CSRF 토큰을 받은 뒤에도 쿠키가 없으면(쿠키 차단) 보내지 않고 `cookies_blocked`(TASK-30#2).
+//   - 쓰기 메서드는 호출 전체(403 `csrf` 재시도 포함)에 35초 타임아웃(`MUTATION_TIMEOUT_MS`), 지나면 `timeout`(TASK-30#3).
+//     CSRF 토큰 GET 은 따로 10초(`CSRF_TOKEN_TIMEOUT_MS`). 호출자 취소는 AbortError 그대로.
+//   - 오류 응답 `{status, error, message, fields?}` 는 `ApiError` 로 바꾼다. 429 는 `Retry-After`(초)를 담는다.
+//     `error` 가 계약 형식(`^[a-z0-9_]+$`)이 아니거나 본문이 JSON 이 아니면(프록시 HTML, Spring 기본 오류) 코드는 `http_<상태>`,
+//     문장은 상태 범위별 한국어다 — 영어 `statusText`·HTML 원문을 화면에 올리지 않는다(TASK-28#2).
+//   - 오류 본문 모양과 코드 이름은 계약 스펙에서 생성한 타입(api-schema.gen.ts, TASK-73)에 묶는다: 본문 키는 ErrorResponse 에서, 화면 분기에 쓰는
+//     코드는 `satisfies BackendErrorCode` 로 — 백엔드가 코드를 바꾸면 make contract-update 뒤 tsc 가 여기서 실패한다.
+// [확인] api.test.ts(헤더·재시도·오류 변환·타임아웃), errors.test.ts, 계약: src/contract/*.test.ts·모든 MSW 모의의 스펙 검사(TASK-73).
+// [한계] 응답 본문의 타입은 호출자가 제네릭으로 정한다 — 생성 타입(ApiSchemas)과 화면 타입(board.ts 등)의 일치는 컴파일러가 아니라 MSW 계약 검사가 본다.
+
+import type { components } from "@/lib/api-schema.gen";
 
 export const API_BASE = "/api";
+
+/** 계약 스펙(contract/openapi.json)의 스키마 타입. 손으로 쓴 화면 타입(board.ts 등)은 그대로 두고, 필요한 곳에서 이것과 맞춘다. */
+export type ApiSchemas = components["schemas"];
+
+/** 백엔드가 오류 본문 `error` 에 싣는 코드(스펙 ErrorCode). ApiError.code 는 클라이언트 코드·`http_<상태>` 도 담아 string 이다. */
+export type BackendErrorCode = ApiSchemas["ErrorCode"];
+
+/** 오류 본문을 읽을 때의 모양 — 키는 스펙 ErrorResponse 를 따르고 값은 믿지 않는다(형식 검사 후 쓴다). */
+type ErrorBody = { [K in keyof ApiSchemas["ErrorResponse"]]?: unknown };
 
 export const CSRF_COOKIE = "XSRF-TOKEN";
 export const CSRF_HEADER = "X-XSRF-TOKEN";
@@ -80,12 +95,12 @@ export class ApiError extends Error {
 
   /** 로그인이 필요하다는 401(`unauthorized`). 틀린 비밀번호·인증번호(401 `invalid_*`)와 구분한다. */
   get isSessionExpired() {
-    return this.status === 401 && this.code === "unauthorized";
+    return this.status === 401 && this.code === ("unauthorized" satisfies BackendErrorCode);
   }
 
   /** 제한 세션(재활용 번호 보호)의 쓰기 거부. 기존 수단으로 다시 인증해야 한다. */
   get isStepUpRequired() {
-    return this.status === 403 && this.code === "step_up_required";
+    return this.status === 403 && this.code === ("step_up_required" satisfies BackendErrorCode);
   }
 }
 
@@ -228,7 +243,7 @@ export async function api<T = unknown>(path: string, options: ApiOptions = {}): 
     try {
       return await request(signal, false);
     } catch (error) {
-      if (isApiError(error) && error.status === 403 && error.code === "csrf") return request(signal, true);
+      if (isApiError(error) && error.status === 403 && error.code === ("csrf" satisfies BackendErrorCode)) return request(signal, true);
       throw error;
     }
   };
@@ -292,7 +307,7 @@ const BAD_RESPONSE_MESSAGE = "서버 응답을 해석하지 못했습니다. 잠
 async function toApiError(response: Response): Promise<ApiError> {
   const retryHeader = response.headers.get("Retry-After");
   const retryAfter = retryHeader && /^\d+$/.test(retryHeader.trim()) ? Number(retryHeader.trim()) : undefined;
-  let body: { error?: unknown; message?: unknown; fields?: unknown } | null = null;
+  let body: ErrorBody | null = null;
   try {
     const parsed: unknown = JSON.parse(await response.text());
     body = parsed && typeof parsed === "object" ? parsed : null;

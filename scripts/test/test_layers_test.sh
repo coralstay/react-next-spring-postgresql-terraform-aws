@@ -1,24 +1,24 @@
 #!/usr/bin/env bash
 # ---
 # title: test_layers_test
-# description: 테스트 피라미드 계층(TASK-71) 테스트 — 경계 지도 문서·다이어그램·README 링크, make 계층 타깃(test-unit·slice·integration·coverage·e2e·자리표시 contract·nfr·platform·mutation)이 맞는 층만 돌리는지(가짜 gradlew·npm), 백엔드 JUnit 태그·프론트 vitest 프로젝트 분류, 커버리지 하한이 Sonar 게이트와 같은지, make test 는 그대로인지 검증
+# description: 테스트 피라미드 계층(TASK-71) 테스트 — 경계 지도 문서·다이어그램·README 링크, make 계층 타깃(test-unit·slice·integration·contract·coverage·e2e·자리표시 nfr·platform·mutation)과 make contract-update 가 맞는 층만 돌리는지(가짜 gradlew·npm·npx), 백엔드 JUnit 태그·프론트 vitest 프로젝트 분류, 커버리지 하한이 Sonar 게이트와 같은지, make test 는 그대로인지 검증
 # authors: [coralstay]
 # license: AGPL-3.0-only
 # status: draft
-# task: TASK-71, TASK-72
+# task: TASK-71, TASK-72, TASK-73
 # created_date: '2026-12-08'
-# updated_date: '2026-12-09'
+# updated_date: '2026-12-10'
 # ---
-# shellcheck disable=SC2016 # sh -c '...' 안의 $ 는 하위 셸에서 풀린다
 # [왜] 커버리지 기준(백 88·프 92)이 PR 의 Sonar 게이트에만 있었고, 테스트를 층별로 돌릴 수 없어 make test 하나(전체)뿐이었다(TASK-71, 2026-11-30 조사:
 #   단위 약 134·전체 기동 통합 약 90클래스, 계약 0 — 마름모꼴). 층을 나눈 규칙(태그·vitest 프로젝트)은 새 테스트가 생길 때마다 어긋날 수 있다.
-# [동작] 준비: 임시 루트에 scripts/test-layer.sh·_vm.sh 를 복사하고 gradlew·npm·k8s.sh·sonar.sh·frontend-deps.sh·e2e.sh 를 호출만 적는 가짜로 둔다
-#   → 실행: 층마다 test-layer.sh <층>(VM_PROXY=0) → 단언: 넘긴 gradle 속성·vitest 프로젝트, 사전 검사 순서, 자리표시 층의 안내·종료 코드 0.
+# [동작] 준비: 임시 루트에 scripts/test-layer.sh·contract.sh·_vm.sh 를 복사하고 gradlew·npm·npx·k8s.sh·sonar.sh·frontend-deps.sh·e2e.sh 를 호출만 적는 가짜로 둔다
+#   → 실행: 층마다 test-layer.sh <층>(VM_PROXY=0), contract.sh update → 단언: 넘긴 gradle 속성·vitest 프로젝트·환경변수, 사전 검사 순서, 자리표시 층의 안내·종료 코드 0.
 #   정적 검사: Makefile·build.gradle.kts·vitest.config.mts·IntegrationTest.java·테스트 소스의 태그, docs/test-boundaries.md·diagrams/test-boundaries.dot,
 #   scripts/_sonar.sh 의 게이트 값. 경계별 테스트 위치 glob 이 실제 파일과 맞는지(TASK-71#4)는 repo_test.sh 가 본다.
-# [확인] 이 파일 자체(scripts/test.sh 가 부른다). 실제 gradle·vitest 실행 결과와 층별 개수는 TASK-71 카드 노트에 있다.
+# [확인] 이 파일 자체(scripts/test.sh 가 부른다). 실제 gradle·vitest 실행 결과와 층별 개수는 TASK-71·TASK-73 카드 노트에 있다.
 # [한계] 실제 gradle·vitest·Testcontainers 는 부르지 않는다 — JUnit 태그 필터가 실제로 몇 개를 고르는지는 make test-unit 등 실행으로만 확인된다.
 #   태그 분류 검사는 소스 문자열(ApplicationContextRunner·@IntegrationTest·@SpringBootTest)로 하므로, 다른 방식으로 컨텍스트를 띄우는 테스트는 잡지 못한다.
+# shellcheck disable=SC2016 # sh -c '...' 안의 $ 는 하위 셸에서 풀린다
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -123,13 +123,14 @@ check "TASK-71#2 scripts/test-integration.sh 는 gradle 통합 태그 층만 돌
 # 임시 루트: test-layer.sh 만 진짜, 나머지는 호출만 적는 가짜
 TR="$TMP/tr"
 mkdir -p "$TR/scripts" "$TR/backend" "$TR/frontend" "$TR/bin" "$TR/state"
-cp scripts/test-layer.sh scripts/_vm.sh "$TR/scripts/"
+cp scripts/test-layer.sh scripts/contract.sh scripts/_vm.sh "$TR/scripts/"
 for s in k8s sonar frontend-deps e2e; do
   printf '#!/usr/bin/env bash\necho "%s $*" >>"%s/state/calls.log"\n' "$s" "$TR" >"$TR/scripts/$s.sh"
 done
 printf '#!/usr/bin/env bash\necho "gradlew $*" >>"%s/state/calls.log"\n' "$TR" >"$TR/backend/gradlew"
 printf '#!/usr/bin/env bash\necho "npm $*" >>"%s/state/calls.log"\n' "$TR" >"$TR/bin/npm"
-chmod +x "$TR/scripts/"*.sh "$TR/backend/gradlew" "$TR/bin/npm"
+printf '#!/usr/bin/env bash\necho "npx CONTRACT_UPDATE=${CONTRACT_UPDATE:-} $*" >>"%s/state/calls.log"\n' "$TR" >"$TR/bin/npx"
+chmod +x "$TR/scripts/"*.sh "$TR/backend/gradlew" "$TR/bin/npm" "$TR/bin/npx"
 layer_run() { : >"$TR/state/calls.log"; run_capture env VM_PROXY=0 VM_HOST_OS=Linux PATH="$TR/bin:$PATH" "$TR/scripts/test-layer.sh" "$@"; }
 calls() { cat "$TR/state/calls.log"; }
 called() { grep -qF -- "$1" "$TR/state/calls.log" || { echo "호출 없음: $1"; calls; return 1; }; }
@@ -162,7 +163,27 @@ placeholder() {
   layer_run "$1"
   rc_is 0 && has_text "아직 없음" && has_text "$2" && [ ! -s "$TR/state/calls.log" ] || { echo "자리표시 층은 아무것도 돌리지 않는다"; calls; return 1; }
 }
-check "TASK-71#2 test-contract: 아직 없음 — TASK-73 안내 후 0(가짜 테스트를 돌리지 않는다)" placeholder contract TASK-73
+t_contract() {
+  layer_run contract
+  rc_is 0 && called "gradlew test -PtestLayer=contract" && not_called "--project" && preflight_first contract || return 1
+  if ! grep -qx "npm test" "$TR/state/calls.log" || grep -qF "아직 없음" <<<"$OUT"; then echo "vitest 전체(npm test)를 돌려야 한다"; calls; return 1; fi
+}
+check "TASK-73#1 TASK-73#3 test-contract: gradle 계약 태그 층(-PtestLayer=contract)과 vitest 전체(모든 MSW 모의의 스펙 검사가 unit·slice 안에서 돈다), gradle 전에 사전 검사" t_contract
+contract_update() { : >"$TR/state/calls.log"; run_capture env VM_PROXY=0 VM_HOST_OS=Linux PATH="$TR/bin:$PATH" "$TR/scripts/contract.sh" "$@"; }
+t_contract_update() {
+  local k g d x
+  contract_update update
+  rc_is 0 && called "gradlew test -PtestLayer=contract -PcontractUpdate --tests *.OpenApiContractTest" \
+    && called "npx CONTRACT_UPDATE=1 vitest run --project contract src/contract/api-types.test.ts" && has_text "make test-contract" || return 1
+  k="$(first_line "k8s stop-if-running make contract-update")"; g="$(first_line "gradlew")"
+  d="$(first_line "frontend-deps")"; x="$(first_line "npx")"
+  [ -n "$k" ] && [ "$k" -lt "$g" ] && [ "$g" -lt "$d" ] && [ "$d" -lt "$x" ] || { echo "순서: k3s 정지($k) → gradle($g) → frontend-deps($d) → npx($x)"; calls; return 1; }
+}
+check "TASK-73#1 TASK-73#2 make contract-update: k3s 정지 → gradle 갱신 모드(-PcontractUpdate, OpenApiContractTest 만) → 의존성 → 생성 타입 다시 쓰기(CONTRACT_UPDATE=1)" t_contract_update
+t_contract_update_usage() { contract_update; [ "$RC" = 2 ] && has_text "update" && [ ! -s "$TR/state/calls.log" ]; }
+check "TASK-73#1 scripts/contract.sh 는 update 말고는 사용법을 보이고 2(아무것도 돌리지 않는다)" t_contract_update_usage
+check "TASK-73#1 make contract-update 는 scripts/contract.sh update 를 부르고, 맥이면 VM 에서 만든 두 파일을 가져온다" \
+  sh -c 'make -n contract-update | grep -qx "./scripts/contract.sh update" && test -x scripts/contract.sh && grep -q "vm_proxy_if_mac" scripts/contract.sh && grep -q "contract/openapi.json frontend/src/lib/api-schema.gen.ts" scripts/contract.sh'
 check "TASK-71#2 test-nfr: 아직 없음 — TASK-77 안내 후 0" placeholder nfr TASK-77
 check "TASK-71#2 test-platform: 아직 없음 — TASK-76 안내 후 0" placeholder platform TASK-76
 check "TASK-71#2 test-mutation: 아직 없음 — TASK-74 안내 후 0" placeholder mutation TASK-74
@@ -174,6 +195,18 @@ check "TASK-71#2 층 이름이 없으면 실패한다" t_no_arg
 # 백엔드 층 나누기: JUnit 태그(integration = @IntegrationTest 메타 애너테이션, slice = 클래스의 @Tag("slice")), 태그 없음 = 단위
 check "TASK-71#2 build.gradle.kts 가 testLayer 속성으로 JUnit 태그를 고른다(unit 은 slice·integration 제외)" \
   sh -c "grep -q 'gradleProperty(\"testLayer\")' $GRADLE && grep -q 'excludeTags(\"slice\", \"integration\")' $GRADLE && grep -q 'includeTags(\"slice\")' $GRADLE && grep -q 'includeTags(\"integration\")' $GRADLE"
+check "TASK-73#1 build.gradle.kts 의 contract 층은 @Tag(\"contract\") 를 고르고, 계약 파일·갱신 속성을 테스트에 넘긴다" \
+  sh -c "grep -q 'includeTags(\"contract\")' $GRADLE && grep -q 'systemProperty(\"contract.dir\"' $GRADLE && grep -q 'systemProperty(\"contract.update\"' $GRADLE"
+t_contract_tags() {
+  local spec="$BTEST/contract/OpenApiContractTest.java" rules="$BTEST/contract/OpenApiContractRulesTest.java"
+  if ! grep -q '^@Tag("contract")' "$spec" || ! grep -q '^@IntegrationTest' "$spec"; then
+    echo "$spec: @IntegrationTest + @Tag(\"contract\") 여야 한다(공유 통합 컨텍스트)"; return 1
+  fi
+  if ! grep -q '^@Tag("contract")' "$rules" || grep -qE '^@(IntegrationTest|SpringBootTest|Tag\("(slice|integration)"\))' "$rules"; then
+    echo "$rules: 스프링 없는 단위 + @Tag(\"contract\") 여야 한다"; return 1
+  fi
+}
+check "TASK-73#1 계약 테스트 클래스의 층 태그: 스펙 비교는 통합(@IntegrationTest)+contract, 규칙 테스트는 단위+contract" t_contract_tags
 check "TASK-71#2 @IntegrationTest 메타 애너테이션이 @Tag(\"integration\") 을 단다" grep -q '^@Tag("integration")' "$BTEST/support/IntegrationTest.java"
 # 층 태그 지킴이: @Test 가 있는 모든 .java 클래스(이름과 무관)를 본다. 표식 문자열로 무엇을 띄우는지 가른다:
 #   컨테이너·전체 기동(@IntegrationTest·@SpringBootTest·@Testcontainers·*Container) → 통합 태그(@IntegrationTest 또는 @Tag("integration"))
@@ -214,8 +247,10 @@ t_guard_catches() {
 check "TASK-71#2 TASK-72#3 층 태그 지킴이는 태그 없는 @WebMvcTest·@Testcontainers·*Container·OAuthProviderStub·@ContextConfiguration 클래스(이름 무관)와 slice 태그 컨테이너 테스트·slice 태그 @DataJpaTest 를 잡는다(역방향 픽스처)" t_guard_catches
 
 # 프론트 층 나누기: vitest projects(unit = lib·hooks·루트 설정 테스트, slice = app·components 렌더 + MSW)
-check "TASK-71#2 vitest.config.mts 가 unit·slice 프로젝트를 정의한다" \
-  sh -c "grep -q 'projects:' $VITEST && grep -q 'name: \"unit\"' $VITEST && grep -q 'name: \"slice\"' $VITEST"
+check "TASK-71#2 TASK-73#2 vitest.config.mts 가 unit·slice·contract 프로젝트를 정의한다" \
+  sh -c "grep -q 'projects:' $VITEST && grep -q 'name: \"unit\"' $VITEST && grep -q 'name: \"slice\"' $VITEST && grep -q 'name: \"contract\"' $VITEST"
+check "TASK-73#3 vitest.setup.ts 가 모든 테스트의 MSW 서버에 계약 검사를 걸고 위반이면 실패시킨다" \
+  sh -c "grep -q 'installContractChecks(server)' frontend/vitest.setup.ts && grep -q 'takeViolations()' frontend/vitest.setup.ts"
 t_vitest_partition() {
   python3 - "$VITEST" <<'PY'
 import pathlib, re, sys
@@ -234,7 +269,7 @@ def rx(g):
             j = g.index("}", i); out += "(?:" + "|".join(map(re.escape, g[i + 1:j].split(","))) + ")"; i = j + 1
         else: out += re.escape(g[i]); i += 1
     return re.compile(out + r"\Z")
-proj = {n: [rx(g) for g in globs(n)] for n in ("unit", "slice")}
+proj = {n: [rx(g) for g in globs(n)] for n in ("unit", "slice", "contract")}
 root = pathlib.Path("frontend")
 bad = []
 for p in sorted(root.glob("src/**/*.test.*")):
@@ -246,7 +281,7 @@ for b in bad: print(b)
 sys.exit(1 if bad else 0)
 PY
 }
-check "TASK-71#2 프론트 테스트 파일마다 vitest 프로젝트 하나(unit 또는 slice)에만 든다" t_vitest_partition
+check "TASK-71#2 프론트 테스트 파일마다 vitest 프로젝트 하나(unit·slice·contract)에만 든다" t_vitest_partition
 
 # TASK-71#B1 커밋 훅의 make test 는 그대로(빠른 집합) — 무거운 층은 별도 타깃
 # make 가 make test 안에서 돌 때(VM: make test → test.sh → 이 스위트)도 같은 결과가 나오게 make 환경변수를 지우고 정확히 비교한다

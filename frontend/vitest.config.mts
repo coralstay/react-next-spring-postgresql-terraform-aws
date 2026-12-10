@@ -21,7 +21,7 @@ export default defineConfig({
     environment: "jsdom",
     globals: false,
     setupFiles: ["./vitest.setup.ts"],
-    // TASK-71#2 피라미드 층: npm test(= make test)는 두 프로젝트를 모두 돈다. make test-unit·test-slice 가 --project 로 하나만 고른다.
+    // TASK-71#2 피라미드 층: npm test(= make test)는 모든 프로젝트를 돈다. make test-unit·test-slice 가 --project 로 하나만 고른다.
     //   unit  = 순수 로직(lib·hooks·설정) — 화면 렌더 없음.  slice = 페이지·컴포넌트 렌더 + MSW 로 API 를 흉내 낸 화면 단위(docs/test-boundaries.md)
     // 루트에 include 를 두지 않는다 — extends: true 가 루트 include 를 프로젝트 include 에 더해(배열 병합) 모든 파일이 두 프로젝트에 다 든다(TASK-71 실측).
     // 프로젝트 include 는 name 다음 줄 한 줄로 둔다 — test_layers_test 가 모든 테스트 파일이 한 프로젝트에만 드는지 이 줄을 읽어 검사한다.
@@ -30,6 +30,9 @@ export default defineConfig({
         include: ["src/lib/**/*.test.{ts,tsx}", "src/hooks/**/*.test.{ts,tsx}", "src/*.test.{ts,tsx}"] } },
       { extends: true, test: { name: "slice",
         include: ["src/app/**/*.test.{ts,tsx}", "src/components/**/*.test.{ts,tsx}"] } },
+      // TASK-73 계약 층: 생성 타입 신선도·오류 코드 매핑·MSW 계약 검사기 자체. 모든 MSW 응답·요청의 스펙 검사는 vitest.setup.ts 가 unit·slice 에도 건다.
+      { extends: true, test: { name: "contract",
+        include: ["src/contract/**/*.test.{ts,tsx}"] } },
     ],
     // 파일의 첫 테스트는 jsdom·모듈 로딩(콜드 스타트)까지 떠안아, make test 가 백엔드 빌드와 겹치면 기본 5초를 넘겼다(TASK-29 리뷰).
     // 실제로 멈춘 테스트는 그대로 잡히고 느린 머신에서만 여유를 준다. 워커 수도 코어 절반으로 묶어 부하를 줄인다.

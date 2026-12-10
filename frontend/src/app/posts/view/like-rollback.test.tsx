@@ -5,8 +5,12 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-11-06'
+// updated_date: '2026-12-10'
 // ---
+// [왜] 좋아요는 낙관적 갱신이라 실패 때 무엇을 되돌리는지가 틀리면 다른 필드(제목·조회수)를 덮는다(TASK-33#1).
+// [동작] 준비: MSW 로 글 상세·좋아요 응답(실패는 500 internal_error·404 — 계약 스펙의 오류 코드, TASK-73 검사) → 실행: 좋아요 클릭 → 단언: 되돌린 필드·재조회·안내.
+// [확인] 이 파일(vitest slice 프로젝트, make test·make test-slice).
+// [한계] 동시 좋아요의 서버 집계는 백엔드 PostLikeTest 가 본다.
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -42,7 +46,7 @@ describe("TASK-33#1 좋아요 롤백", () => {
       commentsHandler(1, () => []),
       http.post("*/api/posts/1/like", async () => {
         await gate.promise;
-        return apiError(500, "internal", "서버 오류");
+        return apiError(500, "internal_error", "서버 오류");
       }),
     );
     const { client } = renderWithQuery(<PostDetailView />);
@@ -76,7 +80,7 @@ describe("TASK-33#1 좋아요 롤백", () => {
       commentsHandler(1, () => []),
       http.post("*/api/posts/1/like", async () => {
         await gate.promise;
-        return apiError(500, "internal", "서버 오류");
+        return apiError(500, "internal_error", "서버 오류");
       }),
     );
     const { client } = renderWithQuery(<PostDetailView />);

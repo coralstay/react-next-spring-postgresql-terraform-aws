@@ -5,8 +5,13 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-11-06'
+// updated_date: '2026-12-10'
 // ---
+// [왜] 백엔드·OAuth 오류 코드가 영어 원문이나 내부 코드로 화면에 보이면 안 된다(TASK-28#2). 코드마다 한국어 문장을 한곳에 둔다.
+// [동작] 입력: ApiError·오류 코드 문자열 → 표(ERROR_MESSAGES)에 있으면 그 문장, 없으면 한국어 서버 문장, 그것도 아니면 상태 범위별 문장 → 출력: 화면 문장.
+//   OAuth 콜백 ?error= 는 로그인·계정 연결 모드별 문구를 쓴다.
+// [확인] errors.test.ts(문장·비노출), src/contract/error-codes.test.ts(표 ↔ 계약 스펙 오류 코드 목록, TASK-73).
+// [한계] 표에 없는 새 코드는 서버 문장으로 대신 보인다 — 계약 테스트가 백엔드 코드 목록과 맞는지 막는다.
 import { ApiError, COOKIES_BLOCKED_MESSAGE, ERROR_CODE_PATTERN, statusMessage, TIMEOUT_MESSAGE } from "@/lib/api";
 
 /**
@@ -83,6 +88,8 @@ export const ERROR_MESSAGES: Record<string, string> = {  // ---- 1
   user_not_found: "사용자를 찾을 수 없습니다.",
   cannot_suspend_self: "자기 자신은 정지할 수 없습니다.",
   cannot_suspend_admin: "다른 관리자는 정지할 수 없습니다.",
+  cannot_revoke_self: "자기 자신의 세션은 여기서 끊을 수 없습니다.",  // ---- 4
+  cannot_revoke_admin: "다른 관리자의 세션은 끊을 수 없습니다.",
   slug_taken: "이미 쓰고 있는 slug 입니다. 다른 값을 입력하세요.",
   category_not_found: "카테고리를 찾을 수 없습니다. 이미 삭제되었을 수 있습니다.",
   attachment_type_not_allowed: "PNG·JPEG·WebP·GIF 이미지만 올릴 수 있습니다.",
@@ -96,7 +103,7 @@ export const ERROR_MESSAGES: Record<string, string> = {  // ---- 1
   attachment_in_use: "이미 다른 글에 붙은 첨부입니다.",
   uploads_unavailable: "지금은 이미지를 올릴 수 없습니다(저장소 미설정).",
   upload_failed: "이미지를 저장소에 올리지 못했습니다. 다시 시도하세요.",
-  upload_stalled: "업로드가 30초 동안 진행되지 않아 멈췄습니다. 네트워크를 확인한 뒤 다시 올려 주세요.",  // ---- 4
+  upload_stalled: "업로드가 30초 동안 진행되지 않아 멈췄습니다. 네트워크를 확인한 뒤 다시 올려 주세요.",  // ---- 5
   upload_timeout: "업로드가 5분 안에 끝나지 않아 멈췄습니다. 네트워크를 확인한 뒤 다시 올려 주세요.",
   too_many_pending_attachments: "업로드를 마치지 않은 이미지가 너무 많습니다. 올린 이미지로 글을 등록한 뒤 다시 시도하세요.",
   storage_unavailable: "이미지 저장소에 일시적인 문제가 있습니다. 잠시 후 다시 시도하세요.",
@@ -161,7 +168,7 @@ export function errorMessage(error: unknown): string {
     }
     const known = mapped(error.code);
     if (known) return known;
-    if (HANGUL.test(error.message) && !/[<>]/.test(error.message)) return error.message;  // ---- 5
+    if (HANGUL.test(error.message) && !/[<>]/.test(error.message)) return error.message;  // ---- 6
     return statusMessage(error.status);
   }
   return FALLBACK;
@@ -180,9 +187,13 @@ export function errorMessage(error: unknown): string {
 //   설명: OAuth 콜백(TASK-25·28#4): 백엔드 일반 실패, 우리 쪽 계정 처리 실패, 제공자가 돌려준 표준 OAuth 2.0·OIDC 오류,
 //   Spring Security OAuth2 클라이언트 내부 코드. 모르는 코드는 oauthErrorMessage 의 콜백 전용 fallback.
 //   관련: TASK-25, TASK-28#4
-// 4 업로드 중단 코드
+// 4 세션 끊기 거부 코드
+//   설명: POST /admin/users/{id}/sessions/revoke 의 409 cannot_revoke_self·cannot_revoke_admin(TASK-33, docs/api.md 관리자 API)이 표에 없어
+//   서버 문장으로 대신 보였다. 계약 스펙의 오류 코드 목록과 맞추는 테스트(src/contract/error-codes.test.ts)가 찾았다.
+//   관련: TASK-73#4
+// 5 업로드 중단 코드
 //   설명: TASK-31#5: upload_stalled 는 클라이언트가 정하는 업로드 중단 코드다(서버는 보내지 않는다).
 //   관련: TASK-31#5
-// 5 표에 없는 계약 코드
+// 6 표에 없는 계약 코드
 //   설명: 서버 message 는 한국어 문장이 계약이지만, 영어·HTML 이 섞여 오면 쓰지 않는다.
 //   관련: TASK-28#2

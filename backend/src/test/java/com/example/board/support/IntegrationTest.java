@@ -5,8 +5,13 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-12-08'
+// updated_date: '2026-12-10'
 // ---
+// [왜] 통합 테스트마다 설정이 조금씩 다르면 스프링 컨텍스트 캐시가 컨텍스트·PostgreSQL 컨테이너를 여러 개 띄워 5GB VM 이 버티지 못한다(TASK-2).
+// [동작] @SpringBootTest(실제 포트) + Testcontainers·테스트 픽스처 설정 + 공통 속성(관리자 이메일·공개 주소·SMS 메모리·OAuth 타임아웃·스케줄 락·
+//   계약 스펙용 springdoc 범위, TASK-73)을 한 애너테이션으로 묶고 @Tag("integration") 을 단다 → 이것을 쓰는 클래스는 컨텍스트 하나를 공유한다.
+// [확인] IntegrationTestSupportTest, test_layers_test(@Tag("integration") 지킴이), 모든 통합 테스트.
+// [한계] 속성을 하나만 바꿔도 새 컨텍스트가 뜬다 — 다른 설정이 필요한 테스트는 이 애너테이션을 쓰지 말고 별도 컨텍스트를 의도적으로 만든다.
 package com.example.board.support;
 
 import java.lang.annotation.Documented;
@@ -43,7 +48,12 @@ import com.example.board.TestcontainersConfiguration;
 				// TASK-25#3 OAuth 제공자 호출 읽기 타임아웃을 짧게(stub 은 ms 안에 응답한다) → 지연 stub 테스트가 빨리 끝난다
 				"app.oauth2.http.read-timeout=" + IntegrationTest.OAUTH_READ_TIMEOUT,
 				// TASK-26#5 스케줄 락 최소 유지 시간 없음 → 같은 정리 작업을 테스트가 연달아 부를 수 있다(운영 기본 10s)
-				"app.scheduling.lock-at-least-for=PT0S" })
+				"app.scheduling.lock-at-least-for=PT0S",
+				// TASK-73#1 계약 스펙(OpenAPI)은 앱 API 만 — 테스트 전용 컨트롤러(support)와 /error(컨테이너 오류 경로, 오류 본문은 스펙의
+				// ErrorResponse 가 덮는다)는 뺀다. 응답 형식은 실제와 같은 JSON(기본 */*).
+				// 모든 통합 테스트가 같은 속성이어야 컨텍스트 하나를 공유한다(OpenApiContractTest 가 따로 띄우지 않는다)
+				"springdoc.packages-to-exclude=com.example.board.support", "springdoc.paths-to-exclude=/error",
+				"springdoc.default-produces-media-type=application/json" })
 @Import({ TestcontainersConfiguration.class, TestFixturesConfiguration.class })
 public @interface IntegrationTest {
 

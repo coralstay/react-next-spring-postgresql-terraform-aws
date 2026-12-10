@@ -5,12 +5,13 @@ authors: [coralstay]
 license: AGPL-3.0-only
 status: draft
 created_date: '2026-11-06'
-updated_date: '2026-11-06'
+updated_date: '2026-12-10'
 ---
 # 백엔드 API 레퍼런스
 
 Spring Boot API의 상세 규칙이다. 모든 경로는 `/api` 아래에 있다(`server.servlet.context-path=/api`). 오류는 JSON `{"status","error","message"}`이다.
 개요와 실행 방법은 [README](../README.md)에 있다. 이 문서는 TASK-18에서 README의 API 절을 옮긴 것이다.
+기계가 읽는 계약(경로·요청·응답 스키마·오류 코드 목록 `ErrorCode`)은 백엔드 테스트가 만드는 [`contract/openapi.json`](../contract/openapi.json)이다(TASK-73) — 이 문서와 어긋나면 그 파일이 코드 쪽 사실이다. 프론트 테스트의 MSW 모의는 그 파일로 검증된다.
 
 - [오류 응답](#오류-응답-task-20) · [인증·인가 모델](#인증인가-모델-백엔드) · [인증 API (LOCAL)](#인증-api-local) · [휴대폰 OTP](#휴대폰-otp-로그인-task-7) · [소셜 로그인·계정 연결](#소셜-로그인-google--github--naver--kakao--cognito-과-계정-연결)
 - [게시판](#게시판-api-task-8) · [댓글·좋아요·조회수](#댓글--좋아요--조회수-task-9) · [검색](#검색-task-10) · [이미지 첨부](#이미지-첨부-task-11) · [관리자](#관리자-api-task-12) · [보존 기간 정리](#보존-기간-정리-task-27)

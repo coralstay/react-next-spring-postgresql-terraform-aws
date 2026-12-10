@@ -5,9 +5,13 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-11-06'
+// updated_date: '2026-12-10'
 // ---
-// [설계 메모] 휴대폰 OTP 로그인 API (`/api/auth/phone/*`, TASK-7). 공개 엔드포인트. 세션 경로는 CSRF 검사 대상이다.
+// [왜] 휴대폰 OTP 로그인 API (`/api/auth/phone/*`, TASK-7). 공개 엔드포인트. 세션 경로는 CSRF 검사 대상이다.
+// [동작] 발송(POST /auth/phone/otp, 202 {challengeId, expiresIn}) → 검증(POST /auth/phone/verify) 후 세션·토큰 로그인 또는 PHONE identity 연결, 실패 시 OTP 소모 되돌리기.
+//   @ApiResponse 는 계약 스펙(OpenAPI)에 202 를 알리는 문서용이다(TASK-73, springdoc 은 ResponseEntity.accepted 를 보지 못한다). 동작은 바뀌지 않는다.
+// [확인] PhoneOtpSendTest·PhoneVerifyAttemptsTest, 계약: OpenApiContractTest(contract/openapi.json 의 POST /auth/phone/otp 202).
+// [한계] 응답 상태를 애너테이션과 코드에 두 번 적는다 — 코드만 바꾸면 스펙이 틀린다. verify 는 Object(세션·토큰 두 모양)라 스펙에는 object 로만 나간다.
 package com.example.board.auth.phone;
 
 import java.util.Optional;
@@ -41,6 +45,8 @@ import com.example.board.user.UserIdentityRepository;
 import com.example.board.user.UserRepository;
 import com.example.board.user.UserStatus;
 
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+
 @RestController
 public class PhoneAuthController {
 
@@ -73,6 +79,7 @@ public class PhoneAuthController {
 
 	/** 인증번호 발송. 202 {@code {challengeId, expiresIn}}. 계정이 있든 없든 같은 응답이다. */
 	@PostMapping("/auth/phone/otp")
+	@ApiResponse(responseCode = "202", description = "발송 요청 받음", useReturnTypeSchema = true)
 	public ResponseEntity<OtpChallengeResponse> otp(@Valid @RequestBody PhoneOtpRequest body,
 			HttpServletRequest request) {
 		return ResponseEntity.accepted().body(otp.send(body.phone(), clientIp.resolve(request)));

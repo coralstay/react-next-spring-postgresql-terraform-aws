@@ -5,8 +5,12 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-11-06'
+// updated_date: '2026-12-10'
 // ---
+// [왜] 관리자 화면의 정지·숨김·카테고리 변경은 다른 사용자에게 바로 영향을 주므로 요청 본문·확인 단계·오류 안내를 화면 단위로 고정한다(TASK-15#1).
+// [동작] 준비: MSW 로 /api/admin/** 응답(계약 스펙에 맞는 모의 — TASK-73 검사, 정지 응답의 warnings 포함) → 실행: 탭 이동·검색·다이얼로그 → 단언: 요청·CSRF 헤더·목록 갱신·안내.
+// [확인] 이 파일(vitest slice 프로젝트, make test·make test-slice).
+// [한계] 권한(ADMIN 아님 403)의 실제 판정은 백엔드 AdminSecurityMatrixTest 가 본다.
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -156,7 +160,7 @@ describe("TASK-15#1 사용자 탭: 검색·상태 필터·페이징·정지/해�
       http.post("*/api/admin/users/:id/suspend", async ({ request }) => {
         await rec.record(request);
         status = "SUSPENDED";
-        return HttpResponse.json(makeUser({ status }));
+        return HttpResponse.json({ ...makeUser({ status }), warnings: [] });
       }),
     );
     renderAdmin("users");
@@ -525,7 +529,7 @@ describe("TASK-15#1 감사 로그 탭", () => {
       meHandler(ADMIN),
       csrfHandler(),
       http.get("*/api/admin/users", () => HttpResponse.json(pageOf([makeUser()]))),
-      http.post("*/api/admin/users/:id/suspend", () => HttpResponse.json(makeUser({ status: "SUSPENDED" }))),
+      http.post("*/api/admin/users/:id/suspend", () => HttpResponse.json({ ...makeUser({ status: "SUSPENDED" }), warnings: [] })),
     );
     const { client } = renderAdmin("users");
     await userEvent.click(await screen.findByTestId("admin-user-suspend"));

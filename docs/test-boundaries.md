@@ -6,7 +6,7 @@ license: AGPL-3.0-only
 status: draft
 task: TASK-71
 created_date: '2026-12-08'
-updated_date: '2026-12-09'
+updated_date: '2026-12-10'
 ---
 # 테스트 경계 지도
 
@@ -28,7 +28,7 @@ updated_date: '2026-12-09'
 | 단위 | 태그 없는 클래스(스프링·컨테이너 없음 — 서비스는 Mockito 가짜) 52클래스·639개 | 프로젝트 `unit`(lib·hooks·설정) 9파일 | `make test-unit` | 있다 |
 | 슬라이스 | `@Tag("slice")` — `@WebMvcTest` 컨트롤러 슬라이스·`ApplicationContextRunner` 부분 컨텍스트·stub 서버 16클래스·168개 | 프로젝트 `slice`(페이지·컴포넌트 렌더 + MSW) 32파일 | `make test-slice` | 있다 |
 | 통합 | `@Tag("integration")` = `@IntegrationTest`(전체 기동 + Testcontainers PostgreSQL·MinIO) 89클래스 + `@DataJpaTest` 저장소 슬라이스(컨테이너) 6클래스 = 95클래스·739개 | — | `make test-integration` | 있다 |
-| 계약 | 없음(TASK-73) | 없음(TASK-73) | `make test-contract`(안내 후 0) | 없다 |
+| 계약 | `@Tag("contract")` — 스펙 생성·`contract/openapi.json` 비교(`@IntegrationTest` 공유 컨텍스트) 4개 + 스펙 다듬기·오류 코드 스캔 규칙(단위) 10개 | 프로젝트 `contract`(생성 타입 신선도·오류 매핑·MSW 검사기) 3파일·14개 + 모든 MSW 응답·요청의 스펙 검사(`vitest.setup.ts`, unit·slice 안) | `make test-contract` | 있다(가볍다 — 아래) |
 | E2E | Playwright chromium 8시나리오(로컬 스택) | | `make test-e2e` = `make e2e` | 없다(느리다) |
 | 비기능 | 없음(TASK-77) | | `make test-nfr`(안내 후 0) | 없다 |
 | 플랫폼 실측 | 없음(TASK-76) | | `make test-platform`(안내 후 0) | 없다 |
@@ -40,19 +40,22 @@ updated_date: '2026-12-09'
 **`make test`는 그대로다(TASK-71#B1).** 커밋 훅이 부르는 `make test`는 지금까지의 전체 집합(셸 스위트·Terraform·백엔드 전체·프론트 전체)을 그대로 돌리고,
 층 필터·커버리지·E2E·비기능 같은 무거운 층을 더하지 않는다(8GB 맥·5GB VM). 무거운 층은 위의 별도 타깃으로만 돈다.
 층 타깃은 맥에서 실행하면 다른 테스트 타깃처럼 개발 VM 안에서 돈다(`vm_proxy_if_mac`). 돌릴 것이 없는 자리표시 층은 VM 으로 넘기지 않는다.
+계약 층(TASK-73)은 무거운 층이 아니라 `make test`에 이미 들어 있다: 스펙 테스트는 다른 통합 테스트와 같은 `@IntegrationTest` 컨텍스트를 쓰고(새로 띄우지 않는다),
+프론트 검사는 원래 돌던 vitest 전체 안에서 MSW 이벤트로 돈다. 그래서 커밋 때 백엔드·프론트 계약 어긋남이 잡힌다. `make test-contract`는 그 부분만 따로 돈다.
 
 ## 층 나누기 규칙
 
 - **백엔드 — JUnit 5 `@Tag`.** `@IntegrationTest` 메타 애너테이션이 `@Tag("integration")`을 달아, 통합 테스트 89클래스는 파일을 고치지 않고 통합 층이 된다.
   부분 컨텍스트(`ApplicationContextRunner`)나 stub 서버(WireMock)만 쓰는 클래스에는 `@Tag("slice")`를 직접 단다. 둘 다 아니면 단위다.
-  `./gradlew test -PtestLayer=unit|slice|integration`이 태그를 고른다(`unit` = slice·integration 제외). 속성이 없으면 전체다.
+  `./gradlew test -PtestLayer=unit|slice|integration|contract`가 태그를 고른다(`unit` = slice·integration 제외). 속성이 없으면 전체다.
+  - `@Tag("contract")`는 층 태그에 덧붙이는 표시다(TASK-73): `OpenApiContractTest`는 `@IntegrationTest`라 통합 층에도, `OpenApiContractRulesTest`는 스프링 없는 단위라 단위 층에도 든다.
   - 이름 규칙(`*IT`·패키지) 대신 태그를 고른 이유: 통합 테스트가 이미 `@IntegrationTest` 하나로 모여 있어 한 줄로 끝나고, 클래스 이름·위치를 바꾸지 않는다.
   - 태그를 빠뜨린 스프링 테스트가 단위 층에 섞이지 않게 `test_layers_test`(TASK-71#2)가 소스를 본다: `@IntegrationTest`·`@SpringBootTest`면 통합,
     `ApplicationContextRunner`·WireMock·`@WebMvcTest`를 쓰면 `@Tag("slice")`, 나머지는 층 태그 없음.
   - `@DataJpaTest` 저장소 슬라이스는 전체 기동은 아니지만 PostgreSQL 컨테이너를 띄우므로 지킴이 규칙대로 `@Tag("integration")`이다(통합 층에서 센다).
     클래스마다 `@DirtiesContext(AFTER_CLASS)`로 컨텍스트와 컨테이너를 닫는다 — 컨텍스트 캐시에 남으면 5GB VM 에서 시간 민감 통합 테스트가 흔들렸다(TASK-72 실측).
-- **프론트 — vitest `projects`.** `frontend/vitest.config.mts`의 `unit`(`src/lib/**`·`src/hooks/**`·`src/*.test.*`)과 `slice`(`src/app/**`·`src/components/**`).
-  `npm test`는 둘 다 돌고, `npm test -- --project unit`이 하나만 고른다. `test_layers_test`가 모든 테스트 파일이 한 프로젝트에만 드는지 본다.
+- **프론트 — vitest `projects`.** `frontend/vitest.config.mts`의 `unit`(`src/lib/**`·`src/hooks/**`·`src/*.test.*`), `slice`(`src/app/**`·`src/components/**`), `contract`(`src/contract/**`, TASK-73).
+  `npm test`는 모두 돌고, `npm test -- --project unit`이 하나만 고른다. `test_layers_test`가 모든 테스트 파일이 한 프로젝트에만 드는지 본다.
   - 루트에 `include`를 두지 않는다 — `extends: true`가 루트 `include`를 프로젝트 `include`에 더해 모든 파일이 두 프로젝트에 다 들었다(TASK-71 실측).
   - 페이지·컴포넌트 테스트는 MSW 로 API 를 흉내 내고 jsdom 에 렌더하는 "화면 단위"라 슬라이스로 본다. 실제 백엔드와는 붙지 않는다(그것은 B6 계약·B9 E2E).
 
@@ -97,10 +100,13 @@ updated_date: '2026-12-09'
 
 ### B6. 백엔드↔프론트 API 계약
 - 건너는 것: JSON 요청·응답 모양, 오류 코드, 쿠키·CSRF 헤더 — 백엔드 컨트롤러와 프론트 `src/lib/*.ts` 사이.
-- 테스트 종류: 계약 테스트(OpenAPI 스키마 대조) — 아직 없다.
-- 위치: 없음(카드 TASK-73)
-- make 타깃: `make test-contract`
-- 현황·빈틈: 프론트 MSW 핸들러(`frontend/src/test/*.ts`)는 손으로 쓴 흉내라 백엔드와 어긋나도 둘 다 녹색이다. 지금은 E2E 8시나리오만 둘을 실제로 붙인다.
+- 테스트 종류: 계약 테스트(TASK-73) — 백엔드가 springdoc 으로 OpenAPI 스펙을 만들어 커밋된 `contract/openapi.json`과 비교(다르면 실패, `make contract-update` 안내),
+  프론트는 그 스펙에서 openapi-typescript 로 만든 타입 파일의 신선도, 오류 문장 표와 스펙 오류 코드 목록의 일치, 모든 MSW 응답(성공·오류 본문)과 api.ts 요청(경로·메서드·쿼리 이름·본문)을 ajv 로 스펙 검증.
+- 위치: `backend/src/test/java/com/example/board/contract/*Test.java` · `frontend/src/contract/*.test.ts` · `frontend/src/test/contract.ts` · `contract/openapi.json`
+- make 타깃: `make test-contract` · `make contract-update` · `make test`
+- 현황·빈틈: 스펙은 springdoc 이 보는 것(컨트롤러 시그니처·Bean Validation)과 다듬기 규칙(응답 필드 모두 필수, 손으로 적은 null 필드 목록, 소스 스캔 오류 코드)만 담는다.
+  어느 엔드포인트가 어떤 오류 코드를 내는지, 정렬 순서·페이지 계산 같은 의미는 계약이 못 잡는다(통합·E2E 몫). `Map` 을 돌려주는 엔드포인트(`/auth/login` 등)는 `object` 로만 나온다.
+  생성 파일 `contract/openapi.json`·`frontend/src/lib/api-schema.gen.ts`는 손으로 고치지 않으므로 소스 헤더 대상에서 뺀다(`.source-header.json` exclude — JSON 은 주석을 못 담고, 생성 타입은 다시 만들 때 덮인다).
 
 ### B7. 프론트 단위 (lib·hooks)
 - 건너는 것: 함수·훅 호출 — API 클라이언트(fetch·CSRF·재시도), 인증 상태, 임시 저장, 태그·업로드 규칙, next.config.

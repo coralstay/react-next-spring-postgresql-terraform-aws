@@ -5,8 +5,13 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-11-06'
+// updated_date: '2026-12-10'
 // ---
+// [왜] 모든 화면이 api() 하나로 백엔드를 부르므로 CSRF·재시도·오류 변환·타임아웃이 틀리면 전부 틀린다(TASK-13#1·TASK-28#3·TASK-30#2·#3).
+// [동작] 준비: MSW 핸들러·쿠키·가짜 타이머 → 실행: api() 호출 → 단언: 보낸 헤더·재시도 횟수·ApiError(code·fields·retryAfter)·타임아웃.
+//   실제 엔드포인트 경로를 쓰는 모의·요청은 계약 스펙에 맞춘다(성공 응답은 makePost 등 픽스처, 일부러 비JSON 인 응답은 x-contract-exempt — TASK-73).
+// [확인] 이 파일(vitest unit 프로젝트, make test·make test-unit).
+// [한계] 실제 브라우저의 쿠키 저장·CORS 는 jsdom 이 흉내 내지 못한다(E2E 몫).
 import { QueryClient } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -14,7 +19,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { api, ApiError, CSRF_TOKEN_TIMEOUT_MS, MUTATION_TIMEOUT_MS, readCookie } from "@/lib/api";
 import { ERROR_MESSAGES, errorMessage } from "@/lib/errors";
 import { createQueryClient, queryKeys } from "@/lib/query";
+import { makePost, pageOf } from "@/test/board";
+import { EXEMPT_HEADER } from "@/test/contract";
 import { csrfHandler, server, setCookie } from "@/test/server";
+
+/** 계약(contract/openapi.json)에 맞는 글 작성 본문 — 성공(2xx)으로 받는 요청은 스펙을 지켜야 한다(TASK-73#3). */
+const POST_BODY = { title: "t", content: "c" };
 
 // TASK-13#1 fetch 래퍼(XSRF 헤더, 오류 변환, 401 처리) + TanStack Query.
 describe("TASK-13#1 api(): 쿠키 세션 + CSRF", () => {
@@ -28,11 +38,11 @@ describe("TASK-13#1 api(): 쿠키 세션 + CSRF", () => {
       }),
       http.get("*/api/posts", ({ request }) => {
         credentials = request.credentials;
-        return HttpResponse.json({ items: [] });
+        return HttpResponse.json(pageOf([]));
       }),
     );
 
-    await expect(api("/posts")).resolves.toEqual({ items: [] });
+    await expect(api("/posts")).resolves.toEqual(pageOf([]));
     expect(credentials).toBe("include");
     expect(csrfCalls).toBe(0);
   });
@@ -71,12 +81,12 @@ describe("TASK-13#1 api(): 쿠키 세션 + CSRF", () => {
       }),
       http.post("*/api/posts", ({ request }) => {
         headers.push(request.headers.get("X-XSRF-TOKEN"));
-        return HttpResponse.json({ id: 10 }, { status: 201 });
+        return HttpResponse.json(makePost({ id: 10 }), { status: 201 });
       }),
     );
 
     await api("/auth/login", { method: "POST", body: { email: "a@b.c", password: "x" } });
-    await api("/posts", { method: "POST", body: { title: "t" } });
+    await api("/posts", { method: "POST", body: POST_BODY });
     expect(headers).toEqual(["before-login", "after-login"]);
     expect(csrfCalls).toBe(0);
   });
@@ -253,7 +263,7 @@ describe("TASK-28#3 2xx 비JSON 응답", () => {
   it("TASK-28#3 200 HTML 본문은 ApiError bad_response(한국어 문장)", async () => {
     server.use(
       http.get("*/api/posts", () =>
-        HttpResponse.html("<!doctype html><html><body>index</body></html>", { status: 200 }),
+        HttpResponse.html("<!doctype html><html><body>index</body></html>", { status: 200, headers: { [EXEMPT_HEADER]: "TASK-28#3" } }),
       ),
     );
 
@@ -273,11 +283,11 @@ describe("TASK-28#3 2xx 비JSON 응답", () => {
       http.post("*/api/posts", () => {
         calls += 1;
         if (calls === 1) return HttpResponse.json({ status: 403, error: "csrf", message: "x" }, { status: 403 });
-        return HttpResponse.text("OK", { status: 201 });
+        return HttpResponse.text("OK", { status: 201, headers: { [EXEMPT_HEADER]: "TASK-28#3" } });
       }),
     );
 
-    await expect(api("/posts", { method: "POST", body: {} })).rejects.toMatchObject({ code: "bad_response" });
+    await expect(api("/posts", { method: "POST", body: POST_BODY })).rejects.toMatchObject({ code: "bad_response" });
   });
 
   it("TASK-28#3 204·빈 본문은 undefined, JSON 은 그대로", async () => {
@@ -396,10 +406,10 @@ describe("TASK-30#3 쓰기 요청 타임아웃(AbortSignal)", () => {
   it("TASK-30#3 timeoutMs 로 바꿀 수 있고, 제때 오면 그대로 성공한다", async () => {
     setCookie("XSRF-TOKEN", "t");
     const { handler } = hangingPost("*/api/posts");
-    server.use(handler, http.patch("*/api/posts/1", () => HttpResponse.json({ id: 1 })));
+    server.use(handler, http.patch("*/api/posts/1", () => HttpResponse.json(makePost())));
 
     await expect(api("/posts", { method: "POST", timeoutMs: 30 })).rejects.toMatchObject({ code: "timeout" });
-    await expect(api("/posts/1", { method: "PATCH", timeoutMs: 1_000 })).resolves.toEqual({ id: 1 });
+    await expect(api("/posts/1", { method: "PATCH", body: { title: "t" }, timeoutMs: 1_000 })).resolves.toEqual(makePost());
   });
 
   it("TASK-30#3 호출자가 취소하면 timeout 이 아니라 원래 AbortError 로 끝난다", async () => {
@@ -505,11 +515,11 @@ describe("TASK-30#3 쓰기 요청 타임아웃(AbortSignal)", () => {
         writes++;
         headers.push(request.headers.get("X-XSRF-TOKEN"));
         if (writes === 1) return HttpResponse.json({ status: 403, error: "csrf", message: "x" }, { status: 403 });
-        return HttpResponse.json({ id: 1 });
+        return HttpResponse.json(makePost(), { status: 201 });
       }),
     );
 
-    await expect(api("/posts", { method: "POST" })).resolves.toEqual({ id: 1 });
+    await expect(api("/posts", { method: "POST", body: POST_BODY })).resolves.toEqual(makePost());
     expect(csrfCalls).toBe(1);
     expect(headers).toEqual(["stale", "fresh"]);
   });
@@ -531,11 +541,11 @@ describe("TASK-30#3 쓰기 요청 타임아웃(AbortSignal)", () => {
       }),
       http.post("*/api/posts", () => {
         writes++;
-        return HttpResponse.json({ id: 1 });
+        return HttpResponse.json(makePost(), { status: 201 });
       }),
     );
 
-    const result = track(api("/posts", { method: "POST" }));
+    const result = track(api("/posts", { method: "POST", body: POST_BODY }));
     await vi.advanceTimersByTimeAsync(9_999);
     expect(result.settled).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
@@ -548,7 +558,7 @@ describe("TASK-30#3 쓰기 요청 타임아웃(AbortSignal)", () => {
 
     vi.useRealTimers();
     server.use(csrfHandler("t", () => csrfCalls++));
-    await expect(api("/posts", { method: "POST" })).resolves.toEqual({ id: 1 });
+    await expect(api("/posts", { method: "POST", body: POST_BODY })).resolves.toEqual(makePost());
     expect(csrfCalls).toBe(2);
     expect(writes).toBe(1);
   });

@@ -6,7 +6,7 @@
 # 문법 오류면 타깃이 실패한다. compose(podman compose 의 docker-compose 공급자)는 같은 디렉터리의 .env 를 스스로도 읽지만 셸 환경변수가 우선한다.
 LOCAL_ENV = local_env="$$(./scripts/local-env.sh .env)" && eval "$$local_env" &&
 
-.PHONY: help test test-unit test-slice test-integration test-contract test-e2e test-nfr test-platform test-mutation test-coverage vm-create vm-start vm-stop vm-status vm-ssh vm-authorize k8s-up k8s-profile k8s-smoke k8s-stop k8s-down k8s-status dev-db dev-storage dev-db-down backend-run backend-test backend-build frontend-install frontend-dev frontend-test frontend-build \
+.PHONY: help test test-unit test-slice test-integration test-contract contract-update test-e2e test-nfr test-platform test-mutation test-coverage vm-create vm-start vm-stop vm-status vm-ssh vm-authorize k8s-up k8s-profile k8s-smoke k8s-stop k8s-down k8s-status dev-db dev-storage dev-db-down backend-run backend-test backend-build frontend-install frontend-dev frontend-test frontend-build \
 	deploy deploy-backend deploy-frontend put-secrets tf-outputs smoke e2e diagrams cost cost-diff sonar-up sonar-down sonar-status sonar-scan
 
 help: ## 타깃 목록
@@ -27,8 +27,11 @@ test-slice: ## 슬라이스 층만: 백엔드 @Tag("slice")(부분 컨텍스트�
 test-integration: ## 통합 층만: 백엔드 @Tag("integration")(@IntegrationTest — 전체 기동 + Testcontainers PostgreSQL·MinIO) (떠 있는 k3s 는 먼저 멈춘다)
 	./scripts/test-integration.sh
 
-test-contract: ## 계약 층(백엔드↔프론트 API) — 아직 없음(TASK-73)
+test-contract: ## 계약 층(백엔드↔프론트 API, TASK-73): 백엔드 @Tag("contract")(스펙 생성·contract/openapi.json 비교·오류 코드 스캔) + 프론트 vitest 전체(생성 타입·오류 매핑·모든 MSW 모의·요청의 스펙 검사)
 	./scripts/test-layer.sh contract
+
+contract-update: ## API 계약 파일 다시 만들기: contract/openapi.json(백엔드) + frontend/src/lib/api-schema.gen.ts(openapi-typescript) — 맥이면 VM 에서 만들어 가져온다
+	./scripts/contract.sh update
 
 test-e2e: ## E2E 층 = make e2e (Playwright, 로컬 스택, 느림). E2E_ARGS 로 인자 전달
 	./scripts/e2e.sh $(E2E_ARGS)

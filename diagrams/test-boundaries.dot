@@ -17,7 +17,7 @@ digraph test_boundaries {
     b5 [label="B5 외부 OAuth·SMS\nWireMock stub · 메모리 수신함\nmake test-integration · test-slice", color="#f00006", fillcolor="#f00007"]
   }
 
-  b6 [label="B6 백↔프 API 계약\n없음 — TASK-73\nmake test-contract", color="#f0000e", fillcolor="#f00004", penwidth=2]
+  b6 [label="B6 백↔프 API 계약\nOpenAPI 스펙 고정 · 생성 타입 · MSW 스키마 검증\nmake test-contract", color="#f0000c", fillcolor="#f0000d"]
 
   subgraph cluster_frontend {
     label="프론트 (Next.js 정적 export)"; style="rounded,filled"; color="#f00003"; fillcolor="#f00005"; fontcolor="#f00002"

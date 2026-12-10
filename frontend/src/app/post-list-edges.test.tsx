@@ -5,8 +5,12 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-11-06'
+// updated_date: '2026-12-10'
 // ---
+// [왜] 목록의 경계(page 범위·잘못된 검색어·부분 조회 실패)는 평소 흐름에서 드러나지 않아 따로 고정한다(TASK-33#2·#4).
+// [동작] 준비: MSW 로 /api/posts·categories·tags 응답과 500 internal_error(계약 스펙의 오류 코드 — TASK-73 검사) → 실행: 쿼리 문자열로 렌더 → 단언: 클램프·링크·안내.
+// [확인] 이 파일(vitest slice 프로젝트, make test·make test-slice).
+// [한계] OFFSET 상한의 실제 400 은 백엔드 PostSearchTest 가 본다.
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -73,14 +77,14 @@ describe("TASK-33#2 목록 쿼리 엣지", () => {
 
   it("TASK-33#2 목록 오류(데이터 없음)에는 필터를 모두 뺀 '첫 페이지로' 링크가 있다", async () => {
     navigation.reset("/", "tag=java&page=2");
-    server.use(anonymous(), categoriesHandler(), tagsHandler(), http.get("*/api/posts", () => apiError(500, "internal")));
+    server.use(anonymous(), categoriesHandler(), tagsHandler(), http.get("*/api/posts", () => apiError(500, "internal_error")));
     renderWithQuery(<PostListView />);
     await screen.findByTestId("post-list-error");
     expect(screen.getByRole("link", { name: "첫 페이지로" })).toHaveAttribute("href", "/");
   });
 
   it("TASK-33#2 이미 첫 페이지(/)의 오류에는 '첫 페이지로' 링크를 두지 않는다", async () => {
-    server.use(anonymous(), categoriesHandler(), tagsHandler(), http.get("*/api/posts", () => apiError(500, "internal")));
+    server.use(anonymous(), categoriesHandler(), tagsHandler(), http.get("*/api/posts", () => apiError(500, "internal_error")));
     renderWithQuery(<PostListView />);
     await screen.findByTestId("post-list-error");
     expect(screen.queryByRole("link", { name: "첫 페이지로" })).not.toBeInTheDocument();
@@ -106,7 +110,7 @@ describe("TASK-33#2 목록 쿼리 엣지", () => {
     let fail = true;
     server.use(
       anonymous(),
-      http.get("*/api/categories", () => (fail ? apiError(500, "internal") : HttpResponse.json([{ id: 2, slug: "free", name: "자유게시판", sortOrder: 1, adminOnly: false }]))),
+      http.get("*/api/categories", () => (fail ? apiError(500, "internal_error") : HttpResponse.json([{ id: 2, slug: "free", name: "자유게시판", sortOrder: 1, adminOnly: false }]))),
       tagsHandler(),
       postsHandler([]),
     );
@@ -125,7 +129,7 @@ describe("TASK-33#2 목록 쿼리 엣지", () => {
     server.use(
       anonymous(),
       categoriesHandler(),
-      http.get("*/api/tags", () => (fail ? apiError(500, "internal") : HttpResponse.json([{ name: "spring", postCount: 2 }]))),
+      http.get("*/api/tags", () => (fail ? apiError(500, "internal_error") : HttpResponse.json([{ name: "spring", postCount: 2 }]))),
       postsHandler([]),
     );
     renderWithQuery(<PostListView />);

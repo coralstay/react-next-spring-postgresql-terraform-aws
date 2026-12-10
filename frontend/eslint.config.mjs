@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // TASK-73 생성 파일(openapi-typescript) — 손으로 고치지 않는다(make contract-update)
+    "src/lib/api-schema.gen.ts",
   ]),
 ]);
 
