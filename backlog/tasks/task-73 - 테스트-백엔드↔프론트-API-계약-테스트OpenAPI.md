@@ -4,7 +4,7 @@ title: '[테스트] 백엔드↔프론트 API 계약 테스트(OpenAPI)'
 status: In Progress
 assignee: []
 created_date: '2026-11-30T04:54:00Z'
-updated_date: '2026-12-10T08:12:00Z'
+updated_date: '2026-12-10T12:37:00Z'
 labels:
   - test
   - contract
@@ -137,4 +137,6 @@ make test(VM) all tests passed
 - make test(VM, 리뷰 반영 뒤): 셸 스위트 모두 0 failed(test-layers 68), Terraform Success, 백엔드 BUILD SUCCESSFUL(1573), 프론트 594 passed + `[contract] 스펙 연산이 모두 모의됐다`, `==> all tests passed`.
 
 make test(VM) all tests passed
+
+[DoD #3] 독립 리뷰 서브에이전트 지적 반영(2026-12-10, 커밋 e922589): 심각 0 · 중 3 · 하 4 → 모두 반영 — 인증 응답 실제 스키마 + 형태 없는 2xx 금지, 통합 테스트 모든 /api 응답 스펙 검증(747 테스트 실제 어긋남 0), 모의 안 된 연산 검출 reporter(허용 2, 사유), CsrfToken 무시 순서, operationId 결정성, OAuth 콜백 코드 백엔드 수집. 반영 뒤 make test(VM) 전체 통과(백엔드 1573·프론트 594).
 <!-- SECTION:NOTES:END -->
