@@ -4,7 +4,7 @@ title: '[테스트] 백엔드↔프론트 API 계약 테스트(OpenAPI)'
 status: In Progress
 assignee: []
 created_date: '2026-11-30T04:54:00Z'
-updated_date: '2026-12-10T07:11:00Z'
+updated_date: '2026-12-10T08:12:00Z'
 labels:
   - test
   - contract
@@ -118,5 +118,23 @@ AssertionError: src/lib/api-schema.gen.ts 가 contract/openapi.json 과 다르�
 
 ### DoD #2 make test(VM) 녹색 요약 (2026-12-10)
 셸 스위트(repo·source-header·deploy·tools·k8s·vm·platform·cost·sonar·test-layers 66) 모두 0 failed, Terraform test 전부 Success, 백엔드 ./gradlew test BUILD SUCCESSFUL, 프론트 vitest 44파일 591 passed, 끝 줄 `==> all tests passed`.
+make test(VM) all tests passed
+
+## 독립 리뷰 반영 (2026-12-10, DoD #3)
+1. **MED 인증 응답 모양** — `/auth/login`·`/auth/phone/verify`·`/auth/step-up/local` 은 `@ApiResponse(@Content(@Schema(oneOf = {UserSummary, TokenResponse})))`, `/auth/csrf` 는 `@SchemaProperty(headerName·cookieName)`(문서용 애너테이션만). 인라인 2xx 객체도 응답 규칙(전부 필수·모르는 필드 금지). 규칙 테스트 `untypedResponses`: 2xx JSON 스키마에 properties·$ref(또는 그런 것의 oneOf·배열)가 없으면 실패 — 예외 없음(실제 스펙 0건). api.test.ts 의 `{}`·`{id:1}` 모의가 이 새 스키마에 걸려 고쳤다(CSRF_BODY·ME).
+2. **MED 실제 응답 검증** — `support/ContractResponseFilter`(가장 바깥 서블릿 필터, ContentCachingResponseWrapper) + `contract/ContractResponseValidator`(networknt json-schema-validator **3.0.9**, Jackson 3 줄, (메서드·경로·상태) 키로 컴파일 캐시) + `support/ContractViolationsExtension`(@IntegrationTest 에 @ExtendWith, afterEach 에 위반이면 그 테스트 실패). /test/**·3xx·스펙 밖 성공 응답은 보지 않고, 스펙 밖 경로의 4xx·5xx 는 ErrorResponse 로 본다.
+   - [왜] 클라이언트가 여러 가지라 서버 쪽 필터 하나가 모든 요청을 덮는다. [확인] ContractResponseValidatorTest 5개·ContractResponseFilterTest 1개, 통합 747개가 이 검사 아래 돈다. [한계] 체인 밖으로 던져진 예외·sendError 의 오류 본문은 보지 않는다.
+   - 결과: 실제 응답 ↔ 스펙 불일치 **0건** — `NULLABLE_RESPONSE_FIELDS` 가 실제 응답으로 확인됐다. 처음 돌릴 때 걸린 1건(RequestBodyLimitTest chunked form 413 을 필터가 200 으로 봄)은 필터 버그였다(체인이 예외로 끝나면 상태가 밖에서 정해진다) → 예외로 끝난 응답은 건너뛴다.
+3. **MED 모의 없는 연산** — `installContractChecks` 가 (메서드, 경로 템플릿)을 모으고 vitest.setup.ts 가 파일마다 기록, `src/test/contract-ops-reporter.ts`(vitest reporter)가 전체 실행 끝에 "스펙 연산 − 모의된 연산 − UNMOCKED_OPERATIONS" 와 낡은 예외를 세어 있으면 종료 코드 1(일부 파일만 돈 실행은 건너뜀). 규칙: 프론트가 부르지 않는 연산만 이유와 함께 예외 — `POST /auth/token/refresh`(Bearer 전용), `GET /me/identities/link/{provider}`(location 이동 302). 지금 모의 없는 연산 0. 변이 확인: 예외에 `GET /bogus` 를 넣은 전체 실행은 `[contract] … 낡은 예외(이미 모의됨·스펙에 없음): GET /bogus` 와 rc=1. 픽스처(CATEGORIES·makeSummary·makePost·makeComment·태그)는 생성 타입을 `satisfies`.
+4. **LOW 순서 의존** — CsrfToken 무시를 TestFixturesConfiguration 정적 초기화로 옮겼다(컨텍스트·springdoc 캐시보다 먼저). OpenApiContractTest 의 @BeforeAll 삭제.
+5. **LOW operationId** — `shape()` 가 메서드+경로로 다시 짓는다(GET /posts/{id} → getPostsById). 테스트: 겹치지 않고 `_\d` 없음. make contract-update 로 스펙·생성 타입 다시 만듦.
+6. **LOW OAuth 콜백 코드** — 스펙에 `OAuthCallbackErrorCode`(30개): 백엔드 소스 스캔(loginFailed·linkFailed·new OAuth2Error 인자 + 실패 핸들러 GENERIC), Spring `OAuth2ErrorCodes` 리플렉션, Spring 내부 코드 7개(코드 → 클래스, 클래스 바이트에 그 문자열이 없으면 실패). 프론트 수동 목록은 OIDC 제공자 코드 3개(login_required·consent_required·interaction_required)만 남기고 스펙에 들어가면 실패.
+
+### 개수 (VM)
+- 백엔드 @Tag("contract") 27: OpenApiContractTest 7 · OpenApiContractRulesTest 14 · ContractResponseValidatorTest 5 · ContractResponseFilterTest 1. 백엔드 전체 1573(실패 0), 통합 층 747개 전부 실제 응답 계약 검사 아래.
+- 프론트 594 passed(contract 프로젝트 3파일 21개), `[contract] 스펙 연산이 모두 모의됐다`. tsc·eslint 0.
+- `make test-contract`(VM) 통과.
+- make test(VM, 리뷰 반영 뒤): 셸 스위트 모두 0 failed(test-layers 68), Terraform Success, 백엔드 BUILD SUCCESSFUL(1573), 프론트 594 passed + `[contract] 스펙 연산이 모두 모의됐다`, `==> all tests passed`.
+
 make test(VM) all tests passed
 <!-- SECTION:NOTES:END -->

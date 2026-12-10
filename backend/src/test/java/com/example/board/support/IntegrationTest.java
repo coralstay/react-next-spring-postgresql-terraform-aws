@@ -9,7 +9,7 @@
 // ---
 // [왜] 통합 테스트마다 설정이 조금씩 다르면 스프링 컨텍스트 캐시가 컨텍스트·PostgreSQL 컨테이너를 여러 개 띄워 5GB VM 이 버티지 못한다(TASK-2).
 // [동작] @SpringBootTest(실제 포트) + Testcontainers·테스트 픽스처 설정 + 공통 속성(관리자 이메일·공개 주소·SMS 메모리·OAuth 타임아웃·스케줄 락·
-//   계약 스펙용 springdoc 범위, TASK-73)을 한 애너테이션으로 묶고 @Tag("integration") 을 단다 → 이것을 쓰는 클래스는 컨텍스트 하나를 공유한다.
+//   계약 스펙용 springdoc 범위, TASK-73)을 한 애너테이션으로 묶고 @Tag("integration")·실제 응답 계약 검사 확장(ContractViolationsExtension)을 단다 → 이것을 쓰는 클래스는 컨텍스트 하나를 공유한다.
 // [확인] IntegrationTestSupportTest, test_layers_test(@Tag("integration") 지킴이), 모든 통합 테스트.
 // [한계] 속성을 하나만 바꿔도 새 컨텍스트가 뜬다 — 다른 설정이 필요한 테스트는 이 애너테이션을 쓰지 말고 별도 컨텍스트를 의도적으로 만든다.
 package com.example.board.support;
@@ -21,6 +21,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 
@@ -38,6 +39,7 @@ import com.example.board.TestcontainersConfiguration;
 @Documented
 // TASK-71#2 이 애너테이션을 쓰는 클래스는 모두 통합 층이다(make test-integration = gradle -PtestLayer=integration). JUnit 이 메타 애너테이션의 @Tag 를 읽는다
 @Tag("integration")
+@ExtendWith(ContractViolationsExtension.class)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
 		properties = { "app.admin.email=" + IntegrationTest.ADMIN_EMAIL,
 				"app.public-base-url=" + IntegrationTest.PUBLIC_BASE_URL,

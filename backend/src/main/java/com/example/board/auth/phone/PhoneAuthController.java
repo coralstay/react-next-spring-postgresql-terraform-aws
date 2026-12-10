@@ -11,7 +11,7 @@
 // [동작] 발송(POST /auth/phone/otp, 202 {challengeId, expiresIn}) → 검증(POST /auth/phone/verify) 후 세션·토큰 로그인 또는 PHONE identity 연결, 실패 시 OTP 소모 되돌리기.
 //   @ApiResponse 는 계약 스펙(OpenAPI)에 202 를 알리는 문서용이다(TASK-73, springdoc 은 ResponseEntity.accepted 를 보지 못한다). 동작은 바뀌지 않는다.
 // [확인] PhoneOtpSendTest·PhoneVerifyAttemptsTest, 계약: OpenApiContractTest(contract/openapi.json 의 POST /auth/phone/otp 202).
-// [한계] 응답 상태를 애너테이션과 코드에 두 번 적는다 — 코드만 바꾸면 스펙이 틀린다. verify 는 Object(세션·토큰 두 모양)라 스펙에는 object 로만 나간다.
+// [한계] 응답 상태를 애너테이션과 코드에 두 번 적는다 — 코드만 바꾸면 스펙이 틀린다. verify 는 Object(세션·토큰 두 모양)라 @ApiResponse 의 oneOf 로 두 모양을 적는다 — 코드와 두 번 적는다.
 package com.example.board.auth.phone;
 
 import java.util.Optional;
@@ -34,6 +34,7 @@ import com.example.board.auth.AuthErrors;
 import com.example.board.auth.AuthUser;
 import com.example.board.auth.SessionLogin;
 import com.example.board.auth.UserSummary;
+import com.example.board.auth.token.TokenResponse;
 import com.example.board.auth.token.TokenService;
 import com.example.board.common.ApiException;
 import com.example.board.security.BearerRequests;
@@ -45,6 +46,8 @@ import com.example.board.user.UserIdentityRepository;
 import com.example.board.user.UserRepository;
 import com.example.board.user.UserStatus;
 
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 
 @RestController
@@ -106,6 +109,8 @@ public class PhoneAuthController {
 	 * ({@link SessionLogin#discardLogin}). 토큰 모드는 발급(refresh 저장)이 마지막 단계라 실패하면 토큰이 나가지 않는다.
 	 */
 	@PostMapping("/auth/phone/verify")
+	@ApiResponse(responseCode = "200", description = "세션 로그인·연결이면 사용자 요약, ?token=jwt 면 토큰",
+			content = @Content(mediaType = "application/json", schema = @Schema(oneOf = { UserSummary.class, TokenResponse.class })))
 	public Object verify(@Valid @RequestBody PhoneVerifyRequest body,
 			@RequestParam(name = "token", required = false) String token,
 			@RequestParam(name = "link", defaultValue = "false") boolean link, @AuthenticationPrincipal AuthUser principal,

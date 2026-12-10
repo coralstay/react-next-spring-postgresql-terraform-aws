@@ -96,8 +96,68 @@ final class OpenApiContract {
 	record ScanResult(SortedSet<String> codes, List<String> unresolved) {
 	}
 
+	/** OAuth 콜백 리다이렉트 ?error= 코드가 들어가는 자리: 리다이렉트 도우미 인자, OAuth2Error 생성(실패 핸들러가 그 코드를 그대로 넘긴다). */
+	static final List<Pattern> OAUTH_SITES = List.of(Pattern.compile("\\b(?:loginFailed|linkFailed)\\( ?" + TOKEN),
+			Pattern.compile("new OAuth2Error\\( ?" + TOKEN));
+
+	/**
+	 * Spring Security OAuth2 클라이언트가 클래스 안 문자열로 만드는 콜백 코드(OAuth2ErrorCodes 밖) → 그 문자열이 들어 있는 클래스. 버전이 올라 클래스에서 빠지면
+	 * {@link #oauthCallbackCodes} 가 실패한다(바이트코드 상수 풀 검사).
+	 */
+	static final Map<String, String> OAUTH_SPRING_CODES = Map.of(  // ---- 3
+			"authorization_request_not_found", "org/springframework/security/oauth2/client/web/OAuth2LoginAuthenticationFilter.class",
+			"client_registration_not_found", "org/springframework/security/oauth2/client/web/OAuth2LoginAuthenticationFilter.class",
+			"invalid_state_parameter",
+			"org/springframework/security/oauth2/client/authentication/OAuth2AuthorizationCodeAuthenticationProvider.class",
+			"invalid_id_token",
+			"org/springframework/security/oauth2/client/oidc/authentication/OidcAuthorizationCodeAuthenticationProvider.class",
+			"invalid_nonce",
+			"org/springframework/security/oauth2/client/oidc/authentication/OidcAuthorizationCodeAuthenticationProvider.class",
+			"invalid_token_response",
+			"org/springframework/security/oauth2/client/endpoint/AbstractRestClientOAuth2AccessTokenResponseClient.class",
+			"invalid_user_info_response", "org/springframework/security/oauth2/client/userinfo/DefaultOAuth2UserService.class");
+
+	/**
+	 * OAuth 콜백 ?error= 로 나갈 수 있는 코드: 백엔드 소스(OAUTH_SITES + 실패 핸들러 기본 코드), Spring Security OAuth2ErrorCodes 상수(리플렉션),
+	 * OAUTH_SPRING_CODES(클래스에 그 문자열이 있는지 확인). 풀지 못한 자리가 있거나 Spring 클래스에서 문자열이 사라지면 IllegalStateException.
+	 */
+	static SortedSet<String> oauthCallbackCodes(Path mainJava) {
+		ScanResult scan = scanSources(readSources(mainJava), OAUTH_SITES);
+		if (!scan.unresolved().isEmpty()) {
+			throw new IllegalStateException("OAuth 콜백 코드 자리의 상수를 풀지 못했다: " + scan.unresolved());
+		}
+		SortedSet<String> codes = new TreeSet<>(scan.codes());
+		codes.add(com.example.board.auth.oauth.OAuth2LoginFailureHandler.GENERIC);
+		for (java.lang.reflect.Field field : org.springframework.security.oauth2.core.OAuth2ErrorCodes.class.getFields()) {
+			if (field.getType() == String.class && java.lang.reflect.Modifier.isStatic(field.getModifiers())) {
+				try {
+					codes.add((String) field.get(null));
+				}
+				catch (IllegalAccessException ex) {
+					throw new IllegalStateException(ex);
+				}
+			}
+		}
+		OAUTH_SPRING_CODES.forEach((code, resource) -> {
+			try (java.io.InputStream in = OpenApiContract.class.getClassLoader().getResourceAsStream(resource)) {
+				if (in == null || !new String(in.readAllBytes(), java.nio.charset.StandardCharsets.ISO_8859_1).contains(code)) {
+					throw new IllegalStateException(resource + " 에 OAuth 코드 " + code + " 가 없다 — Spring Security 가 바뀌었다, OAUTH_SPRING_CODES 를 고친다");
+				}
+			}
+			catch (IOException ex) {
+				throw new UncheckedIOException(ex);
+			}
+			codes.add(code);
+		});
+		return codes;
+	}
+
 	/** src/main/java 아래 .java 소스에서 오류 코드를 찾는다. */
 	static ScanResult scanErrorCodes(Path mainJava) {
+		return scanSources(readSources(mainJava));
+	}
+
+	private static Map<String, String> readSources(Path mainJava) {
 		Map<String, String> sources = new TreeMap<>();
 		try (Stream<Path> files = Files.walk(mainJava)) {
 			for (Path file : files.filter(f -> f.toString().endsWith(".java")).sorted().toList()) {
@@ -107,11 +167,15 @@ final class OpenApiContract {
 		catch (IOException ex) {
 			throw new UncheckedIOException(ex);
 		}
-		return scanSources(sources);
+		return sources;
 	}
 
 	/** 클래스 이름(파일 이름) → 소스. 테스트가 합성 소스로도 부른다. */
 	static ScanResult scanSources(Map<String, String> sources) {
+		return scanSources(sources, CODE_SITES);
+	}
+
+	static ScanResult scanSources(Map<String, String> sources, List<Pattern> sites) {
 		Map<String, Map<String, String>> byClass = new HashMap<>();
 		Map<String, Set<String>> byName = new HashMap<>();
 		Map<String, String> flat = new TreeMap<>();
@@ -127,12 +191,12 @@ final class OpenApiContract {
 		SortedSet<String> codes = new TreeSet<>();
 		Map<String, String> unresolved = new TreeMap<>();
 		flat.forEach((cls, text) -> {
-			for (Pattern site : CODE_SITES) {
+			for (Pattern site : sites) {
 				Matcher m = site.matcher(text);
 				while (m.find()) {
 					String value = resolve(m.group(1), cls, byClass, byName);
 					if (value == null) {
-						unresolved.putIfAbsent(cls + "@" + m.start(1), cls + ": " + m.group());  // ---- 3
+						unresolved.putIfAbsent(cls + "@" + m.start(1), cls + ": " + m.group());  // ---- 4
 					}
 					else if (SNAKE.matcher(value).matches()) {
 						codes.add(value);
@@ -157,11 +221,11 @@ final class OpenApiContract {
 			return local;
 		}
 		Set<String> candidates = byName.getOrDefault(token, Set.of());
-		return candidates.size() == 1 ? candidates.iterator().next() : null;  // ---- 4
+		return candidates.size() == 1 ? candidates.iterator().next() : null;  // ---- 5
 	}
 
 	/** 주석을 빼고 공백을 한 칸으로 접는다(인자가 여러 줄에 걸친 호출도 한 줄 규칙으로 잡는다). 문자열·문자 리터럴 속 주석 기호는 그대로 둔다. */
-	static String flatten(String source) {  // ---- 5
+	static String flatten(String source) {  // ---- 6
 		StringBuilder out = new StringBuilder();
 		int n = source.length();
 		int i = 0;
@@ -202,8 +266,13 @@ final class OpenApiContract {
 
 	// ---------------------------------------------------------------- 스펙 다듬기
 
-	/** springdoc 원본 → 계약 스펙(정렬 전 트리). */
+	/** springdoc 원본 → 계약 스펙(정렬 전 트리). OAuth 콜백 코드 없이(단위 테스트의 합성 스펙). */
 	static ObjectNode shape(byte[] raw, SortedSet<String> errorCodes) {
+		return shape(raw, errorCodes, new TreeSet<>());
+	}
+
+	/** springdoc 원본 → 계약 스펙(정렬 전 트리). oauthCodes 는 OAuth 콜백 ?error= 코드(OAuthCallbackErrorCode). */
+	static ObjectNode shape(byte[] raw, SortedSet<String> errorCodes, SortedSet<String> oauthCodes) {
 		ObjectNode spec = (ObjectNode) JSON.readTree(raw);
 		spec.remove("servers");
 		ObjectNode info = spec.putObject("info");
@@ -213,16 +282,29 @@ final class OpenApiContract {
 				+ " 로 다시 만든다(TASK-73).");
 		ObjectNode schemas = spec.withObject("/components").withObject("/schemas");
 		addErrorSchemas(schemas, errorCodes);
+		if (!oauthCodes.isEmpty()) {
+			ObjectNode oauth = schemas.putObject("OAuthCallbackErrorCode");
+			oauth.put("type", "string");
+			oauth.put("description", "OAuth 로그인·계정 연결 콜백 리다이렉트의 ?error= 코드(JSON 오류 본문이 아니다) — 백엔드 핸들러 상수, "
+					+ "Spring Security OAuth2ErrorCodes, Spring 클라이언트 내부 코드(OAUTH_SPRING_CODES).");
+			ArrayNode values = oauth.putArray("enum");
+			oauthCodes.forEach(values::add);
+		}
 		ObjectNode paths = (ObjectNode) spec.get("paths");
 		Set<String> responseSide = new TreeSet<>();
 		Set<String> requestSide = new TreeSet<>();
-		for (JsonNode pathItem : paths) {
-			for (Map.Entry<String, JsonNode> op : pathItem.properties()) {
+		for (Map.Entry<String, JsonNode> path : paths.properties()) {
+			for (Map.Entry<String, JsonNode> op : path.getValue().properties()) {
 				ObjectNode operation = (ObjectNode) op.getValue();
+				operation.put("operationId", operationId(op.getKey(), path.getKey()));  // ---- 7
 				ObjectNode responses = operation.withObject("/responses");
 				for (Map.Entry<String, JsonNode> response : responses.properties()) {
 					if (response.getKey().startsWith("2")) {
 						collectRefs(response.getValue(), responseSide);
+						JsonNode inline = response.getValue().at("/content/application~1json/schema");
+						if (inline.isObject() && inline.has("properties")) {
+							tightenResponse("(인라인 " + op.getKey() + " " + path.getKey() + ")", (ObjectNode) inline);
+						}
 					}
 				}
 				responses.set("default", errorResponse());
@@ -240,6 +322,62 @@ final class OpenApiContract {
 			tightenRequest((ObjectNode) schemas.get(name));
 		}
 		return spec;
+	}
+
+	/** 메서드 + 경로로 만든 operationId(예: GET /posts/{id} → getPostsById). springdoc 은 이름이 겹치면 list_1 처럼 번호를 붙여 순서에 따라 바뀐다. */
+	static String operationId(String method, String path) {
+		StringBuilder out = new StringBuilder(method.toLowerCase(java.util.Locale.ROOT));
+		for (String segment : path.split("/")) {
+			if (segment.isEmpty()) {
+				continue;
+			}
+			boolean param = segment.startsWith("{") && segment.endsWith("}");
+			String word = param ? "By-" + segment.substring(1, segment.length() - 1) : segment;
+			for (String part : word.split("[-_.]")) {
+				if (!part.isEmpty()) {
+					out.append(Character.toUpperCase(part.charAt(0))).append(part.substring(1));
+				}
+			}
+		}
+		return out.toString();
+	}
+
+	/**
+	 * 2xx JSON 응답 중 모양이 없는 스키마(properties·$ref 가 없는 object, 그런 것을 담은 배열·oneOf)의 "METHOD 경로 상태" 목록. 이런 응답은 MSW·실제 응답
+	 * 검사가 아무것도 보지 못한다.
+	 */
+	static List<String> untypedResponses(JsonNode spec) {
+		List<String> out = new ArrayList<>();
+		spec.path("paths").properties().forEach(path -> path.getValue().properties().forEach(op -> op.getValue()
+			.path("responses")
+			.properties()
+			.forEach(response -> {
+				JsonNode schema = response.getValue().at("/content/application~1json/schema");
+				if (response.getKey().startsWith("2") && !schema.isMissingNode() && !typed(schema)) {
+					out.add(op.getKey().toUpperCase(java.util.Locale.ROOT) + " " + path.getKey() + " " + response.getKey());
+				}
+			})));
+		return out;
+	}
+
+	private static boolean typed(JsonNode schema) {
+		if (schema.has("$ref") || schema.has("properties")) {
+			return true;
+		}
+		for (String key : new String[] { "oneOf", "anyOf" }) {
+			if (schema.has(key)) {
+				for (JsonNode member : schema.get(key)) {
+					if (!typed(member) && !"null".equals(member.path("type").asString(""))) {
+						return false;
+					}
+				}
+				return true;
+			}
+		}
+		if (schema.has("items")) {
+			return typed(schema.get("items"));
+		}
+		return false;
 	}
 
 	private static void addErrorSchemas(ObjectNode schemas, SortedSet<String> errorCodes) {
@@ -340,7 +478,7 @@ final class OpenApiContract {
 
 	private static void makeNullable(ObjectNode props, String field) {
 		ObjectNode prop = (ObjectNode) props.get(field);
-		if (prop.has("$ref")) {  // ---- 6
+		if (prop.has("$ref")) {  // ---- 8
 			ObjectNode wrapped = NODES.objectNode();
 			ArrayNode oneOf = wrapped.putArray("oneOf");
 			oneOf.addObject().put("$ref", prop.get("$ref").asString());
@@ -393,7 +531,7 @@ final class OpenApiContract {
 		else if (node.isArray()) {
 			List<JsonNode> items = new ArrayList<>();
 			node.forEach(items::add);
-			if ("required".equals(key)) {  // ---- 7
+			if ("required".equals(key)) {  // ---- 9
 				items.sort((a, b) -> a.asString().compareTo(b.asString()));
 			}
 			if (items.isEmpty()) {
@@ -451,14 +589,22 @@ final class OpenApiContract {
 //   설명: ApiException 생성(상태, 코드, …), ApiErrors.response/body(상태, 코드, …), 상태 상수를 첫 인자로 받는 모든 호출(super·linkError 등),
 //   보안 핸들러 write(response, 상태, 코드, …), 상태 → 코드 표 Map.entry(상태, 코드). 두 번째 인자가 문자열 상수면 같은 파일 → 클래스 이름 → 유일한 이름 순으로 푼다.
 //   소문자 변수(error·ex.getError())는 동적 값이라 건너뛴다 — 그 값의 출처는 다른 자리에서 잡힌다.
-// 3 같은 자리 한 번만
+// 3 Spring 이 만드는 OAuth 코드
+//   설명: OAuth2ErrorCodes 에 없는 Spring Security 클라이언트 코드(인가 요청 없음·state 불일치·ID 토큰 검증 실패 등)는 클래스 안 문자열이라 리플렉션으로
+//   꺼낼 수 없다. 코드 → 그 문자열을 담은 클래스를 적고, 클래스 바이트(상수 풀, UTF-8)에 그 문자열이 있는지 본다 — 업그레이드로 사라지면 실패한다.
+//   OIDC 제공자가 직접 주는 코드(login_required·consent_required·interaction_required)는 백엔드·Spring 어디에도 없어 프론트 테스트의 수동 목록에 둔다.
+
+// 4 같은 자리 한 번만
 //   설명: new ApiException(HttpStatus.X, …) 은 첫 규칙과 '상태를 첫 인자로 받는 호출' 규칙에 모두 걸린다. 코드 인자의 위치로 묶어 한 번만 보고한다.
-// 4 이름만 같은 상수
+// 5 이름만 같은 상수
 //   설명: NOT_FOUND 처럼 여러 클래스에 같은 이름이 있고 같은 파일에도 없으면 어느 값인지 모른다 → unresolved 로 돌려 테스트가 실패한다.
-// 5 주석 떼기
+// 6 주석 떼기
 //   설명: 정규식으로 /* */ 를 먼저 지우면 줄 주석이나 문자열 속 "/*"(예: 경로 /api/*, 미디어 타입 */*)에서 시작해 코드를 통째로 지웠다(PhoneAuthController 실측).
 //   문자 하나씩 읽어 문자열·문자 리터럴 안은 그대로 두고 그 밖의 // 줄 주석과 /* */ 블록 주석만 공백 하나로 바꾼다. 텍스트 블록(""")은 빈 문자열 둘과 한 문자열로 읽힌다 — 코드 규칙에는 영향이 없다.
-// 6 $ref 의 null 허용
+// 7 operationId 다시 짓기
+//   설명: springdoc 은 메서드 이름을 operationId 로 쓰고 겹치면 list_1·create_2 처럼 번호를 붙인다 — 컨트롤러 등록 순서가 바뀌면 번호가 바뀌어
+//   스펙·생성 타입이 의미 없이 흔들렸다(TASK-73 리뷰). 메서드 + 경로(경로 변수는 By<이름>)로 지어 같은 연산은 늘 같은 이름이다.
+// 8 $ref 의 null 허용
 //   설명: OpenAPI 3.1 에서 $ref 옆의 type 은 무시될 수 있어 oneOf [$ref, null] 로 감싼다. openapi-typescript 는 X | null 로 만든다.
-// 7 required 정렬
+// 9 required 정렬
 //   설명: springdoc 은 required 를 리플렉션 순서로 낸다(JVM 마다 다를 수 있다). 다른 배열(enum·parameters·oneOf)은 의미 있는 순서라 그대로 둔다.

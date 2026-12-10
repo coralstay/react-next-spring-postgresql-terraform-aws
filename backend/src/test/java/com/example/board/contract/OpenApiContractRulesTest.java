@@ -169,6 +169,56 @@ class OpenApiContractRulesTest {
 		assertThatThrownBy(() -> shaped(raw)).hasMessageContaining("PostSummary.category");
 	}
 
+	@Test
+	@DisplayName("TASK-73#2 operationId 는 메서드+경로로 다시 짓는다(경로 변수는 By<이름>, 하이픈은 낙타 표기)")
+	void operationIdsFromMethodAndPath() {
+		JsonNode spec = shaped(RAW.replace("\"get\":{\"responses\"", "\"get\":{\"operationId\":\"list_1\",\"responses\""));
+		assertThat(spec.at("/paths/~1posts/get/operationId").asString()).isEqualTo("getPosts");
+		assertThat(spec.at("/paths/~1posts/patch/operationId").asString()).isEqualTo("patchPosts");
+		assertThat(OpenApiContract.operationId("post", "/auth/step-up/local")).isEqualTo("postAuthStepUpLocal");
+		assertThat(OpenApiContract.operationId("get", "/posts/{postId}/comments")).isEqualTo("getPostsByPostIdComments");
+	}
+
+	@Test
+	@DisplayName("TASK-73#1 2xx 응답 스키마에 모양이 없으면(빈 object·map) 보고하고, $ref·oneOf·배열·인라인 properties 는 통과한다")
+	void untypedResponsesAreReported() {
+		JsonNode spec = JSON.readTree("""
+				{"paths":{"/a":{"get":{"responses":{"200":{"content":{"application/json":{"schema":{"type":"object"}}}}}},
+				                "post":{"responses":{"200":{"content":{"application/json":{"schema":{"oneOf":[{"$ref":"#/x"},{"$ref":"#/y"}]}}}}}}},
+				          "/b":{"get":{"responses":{"200":{"content":{"application/json":{"schema":{"type":"object","additionalProperties":{"type":"string"}}}}},
+				                                     "204":{"description":"x"}}}},
+				          "/c":{"get":{"responses":{"200":{"content":{"application/json":{"schema":{"type":"array","items":{"$ref":"#/x"}}}}}}}},
+				          "/d":{"get":{"responses":{"200":{"content":{"application/json":{"schema":{"type":"object","properties":{"k":{"type":"string"}}}}}},
+				                                     "400":{"content":{"application/json":{"schema":{"type":"object"}}}}}}}}}
+				""");
+		assertThat(OpenApiContract.untypedResponses(spec)).containsExactlyInAnyOrder("GET /a 200", "GET /b 200");
+	}
+
+	@Test
+	@DisplayName("TASK-73#3 인라인 2xx 응답 객체도 응답 규칙(모든 필드 필수·모르는 필드 금지)을 받는다")
+	void inlineResponseObjectsAreTightened() {
+		String raw = RAW.replace("{\"200\":{\"description\":\"OK\"}}",
+				"{\"200\":{\"description\":\"OK\",\"content\":{\"application/json\":{\"schema\":{\"type\":\"object\",\"properties\":{\"b\":{\"type\":\"string\"},\"a\":{\"type\":\"string\"}}}}}}}");
+		JsonNode inline = shaped(raw).at("/paths/~1posts/patch/responses/200/content/application~1json/schema");
+		assertThat(inline.path("required").toString()).isEqualTo("[\"a\",\"b\"]");
+		assertThat(inline.path("additionalProperties").asBoolean(true)).isFalse();
+	}
+
+	@Test
+	@DisplayName("TASK-73#4 OAuth 콜백 코드: 리다이렉트 도우미·OAuth2Error 인자를 소스에서 찾고, 실제 main 소스·Spring 클래스에서 모두 풀린다")
+	void oauthCallbackCodes() {
+		OpenApiContract.ScanResult scan = OpenApiContract.scanSources(Map.of("H", """
+				class H { static final String GONE = "link_gone";
+					void f() { redirects.linkFailed(GONE); redirects.loginFailed("bad_user"); redirects.loginFailed(code);
+						throw new OAuth2AuthenticationException(new OAuth2Error("no_provider"), cause); } }
+				"""), OpenApiContract.OAUTH_SITES);
+		assertThat(scan.codes()).containsExactly("bad_user", "link_gone", "no_provider");
+		assertThat(OpenApiContract.oauthCallbackCodes(OpenApiContractTest.MAIN_JAVA)).contains("oauth2_failed", "suspended",
+				"step_up_required", "identity_in_use", "unknown_provider", "missing_signature_verifier", "invalid_request",
+				"access_denied", "invalid_nonce", "invalid_user_info_response")
+			.doesNotContain("login_required", "post_not_found");
+	}
+
 	// == Coverage ==
 
 	@Test

@@ -8,14 +8,19 @@
 // updated_date: '2026-12-10'
 // ---
 // [왜] 모든 테스트 파일이 같은 MSW 서버·정리 순서·대기 시간을 써야 테스트끼리 상태가 새지 않는다. 모의가 API 계약에서 벗어나면 테스트가 실패해야 한다(TASK-73).
-// [동작] MSW 서버 listen/close, 계약 검사 설치(모든 모의 응답·요청을 contract/openapi.json 으로) → 테스트마다: 계약 위반이 있으면 실패, 렌더 정리·핸들러·쿠키·sessionStorage 초기화.
+// [동작] MSW 서버 listen/close, 계약 검사 설치(모든 모의 응답·요청을 contract/openapi.json 으로) → 테스트마다: 계약 위반이 있으면 실패, 렌더 정리·핸들러·쿠키·sessionStorage 초기화
+//   → 파일 끝: 모의된 스펙 연산을 기록(contract-ops-reporter 가 모은다).
 // [확인] 모든 vitest 테스트, src/contract/msw-contract.test.ts(검사기 자체).
 // [한계] 테스트가 끝난 뒤에 도착한 응답의 위반은 다음 테스트에서 보고될 수 있다.
 import "@testing-library/jest-dom/vitest";
 import { cleanup, configure } from "@testing-library/react";
+import { randomUUID } from "node:crypto";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { afterAll, afterEach, beforeAll } from "vitest";
 
-import { installContractChecks, takeViolations } from "@/test/contract";
+import { installContractChecks, mockedOperations, takeViolations } from "@/test/contract";
 import { clearCookies, server } from "@/test/server";
 
 configure({ asyncUtilTimeout: 5000 });  // ---- 1
@@ -40,7 +45,12 @@ afterEach(() => {
   window.sessionStorage.clear();  // ---- 4
 });
 
-afterAll(() => {
+afterAll(({}, suite) => {
+  const dir = process.env.CONTRACT_OPS_DIR;  // ---- 5
+  if (dir) {
+    const file = (suite as { filepath?: string }).filepath ?? "";
+    writeFileSync(join(dir, `${randomUUID()}.json`), JSON.stringify({ file, ops: [...mockedOperations] }));
+  }
   server.close();
 });
 
@@ -60,3 +70,6 @@ afterAll(() => {
 //   설명: 초안(TASK-29#3)·auth.next 가 다음 테스트로 새지 않게 한다.
 //   관련: TASK-29#3
 //   개념: 테스트 격리
+// 5 모의된 연산 기록
+//   설명: 파일이 끝날 때 이 파일에서 모의된 스펙 연산을 contract-ops-reporter 가 준 디렉터리에 쓴다. reporter 가 전체 실행 끝에 모아
+//   어떤 테스트도 모의하지 않은 스펙 연산을 실패로 알린다(TASK-73). 환경변수가 없으면(reporter 없이 돈 실행) 쓰지 않는다.

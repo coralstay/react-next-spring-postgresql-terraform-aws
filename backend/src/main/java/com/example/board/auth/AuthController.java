@@ -5,9 +5,13 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-11-06'
+// updated_date: '2026-12-10'
 // ---
-// [설계 메모] 인증 API (`/api/auth/*`). 같은 엔드포인트가 세션(쿠키 + CSRF)과 JWT(Bearer) 클라이언트를 모두 받는다 (decision-5).
+// [왜] 인증 API (`/api/auth/*`). 같은 엔드포인트가 세션(쿠키 + CSRF)과 JWT(Bearer) 클라이언트를 모두 받는다 (decision-5).
+// [동작] 가입(201 사용자 요약) · 로그인(세션 → 사용자 요약, ?token=jwt → access·refresh 토큰) · 로그아웃(204) · refresh(토큰 회전) · me.
+//   login 의 @ApiResponse 는 계약 스펙(OpenAPI)에 두 응답 모양(oneOf)을 알리는 문서용이다(TASK-73) — 반환 타입이 Object 라 springdoc 은 빈 object 로 적었다.
+// [확인] SignupTest·LoginTest·RefreshTest, 계약: OpenApiContractTest(contract/openapi.json)와 통합 테스트의 실제 응답 스펙 검사.
+// [한계] 애너테이션과 코드의 반환 모양을 두 번 적는다 — 반환 모양을 바꾸면 실제 응답 검사(ContractResponseFilter)가 통합 테스트에서 실패한다.
 package com.example.board.auth;
 
 import java.util.Map;
@@ -43,6 +47,10 @@ import com.example.board.user.User;
 import com.example.board.user.UserIdentityRepository;
 import com.example.board.user.UserRepository;
 import com.example.board.user.UserStatus;
+
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 
 @RestController
 public class AuthController {
@@ -115,6 +123,8 @@ public class AuthController {
 	 * (TASK-22#1, 계정이 없어도 같은 응답).
 	 */
 	@PostMapping("/auth/login")
+	@ApiResponse(responseCode = "200", description = "세션 로그인이면 사용자 요약, ?token=jwt(Bearer)면 토큰",
+			content = @Content(mediaType = "application/json", schema = @Schema(oneOf = { UserSummary.class, TokenResponse.class })))
 	public Object login(@Valid @RequestBody LoginRequest body, @RequestParam(name = "token", required = false) String token,
 			HttpServletRequest request, HttpServletResponse response) {
 		if (token != null && !TOKEN_MODE_JWT.equals(token)) {

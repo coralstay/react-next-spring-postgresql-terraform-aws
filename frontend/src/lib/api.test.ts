@@ -25,6 +25,10 @@ import { csrfHandler, server, setCookie } from "@/test/server";
 
 /** 계약(contract/openapi.json)에 맞는 글 작성 본문 — 성공(2xx)으로 받는 요청은 스펙을 지켜야 한다(TASK-73#3). */
 const POST_BODY = { title: "t", content: "c" };
+/** GET /auth/csrf 본문(계약: headerName·cookieName). */
+const CSRF_BODY = { headerName: "X-XSRF-TOKEN", cookieName: "XSRF-TOKEN" };
+/** 세션 로그인 응답(계약: UserSummary — /auth/login·/auth/phone/verify 는 UserSummary 또는 TokenResponse). */
+const ME = { id: 1, nickname: "n", email: "a@b.c", role: "USER", status: "ACTIVE", providers: ["LOCAL"], stepUpRequired: false, stepUpProviders: [] };
 
 // TASK-13#1 fetch 래퍼(XSRF 헤더, 오류 변환, 401 처리) + TanStack Query.
 describe("TASK-13#1 api(): 쿠키 세션 + CSRF", () => {
@@ -34,7 +38,7 @@ describe("TASK-13#1 api(): 쿠키 세션 + CSRF", () => {
     server.use(
       http.get("*/api/auth/csrf", () => {
         csrfCalls += 1;
-        return HttpResponse.json({});
+        return HttpResponse.json(CSRF_BODY);
       }),
       http.get("*/api/posts", ({ request }) => {
         credentials = request.credentials;
@@ -72,12 +76,12 @@ describe("TASK-13#1 api(): 쿠키 세션 + CSRF", () => {
     server.use(
       http.get("*/api/auth/csrf", () => {
         csrfCalls += 1;
-        return HttpResponse.json({});
+        return HttpResponse.json(CSRF_BODY);
       }),
       http.post("*/api/auth/login", ({ request }) => {
         headers.push(request.headers.get("X-XSRF-TOKEN"));
         setCookie("XSRF-TOKEN", "after-login");  // ---- 1
-        return HttpResponse.json({ id: 1 });
+        return HttpResponse.json(ME);
       }),
       http.post("*/api/posts", ({ request }) => {
         headers.push(request.headers.get("X-XSRF-TOKEN"));
@@ -101,7 +105,7 @@ describe("TASK-13#1 api(): 쿠키 세션 + CSRF", () => {
         contentType = request.headers.get("Content-Type");
         body = await request.json();
         url = request.url;
-        return HttpResponse.json({ id: 1 });
+        return HttpResponse.json(ME);
       }),
     );
 
@@ -338,7 +342,7 @@ describe("TASK-30#2 쿠키가 막혀 CSRF 쿠키가 계속 없으면 cookies_blo
       http.get("*/api/auth/csrf", () => {
         csrfCalls++;
         document.cookie = "XSRF-TOKEN=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";  // ---- 3
-        return HttpResponse.json({});
+        return HttpResponse.json(CSRF_BODY);
       }),
       http.post("*/api/posts", () => {
         writes++;
@@ -466,7 +470,7 @@ describe("TASK-30#3 쓰기 요청 타임아웃(AbortSignal)", () => {
         csrfCalls++;
         await new Promise((resolve) => setTimeout(resolve, 5_000));
         setCookie("XSRF-TOKEN", "fresh");
-        return HttpResponse.json({});
+        return HttpResponse.json(CSRF_BODY);
       }),
       http.post("*/api/posts", async ({ request }) => {
         writes++;

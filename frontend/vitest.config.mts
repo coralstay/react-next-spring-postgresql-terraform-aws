@@ -39,6 +39,8 @@ export default defineConfig({
     testTimeout: 15_000,
     hookTimeout: 15_000,
     maxWorkers: "50%",
+    // TASK-73 전체 실행 끝에 어떤 테스트도 모의하지 않은 스펙 연산을 실패로 알린다(src/test/contract-ops-reporter.ts, 예외는 UNMOCKED_OPERATIONS)
+    reporters: ["default", "./src/test/contract-ops-reporter.ts"],
     // next.config.ts 의 trailingSlash:true 를 next/link 에 알린다(빌드에서는 Next 가 이 값을 주입한다).
     env: { __NEXT_TRAILING_SLASH: "true" },
     // TASK-67#4 커버리지는 npm run test:coverage(make sonar-scan)일 때만 — SonarQube 가 coverage/lcov.info 를 읽는다

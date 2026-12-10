@@ -5,14 +5,17 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-11-06'
+// updated_date: '2026-12-10'
 // ---
-// [설계 메모] 재활용 번호 보호의 step-up (TASK-7 B4). 휴대폰으로 로그인한 제한 세션·토큰을, 같은 계정의 기존 수단으로 다시 인증해 제한 없는
-// 세션·토큰으로 바꾼다.
-// - LOCAL: `POST /api/auth/step-up/local {password}` (여기).
-// - 소셜·Cognito: 같은 계정의 identity 로 OAuth 로그인(`/api/oauth2/authorization/{p}`)을 다시 하면 된다.
-//   IdentityResolver 가 같은 계정을 찾고 `SessionLogin` 이 제한 없는 새 세션을 만든다(별도 엔드포인트 없음).
-// 인증 필요(보안 체인 기본 규칙). 세션은 CSRF 검사 대상이고, 제한 쓰기 필터·정지 필터 순서상 정지 계정은 403 suspended 다.
+// [왜] 재활용 번호 보호의 step-up (TASK-7 B4). 휴대폰으로 로그인한 제한 세션·토큰을, 같은 계정의 기존 수단으로 다시 인증해 제한 없는
+//   세션·토큰으로 바꾼다.
+// [동작] 입력: 비밀번호(+ Bearer 면 refreshToken) → 같은 계정 LOCAL 확인 → 세션이면 사용자 요약, Bearer 면 새 토큰(@ApiResponse oneOf 는 계약 스펙용 문서, TASK-73).
+//   - LOCAL: `POST /api/auth/step-up/local {password}` (여기).
+//   - 소셜·Cognito: 같은 계정의 identity 로 OAuth 로그인(`/api/oauth2/authorization/{p}`)을 다시 하면 된다.
+//     IdentityResolver 가 같은 계정을 찾고 `SessionLogin` 이 제한 없는 새 세션을 만든다(별도 엔드포인트 없음).
+//   인증 필요(보안 체인 기본 규칙). 세션은 CSRF 검사 대상이고, 제한 쓰기 필터·정지 필터 순서상 정지 계정은 403 suspended 다.
+// [확인] PhoneStepUpTest, 계약: OpenApiContractTest·통합 테스트의 실제 응답 스펙 검사.
+// [한계] 응답 모양을 애너테이션과 코드에 두 번 적는다 — 어긋나면 실제 응답 검사가 잡는다.
 package com.example.board.auth;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -26,6 +29,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.example.board.auth.local.LocalAccountService;
+import com.example.board.auth.token.TokenResponse;
 import com.example.board.auth.token.TokenService;
 import com.example.board.common.ApiException;
 import com.example.board.security.BearerRequests;
@@ -33,6 +37,10 @@ import com.example.board.user.User;
 import com.example.board.user.UserIdentityRepository;
 import com.example.board.user.UserRepository;
 import com.example.board.user.UserStatus;
+
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 
 @RestController
 public class StepUpController {
@@ -68,6 +76,8 @@ public class StepUpController {
 	 * 15분 창 안 실패 5회(슬라이딩 창)에 이르면 비밀번호를 검사하지 않고 429 (TASK-22 B1, 제한 세션의 비밀번호 추측 차단).
 	 */
 	@PostMapping("/auth/step-up/local")
+	@ApiResponse(responseCode = "200", description = "세션이면 사용자 요약, Bearer 면 새 토큰",
+			content = @Content(mediaType = "application/json", schema = @Schema(oneOf = { UserSummary.class, TokenResponse.class })))
 	public Object local(@Valid @RequestBody StepUpLocalRequest body, @AuthenticationPrincipal AuthUser principal,
 			HttpServletRequest request, HttpServletResponse response) {
 		if (!rateLimits.stepUp(principal.id(), () -> localAccounts.verifyPassword(principal.id(), body.password()))) {  // ---- 1

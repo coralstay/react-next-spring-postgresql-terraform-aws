@@ -559,6 +559,42 @@
         ],
         "type": "object"
       },
+      "OAuthCallbackErrorCode": {
+        "description": "OAuth 로그인·계정 연결 콜백 리다이렉트의 ?error= 코드(JSON 오류 본문이 아니다) — 백엔드 핸들러 상수, Spring Security OAuth2ErrorCodes, Spring 클라이언트 내부 코드(OAUTH_SPRING_CODES).",
+        "enum": [
+          "access_denied",
+          "authorization_request_not_found",
+          "client_registration_not_found",
+          "identity_in_use",
+          "insufficient_scope",
+          "invalid_client",
+          "invalid_dpop_proof",
+          "invalid_grant",
+          "invalid_id_token",
+          "invalid_nonce",
+          "invalid_redirect_uri",
+          "invalid_request",
+          "invalid_scope",
+          "invalid_state_parameter",
+          "invalid_token",
+          "invalid_token_response",
+          "invalid_user_info",
+          "invalid_user_info_response",
+          "link_expired",
+          "missing_signature_verifier",
+          "oauth2_failed",
+          "server_error",
+          "step_up_required",
+          "suspended",
+          "temporarily_unavailable",
+          "unauthorized_client",
+          "unknown_provider",
+          "unsupported_grant_type",
+          "unsupported_response_type",
+          "unsupported_token_type"
+        ],
+        "type": "string"
+      },
       "OtpChallengeResponse": {
         "additionalProperties": false,
         "properties": {
@@ -1356,7 +1392,7 @@
   "paths": {
     "/admin/actions": {
       "get": {
-        "operationId": "list_6",
+        "operationId": "getAdminActions",
         "parameters": [
           {
             "in": "query",
@@ -1408,7 +1444,7 @@
     },
     "/admin/categories": {
       "post": {
-        "operationId": "create_2",
+        "operationId": "postAdminCategories",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1448,7 +1484,7 @@
     },
     "/admin/categories/{id}": {
       "delete": {
-        "operationId": "delete_1",
+        "operationId": "deleteAdminCategoriesById",
         "parameters": [
           {
             "in": "path",
@@ -1480,7 +1516,7 @@
         ]
       },
       "patch": {
-        "operationId": "update_1",
+        "operationId": "patchAdminCategoriesById",
         "parameters": [
           {
             "in": "path",
@@ -1531,7 +1567,7 @@
     },
     "/admin/posts/{id}/hide": {
       "post": {
-        "operationId": "hide",
+        "operationId": "postAdminPostsByIdHide",
         "parameters": [
           {
             "in": "path",
@@ -1581,7 +1617,7 @@
     },
     "/admin/posts/{id}/restore": {
       "post": {
-        "operationId": "restore",
+        "operationId": "postAdminPostsByIdRestore",
         "parameters": [
           {
             "in": "path",
@@ -1631,7 +1667,7 @@
     },
     "/admin/posts/{id}/unhide": {
       "post": {
-        "operationId": "unhide",
+        "operationId": "postAdminPostsByIdUnhide",
         "parameters": [
           {
             "in": "path",
@@ -1681,7 +1717,7 @@
     },
     "/admin/users": {
       "get": {
-        "operationId": "list_5",
+        "operationId": "getAdminUsers",
         "parameters": [
           {
             "in": "query",
@@ -1753,7 +1789,7 @@
     },
     "/admin/users/{id}/sessions/revoke": {
       "post": {
-        "operationId": "revokeSessions",
+        "operationId": "postAdminUsersByIdSessionsRevoke",
         "parameters": [
           {
             "in": "path",
@@ -1803,7 +1839,7 @@
     },
     "/admin/users/{id}/suspend": {
       "post": {
-        "operationId": "suspend",
+        "operationId": "postAdminUsersByIdSuspend",
         "parameters": [
           {
             "in": "path",
@@ -1853,7 +1889,7 @@
     },
     "/admin/users/{id}/unsuspend": {
       "post": {
-        "operationId": "unsuspend",
+        "operationId": "postAdminUsersByIdUnsuspend",
         "parameters": [
           {
             "in": "path",
@@ -1903,7 +1939,7 @@
     },
     "/attachments/presign": {
       "post": {
-        "operationId": "presign",
+        "operationId": "postAttachmentsPresign",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1943,7 +1979,7 @@
     },
     "/attachments/{id}/confirm": {
       "post": {
-        "operationId": "confirm",
+        "operationId": "postAttachmentsByIdConfirm",
         "parameters": [
           {
             "in": "path",
@@ -1984,20 +2020,30 @@
     },
     "/auth/csrf": {
       "get": {
-        "operationId": "csrf",
+        "operationId": "getAuthCsrf",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "type": "string"
+                  "additionalProperties": false,
+                  "properties": {
+                    "cookieName": {
+                      "type": "string"
+                    },
+                    "headerName": {
+                      "type": "string"
+                    }
                   },
+                  "required": [
+                    "cookieName",
+                    "headerName"
+                  ],
                   "type": "object"
                 }
               }
             },
-            "description": "OK"
+            "description": "XSRF-TOKEN 쿠키를 내리고 헤더·쿠키 이름을 알린다"
           },
           "default": {
             "content": {
@@ -2017,7 +2063,7 @@
     },
     "/auth/login": {
       "post": {
-        "operationId": "login",
+        "operationId": "postAuthLogin",
         "parameters": [
           {
             "in": "query",
@@ -2043,11 +2089,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/UserSummary"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TokenResponse"
+                    }
+                  ]
                 }
               }
             },
-            "description": "OK"
+            "description": "세션 로그인이면 사용자 요약, ?token=jwt(Bearer)면 토큰"
           },
           "default": {
             "content": {
@@ -2067,7 +2120,7 @@
     },
     "/auth/logout": {
       "post": {
-        "operationId": "logout",
+        "operationId": "postAuthLogout",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2099,7 +2152,7 @@
     },
     "/auth/me": {
       "get": {
-        "operationId": "me",
+        "operationId": "getAuthMe",
         "responses": {
           "200": {
             "content": {
@@ -2129,7 +2182,7 @@
     },
     "/auth/phone/otp": {
       "post": {
-        "operationId": "otp",
+        "operationId": "postAuthPhoneOtp",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2169,7 +2222,7 @@
     },
     "/auth/phone/verify": {
       "post": {
-        "operationId": "verify",
+        "operationId": "postAuthPhoneVerify",
         "parameters": [
           {
             "in": "query",
@@ -2204,11 +2257,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/UserSummary"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TokenResponse"
+                    }
+                  ]
                 }
               }
             },
-            "description": "OK"
+            "description": "세션 로그인·연결이면 사용자 요약, ?token=jwt 면 토큰"
           },
           "default": {
             "content": {
@@ -2228,7 +2288,7 @@
     },
     "/auth/signup": {
       "post": {
-        "operationId": "signup",
+        "operationId": "postAuthSignup",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2268,7 +2328,7 @@
     },
     "/auth/step-up/local": {
       "post": {
-        "operationId": "local",
+        "operationId": "postAuthStepUpLocal",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2284,11 +2344,18 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/UserSummary"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TokenResponse"
+                    }
+                  ]
                 }
               }
             },
-            "description": "OK"
+            "description": "세션이면 사용자 요약, Bearer 면 새 토큰"
           },
           "default": {
             "content": {
@@ -2308,7 +2375,7 @@
     },
     "/auth/token/refresh": {
       "post": {
-        "operationId": "refresh",
+        "operationId": "postAuthTokenRefresh",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2348,7 +2415,7 @@
     },
     "/categories": {
       "get": {
-        "operationId": "list_4",
+        "operationId": "getCategories",
         "responses": {
           "200": {
             "content": {
@@ -2381,7 +2448,7 @@
     },
     "/comments/{id}": {
       "delete": {
-        "operationId": "delete_2",
+        "operationId": "deleteCommentsById",
         "parameters": [
           {
             "in": "path",
@@ -2415,7 +2482,7 @@
     },
     "/me/identities": {
       "get": {
-        "operationId": "list_3",
+        "operationId": "getMeIdentities",
         "responses": {
           "200": {
             "content": {
@@ -2448,7 +2515,7 @@
     },
     "/me/identities/link/{provider}": {
       "get": {
-        "operationId": "startLink",
+        "operationId": "getMeIdentitiesLinkByProvider",
         "parameters": [
           {
             "in": "path",
@@ -2481,7 +2548,7 @@
     },
     "/me/identities/{id}": {
       "delete": {
-        "operationId": "unlink",
+        "operationId": "deleteMeIdentitiesById",
         "parameters": [
           {
             "in": "path",
@@ -2515,7 +2582,7 @@
     },
     "/posts": {
       "get": {
-        "operationId": "list",
+        "operationId": "getPosts",
         "parameters": [
           {
             "in": "query",
@@ -2607,7 +2674,7 @@
         ]
       },
       "post": {
-        "operationId": "create",
+        "operationId": "postPosts",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2647,7 +2714,7 @@
     },
     "/posts/{id}": {
       "delete": {
-        "operationId": "delete",
+        "operationId": "deletePostsById",
         "parameters": [
           {
             "in": "path",
@@ -2679,7 +2746,7 @@
         ]
       },
       "get": {
-        "operationId": "get",
+        "operationId": "getPostsById",
         "parameters": [
           {
             "in": "path",
@@ -2718,7 +2785,7 @@
         ]
       },
       "patch": {
-        "operationId": "update",
+        "operationId": "patchPostsById",
         "parameters": [
           {
             "in": "path",
@@ -2769,7 +2836,7 @@
     },
     "/posts/{id}/like": {
       "delete": {
-        "operationId": "unlike",
+        "operationId": "deletePostsByIdLike",
         "parameters": [
           {
             "in": "path",
@@ -2808,7 +2875,7 @@
         ]
       },
       "post": {
-        "operationId": "like",
+        "operationId": "postPostsByIdLike",
         "parameters": [
           {
             "in": "path",
@@ -2849,7 +2916,7 @@
     },
     "/posts/{postId}/comments": {
       "get": {
-        "operationId": "list_1",
+        "operationId": "getPostsByPostIdComments",
         "parameters": [
           {
             "in": "path",
@@ -2908,7 +2975,7 @@
         ]
       },
       "post": {
-        "operationId": "create_1",
+        "operationId": "postPostsByPostIdComments",
         "parameters": [
           {
             "in": "path",
@@ -2959,7 +3026,7 @@
     },
     "/tags": {
       "get": {
-        "operationId": "list_2",
+        "operationId": "getTags",
         "parameters": [
           {
             "in": "query",

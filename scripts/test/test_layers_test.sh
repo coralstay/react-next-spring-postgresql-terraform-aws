@@ -249,6 +249,10 @@ check "TASK-71#2 TASK-72#3 층 태그 지킴이는 태그 없는 @WebMvcTest·@T
 # 프론트 층 나누기: vitest projects(unit = lib·hooks·루트 설정 테스트, slice = app·components 렌더 + MSW)
 check "TASK-71#2 TASK-73#2 vitest.config.mts 가 unit·slice·contract 프로젝트를 정의한다" \
   sh -c "grep -q 'projects:' $VITEST && grep -q 'name: \"unit\"' $VITEST && grep -q 'name: \"slice\"' $VITEST && grep -q 'name: \"contract\"' $VITEST"
+check "TASK-73#3 vitest 전체 실행 끝에 모의되지 않은 스펙 연산을 알리는 reporter 가 걸려 있고, setup 이 파일마다 모의 연산을 기록한다" \
+  sh -c "grep -q 'contract-ops-reporter.ts' $VITEST && grep -q 'CONTRACT_OPS_DIR' frontend/vitest.setup.ts && grep -q 'process.exitCode = 1' frontend/src/test/contract-ops-reporter.ts"
+check "TASK-73#1 @IntegrationTest 가 실제 응답 계약 검사 확장을 달고, 테스트 픽스처 설정이 응답 검사 필터를 등록한다" \
+  sh -c "grep -q '^@ExtendWith(ContractViolationsExtension.class)' $BTEST/support/IntegrationTest.java && grep -q 'ContractResponseFilter' $BTEST/support/TestFixturesConfiguration.java"
 check "TASK-73#3 vitest.setup.ts 가 모든 테스트의 MSW 서버에 계약 검사를 걸고 위반이면 실패시킨다" \
   sh -c "grep -q 'installContractChecks(server)' frontend/vitest.setup.ts && grep -q 'takeViolations()' frontend/vitest.setup.ts"
 t_vitest_partition() {

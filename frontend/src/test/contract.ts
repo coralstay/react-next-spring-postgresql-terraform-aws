@@ -121,6 +121,12 @@ export class ContractValidator {
     return fn(value) ? [] : [`${where}: ${formatErrors(fn.errors)}`];
   }
 
+  /** 요청이 맞는 스펙 연산 키("GET /posts/{id}"). /api 밖·가짜 경로·스펙 밖이면 null. */
+  operationKey(method: string, rawUrl: string): string | null {
+    const matched = this.match(method, new URL(rawUrl));
+    return matched && typeof matched !== "string" ? `${method.toUpperCase()} ${matched.template}` : null;
+  }
+
   /**
    * 요청(경로·메서드·쿼리 이름·본문) 위반. 모의가 4xx·5xx 로 거절한 요청은 본문을 보지 않는다 — 서버 검증 오류(400 validation)를 흉내 내는
    * 테스트는 일부러 틀린 본문을 보낸다. 성공(2xx)으로 받은 요청은 서버가 받아들일 본문이어야 한다.
@@ -194,6 +200,8 @@ export function installContractChecks(server: SetupServer, validator = new Contr
     const body = requestBodies.get(requestId) ?? Promise.resolve("");
     requestBodies.delete(requestId);
     if (response.type === "error") return;
+    const key = validator.operationKey(request.method, request.url);
+    if (key) mockedOperations.add(key);  // ---- 6
     const copy = response.clone();
     pending.push(
       (async () => {
@@ -218,6 +226,35 @@ export function installContractChecks(server: SetupServer, validator = new Contr
 const pending: Promise<void>[] = [];
 const violations: string[] = [];
 
+/** 이 테스트 파일에서 모의가 응답한 스펙 연산 키. vitest.setup.ts 가 파일 끝에 기록하고 contract-ops-reporter 가 모은다. */
+export const mockedOperations = new Set<string>();
+
+/** 스펙의 모든 연산 키("METHOD /경로 템플릿"). */
+export function specOperations(doc: OpenApiDoc = CONTRACT_SPEC): string[] {
+  return Object.entries(doc.paths)
+    .flatMap(([path, ops]) => Object.keys(ops).map((method) => `${method.toUpperCase()} ${path}`))
+    .sort();
+}
+
+/**
+ * 어떤 테스트도 모의하지 않아도 되는 스펙 연산과 이유. 프론트(api.ts·화면)가 부르지 않는 연산만 둔다 — 부르는 연산이면 모의를 더한다.
+ * contract-ops-reporter 가 전체 실행 끝에 "모의 없는 연산 = 스펙 연산 − 모의된 연산 − 이 목록"이 비었는지, 이 목록이 낡지 않았는지(스펙에 없거나 모의됨) 본다.
+ */
+export const UNMOCKED_OPERATIONS: Record<string, string> = {  // ---- 7
+  "POST /auth/token/refresh": "Bearer(JWT) 클라이언트 전용 — 브라우저는 SESSION 쿠키라 refresh 토큰을 쓰지 않는다(decision-5)",
+  "GET /me/identities/link/{provider}": "fetch 가 아니라 location 이동(apiPath)으로 가는 302 리다이렉트 — MSW 로 흉내 낼 응답이 없다",
+};
+
+/** 전체 실행에서 모의된 연산으로 모의 없는 연산·낡은 예외를 센다. */
+export function unmockedOperations(mocked: Iterable<string>, doc: OpenApiDoc = CONTRACT_SPEC) {
+  const seen = new Set(mocked);
+  const all = specOperations(doc);
+  return {
+    missing: all.filter((op) => !seen.has(op) && !Object.hasOwn(UNMOCKED_OPERATIONS, op)),
+    stale: Object.keys(UNMOCKED_OPERATIONS).filter((op) => seen.has(op) || !all.includes(op)),
+  };
+}
+
 /** 지금까지 모인 계약 위반(검사 중인 것까지 기다린다)을 꺼내고 비운다. */
 export async function takeViolations(): Promise<string[]> {
   while (pending.length) await Promise.all(pending.splice(0));
@@ -238,3 +275,8 @@ export async function takeViolations(): Promise<string[]> {
 // 5 거절된 요청의 본문
 //   설명: 4xx·5xx 모의는 서버가 요청을 받아들이지 않은 경우라 본문이 스펙을 어겨도 계약 위반이 아니다(빈 본문으로 400 validation 을 흉내 내는 테스트 등).
 //   경로·메서드·쿼리 이름은 그래도 본다 — 없는 엔드포인트를 부르는 것은 상태와 상관없이 틀렸다.
+// 6 모의된 연산 기록
+//   설명: 응답 검사와 같은 경로 매칭으로 (메서드, 경로 템플릿)을 모은다. 스펙에 있지만 어떤 테스트도 모의하지 않은 연산은 계약 검사를 한 번도 받지 않으므로
+//   (TASK-73 리뷰), 전체 실행 끝에 reporter 가 빠진 연산을 실패로 알린다.
+// 7 모의하지 않아도 되는 연산
+//   설명: 이유가 있는 것만 둔다. 목록이 낡으면(그 연산이 모의되기 시작했거나 스펙에서 사라지면) reporter 가 실패시킨다.

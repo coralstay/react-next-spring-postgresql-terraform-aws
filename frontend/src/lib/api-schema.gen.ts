@@ -8,7 +8,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_6"];
+        get: operations["getAdminActions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -26,7 +26,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["create_2"];
+        post: operations["postAdminCategories"];
         delete?: never;
         options?: never;
         head?: never;
@@ -43,10 +43,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["delete_1"];
+        delete: operations["deleteAdminCategoriesById"];
         options?: never;
         head?: never;
-        patch: operations["update_1"];
+        patch: operations["patchAdminCategoriesById"];
         trace?: never;
     };
     "/admin/posts/{id}/hide": {
@@ -58,7 +58,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["hide"];
+        post: operations["postAdminPostsByIdHide"];
         delete?: never;
         options?: never;
         head?: never;
@@ -74,7 +74,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["restore"];
+        post: operations["postAdminPostsByIdRestore"];
         delete?: never;
         options?: never;
         head?: never;
@@ -90,7 +90,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["unhide"];
+        post: operations["postAdminPostsByIdUnhide"];
         delete?: never;
         options?: never;
         head?: never;
@@ -104,7 +104,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_5"];
+        get: operations["getAdminUsers"];
         put?: never;
         post?: never;
         delete?: never;
@@ -122,7 +122,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["revokeSessions"];
+        post: operations["postAdminUsersByIdSessionsRevoke"];
         delete?: never;
         options?: never;
         head?: never;
@@ -138,7 +138,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["suspend"];
+        post: operations["postAdminUsersByIdSuspend"];
         delete?: never;
         options?: never;
         head?: never;
@@ -154,7 +154,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["unsuspend"];
+        post: operations["postAdminUsersByIdUnsuspend"];
         delete?: never;
         options?: never;
         head?: never;
@@ -170,7 +170,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["presign"];
+        post: operations["postAttachmentsPresign"];
         delete?: never;
         options?: never;
         head?: never;
@@ -186,7 +186,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["confirm"];
+        post: operations["postAttachmentsByIdConfirm"];
         delete?: never;
         options?: never;
         head?: never;
@@ -200,7 +200,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["csrf"];
+        get: operations["getAuthCsrf"];
         put?: never;
         post?: never;
         delete?: never;
@@ -218,7 +218,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["login"];
+        post: operations["postAuthLogin"];
         delete?: never;
         options?: never;
         head?: never;
@@ -234,7 +234,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["logout"];
+        post: operations["postAuthLogout"];
         delete?: never;
         options?: never;
         head?: never;
@@ -248,7 +248,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["me"];
+        get: operations["getAuthMe"];
         put?: never;
         post?: never;
         delete?: never;
@@ -266,7 +266,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["otp"];
+        post: operations["postAuthPhoneOtp"];
         delete?: never;
         options?: never;
         head?: never;
@@ -282,7 +282,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["verify"];
+        post: operations["postAuthPhoneVerify"];
         delete?: never;
         options?: never;
         head?: never;
@@ -298,7 +298,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["signup"];
+        post: operations["postAuthSignup"];
         delete?: never;
         options?: never;
         head?: never;
@@ -314,7 +314,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["local"];
+        post: operations["postAuthStepUpLocal"];
         delete?: never;
         options?: never;
         head?: never;
@@ -330,7 +330,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["refresh"];
+        post: operations["postAuthTokenRefresh"];
         delete?: never;
         options?: never;
         head?: never;
@@ -344,7 +344,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_4"];
+        get: operations["getCategories"];
         put?: never;
         post?: never;
         delete?: never;
@@ -363,7 +363,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["delete_2"];
+        delete: operations["deleteCommentsById"];
         options?: never;
         head?: never;
         patch?: never;
@@ -376,7 +376,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_3"];
+        get: operations["getMeIdentities"];
         put?: never;
         post?: never;
         delete?: never;
@@ -392,7 +392,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["startLink"];
+        get: operations["getMeIdentitiesLinkByProvider"];
         put?: never;
         post?: never;
         delete?: never;
@@ -411,7 +411,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["unlink"];
+        delete: operations["deleteMeIdentitiesById"];
         options?: never;
         head?: never;
         patch?: never;
@@ -424,9 +424,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list"];
+        get: operations["getPosts"];
         put?: never;
-        post: operations["create"];
+        post: operations["postPosts"];
         delete?: never;
         options?: never;
         head?: never;
@@ -440,13 +440,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get"];
+        get: operations["getPostsById"];
         put?: never;
         post?: never;
-        delete: operations["delete"];
+        delete: operations["deletePostsById"];
         options?: never;
         head?: never;
-        patch: operations["update"];
+        patch: operations["patchPostsById"];
         trace?: never;
     };
     "/posts/{id}/like": {
@@ -458,8 +458,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["like"];
-        delete: operations["unlike"];
+        post: operations["postPostsByIdLike"];
+        delete: operations["deletePostsByIdLike"];
         options?: never;
         head?: never;
         patch?: never;
@@ -472,9 +472,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_1"];
+        get: operations["getPostsByPostIdComments"];
         put?: never;
-        post: operations["create_1"];
+        post: operations["postPostsByPostIdComments"];
         delete?: never;
         options?: never;
         head?: never;
@@ -488,7 +488,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_2"];
+        get: operations["getTags"];
         put?: never;
         post?: never;
         delete?: never;
@@ -630,6 +630,11 @@ export interface components {
             email: string;
             password: string;
         };
+        /**
+         * @description OAuth 로그인·계정 연결 콜백 리다이렉트의 ?error= 코드(JSON 오류 본문이 아니다) — 백엔드 핸들러 상수, Spring Security OAuth2ErrorCodes, Spring 클라이언트 내부 코드(OAUTH_SPRING_CODES).
+         * @enum {string}
+         */
+        OAuthCallbackErrorCode: "access_denied" | "authorization_request_not_found" | "client_registration_not_found" | "identity_in_use" | "insufficient_scope" | "invalid_client" | "invalid_dpop_proof" | "invalid_grant" | "invalid_id_token" | "invalid_nonce" | "invalid_redirect_uri" | "invalid_request" | "invalid_scope" | "invalid_state_parameter" | "invalid_token" | "invalid_token_response" | "invalid_user_info" | "invalid_user_info_response" | "link_expired" | "missing_signature_verifier" | "oauth2_failed" | "server_error" | "step_up_required" | "suspended" | "temporarily_unavailable" | "unauthorized_client" | "unknown_provider" | "unsupported_grant_type" | "unsupported_response_type" | "unsupported_token_type";
         OtpChallengeResponse: {
             /** Format: uuid */
             challengeId: string;
@@ -826,7 +831,7 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    list_6: {
+    getAdminActions: {
         parameters: {
             query?: {
                 page?: number;
@@ -858,7 +863,7 @@ export interface operations {
             };
         };
     };
-    create_2: {
+    postAdminCategories: {
         parameters: {
             query?: never;
             header?: never;
@@ -891,7 +896,7 @@ export interface operations {
             };
         };
     };
-    delete_1: {
+    deleteAdminCategoriesById: {
         parameters: {
             query?: never;
             header?: never;
@@ -920,7 +925,7 @@ export interface operations {
             };
         };
     };
-    update_1: {
+    patchAdminCategoriesById: {
         parameters: {
             query?: never;
             header?: never;
@@ -955,7 +960,7 @@ export interface operations {
             };
         };
     };
-    hide: {
+    postAdminPostsByIdHide: {
         parameters: {
             query?: never;
             header?: never;
@@ -990,7 +995,7 @@ export interface operations {
             };
         };
     };
-    restore: {
+    postAdminPostsByIdRestore: {
         parameters: {
             query?: never;
             header?: never;
@@ -1025,7 +1030,7 @@ export interface operations {
             };
         };
     };
-    unhide: {
+    postAdminPostsByIdUnhide: {
         parameters: {
             query?: never;
             header?: never;
@@ -1060,7 +1065,7 @@ export interface operations {
             };
         };
     };
-    list_5: {
+    getAdminUsers: {
         parameters: {
             query?: {
                 q?: string;
@@ -1094,7 +1099,7 @@ export interface operations {
             };
         };
     };
-    revokeSessions: {
+    postAdminUsersByIdSessionsRevoke: {
         parameters: {
             query?: never;
             header?: never;
@@ -1129,7 +1134,7 @@ export interface operations {
             };
         };
     };
-    suspend: {
+    postAdminUsersByIdSuspend: {
         parameters: {
             query?: never;
             header?: never;
@@ -1164,7 +1169,7 @@ export interface operations {
             };
         };
     };
-    unsuspend: {
+    postAdminUsersByIdUnsuspend: {
         parameters: {
             query?: never;
             header?: never;
@@ -1199,7 +1204,7 @@ export interface operations {
             };
         };
     };
-    presign: {
+    postAttachmentsPresign: {
         parameters: {
             query?: never;
             header?: never;
@@ -1232,7 +1237,7 @@ export interface operations {
             };
         };
     };
-    confirm: {
+    postAttachmentsByIdConfirm: {
         parameters: {
             query?: never;
             header?: never;
@@ -1263,7 +1268,7 @@ export interface operations {
             };
         };
     };
-    csrf: {
+    getAuthCsrf: {
         parameters: {
             query?: never;
             header?: never;
@@ -1272,14 +1277,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description XSRF-TOKEN 쿠키를 내리고 헤더·쿠키 이름을 알린다 */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        [key: string]: string;
+                        cookieName: string;
+                        headerName: string;
                     };
                 };
             };
@@ -1294,7 +1300,7 @@ export interface operations {
             };
         };
     };
-    login: {
+    postAuthLogin: {
         parameters: {
             query?: {
                 token?: string;
@@ -1309,13 +1315,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description 세션 로그인이면 사용자 요약, ?token=jwt(Bearer)면 토큰 */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": components["schemas"]["UserSummary"] | components["schemas"]["TokenResponse"];
                 };
             };
             /** @description 오류(docs/api.md 오류 응답) */
@@ -1329,7 +1335,7 @@ export interface operations {
             };
         };
     };
-    logout: {
+    postAuthLogout: {
         parameters: {
             query?: never;
             header?: never;
@@ -1360,7 +1366,7 @@ export interface operations {
             };
         };
     };
-    me: {
+    getAuthMe: {
         parameters: {
             query?: never;
             header?: never;
@@ -1389,7 +1395,7 @@ export interface operations {
             };
         };
     };
-    otp: {
+    postAuthPhoneOtp: {
         parameters: {
             query?: never;
             header?: never;
@@ -1422,7 +1428,7 @@ export interface operations {
             };
         };
     };
-    verify: {
+    postAuthPhoneVerify: {
         parameters: {
             query?: {
                 token?: string;
@@ -1438,13 +1444,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description 세션 로그인·연결이면 사용자 요약, ?token=jwt 면 토큰 */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": components["schemas"]["UserSummary"] | components["schemas"]["TokenResponse"];
                 };
             };
             /** @description 오류(docs/api.md 오류 응답) */
@@ -1458,7 +1464,7 @@ export interface operations {
             };
         };
     };
-    signup: {
+    postAuthSignup: {
         parameters: {
             query?: never;
             header?: never;
@@ -1491,7 +1497,7 @@ export interface operations {
             };
         };
     };
-    local: {
+    postAuthStepUpLocal: {
         parameters: {
             query?: never;
             header?: never;
@@ -1504,13 +1510,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description 세션이면 사용자 요약, Bearer 면 새 토큰 */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": components["schemas"]["UserSummary"] | components["schemas"]["TokenResponse"];
                 };
             };
             /** @description 오류(docs/api.md 오류 응답) */
@@ -1524,7 +1530,7 @@ export interface operations {
             };
         };
     };
-    refresh: {
+    postAuthTokenRefresh: {
         parameters: {
             query?: never;
             header?: never;
@@ -1557,7 +1563,7 @@ export interface operations {
             };
         };
     };
-    list_4: {
+    getCategories: {
         parameters: {
             query?: never;
             header?: never;
@@ -1586,7 +1592,7 @@ export interface operations {
             };
         };
     };
-    delete_2: {
+    deleteCommentsById: {
         parameters: {
             query?: never;
             header?: never;
@@ -1615,7 +1621,7 @@ export interface operations {
             };
         };
     };
-    list_3: {
+    getMeIdentities: {
         parameters: {
             query?: never;
             header?: never;
@@ -1644,7 +1650,7 @@ export interface operations {
             };
         };
     };
-    startLink: {
+    getMeIdentitiesLinkByProvider: {
         parameters: {
             query?: never;
             header?: never;
@@ -1673,7 +1679,7 @@ export interface operations {
             };
         };
     };
-    unlink: {
+    deleteMeIdentitiesById: {
         parameters: {
             query?: never;
             header?: never;
@@ -1702,7 +1708,7 @@ export interface operations {
             };
         };
     };
-    list: {
+    getPosts: {
         parameters: {
             query?: {
                 category?: string;
@@ -1739,7 +1745,7 @@ export interface operations {
             };
         };
     };
-    create: {
+    postPosts: {
         parameters: {
             query?: never;
             header?: never;
@@ -1772,7 +1778,7 @@ export interface operations {
             };
         };
     };
-    get: {
+    getPostsById: {
         parameters: {
             query?: never;
             header?: never;
@@ -1803,7 +1809,7 @@ export interface operations {
             };
         };
     };
-    delete: {
+    deletePostsById: {
         parameters: {
             query?: never;
             header?: never;
@@ -1832,7 +1838,7 @@ export interface operations {
             };
         };
     };
-    update: {
+    patchPostsById: {
         parameters: {
             query?: never;
             header?: never;
@@ -1867,7 +1873,7 @@ export interface operations {
             };
         };
     };
-    like: {
+    postPostsByIdLike: {
         parameters: {
             query?: never;
             header?: never;
@@ -1898,7 +1904,7 @@ export interface operations {
             };
         };
     };
-    unlike: {
+    deletePostsByIdLike: {
         parameters: {
             query?: never;
             header?: never;
@@ -1929,7 +1935,7 @@ export interface operations {
             };
         };
     };
-    list_1: {
+    getPostsByPostIdComments: {
         parameters: {
             query?: {
                 page?: number;
@@ -1963,7 +1969,7 @@ export interface operations {
             };
         };
     };
-    create_1: {
+    postPostsByPostIdComments: {
         parameters: {
             query?: never;
             header?: never;
@@ -1998,7 +2004,7 @@ export interface operations {
             };
         };
     };
-    list_2: {
+    getTags: {
         parameters: {
             query?: {
                 q?: string;

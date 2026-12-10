@@ -68,6 +68,8 @@ dependencies {
 	// TASK-73#1 API 계약(OpenAPI) 스펙 생성 — 테스트에만 둔다(운영 앱에 /v3/api-docs 를 열지 않는다). 3.2.x 는 Boot 4.1.x 로 빌드된 마지막 줄
 	// (3.2.0 의 parent 4.1.2, 3.2.1 부터 4.2.0). 계약 테스트가 contract/openapi.json 으로 고정한다(docs/test-boundaries.md B6).
 	testImplementation("org.springdoc:springdoc-openapi-starter-webmvc-api:3.2.0")
+	// TASK-73 통합 테스트의 실제 응답을 contract/openapi.json(JSON Schema 2020-12)으로 검사한다. 3.x 는 Jackson 3(tools.jackson) 줄 — 앱과 같다
+	testImplementation("com.networknt:json-schema-validator:3.0.9")
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 

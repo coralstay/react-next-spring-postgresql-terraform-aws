@@ -102,7 +102,8 @@ updated_date: '2026-12-10'
 - 건너는 것: JSON 요청·응답 모양, 오류 코드, 쿠키·CSRF 헤더 — 백엔드 컨트롤러와 프론트 `src/lib/*.ts` 사이.
 - 테스트 종류: 계약 테스트(TASK-73) — 백엔드가 springdoc 으로 OpenAPI 스펙을 만들어 커밋된 `contract/openapi.json`과 비교(다르면 실패, `make contract-update` 안내),
   프론트는 그 스펙에서 openapi-typescript 로 만든 타입 파일의 신선도, 오류 문장 표와 스펙 오류 코드 목록의 일치, 모든 MSW 응답(성공·오류 본문)과 api.ts 요청(경로·메서드·쿼리 이름·본문)을 ajv 로 스펙 검증.
-- 위치: `backend/src/test/java/com/example/board/contract/*Test.java` · `frontend/src/contract/*.test.ts` · `frontend/src/test/contract.ts` · `contract/openapi.json`
+  백엔드 통합 테스트는 앱이 실제로 내보낸 모든 `/api` 응답을 같은 스펙으로 검사한다(`ContractResponseFilter` — 위반은 그 테스트 실패). 프론트 전체 실행 끝에는 어떤 테스트도 모의하지 않은 스펙 연산을 알린다(`contract-ops-reporter`, 예외는 이유와 함께 `UNMOCKED_OPERATIONS`).
+- 위치: `backend/src/test/java/com/example/board/contract/*Test.java` · `backend/src/test/java/com/example/board/support/ContractResponseFilter.java` · `frontend/src/contract/*.test.ts` · `frontend/src/test/contract*.ts` · `contract/openapi.json`
 - make 타깃: `make test-contract` · `make contract-update` · `make test`
 - 현황·빈틈: 스펙은 springdoc 이 보는 것(컨트롤러 시그니처·Bean Validation)과 다듬기 규칙(응답 필드 모두 필수, 손으로 적은 null 필드 목록, 소스 스캔 오류 코드)만 담는다.
   어느 엔드포인트가 어떤 오류 코드를 내는지, 정렬 순서·페이지 계산 같은 의미는 계약이 못 잡는다(통합·E2E 몫). `Map` 을 돌려주는 엔드포인트(`/auth/login` 등)는 `object` 로만 나온다.

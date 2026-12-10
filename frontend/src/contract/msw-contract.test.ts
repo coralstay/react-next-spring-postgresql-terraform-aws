@@ -21,7 +21,18 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { api } from "@/lib/api";
 import { makePost, makeSummary, pageOf } from "@/test/board";
-import { CONTRACT_SPEC, ContractValidator, EXEMPT_HEADER, installContractChecks, type OpenApiDoc, takeViolations } from "@/test/contract";
+import {
+  CONTRACT_SPEC,
+  ContractValidator,
+  EXEMPT_HEADER,
+  installContractChecks,
+  mockedOperations,
+  type OpenApiDoc,
+  specOperations,
+  takeViolations,
+  UNMOCKED_OPERATIONS,
+  unmockedOperations,
+} from "@/test/contract";
 import { server } from "@/test/server";
 
 const URL_BASE = "http://localhost:3000/api";
@@ -90,6 +101,25 @@ describe("TASK-73#3 요청 검증(api.ts 가 보내는 경로·메서드·쿼리
   });
 });
 
+describe("TASK-73#3 모의되지 않은 스펙 연산(contract-ops-reporter 규칙)", () => {
+  it("TASK-73#3 요청을 스펙 연산 키(메서드 + 경로 템플릿)로 묶고, 가짜 경로·/api 밖은 묶지 않는다", () => {
+    expect(validator.operationKey("get", `${URL_BASE}/posts/7`)).toBe("GET /posts/{id}");
+    expect(validator.operationKey("POST", `${URL_BASE}/posts/7/comments`)).toBe("POST /posts/{postId}/comments");
+    expect(validator.operationKey("GET", `${URL_BASE}/gw`)).toBeNull();
+    expect(validator.operationKey("PUT", "http://storage.test/bucket/x")).toBeNull();
+  });
+
+  it("TASK-73#3 모의 없는 연산 = 스펙 연산 − 모의된 연산 − 이유 있는 예외, 모의됐거나 스펙에 없는 예외는 낡았다", () => {
+    const all = specOperations();
+    expect(all).toContain("GET /posts/{id}");
+    const everything = unmockedOperations(all.filter((op) => !Object.hasOwn(UNMOCKED_OPERATIONS, op)));
+    expect(everything).toEqual({ missing: [], stale: [] });
+    expect(unmockedOperations(all.filter((op) => op !== "GET /tags" && !Object.hasOwn(UNMOCKED_OPERATIONS, op))).missing).toEqual(["GET /tags"]);
+    expect(unmockedOperations(all).stale.sort()).toEqual(Object.keys(UNMOCKED_OPERATIONS).sort());
+    for (const reason of Object.values(UNMOCKED_OPERATIONS)) expect(reason.length).toBeGreaterThan(10);
+  });
+});
+
 describe("TASK-73#3 MSW 서버에 건 검사(vitest.setup.ts 와 같은 장치)", () => {
   const local = setupServer();
   let detach: () => void = () => {};
@@ -111,6 +141,7 @@ describe("TASK-73#3 MSW 서버에 건 검사(vitest.setup.ts 와 같은 장치)"
     await api("/posts/1");
     const violations = await takeViolations();
     expect(violations.join("\n")).toMatch(/GET \/api\/posts\/1 → 200 응답 본문: \/likedByMe/);
+    expect(mockedOperations.has("GET /posts/{id}")).toBe(true);
     local.use(http.get("*/api/posts/:id", () => HttpResponse.json(makePost(), { headers: { [EXEMPT_HEADER]: "TASK-73#3" } })));
     await api("/posts/1");
     expect(await takeViolations()).toEqual([]);
