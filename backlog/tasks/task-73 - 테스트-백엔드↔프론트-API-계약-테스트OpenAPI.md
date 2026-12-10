@@ -1,10 +1,10 @@
 ---
 id: TASK-73
 title: '[테스트] 백엔드↔프론트 API 계약 테스트(OpenAPI)'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-30T04:54:00Z'
-updated_date: '2026-11-30T04:54:00Z'
+updated_date: '2026-12-10T03:03:00Z'
 labels:
   - test
   - contract
