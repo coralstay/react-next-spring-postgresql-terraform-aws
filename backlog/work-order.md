@@ -1,4 +1,4 @@
-<!-- work-order-hash: 4e7eeea8763dbe244fbdac7b445fb00b144fa36a796b627b2e005a584d8e4a4a -->
+<!-- work-order-hash: 1859cb9aa1afb52c75abda9f028bd866fb654dea8ffddc198bdc0acddbb84e37 -->
 # 작업 순서
 
 `work_order.py`가 backlog/tasks의 의존(`dependencies`)으로 만든 파일이다 — 직접 고치지 말고 다시 생성한다. 같은 단계의 태스크는 병렬로, 단계는 위에서 아래로 순차로 진행한다. Done 태스크와 없는 태스크에 대한 의존은 충족된 것으로 본다.
@@ -9,7 +9,6 @@
 | 1 | TASK-43 | [플랫폼] 관측성: Prometheus |
 | 1 | TASK-46 | [프로토콜] 이벤트 백본: outbox + Kafka |
 | 1 | TASK-66 | [비용] Infracost 로컬·CI |
-| 1 | TASK-72 | [테스트] 백엔드 단위·슬라이스 확대(서비스 단위·@WebMvcTest·@DataJpaTest) |
 | 1 | TASK-73 | [테스트] 백엔드↔프론트 API 계약 테스트(OpenAPI) |
 | 1 | TASK-74 | [테스트] 프론트 단위·자동 접근성(axe)·변이 테스트(Stryker·PIT) |
 | 1 | TASK-76 | [테스트] 빌드·이미지·플랫폼 실측 테스트(이미지 기동·k3s 스모크 자동) |
