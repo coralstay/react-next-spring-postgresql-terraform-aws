@@ -4,7 +4,7 @@ title: '[테스트] 백엔드 단위·슬라이스 확대(서비스 단위·@Web
 status: In Progress
 assignee: []
 created_date: '2026-11-30T04:54:00Z'
-updated_date: '2026-12-09T09:52:00Z'
+updated_date: '2026-12-09T10:06:00Z'
 labels:
   - test
   - backend
@@ -32,16 +32,16 @@ dependencies: []
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 post·comment·like·attachment·admin·auth 서비스의 분기(권한·상태·경계값·오류)가 단위 테스트로 덮인다(서비스 클래스마다 단위 테스트 파일)
-- [ ] #2 주요 컨트롤러가 @WebMvcTest 로 요청 검증·오류 계약(ErrorContract)·상태 코드를 확인한다
-- [ ] #3 저장소 쿼리(검색·정렬·잠금 쿼리)가 @DataJpaTest + Testcontainers 슬라이스로 확인된다
-- [ ] #4 백엔드 단위+슬라이스 테스트 수가 통합 테스트 수보다 많아진다(피라미드 바닥)
+- [x] #1 post·comment·like·attachment·admin·auth 서비스의 분기(권한·상태·경계값·오류)가 단위 테스트로 덮인다(서비스 클래스마다 단위 테스트 파일)
+- [x] #2 주요 컨트롤러가 @WebMvcTest 로 요청 검증·오류 계약(ErrorContract)·상태 코드를 확인한다
+- [x] #3 저장소 쿼리(검색·정렬·잠금 쿼리)가 @DataJpaTest + Testcontainers 슬라이스로 확인된다
+- [x] #4 백엔드 단위+슬라이스 테스트 수가 통합 테스트 수보다 많아진다(피라미드 바닥)
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 make test(VM) 녹색 요약을 노트에 첨부
-- [ ] #2 독립 리뷰 서브에이전트 지적 반영
+- [x] #1 make test(VM) 녹색 요약을 노트에 첨부
+- [x] #2 독립 리뷰 서브에이전트 지적 반영
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -142,3 +142,9 @@ dependencies: []
 
 [DoD #2] 독립 리뷰 서브에이전트 지적 반영(2026-12-09, 커밋 fd4d4b2): 출시를 막는 것 없음, 중 2·하 3 → 모두 반영 — (1) 복사한 보안 체인 3개 삭제·실제 SecurityConfig 공용 슬라이스(정지 사용자 쓰기 403·강등 관리자 403·Bearer CSRF 면제 테스트) (2) 빈틈/래칫 검사를 하한 줄에서, vitest 하한 그대로 강제 (3) @DataJpaTest 는 integration 태그 강제 (4) 커밋 뒤 세션 삭제 InOrder (5) 이메일 길이는 기록만. 빈 테스트 표본 10개 중 9개가 의도한 변이를 잡음(나머지 1개 = (4) 로 고침).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+백엔드 테스트 피라미드의 바닥을 넓혔다: 서비스 단위(Mockito·고정 Clock) 127 → 639, 컨트롤러 슬라이스(@WebMvcTest, 실제 SecurityConfig) 65 → 168, 저장소 @DataJpaTest + Testcontainers 는 integration 층(739). 단위+슬라이스 > 통합(AC #4), 분기 커버리지 83.25% → 91.53%(게이트 88 통과, 하한 0.91 래칫). 독립 리뷰로 복사한 보안 체인을 실제 설정으로 바꿔 정지 사용자 403 같은 운영 규칙을 슬라이스에서도 지키게 했고, 하한·층 가드를 강화했다. 커밋 훅을 반복해서 막던 AuthRateLimitTest 흔들림(벽시계 지연이 Retry-After 에 샘)을 MutableClock.freeze() 로 없앴다(VM 5/5). 실행 코드 변경 없음, 실제 버그 없음. 남은 것: OAuth2HttpClientsTest JWKS 타임아웃 1회(단독 재실행 녹색), 기존 파일의 Q001 4절은 TASK-78.
+<!-- SECTION:FINAL_SUMMARY:END -->
