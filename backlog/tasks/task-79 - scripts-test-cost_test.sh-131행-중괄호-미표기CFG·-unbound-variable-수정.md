@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-24T03:44:00Z'
-updated_date: '2026-12-24T13:46:00Z'
+updated_date: '2026-12-24T13:59:00Z'
 labels:
   - test
 dependencies: []
@@ -21,14 +21,14 @@ dependencies: []
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 UTF-8 로케일 Bash 5 에서 cost_test.sh 가 unbound variable 없이 통과한다(131행은 ${CFG}·${USAGE}·${USAGE_MAIN})
-- [ ] #2 scripts/ 셸 파일에 '$이름' 바로 뒤 가운데점(·) 꼴이 남아 있지 않음을 검사가 확인한다(역방향 사본으로 검사가 잡는지도 확인)
+- [x] #1 UTF-8 로케일 Bash 5 에서 cost_test.sh 가 unbound variable 없이 통과한다(131행은 ${CFG}·${USAGE}·${USAGE_MAIN})
+- [x] #2 scripts/ 셸 파일에 '$이름' 바로 뒤 가운데점(·) 꼴이 남아 있지 않음을 검사가 확인한다(역방향 사본으로 검사가 잡는지도 확인)
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 고치기 전 실패 재현 출력을 노트에 첨부
-- [ ] #2 make test(VM) 녹색 요약을 노트에 첨부
+- [x] #1 고치기 전 실패 재현 출력을 노트에 첨부
+- [x] #2 make test(VM) 녹색 요약을 노트에 첨부
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -64,3 +64,9 @@ scripts/test/cost_test.sh 131행 check 메시지가 "$CFG·$USAGE·$USAGE_MAIN" 
 ### DoD #2 make test(VM)
 make test(VM) all tests passed — 2026-12-24. 1차(239초): repo 243·source-header 20·deploy 156·tools 42·k8s 103·vm 142·platform 107·cost 68·sonar 92 passed, test-layers 90 passed·1 failed(이 노트 전이라 TASK-79#D2 만, 예상). 나머지 test.sh(terraform 부터, 287초): backend BUILD SUCCESSFUL(gradle 캐시), frontend Test Files 62 passed, '==> all tests passed'. 커밋 훅의 make test 가 전체를 다시 돈다.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+cost_test.sh 131행 check 이름의 $CFG·$USAGE· 를 ${CFG}·${USAGE}·${USAGE_MAIN} 로 고쳤다. 맥 Homebrew Bash 5 + UTF-8 로케일은 가운데점(·) 첫 바이트를 변수 이름 글자로 읽어 set -u 에서 'CFG�: unbound variable' 로 스크립트를 멈췄다(VM Bash 는 아니라 커밋 훅에서는 안 보였다). repo_test.sh 에 셸 파일 전체의 '중괄호 없는 변수 바로 뒤 비ASCII' 검사(TASK-79#2, 역방향 사본 포함)를 더했다 — 걸린 곳은 131행 하나였다. 확인: 고치기 전 en_US.UTF-8 rc 1 재현, 고친 뒤 C·en_US·ko_KR 모두 68 passed, make test(VM) all tests passed. 한계: 주석 줄은 검사하지 않는다(펼쳐지지 않음). Makefile 의 $(…) 는 다른 문법이라 대상 아님.
+<!-- SECTION:FINAL_SUMMARY:END -->
