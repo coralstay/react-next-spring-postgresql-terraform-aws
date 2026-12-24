@@ -34,15 +34,19 @@ VM_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # ---------------------------------------------------------------- 이름 (TASK-69#1) — 모든 이름을 여기 한 곳에서 조합한다
 # 다른 프로젝트 VM 과 옛 이름(DHCP 이름까지 같았다)이 겹쳐 남의 VM 에서 명령이 돌 수 있었다(2026-11-17) → 서비스명·버전을 이름에 넣는다.
 #   VM_SERVICE·VM_OS_VERSION(고정 이미지 Rocky 9.8)·VM_KERNEL_VERSION(그 이미지의 커널)에서:
-#   VM_NAME      UTM VM 이름                 board-rocky9.8-5.14.0-687.10.1
-#   VM_HOSTNAME  게스트 hostname·DHCP 이름   board-rocky9-8-5-14-0-687-10-1 (점 → 하이픈, 63자 이내) — 임대 조회·신원 확인 기준
+#   VM_NAME      UTM VM 이름                 board-rocky9.8-5.14.0-687.10.1-claude (끝은 VM_OWNER, TASK-80)
+#   VM_HOSTNAME  게스트 hostname·DHCP 이름   board-rocky9-8-5-14-0-687-10-1 (점 → 하이픈, 63자 이내, VM_OWNER 없음) — 임대 조회·신원 확인 기준
 #   VM_SSH_HOST  ssh 별칭 = ~/.ssh/config.d/<별칭>·known_hosts.<별칭>·<별칭>_ed25519(옛 파일 키)·~/.cache/<별칭>   board-rocky9.8
 #   접속 키는 이름과 무관한 enclave-ssh-queue 키(TASK-70·TASK-80): VM_SSH_PUBKEY(공개키 파일)·VM_SSH_AGENT(agent 소켓)
 VM_SERVICE="${VM_SERVICE:-board}"
 VM_OS_VERSION="${VM_OS_VERSION:-9.8}"
 VM_KERNEL_VERSION="${VM_KERNEL_VERSION:-5.14.0-687.10.1}"
-VM_NAME="${VM_NAME:-$VM_SERVICE-rocky$VM_OS_VERSION-$VM_KERNEL_VERSION}"
-VM_HOSTNAME="${VM_HOSTNAME:-${VM_NAME//./-}}"
+# VM_OWNER(TASK-80, 2026-12-25 유저 결정): UTM VM 이름 끝의 이 VM 을 쓰는 에이전트(기본 claude, 빈 값이면 없음) — UTM 목록에서 누구의 VM 인지 보이게.
+# hostname·ssh 별칭에는 붙이지 않는다: VM 안 hostname 은 접미사 없이 만들어졌고 신원 확인 기준이라, hostname 은 VM_BASE_NAME 에서 만든다.
+VM_OWNER="${VM_OWNER-claude}"
+VM_BASE_NAME="$VM_SERVICE-rocky$VM_OS_VERSION-$VM_KERNEL_VERSION"
+VM_NAME="${VM_NAME:-$VM_BASE_NAME${VM_OWNER:+-$VM_OWNER}}"
+VM_HOSTNAME="${VM_HOSTNAME:-${VM_BASE_NAME//./-}}"
 VM_SSH_HOST="${VM_SSH_HOST:-$VM_SERVICE-rocky$VM_OS_VERSION}"
 VM_SSH_CONFIG_FILE="$HOME/.ssh/config.d/$VM_SSH_HOST"
 VM_KNOWN_HOSTS="$HOME/.ssh/known_hosts.$VM_SSH_HOST"

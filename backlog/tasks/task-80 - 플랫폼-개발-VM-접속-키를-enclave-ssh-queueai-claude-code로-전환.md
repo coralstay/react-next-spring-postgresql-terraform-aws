@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-24T04:09:00Z'
-updated_date: '2026-12-24T14:57:00Z'
+updated_date: '2026-12-24T15:19:00Z'
 labels:
   - platform
 dependencies: []
@@ -48,6 +48,8 @@ scripts/_vm.sh 기본값은 아직 Secretive: VM_SSH_PUBKEY=~/.ssh/secretive_ai_
 4. 임시 env 없이 make vm-status·make test(VM) 가 되는지 확인(env 삭제는 유저가 한다).
 
 결정(2026-12-24 유저): (나) — UTM VM 이름을 원래(board-rocky9.8-5.14.0-687.10.1)로 되돌린다(유저가 직접). 스크립트 이름 기본값은 그대로, 키·agent 기본값과 안내만 enclave-ssh-queue 로.
+
+결정 변경(2026-12-25 유저): (나) 대신 (가) — UTM VM 이름에 -claude 를 붙인다(쓰는 에이전트 표시). 새 변수 VM_OWNER(기본 claude, 빈 값이면 접미사 없음)로 VM_NAME=<서비스>-rocky<OS>-<커널>-<VM_OWNER>. 게스트 hostname·ssh 별칭은 그대로(접미사 없음 — VM 안 hostname 이 이미 그렇고 신원 확인 기준이다). 유저의 VM 이름 되돌리기는 하지 않는다.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -63,4 +65,21 @@ scripts/_vm.sh 기본값은 아직 Secretive: VM_SSH_PUBKEY=~/.ssh/secretive_ai_
 6. (작은 것) 서명 거부 안내의 '맥 잠금 화면'은 Secretive 동작이었고 enclave-ssh-queue 에서는 확인 안 됨 → 안내는 '승인 창에서 거절·시간 초과', 테스트는 '잠금' 대신 '승인'. 참고(이 변경 밖): enclave-ssh-queue 가 사람 승인을 기다리는 동안 BatchMode ssh 는 ConnectTimeout 과 무관하게 기다린다 — 유저가 본 '행'(Plan-Approved 서명 대기)과 같은 꼴.
 7. (겉모양) 가짜 agent 목록의 키 이름을 ai-sign-claude-code@enclave-ssh-queue 로.
 8. (카드) 제목·AC #1 의 키 이름을 ai-sign-claude-code 로 고쳤다. 맥에 남은 ~/.ssh/secretive_*.pub 4개는 스크립트가 읽지 않는다 — 지우는 것은 유저 몫(README 에는 Secretive 경로를 두지 않는다는 TASK-80#3 때문에 적지 않음).
+
+### AC #2 임시 env 없이 make vm-status
+결정이 (나)→(가)로 바뀌었다(2026-12-25 유저): UTM 이름에 -claude 를 붙이는 쪽. VM_OWNER(기본 claude)를 더해 VM_NAME=board-rocky9.8-5.14.0-687.10.1-claude, hostname·ssh 별칭은 그대로(TASK-80#2 검사). 기본값만으로 네 임시 값(VM_NAME·VM_HOSTNAME·VM_SSH_AGENT·VM_SSH_PUBKEY)과 같아졌다.
+'env -u VM_NAME -u VM_HOSTNAME -u VM_SSH_AGENT -u VM_SSH_PUBKEY make vm-start' 뒤 같은 env 로 make vm-status:
+```
+./scripts/vm.sh status
+VM 'board-rocky9.8-5.14.0-687.10.1-claude': started (설정 5120 MiB, CPU 4)
+  IP: 192.168.64.15 (게스트 hostname board-rocky9-8-5-14-0-687-10-1)
+  VM 메모리: 전체 4649 MiB, 사용 가능 4174 MiB
+  게스트: Rocky 9.8 · 커널 5.14.0-687.10.1.el9_8.0.1.aarch64 (이름: Rocky 9.8 · 커널 5.14.0-687.10.1)
+==> 맥 브라우저: http://board.local (/etc/hosts: board.local → 192.168.64.15)
+  맥 여유 메모리: 1618 MiB
+```
+처음 표식 35(# ---- 35)를 이름 줄에 달았다가 source-header TASK-68#4(표식은 파일 순서대로 1..k)에 걸려, 번호 노트 대신 그 줄 위 짧은 주석으로 바꿨다.
+
+### DoD #1 make vm-status·make test(VM)
+make test(VM) all tests passed — 2026-12-25, 임시 env 를 뺀 채(env -u 넷), 323초. repo 243·source-header 20·deploy 156·tools 42·k8s 103·vm 146·platform 107·cost 68·sonar 92·test-layers 91 passed, 0 failed, backend BUILD SUCCESSFUL, frontend Test Files 62 passed, '==> all tests passed'. vm-status 출력은 위 AC #2.
 <!-- SECTION:NOTES:END -->

@@ -224,15 +224,15 @@ t_create_ok() {
   rc_is 0 || return 1
   called "curl" && called "qemu-img convert -f qcow2 -O raw" && called "qemu-img resize -f raw" && called "40G" \
     && called "hdiutil makehybrid -iso -joliet -default-volume-name cidata" \
-    && called "osascript $ROOT/deploy/dev-vm/create-vm.applescript board-rocky9.8-5.14.0-687.10.1 5120 4" && called "utmctl start --hide board-rocky9.8-5.14.0-687.10.1" || return 1
+    && called "osascript $ROOT/deploy/dev-vm/create-vm.applescript board-rocky9.8-5.14.0-687.10.1-claude 5120 4" && called "utmctl start --hide board-rocky9.8-5.14.0-687.10.1-claude" || return 1
   [ ! -e "$FAKE_HOME/.ssh/board-rocky9.8_ed25519" ] && not_called "ssh-keygen -t" || { echo "파일 개인키를 만들었다(TASK-70#B2)"; return 1; }
   test -f "$FAKE_HOME/cache/Rocky-9-GenericCloud-Base-9.8-20260525.0.aarch64.qcow2" || { echo "캐시에 이미지 없음"; ls -R "$FAKE_HOME/cache"; return 1; }
 }
-check "TASK-64#1 vm-create: 다운로드 → sha256 → raw 변환 + 40G → seed ISO(cidata) → AppleScript(board-rocky9.8-5.14.0-687.10.1 5120MiB CPU 4) → 시작" t_create_ok
+check "TASK-64#1 vm-create: 다운로드 → sha256 → raw 변환 + 40G → seed ISO(cidata) → AppleScript(board-rocky9.8-5.14.0-687.10.1-claude 5120MiB CPU 4) → 시작" t_create_ok
 t_create_exists() {
   fake_reset; echo stopped >"$FAKE_STATE/vm"
   run_capture vm_run ./scripts/vm.sh create
-  rc_is 1 && has_text "이미 있다" && has_text "board-rocky9.8-5.14.0-687.10.1" && has_text "UTM" && not_called "osascript" && not_called "curl"
+  rc_is 1 && has_text "이미 있다" && has_text "board-rocky9.8-5.14.0-687.10.1-claude" && has_text "UTM" && not_called "osascript" && not_called "curl"
 }
 t_create_start_fail() {
   fake_reset
@@ -542,7 +542,7 @@ check "TASK-64#3 ~/.ssh/config 가 없으면 Include 한 줄로 만든다(600)" 
 t_vm_start() {
   fake_reset; echo stopped >"$FAKE_STATE/vm"
   run_capture vm_run FAKE_VM_IP=192.168.64.7 ./scripts/vm.sh start
-  rc_is 0 && called "utmctl start --hide board-rocky9.8-5.14.0-687.10.1" && grep -q 'HostName 192.168.64.7' "$FAKE_HOME/.ssh/config.d/board-rocky9.8" && called "ssh" || return 1
+  rc_is 0 && called "utmctl start --hide board-rocky9.8-5.14.0-687.10.1-claude" && grep -q 'HostName 192.168.64.7' "$FAKE_HOME/.ssh/config.d/board-rocky9.8" && called "ssh" || return 1
   fake_reset
   run_capture vm_run ./scripts/vm.sh start
   rc_is 1 && has_text "make vm-create"
@@ -551,7 +551,7 @@ check "TASK-64#3 vm-start: 켜고 IP 로 ssh 설정을 다시 쓰고 ssh 가 될
 t_vm_stop() {
   fake_reset; echo started >"$FAKE_STATE/vm"
   run_capture vm_run ./scripts/vm.sh stop
-  rc_is 0 && called "utmctl stop --hide board-rocky9.8-5.14.0-687.10.1 --request" || return 1
+  rc_is 0 && called "utmctl stop --hide board-rocky9.8-5.14.0-687.10.1-claude --request" || return 1
   fake_reset; echo stopped >"$FAKE_STATE/vm"
   run_capture vm_run ./scripts/vm.sh stop
   rc_is 0 && not_called "utmctl stop"
@@ -843,7 +843,7 @@ t_readme_ops() {
 }
 check "TASK-64#7 README: 공유 추가 뒤 install.sh 재실행 명령·동시 실행 잠금·worktree·커밋 훅 시간 제한, test.sh 주석은 rsync 기본" t_readme_ops
 
-N_VM=board-rocky9.8-5.14.0-687.10.1  # ---- 56
+N_VM=board-rocky9.8-5.14.0-687.10.1-claude  # ---- 56
 N_HOST=board-rocky9-8-5-14-0-687-10-1
 N_SSH=board-rocky9.8
 EBPF_HOST=ebpf-wire-to-code-tracer-v2-0-0-rocky9-8
@@ -857,11 +857,21 @@ t69_names() {
   want="$(printf '%s\n' "$N_VM" "$N_HOST" "$N_SSH" /h/.ssh/enclave_ssh_queue_ai_claude_code.pub "/h/.ssh/${N_SSH}_ed25519" "/h/.ssh/known_hosts.$N_SSH" "/h/.ssh/config.d/$N_SSH" "/h/.cache/$N_SSH")"
   [ "$OUT" = "$want" ] || { echo "--- 기대:"; echo "$want"; echo "--- 실제:"; echo "$OUT"; return 1; }
   run_capture names_of VM_SERVICE=shop VM_OS_VERSION=9.9 VM_KERNEL_VERSION=5.14.0-700.1.1  # ---- 58
-  want="$(printf '%s\n' shop-rocky9.9-5.14.0-700.1.1 shop-rocky9-9-5-14-0-700-1-1 shop-rocky9.9 /h/.ssh/enclave_ssh_queue_ai_claude_code.pub /h/.ssh/shop-rocky9.9_ed25519 \
+  want="$(printf '%s\n' shop-rocky9.9-5.14.0-700.1.1-claude shop-rocky9-9-5-14-0-700-1-1 shop-rocky9.9 /h/.ssh/enclave_ssh_queue_ai_claude_code.pub /h/.ssh/shop-rocky9.9_ed25519 \
     /h/.ssh/known_hosts.shop-rocky9.9 /h/.ssh/config.d/shop-rocky9.9 /h/.cache/shop-rocky9.9)"
   [ "$OUT" = "$want" ] || { echo "--- 기대:"; echo "$want"; echo "--- 실제:"; echo "$OUT"; return 1; }
 }
 check "TASK-69#1 이름 조합: VM $N_VM · hostname $N_HOST · ssh 별칭·옛 파일 키(TASK-70: vm-authorize 이전용)·known_hosts·config.d·캐시 $N_SSH (VM_SERVICE·VM_OS_VERSION·VM_KERNEL_VERSION 에서), 접속 공개키는 enclave-ssh-queue" t69_names
+t80_owner_suffix() {  # UTM 이름 끝의 쓰는 에이전트(VM_OWNER) — hostname·ssh 별칭에는 붙지 않는다(게스트 hostname 이 신원 확인 기준)
+  local o
+  for o in "antigravity:board-rocky9.8-5.14.0-687.10.1-antigravity" ":board-rocky9.8-5.14.0-687.10.1"; do
+    run_capture names_of VM_OWNER="${o%%:*}"
+    rc_is 0 || return 1
+    [ "$(sed -n 1p <<<"$OUT")" = "${o#*:}" ] || { echo "VM_OWNER='${o%%:*}' → VM 이름 $(sed -n 1p <<<"$OUT") (기대 ${o#*:})"; return 1; }
+    [ "$(sed -n 2p <<<"$OUT")" = "$N_HOST" ] && [ "$(sed -n 3p <<<"$OUT")" = "$N_SSH" ] || { echo "VM_OWNER 가 hostname·ssh 별칭을 바꿨다:"; echo "$OUT"; return 1; }
+  done
+}
+check "TASK-80#2 UTM VM 이름 끝에 VM_OWNER(기본 claude, 빈 값이면 없음)를 붙이고 hostname·ssh 별칭은 그대로다" t80_owner_suffix
 t69_names_one_place() {
   grep -Eq '^VM_SERVICE="\$\{VM_SERVICE:-board\}"' scripts/_vm.sh && grep -Eq '^VM_OS_VERSION="\$\{VM_OS_VERSION:-9\.8\}"' scripts/_vm.sh \
     && grep -Eq '^VM_KERNEL_VERSION="\$\{VM_KERNEL_VERSION:-5\.14\.0-687\.10\.1\}"' scripts/_vm.sh || { echo "_vm.sh 에 VM_SERVICE·VM_OS_VERSION·VM_KERNEL_VERSION 기본값이 없다"; return 1; }  # ---- 59

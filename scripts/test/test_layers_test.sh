@@ -610,5 +610,10 @@ check "TASK-81#D2 make test(VM) 녹색 기록이 노트에 있다" card_notes 81
 check "TASK-79#D1 고치기 전 실패 재현 출력이 노트에 있다" card_notes 79 "### DoD #1 고치기 전 실패 재현"
 check "TASK-79#D2 make test(VM) 녹색 기록이 노트에 있다" card_notes 79 "make test(VM) all tests passed"
 
+# TASK-80 AC #2·DoD(VM 이름 되돌린 뒤 임시 env 없이 접속한 실측은 노트로만 남는다)
+check "TASK-80#2 임시 env 없이 make vm-status 가 접속한 출력이 노트에 있다" card_notes 80 "### AC #2 임시 env 없이 make vm-status"
+check "TASK-80#D1 make vm-status·make test(VM) 녹색 기록이 노트에 있다" card_notes 80 "make test(VM) all tests passed"
+check "TASK-80#D2 독립 리뷰 지적 반영 기록이 노트에 있다" card_notes 80 "독립 리뷰 서브에이전트 지적 반영"
+
 echo "test-layers: $passes passed, $failures failed"
 [ "$failures" -eq 0 ]

@@ -61,15 +61,16 @@ make frontend-dev                     # 터미널 2: http://localhost:3000
 ## 로컬 개발 환경 (Rocky 개발 VM, TASK-64)
 
 맥에는 컨테이너 런타임을 두지 않는다(Docker 삭제, [doc-4](backlog/docs/)). 컨테이너·테스트·(TASK-36 이후) k3s 는 UTM 의 Rocky Linux 9 VM
-`board-rocky9.8-5.14.0-687.10.1` 안에서 Podman 으로 돈다. AWS 의 Rocky EC2(TASK-52)와 같은 설치 스크립트([`deploy/rocky/install.sh`](deploy/rocky/install.sh))를 쓴다.
+`board-rocky9.8-5.14.0-687.10.1-claude` 안에서 Podman 으로 돈다. AWS 의 Rocky EC2(TASK-52)와 같은 설치 스크립트([`deploy/rocky/install.sh`](deploy/rocky/install.sh))를 쓴다.
 
 **이름 규칙**(TASK-69, [`scripts/_vm.sh`](scripts/_vm.sh) 맨 위 한 곳에서 조합): 서비스명 `VM_SERVICE`(board) + 고정 이미지의 OS 버전
 `VM_OS_VERSION`(9.8) + 그 이미지의 커널 `VM_KERNEL_VERSION`(5.14.0-687.10.1). 다른 프로젝트 VM 과 이름이 겹쳐 헷갈리지 않게 한다.
+UTM VM 이름 끝에만 이 VM 을 쓰는 에이전트 `VM_OWNER`(기본 `claude`, 빈 값이면 없음)를 붙인다(TASK-80) — 게스트 hostname·ssh 별칭에는 붙지 않는다.
 
 | 대상 | 이름 |
 |---|---|
-| UTM VM | `board-rocky9.8-5.14.0-687.10.1` |
-| 게스트 hostname·DHCP 이름(점 → 하이픈, 63자 이내) | `board-rocky9-8-5-14-0-687-10-1` |
+| UTM VM(끝은 쓰는 에이전트 `VM_OWNER`, 기본 `claude` — TASK-80) | `board-rocky9.8-5.14.0-687.10.1-claude` |
+| 게스트 hostname·DHCP 이름(점 → 하이픈, 63자 이내, `VM_OWNER` 는 붙지 않는다 — 신원 확인 기준) | `board-rocky9-8-5-14-0-687-10-1` |
 | ssh 별칭 · `~/.ssh/config.d/<별칭>` · known_hosts | `board-rocky9.8` · `~/.ssh/known_hosts.board-rocky9.8` |
 | ssh 별칭 · 접속 키(TASK-70·TASK-80, 이름과 무관) | enclave-ssh-queue 키 `ai-sign-claude-code` — 공개키 `~/.ssh/enclave_ssh_queue_ai_claude_code.pub`(`VM_SSH_PUBKEY`), agent 소켓 `VM_SSH_AGENT` |
 | 옛 파일 키(TASK-69, `make vm-authorize` 이전에만 쓴다) | `~/.ssh/board-rocky9.8_ed25519` |
@@ -94,7 +95,7 @@ make test        # 맥에서 실행해도 VM 안에서 돈다: rsync(작업 트�
 ```
 
 `make vm-create`(= `scripts/vm.sh create`) 순서:
-1. VM `board-rocky9.8-5.14.0-687.10.1`이 이미 있으면 만들지 않고 안내하며 실패한다.
+1. VM `board-rocky9.8-5.14.0-687.10.1-claude`이 이미 있으면 만들지 않고 안내하며 실패한다.
 2. 접속 키를 확인한다(아래 "접속 키"). 공개키 파일이 없거나 agent 에 그 키가 없으면 이미지를 받기 전에 실패한다. **파일 개인키는 만들지
    않는다**(TASK-70#B2) — seed 의 `ssh_authorized_keys`에는 enclave-ssh-queue 공개키 `~/.ssh/enclave_ssh_queue_ai_claude_code.pub`를 넣는다.
 3. Rocky 9.8 aarch64 GenericCloud 이미지를 `~/.cache/board-rocky9.8/`(저장소 밖 캐시)에 받고, 스크립트에 고정한 sha256 과 비교한다. Rocky 의
@@ -159,7 +160,7 @@ VM 안(install.sh `--profile dev`): Podman + 사용자 소켓(`/run/user/<uid>/p
 저장소를 VM 에 맞추는 법: 맥의 `make test`(등)는 매번 `rsync -a --delete`로 작업 트리(커밋 안 된 변경·`.git` 포함)를 VM 로컬 `/repo`에 맞춘 뒤
 실행한다. `node_modules`·`backend/build`·`.gradle`·`.terraform`처럼 플랫폼이 다른 산출물은 보내지 않고 VM 쪽 것을 그대로 쓰며(네이티브 모듈 darwin ↔ linux),
 `.env`·`deploy/*.local.txt` 같은 비밀 파일도 보내지 않는다. 한 방향(맥 → VM)이라 VM 안에서 고친 `/repo` 파일은 다음 동기화 때 덮인다.
-- (선택) 실시간 공유: UTM 창에서 `board-rocky9.8-5.14.0-687.10.1` → 편집 → 공유 → 디렉터리로 저장소를 직접 고르면(파일 선택 창이라 UTM 이 접근 권한을 기억한다)
+- (선택) 실시간 공유: UTM 창에서 `board-rocky9.8-5.14.0-687.10.1-claude` → 편집 → 공유 → 디렉터리로 저장소를 직접 고르면(파일 선택 창이라 UTM 이 접근 권한을 기억한다)
   VirtioFS(태그 `share`)가 VM `/mnt/share`에 마운트된다. UTM 의 Apple Virtualization 백엔드는 디렉터리 공유를 "여러 디렉터리 공유"로 내보내서
   `/mnt/share` 바로 아래에 고른 맥 폴더 이름의 디렉터리(`/mnt/share/react-next-spring-postgresql-terraform-aws`)가 하나 생긴다 — 설치 스크립트가
   그 디렉터리(태그 루트에 `.git`·`Makefile`이 있으면 루트)를 `/repo`로 bind 하고(fstab, 부팅 때도), 스크립트가 이를 알아보고 rsync 를 건너뛴다.
@@ -187,7 +188,7 @@ VM 안(install.sh `--profile dev`): Podman + 사용자 소켓(`/run/user/<uid>/p
   기준값은 [`deploy/k8s/budgets.txt`](deploy/k8s/budgets.txt).
 - 쓰지 않을 때는 `make vm-stop`.
 
-**다시 만들기**: UTM 에서 `board-rocky9.8-5.14.0-687.10.1`을 삭제한다(VM 안 데이터·Podman 이미지가 모두 지워진다 — 저장소는 맥에 있으니 그대로). 그 뒤 `make vm-create`.
+**다시 만들기**: UTM 에서 `board-rocky9.8-5.14.0-687.10.1-claude`을 삭제한다(VM 안 데이터·Podman 이미지가 모두 지워진다 — 저장소는 맥에 있으니 그대로). 그 뒤 `make vm-create`.
 이미지는 캐시에 남아 다시 받지 않는다. 새 VM 은 호스트 키가 바뀌므로 스크립트가 `~/.ssh/known_hosts.board-rocky9.8`을 지운다.
 
 `make test`를 맥에서 돌리는 방식은 "VM 안에서 실행"이다(맥 → VM 소켓 터널 대신, TASK-64#5). 이유: 맥에 컨테이너 런타임·도구가 없어도 되고, 테스트 도구 버전이
