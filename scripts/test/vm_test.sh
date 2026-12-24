@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ---
 # title: vm_test
-# description: Rocky 개발 VM 테스트 — 가짜 utmctl·ssh 로 vm.sh 생성·시작·사전 검사, 맥 make test 의 VM 프록시(rsync·잠금·worktree), install.sh 공유·고정 버전, 이름 조합·신원 불일치 거부, Secretive agent 키(ssh 블록·agent 확인·파일 개인키 없음, 응답 끊김만 인증 단계에서 다시)·make vm-authorize 를 검증
+# description: Rocky 개발 VM 테스트 — 가짜 utmctl·ssh 로 vm.sh 생성·시작·사전 검사, 맥 make test 의 VM 프록시(rsync·잠금·worktree), install.sh 공유·고정 버전, 이름 조합·신원 불일치 거부, enclave-ssh-queue agent 키(ssh 블록·agent 확인·파일 개인키 없음, 응답 끊김만 인증 단계에서 다시)·make vm-authorize 를 검증
 # authors: [coralstay]
 # license: AGPL-3.0-only
 # status: draft
@@ -77,12 +77,12 @@ if [ "${1:-}" = -G ]; then  # ---- 4
     $1 == "IdentityFile" { v = $2; gsub(/"/, "", v); print "identityfile " v }' "$f"
   exit 0
 fi
-# FAKE_SSH_AGENT_FLAKY=N: (FAKE_SSH_AGENT_FLAKY_ON 이 있으면 그 문자열이 든 호출만) 처음 N번은 Secretive 응답 끊김으로 인증 실패(원격 명령은 돌지 않는다)
+# FAKE_SSH_AGENT_FLAKY=N: (FAKE_SSH_AGENT_FLAKY_ON 이 있으면 그 문자열이 든 호출만) 처음 N번은 enclave-ssh-queue 응답 끊김으로 인증 실패(원격 명령은 돌지 않는다)
 if [ "${FAKE_SSH_AGENT_FLAKY:-0}" -gt 0 ] && { [ -z "${FAKE_SSH_AGENT_FLAKY_ON:-}" ] || [[ "$*" == *"$FAKE_SSH_AGENT_FLAKY_ON"* ]]; }; then
   n="$(cat "$FAKE_STATE/agent-flaky" 2>/dev/null || echo 0)"
   if [ "$n" -lt "$FAKE_SSH_AGENT_FLAKY" ]; then
     echo $((n + 1)) >"$FAKE_STATE/agent-flaky"
-    printf 'sign_and_send_pubkey: signing failed for ECDSA "secretive_ai_claude_code.pub" from agent: communication with agent failed\nrocky@192.168.64.7: Permission denied (publickey).\n' >&2
+    printf 'sign_and_send_pubkey: signing failed for ECDSA "enclave_ssh_queue_ai_claude_code.pub" from agent: communication with agent failed\nrocky@192.168.64.7: Permission denied (publickey).\n' >&2
     exit 255
   fi
 fi
@@ -187,14 +187,14 @@ chmod +x "$FAKE/bin/"*
 
 FAKE_HOME="$TMP/home"
 IMG_SHA="$(printf '%s' FAKE-IMAGE | { if command -v sha256sum >/dev/null 2>&1; then sha256sum; else shasum -a 256; fi; } | cut -d' ' -f1)"
-PUB_LINE="ecdsa-sha2-nistp256 AAAAE2FAKESECRETIVE ai-claude-code@secretive"
+PUB_LINE="ecdsa-sha2-nistp256 AAAAE2FAKEENCLAVE ai-sign-claude-code@enclave-ssh-queue"
 OLD_PUB_LINE="ssh-ed25519 AAAAC3FAKEOLDFILEKEY board-rocky9.8-5.14.0-687.10.1"
 fake_reset() {  # ---- 10
   rm -rf "$FAKE_STATE" "$FAKE_HOME"; mkdir -p "$FAKE_STATE" "$FAKE_HOME/.ssh"
   : >"$FAKE_STATE/calls.log"
-  printf '%s\n' "$PUB_LINE" >"$FAKE_HOME/.ssh/secretive_ai_claude_code.pub"
+  printf '%s\n' "$PUB_LINE" >"$FAKE_HOME/.ssh/enclave_ssh_queue_ai_claude_code.pub"
   mkdir -p "$FAKE_HOME/.ssh/config.d"
-  printf 'Host board-rocky9.8\n  IdentityFile "~/.ssh/secretive_ai_claude_code.pub"\n  IdentityAgent "~/agent.sock"\n' >"$FAKE_HOME/.ssh/config.d/board-rocky9.8"
+  printf 'Host board-rocky9.8\n  IdentityFile "~/.ssh/enclave_ssh_queue_ai_claude_code.pub"\n  IdentityAgent "~/agent.sock"\n' >"$FAKE_HOME/.ssh/config.d/board-rocky9.8"
 }
 vm_run() {  # ---- 11
   env PATH="$FAKE/bin:$PATH" HOME="$FAKE_HOME" VM_HOST_OS=Darwin UTMCTL="$FAKE/bin/utmctl" VM_ASSUME_TTY=1 HOSTS_FILE="${HOSTS_FILE:-$TMP/hosts-none}" \
@@ -298,7 +298,7 @@ t_user_data() {
   run_capture vm_run FAKE_VM_IP=192.168.64.9 ./scripts/vm.sh create
   rc_is 0 || return 1
   local ud="$FAKE_STATE/seed/user-data" md="$FAKE_STATE/seed/meta-data" pub
-  pub="$(cat "$FAKE_HOME/.ssh/secretive_ai_claude_code.pub")"
+  pub="$(cat "$FAKE_HOME/.ssh/enclave_ssh_queue_ai_claude_code.pub")"
   grep -qx '#cloud-config' <<<"$(head -n1 "$ud")" && grep -qF "$pub" "$ud" && grep -q 'NOPASSWD:ALL' "$ud" \
     && grep -q "uid: $(id -u)" "$ud" && grep -q 'ssh_pwauth: false' "$ud" && grep -q 'lock_passwd: true' "$ud" \
     && grep -q 'deploy/rocky/install.sh' "$ud" && grep -q -- '--profile dev' "$ud" && grep -q 'encoding: b64' "$ud" \
@@ -306,7 +306,7 @@ t_user_data() {
   local b64; b64="$(base64 <deploy/rocky/install.sh | tr -d '\n')"  # ---- 14
   grep -qF "$b64" <<<"$(tr -d '\n ' <"$ud")" || { echo "install.sh 본문이 seed 에 없다"; return 1; }
 }
-check "TASK-64#2 cloud-init: Secretive 공개키(TASK-70)·비밀번호 로그인 없음·NOPASSWD sudo·맥과 같은 uid·install.sh(--profile dev) 실행" t_user_data
+check "TASK-64#2 cloud-init: enclave-ssh-queue 공개키(TASK-70)·비밀번호 로그인 없음·NOPASSWD sudo·맥과 같은 uid·install.sh(--profile dev) 실행" t_user_data
 I=deploy/rocky/install.sh
 check "TASK-64#2 install.sh 는 실행 가능하고 bash 문법이 맞다" sh -c "test -x $I && bash -n $I"
 check "TASK-64#2 install.sh 는 SELinux 를 끄지 않고 enforcing 을 확인한다" sh -c "
@@ -500,7 +500,7 @@ t_ssh_config() {
   grep -q 'Host github.com' "$cfg" && [ "$(wc -l <"$cfg" | tr -d ' ')" = 3 ] || { echo "원래 설정이 바뀌었다"; cat "$cfg"; return 1; }
   bak_count() { local f n=0; for f in "$FAKE_HOME"/.ssh/config.bak-board-rocky9.8*; do [ -e "$f" ] && n=$((n + 1)); done; echo "$n"; }
   [ "$(bak_count)" = 1 ] || { echo "백업 없음"; ls -a "$FAKE_HOME/.ssh"; return 1; }
-  grep -q '^Host board-rocky9\.8$' "$inc" && grep -q 'HostName 192.168.64.7' "$inc" && grep -qF 'IdentityFile "~/.ssh/secretive_ai_claude_code.pub"' "$inc" \
+  grep -q '^Host board-rocky9\.8$' "$inc" && grep -q 'HostName 192.168.64.7' "$inc" && grep -qF 'IdentityFile "~/.ssh/enclave_ssh_queue_ai_claude_code.pub"' "$inc" \
     && grep -q 'IdentitiesOnly yes' "$inc" && grep -qF 'UserKnownHostsFile "~/.ssh/known_hosts.board-rocky9.8"' "$inc" || { cat "$inc"; return 1; }
   run_capture vm_run FAKE_VM_IP=192.168.64.8 ./scripts/vm.sh ssh-config  # ---- 31
   rc_is 0 && [ "$(grep -c 'Include config.d/board-rocky9.8' "$cfg")" = 1 ] && grep -q 'HostName 192.168.64.8' "$inc" \
@@ -854,14 +854,14 @@ t69_names() {
   run_capture names_of
   rc_is 0 || return 1
   local want
-  want="$(printf '%s\n' "$N_VM" "$N_HOST" "$N_SSH" /h/.ssh/secretive_ai_claude_code.pub "/h/.ssh/${N_SSH}_ed25519" "/h/.ssh/known_hosts.$N_SSH" "/h/.ssh/config.d/$N_SSH" "/h/.cache/$N_SSH")"
+  want="$(printf '%s\n' "$N_VM" "$N_HOST" "$N_SSH" /h/.ssh/enclave_ssh_queue_ai_claude_code.pub "/h/.ssh/${N_SSH}_ed25519" "/h/.ssh/known_hosts.$N_SSH" "/h/.ssh/config.d/$N_SSH" "/h/.cache/$N_SSH")"
   [ "$OUT" = "$want" ] || { echo "--- 기대:"; echo "$want"; echo "--- 실제:"; echo "$OUT"; return 1; }
   run_capture names_of VM_SERVICE=shop VM_OS_VERSION=9.9 VM_KERNEL_VERSION=5.14.0-700.1.1  # ---- 58
-  want="$(printf '%s\n' shop-rocky9.9-5.14.0-700.1.1 shop-rocky9-9-5-14-0-700-1-1 shop-rocky9.9 /h/.ssh/secretive_ai_claude_code.pub /h/.ssh/shop-rocky9.9_ed25519 \
+  want="$(printf '%s\n' shop-rocky9.9-5.14.0-700.1.1 shop-rocky9-9-5-14-0-700-1-1 shop-rocky9.9 /h/.ssh/enclave_ssh_queue_ai_claude_code.pub /h/.ssh/shop-rocky9.9_ed25519 \
     /h/.ssh/known_hosts.shop-rocky9.9 /h/.ssh/config.d/shop-rocky9.9 /h/.cache/shop-rocky9.9)"
   [ "$OUT" = "$want" ] || { echo "--- 기대:"; echo "$want"; echo "--- 실제:"; echo "$OUT"; return 1; }
 }
-check "TASK-69#1 이름 조합: VM $N_VM · hostname $N_HOST · ssh 별칭·옛 파일 키(TASK-70: vm-authorize 이전용)·known_hosts·config.d·캐시 $N_SSH (VM_SERVICE·VM_OS_VERSION·VM_KERNEL_VERSION 에서), 접속 공개키는 Secretive" t69_names
+check "TASK-69#1 이름 조합: VM $N_VM · hostname $N_HOST · ssh 별칭·옛 파일 키(TASK-70: vm-authorize 이전용)·known_hosts·config.d·캐시 $N_SSH (VM_SERVICE·VM_OS_VERSION·VM_KERNEL_VERSION 에서), 접속 공개키는 enclave-ssh-queue" t69_names
 t69_names_one_place() {
   grep -Eq '^VM_SERVICE="\$\{VM_SERVICE:-board\}"' scripts/_vm.sh && grep -Eq '^VM_OS_VERSION="\$\{VM_OS_VERSION:-9\.8\}"' scripts/_vm.sh \
     && grep -Eq '^VM_KERNEL_VERSION="\$\{VM_KERNEL_VERSION:-5\.14\.0-687\.10\.1\}"' scripts/_vm.sh || { echo "_vm.sh 에 VM_SERVICE·VM_OS_VERSION·VM_KERNEL_VERSION 기본값이 없다"; return 1; }  # ---- 59
@@ -961,7 +961,7 @@ t69_hostkeyalias() {
     || { echo "HostKeyAlias $N_SSH 가 없다"; cat "$FAKE_HOME/.ssh/config.d/$N_SSH"; return 1; }
 }
 check "TASK-69#3 TASK-69#B1 생성 ssh 설정에 HostKeyAlias(별칭) — IP 가 바뀌어도 호스트 키가 고정된다" t69_hostkeyalias
-# TASK-69#5·#B2 의 키 규칙(파일 키 + 암호 + 맥 키체인)은 TASK-70 이 Secretive agent 키로 바꿨다(아래 -N 검사 줄의 노트). 아직 맞는 부분 —
+# TASK-69#5·#B2 의 키 규칙(파일 키 + 암호 + 맥 키체인)은 TASK-70 이 Secretive agent 키로, TASK-80 이 enclave-ssh-queue agent 키로 바꿨다(아래 -N 검사 줄의 노트). 아직 맞는 부분 —
 # 암호 없는 키를 만들지 않는다, 이제는 파일 개인키 자체를 만들지 않는다 — 은 TASK-69#5·#B2 표식을 단 채 남긴다
 t70_ssh_block() {
   fake_reset; echo started >"$FAKE_STATE/vm"
@@ -969,38 +969,38 @@ t70_ssh_block() {
   rc_is 0 || return 1
   local inc="$FAKE_HOME/.ssh/config.d/$N_SSH"
   grep -qx "Include config.d/$N_SSH" <<<"$(head -n1 "$FAKE_HOME/.ssh/config")" || { cat "$FAKE_HOME/.ssh/config"; return 1; }
-  grep -q "^Host $N_SSH\$" "$inc" && grep -qx '  IdentityFile "~/.ssh/secretive_ai_claude_code.pub"' "$inc" && grep -qx '  IdentitiesOnly yes' "$inc" \
+  grep -q "^Host $N_SSH\$" "$inc" && grep -qx '  IdentityFile "~/.ssh/enclave_ssh_queue_ai_claude_code.pub"' "$inc" && grep -qx '  IdentitiesOnly yes' "$inc" \
     && grep -qx '  IdentityAgent "~/agent.sock"' "$inc" && grep -qx "  UserKnownHostsFile \"~/.ssh/known_hosts.$N_SSH\"" "$inc" \
     && grep -qx "  HostKeyAlias $N_SSH" "$inc" && grep -qx '  StrictHostKeyChecking accept-new' "$inc" || { cat "$inc"; return 1; }  # ---- 69
   ! grep -nE 'UseKeychain|AddKeysToAgent|_ed25519' "$inc" || { echo "키체인 옵션·파일 개인키 참조가 남았다"; return 1; }
   [ "$(grep -c '^[[:space:]]*IdentityFile' "$inc")" = 1 ] && grep -q '\.pub"$' <<<"$(grep '^[[:space:]]*IdentityFile' "$inc")" || { echo "IdentityFile 은 공개키 하나여야"; cat "$inc"; return 1; }
 }
-check "TASK-70#1 생성 ssh 블록: IdentityFile <Secretive 공개키>·IdentitiesOnly yes·IdentityAgent <VM_SSH_AGENT>(경로는 모두 따옴표), UseKeychain·AddKeysToAgent·파일 개인키 없음, HostKeyAlias·accept-new 유지" t70_ssh_block
+check "TASK-70#1 생성 ssh 블록: IdentityFile <enclave-ssh-queue 공개키>·IdentitiesOnly yes·IdentityAgent <VM_SSH_AGENT>(경로는 모두 따옴표), UseKeychain·AddKeysToAgent·파일 개인키 없음, HostKeyAlias·accept-new 유지" t70_ssh_block
 t70_agent_default() {
   run_capture env -i PATH="$PATH" HOME=/h bash -c 'source scripts/_vm.sh && printf "%s\n" "$VM_SSH_PUBKEY" "$VM_SSH_AGENT"'
-  [ "$OUT" = "$(printf '%s\n' /h/.ssh/secretive_ai_claude_code.pub /h/Library/Containers/com.maxgoedjen.Secretive.SecretAgent/Data/socket.ssh)" ] || { echo "$OUT"; return 1; }
+  [ "$OUT" = "$(printf '%s\n' /h/.ssh/enclave_ssh_queue_ai_claude_code.pub "/h/Library/Application Support/enclave-ssh-queue/agent.sock")" ] || { echo "$OUT"; return 1; }
   run_capture env -i PATH="$PATH" HOME=/h SSH_AUTH_SOCK=/tmp/other.sock VM_SSH_AGENT=/x/a.sock VM_SSH_PUBKEY=/x/k.pub bash -c 'source scripts/_vm.sh && printf "%s\n" "$VM_SSH_PUBKEY" "$VM_SSH_AGENT"'  # ---- 70
   [ "$OUT" = "$(printf '%s\n' /x/k.pub /x/a.sock)" ] || { echo "$OUT"; return 1; }
   run_capture env -i PATH="$PATH" HOME=/h SSH_AUTH_SOCK=/tmp/other.sock bash -c 'source scripts/_vm.sh && printf "%s\n" "$VM_SSH_AGENT"'
-  [ "$OUT" = /h/Library/Containers/com.maxgoedjen.Secretive.SecretAgent/Data/socket.ssh ] || { echo "SSH_AUTH_SOCK 을 따라갔다: $OUT"; return 1; }
+  [ "$OUT" = "/h/Library/Application Support/enclave-ssh-queue/agent.sock" ] || { echo "SSH_AUTH_SOCK 을 따라갔다: $OUT"; return 1; }
 }
-check "TASK-70#1 IdentityAgent 기본값은 Secretive 소켓(SSH_AUTH_SOCK 을 따르지 않는다), VM_SSH_AGENT·VM_SSH_PUBKEY 로 덮는다" t70_agent_default
+check "TASK-70#1 IdentityAgent 기본값은 enclave-ssh-queue 소켓(SSH_AUTH_SOCK 을 따르지 않는다), VM_SSH_AGENT·VM_SSH_PUBKEY 로 덮는다" t70_agent_default
 check "TASK-69#5 TASK-69#B2 스크립트에 암호 없는 키 생성(ssh-keygen -N)이 없다" sh -c '! grep -nE "ssh-keygen[^#]*-N" scripts/*.sh'  # ---- 71
 t70_no_file_key() {
   fake_reset
   run_capture vm_run FAKE_VM_IP=192.168.64.9 ./scripts/vm.sh create
   rc_is 0 || return 1
   not_called "ssh-keygen -t" && not_called "ssh-add --apple-use-keychain" || return 1
-  local extra; extra="$(cd "$FAKE_HOME/.ssh" && find . -type f ! -name secretive_ai_claude_code.pub ! -name config ! -path './config.d/*' ! -name "known_hosts.$N_SSH" | sort)"
+  local extra; extra="$(cd "$FAKE_HOME/.ssh" && find . -type f ! -name enclave_ssh_queue_ai_claude_code.pub ! -name config ! -path './config.d/*' ! -name "known_hosts.$N_SSH" | sort)"
   [ -z "$extra" ] || { echo "~/.ssh 에 생긴 파일: $extra"; return 1; }
-  grep -qF -- "- $PUB_LINE" "$FAKE_STATE/seed/user-data" || { echo "seed ssh_authorized_keys 에 Secretive 공개키가 없다"; cat "$FAKE_STATE/seed/user-data"; return 1; }
+  grep -qF -- "- $PUB_LINE" "$FAKE_STATE/seed/user-data" || { echo "seed ssh_authorized_keys 에 enclave-ssh-queue 공개키가 없다"; cat "$FAKE_STATE/seed/user-data"; return 1; }
   ! grep -nE 'ssh-keygen[^#]*-t |vm_make_key|vm_check_existing_key|VM_SSH_KEY([^_A-Z]|$)' scripts/*.sh || { echo "파일 키 생성·검사 코드가 남았다"; return 1; }
 }
-check "TASK-69#5 TASK-69#B2 TASK-70#3 TASK-70#B2 vm-create 는 파일 개인키를 만들지 않고(암호 없는 키는 물론) seed ssh_authorized_keys 에 Secretive 공개키(VM_SSH_PUBKEY)를 넣는다" t70_no_file_key
+check "TASK-69#5 TASK-69#B2 TASK-70#3 TASK-70#B2 vm-create 는 파일 개인키를 만들지 않고(암호 없는 키는 물론) seed ssh_authorized_keys 에 enclave-ssh-queue 공개키(VM_SSH_PUBKEY)를 넣는다" t70_no_file_key
 t70_create_no_pub() {
-  fake_reset; rm -f "$FAKE_HOME/.ssh/secretive_ai_claude_code.pub"
+  fake_reset; rm -f "$FAKE_HOME/.ssh/enclave_ssh_queue_ai_claude_code.pub"
   run_capture vm_run FAKE_VM_IP=192.168.64.9 ./scripts/vm.sh create
-  rc_is 1 && has_text "secretive_ai_claude_code.pub" && has_text "Secretive" && not_called "curl" && not_called "osascript" && not_called "ssh-keygen -t"
+  rc_is 1 && has_text "enclave_ssh_queue_ai_claude_code.pub" && has_text "enclave-ssh-queue" && not_called "curl" && not_called "osascript" && not_called "ssh-keygen -t"
 }
 check "TASK-70#3 TASK-70#B1 공개키가 없으면 vm-create 는 이미지 받기·VM 만들기 전에 실패하고 키를 만들지 않는다" t70_create_no_pub
 
@@ -1016,25 +1016,25 @@ t70_vm_cmds() {
     [ "$RC" != 0 ] || { echo "($c) rc=0"; echo "$out"; return 1; }
     not_called "utmctl start" && not_called "rsync" || { echo "($c)"; return 1; }
     [ -z "${T70_WANT:-}" ] || grep -qF -- "$T70_WANT" <<<"$out" || { echo "($c) '$T70_WANT' 없음"; echo "$out"; return 1; }
-    grep -qF "Secretive" <<<"$out" || { echo "($c) 해결 안내(Secretive) 없음"; echo "$out"; return 1; }
+    grep -qF "enclave-ssh-queue" <<<"$out" || { echo "($c) 해결 안내(enclave-ssh-queue) 없음"; echo "$out"; return 1; }
   done
 }
 t70_b1_no_pub() {
   local c
   for c in "./scripts/vm.sh preflight" "./scripts/vm.sh status" "./scripts/vm.sh ssh" "./scripts/vm.sh start" "./scripts/test.sh" "./scripts/vm.sh authorize"; do
-    fake_reset; rm -f "$FAKE_HOME/.ssh/secretive_ai_claude_code.pub"; echo started >"$FAKE_STATE/vm"; [ "$c" = "./scripts/vm.sh start" ] && echo stopped >"$FAKE_STATE/vm"
+    fake_reset; rm -f "$FAKE_HOME/.ssh/enclave_ssh_queue_ai_claude_code.pub"; echo started >"$FAKE_STATE/vm"; [ "$c" = "./scripts/vm.sh start" ] && echo stopped >"$FAKE_STATE/vm"
     # shellcheck disable=SC2086 # 명령과 인자를 단어로 나눈다
     run_capture vm_run FAKE_VM_IP=192.168.64.7 $c
-    [ "$RC" != 0 ] && has_text "공개키" && has_text "secretive_ai_claude_code.pub" && has_text "Secretive" && not_called "utmctl start" || { echo "($c)"; return 1; }
+    [ "$RC" != 0 ] && has_text "공개키" && has_text "enclave_ssh_queue_ai_claude_code.pub" && has_text "enclave-ssh-queue" && not_called "utmctl start" || { echo "($c)"; return 1; }
     ! grep -q "^ssh " "$FAKE_STATE/calls.log" || { echo "($c) 공개키가 없는데 ssh 를 불렀다"; calls; return 1; }
   done
 }
-check "TASK-70#2 TASK-70#B1 공개키 파일이 없으면 preflight·status·ssh·start·make test(프록시)·authorize 가 ssh·utmctl start 전에 이유·해결(Secretive)을 내고 실패한다" t70_b1_no_pub
+check "TASK-70#2 TASK-70#B1 공개키 파일이 없으면 preflight·status·ssh·start·make test(프록시)·authorize 가 ssh·utmctl start 전에 이유·해결(enclave-ssh-queue)을 내고 실패한다" t70_b1_no_pub
 t70_b1_not_in_agent() {
-  T70_WANT="SHA256:FAKEFP" t70_vm_cmds FAKE_AGENT_KEYS="256 SHA256:OTHERKEY ai-antigravity (ECDSA)" || return 1
-  T70_WANT="Secretive 앱" t70_vm_cmds FAKE_AGENT_KEYS= || return 1
+  T70_WANT="SHA256:FAKEFP" t70_vm_cmds FAKE_AGENT_KEYS="256 SHA256:OTHERKEY ai-sign-antigravity (ECDSA)" || return 1
+  T70_WANT="EnclaveSSHQueue 앱" t70_vm_cmds FAKE_AGENT_KEYS= || return 1
   T70_WANT="~/agent.sock" t70_vm_cmds FAKE_AGENT_DOWN=1 || return 1
-  T70_WANT="secretive_ai_claude_code.pub" t70_vm_cmds FAKE_KEY_BAD=1
+  T70_WANT="enclave_ssh_queue_ai_claude_code.pub" t70_vm_cmds FAKE_KEY_BAD=1
 }
 check "TASK-70#2 TASK-70#B1 agent(ssh-add -l)에 그 지문이 없거나 agent 소켓에 닿지 못하거나 공개키를 읽지 못하면 VM 명령 전에 지문·소켓·해결을 내고 실패한다" t70_b1_not_in_agent
 t70_b1_order() {
@@ -1048,7 +1048,7 @@ t70_b1_order() {
 }
 check "TASK-70#2 TASK-70#B1 agent 확인은 VM_SSH_AGENT 소켓에 묻고(SSH_AUTH_SOCK), 첫 ssh 보다 먼저, 한 번만 한다" t70_b1_order
 t70_b1_stopped_first() {
-  fake_reset; rm -f "$FAKE_HOME/.ssh/secretive_ai_claude_code.pub"; echo stopped >"$FAKE_STATE/vm"
+  fake_reset; rm -f "$FAKE_HOME/.ssh/enclave_ssh_queue_ai_claude_code.pub"; echo stopped >"$FAKE_STATE/vm"
   run_capture vm_run ./scripts/vm.sh status
   rc_is 0 && has_text "stopped" && not_called "ssh "
 }
@@ -1057,7 +1057,7 @@ check "TASK-70#2 스크립트(ssh 실패 안내 vm_ssh_fail_hint 포함)에 ssh-
 t69_identity_unreadable_hint() {
   fake_reset; echo started >"$FAKE_STATE/vm"  # ---- 72
   run_capture vm_run FAKE_SSH_ERR="rocky@192.168.64.7: Permission denied (publickey,gssapi-keyex,gssapi-with-mic)." ./scripts/test.sh
-  rc_is 1 && has_text "Permission denied" && has_text "make vm-authorize" && has_text "secretive_ai_claude_code.pub" && lacks_text "make vm-start" \
+  rc_is 1 && has_text "Permission denied" && has_text "make vm-authorize" && has_text "enclave_ssh_queue_ai_claude_code.pub" && lacks_text "make vm-start" \
     && lacks_text "ssh-add --apple-use-keychain" && not_called "make test" || return 1
   fake_reset; echo started >"$FAKE_STATE/vm"  # ---- 73
   run_capture vm_run FAKE_SSH_FAIL=1 ./scripts/test.sh
@@ -1075,10 +1075,10 @@ t70_agent_sign_refused_hint() {
     fake_reset; echo started >"$FAKE_STATE/vm"
     run_capture vm_run FAKE_SSH_ERR="$e
 rocky@192.168.64.7: Permission denied (publickey)." ./scripts/test.sh
-    rc_is 1 && has_text "Secretive" && has_text "잠금" && lacks_text "make vm-authorize" && not_called "make test" || return 1
+    rc_is 1 && has_text "enclave-ssh-queue" && has_text "잠금" && lacks_text "make vm-authorize" && not_called "make test" || return 1
   done
 }
-check "TASK-70#2 TASK-70#B1 맥 쪽 서명 거부(agent refused operation·communication with agent failed)는 잠금 화면·Secretive 를 안내하고 make vm-authorize 로 보내지 않는다" t70_agent_sign_refused_hint
+check "TASK-70#2 TASK-70#B1 맥 쪽 서명 거부(agent refused operation·communication with agent failed)는 잠금 화면·enclave-ssh-queue 를 안내하고 make vm-authorize 로 보내지 않는다" t70_agent_sign_refused_hint
 ssh_count() { grep -c -- "$1" "$FAKE_STATE/calls.log" 2>/dev/null || true; }
 t36_ssh_agent_retry() {
   fake_reset; echo started >"$FAKE_STATE/vm"
@@ -1089,7 +1089,7 @@ t36_ssh_agent_retry() {
   run_capture vm_run FAKE_SSH_AGENT_FLAKY=9 bash -c 'source scripts/_vm.sh; vm_ssh hostname'
   rc_is 255 && has_text "communication with agent failed" && [ "$(ssh_count ' hostname$')" = 3 ] || { echo "최대 2번 더(모두 3번)"; calls; return 1; }
 }
-check "TASK-36#8 TASK-70#B1 vm_ssh 는 Secretive 응답 끊김(communication with agent failed, 종료 코드 255)이면 몇 초 뒤 최대 2번 더 하고, 그래도 안 되면 그 오류로 실패한다" t36_ssh_agent_retry
+check "TASK-36#8 TASK-70#B1 vm_ssh 는 enclave-ssh-queue 응답 끊김(communication with agent failed, 종료 코드 255)이면 몇 초 뒤 최대 2번 더 하고, 그래도 안 되면 그 오류로 실패한다" t36_ssh_agent_retry
 t36_ssh_no_retry_other() {
   local e
   for e in 'sign_and_send_pubkey: signing failed for ECDSA "x.pub" from agent: agent refused operation' \
@@ -1160,13 +1160,13 @@ t69_docs() {
   grep -q "$N_SSH" deploy/k8s/budgets.txt || { echo "budgets.txt 에 새 이름이 없다"; return 1; }
   local sec; sec="$(awk '/^## 로컬 개발 환경/ { f = 1; print; next } f && /^## / { exit } f { print }' README.md)"
   local w
-  for w in "$N_VM" "$N_HOST" "$N_SSH" "VM_SERVICE" "VM_OS_VERSION" "VM_KERNEL_VERSION" "~/.ssh/${N_SSH}_ed25519" "secretive_ai_claude_code.pub" "rocky-dev"; do
+  for w in "$N_VM" "$N_HOST" "$N_SSH" "VM_SERVICE" "VM_OS_VERSION" "VM_KERNEL_VERSION" "~/.ssh/${N_SSH}_ed25519" "enclave_ssh_queue_ai_claude_code.pub" "rocky-dev"; do
     grep -qF -- "$w" <<<"$sec" || { echo "README 로컬 개발 환경 절에 '$w' 가 없다"; return 1; }
   done
 }
 check "TASK-69#6 README·Makefile·budgets.txt(와 스크립트·설치 주석)가 새 이름을 쓰고, README 는 이름 규칙과 옛 rocky-dev 정리(직접)를 안내한다" t69_docs
 
-# ================================================================ TASK-70#4 · B3 make vm-authorize (기존 VM 에 Secretive 공개키)
+# ================================================================ TASK-70#4 · B3 make vm-authorize (기존 VM 에 enclave-ssh-queue 공개키)
 check "TASK-70#4 make vm-authorize 는 scripts/vm.sh authorize, DROP_OLD=1 이면 --drop-old" sh -c '
   make -n vm-authorize | grep -qx "./scripts/vm.sh authorize *" && make -n vm-authorize DROP_OLD=1 | grep -qx "./scripts/vm.sh authorize --drop-old" \
     && grep -Eq "^\.PHONY:.* vm-authorize( |$)" Makefile'
@@ -1175,7 +1175,7 @@ t70_auth_present() {
   fake_reset; echo started >"$FAKE_STATE/vm"; old_key
   run_capture vm_run FAKE_VM_IP=192.168.64.7 ./scripts/vm.sh authorize
   rc_is 0 && has_text "이미" && has_text "BatchMode" && has_text "$N_HOST" && not_called " -i " && not_called "vm-authorize-add" && not_called "vm-authorize-drop" || return 1
-  grep -qx '  IdentityFile "~/.ssh/secretive_ai_claude_code.pub"' "$FAKE_HOME/.ssh/config.d/$N_SSH" || { echo "ssh 설정을 새 형식으로 쓰지 않았다"; return 1; }  # ---- 78
+  grep -qx '  IdentityFile "~/.ssh/enclave_ssh_queue_ai_claude_code.pub"' "$FAKE_HOME/.ssh/config.d/$N_SSH" || { echo "ssh 설정을 새 형식으로 쓰지 않았다"; return 1; }  # ---- 78
   fake_reset; echo started >"$FAKE_STATE/vm"
   run_capture vm_run FAKE_VM_IP=192.168.64.7 VM_ASSUME_TTY=0 ./scripts/vm.sh authorize
   rc_is 0 && has_text "이미" && not_called " -i "
@@ -1184,7 +1184,7 @@ check "TASK-70#4 authorize: 새 공개키로 BatchMode 가 이미 되면(지금 
 t70_auth_add() {
   fake_reset; echo started >"$FAKE_STATE/vm"; old_key
   run_capture vm_run FAKE_VM_IP=192.168.64.7 FAKE_NEWKEY_DENIED=1 ./scripts/vm.sh authorize
-  rc_is 0 && called "-o IdentitiesOnly=yes -i $FAKE_HOME/.ssh/${N_SSH}_ed25519 $N_SSH" && called ": vm-authorize-add" && called "AAAAE2FAKESECRETIVE" \
+  rc_is 0 && called "-o IdentitiesOnly=yes -i $FAKE_HOME/.ssh/${N_SSH}_ed25519 $N_SSH" && called ": vm-authorize-add" && called "AAAAE2FAKEENCLAVE" \
     && called "$N_HOST" && not_called "vm-authorize-drop" && has_text "DROP_OLD=1" || return 1
   local add after
   add="$(grep -n "vm-authorize-add" "$FAKE_STATE/calls.log" | head -n1 | cut -d: -f1)"
@@ -1240,10 +1240,10 @@ t70_auth_conn_refused() {
 check "TASK-70#4 authorize: 새 키 접속이 Permission denied 가 아니면(연결 거부·시간 초과) 옛 키로 넘어가지 않고 부팅·IP 안내 후 멈춘다" t70_auth_conn_refused
 t70_auth_other_pubkey() {
   fake_reset; echo started >"$FAKE_STATE/vm"
-  local k="$FAKE_HOME/.ssh/secretive_ai_antigravity.pub"; echo "ecdsa-sha2-nistp256 AAAAE2FAKEANTIGRAVITY ai-antigravity" >"$k"
+  local k="$FAKE_HOME/.ssh/enclave_ssh_queue_ai_antigravity.pub"; echo "ecdsa-sha2-nistp256 AAAAE2FAKEANTIGRAVITY ai-sign-antigravity" >"$k"
   run_capture vm_run FAKE_VM_IP=192.168.64.7 VM_SSH_PUBKEY="$k" ./scripts/vm.sh authorize
-  rc_is 0 && has_text "ssh 설정의 키를 바꾼다" && has_text "secretive_ai_antigravity.pub" && has_text "make test" || return 1
-  grep -qF 'IdentityFile "~/.ssh/secretive_ai_antigravity.pub"' "$FAKE_HOME/.ssh/config.d/$N_SSH" || { echo "설정이 바뀐 키로 쓰이지 않았다"; return 1; }
+  rc_is 0 && has_text "ssh 설정의 키를 바꾼다" && has_text "enclave_ssh_queue_ai_antigravity.pub" && has_text "make test" || return 1
+  grep -qF 'IdentityFile "~/.ssh/enclave_ssh_queue_ai_antigravity.pub"' "$FAKE_HOME/.ssh/config.d/$N_SSH" || { echo "설정이 바뀐 키로 쓰이지 않았다"; return 1; }
   fake_reset; echo started >"$FAKE_STATE/vm"
   run_capture vm_run FAKE_VM_IP=192.168.64.7 ./scripts/vm.sh authorize
   rc_is 0 && lacks_text "ssh 설정의 키를 바꾼다"
@@ -1303,9 +1303,9 @@ t70_guest_add() {
   guest_reset; guest_ak "$OLD_PUB_LINE\n"
   guest_run
   rc_is 0 && has_text "ADDED" && lines_are "$OLD_PUB_LINE" "$PUB_LINE" || { echo "(옛 키만)"; return 1; }
-  guest_reset; guest_ak "ssh-ed25519 AAAAOTHER note-AAAAE2FAKESECRETIVE\n"  # ---- 83
+  guest_reset; guest_ak "ssh-ed25519 AAAAOTHER note-AAAAE2FAKEENCLAVE\n"  # ---- 83
   guest_run
-  rc_is 0 && has_text "ADDED" && lines_are "ssh-ed25519 AAAAOTHER note-AAAAE2FAKESECRETIVE" "$PUB_LINE" || { echo "(본문이 다른 줄의 일부)"; return 1; }
+  rc_is 0 && has_text "ADDED" && lines_are "ssh-ed25519 AAAAOTHER note-AAAAE2FAKEENCLAVE" "$PUB_LINE" || { echo "(본문이 다른 줄의 일부)"; return 1; }
   guest_reset; guest_ak "$OLD_PUB_LINE\n"; cp "$AK" "$GUEST/before"
   guest_run FAKE_GUEST_HOST="$EBPF_HOST"
   [ "$RC" = 3 ] && cmp -s "$AK" "$GUEST/before" || { echo "(다른 VM) rc=$RC"; return 1; }
@@ -1322,7 +1322,7 @@ t70_guest_drop() {
   guest_reset; guest_ak "$OLD_PUB_LINE\n"; cp "$AK" "$GUEST/before"
   guest_run
   [ "$RC" != 0 ] && cmp -s "$AK" "$GUEST/before" && lacks_text "DROPPED" || { echo "(옛 키만 — 지우면 잠긴다) rc=$RC"; return 1; }
-  guest_reset; guest_ak "ssh-ed25519 AAAAOTHER note-AAAAE2FAKESECRETIVE\n$OLD_PUB_LINE\n"; cp "$AK" "$GUEST/before"
+  guest_reset; guest_ak "ssh-ed25519 AAAAOTHER note-AAAAE2FAKEENCLAVE\n$OLD_PUB_LINE\n"; cp "$AK" "$GUEST/before"
   guest_run
   [ "$RC" != 0 ] && cmp -s "$AK" "$GUEST/before" || { echo "(새 키 본문이 다른 줄의 일부일 뿐)"; return 1; }
   guest_reset
@@ -1338,17 +1338,30 @@ check "TASK-70#B3 게스트 제거 스크립트를 실제로 돌린다: 옛 키 
 t70_readme() {
   local sec w
   sec="$(awk '/^## 로컬 개발 환경/ { f = 1; print; next } f && /^## / { exit } f { print }' README.md)"
-  for w in "~/.ssh/secretive_ai_claude_code.pub" "VM_SSH_PUBKEY" "VM_SSH_AGENT" "IdentityAgent" "Secretive" "make vm-authorize" "DROP_OLD=1" \
-    "~/.ssh/board-rocky9.8_ed25519" ".bak-task70" "ai-antigravity" "TASK-70"; do
+  for w in "~/.ssh/enclave_ssh_queue_ai_claude_code.pub" "VM_SSH_PUBKEY" "VM_SSH_AGENT" "IdentityAgent" "enclave-ssh-queue" "make vm-authorize" "DROP_OLD=1" \
+    "~/.ssh/board-rocky9.8_ed25519" ".bak-task70" "ai-sign-antigravity" "TASK-70"; do
     grep -qF -- "$w" <<<"$sec" || { echo "README 로컬 개발 환경 절에 '$w' 가 없다"; return 1; }
   done
   for w in "UseKeychain yes" "ssh-add --apple-use-keychain" "AddKeysToAgent"; do
     ! grep -qF -- "$w" <<<"$sec" || { echo "README 에 옛 키체인 안내 '$w' 가 남았다"; return 1; }
   done
-  grep -qF "secretive_ai_claude_code.pub" <<<"$(grep -E '^\| ssh 별칭' <<<"$sec")" || { echo "이름 표의 키 칸이 Secretive 공개키가 아니다"; return 1; }
+  grep -qF "enclave_ssh_queue_ai_claude_code.pub" <<<"$(grep -E '^\| ssh 별칭' <<<"$sec")" || { echo "이름 표의 키 칸이 enclave-ssh-queue 공개키가 아니다"; return 1; }
   ! grep -rnE 'VM_SSH_KEY([^_A-Z]|$)' scripts/*.sh Makefile README.md || { echo "VM_SSH_KEY 가 남았다"; return 1; }
 }
-check "TASK-70#5 README: 이름 표·키 절(Secretive 공개키·IdentityAgent·VM_SSH_PUBKEY·VM_SSH_AGENT), make vm-authorize, 옛 파일 키·.bak-task70 직접 정리, ai-antigravity" t70_readme
+check "TASK-70#5 README: 이름 표·키 절(enclave-ssh-queue 공개키·IdentityAgent·VM_SSH_PUBKEY·VM_SSH_AGENT), make vm-authorize, 옛 파일 키·.bak-task70 직접 정리, ai-sign-antigravity" t70_readme
+
+# ================================================================ TASK-80 agent 를 Secretive 에서 enclave-ssh-queue 로
+t80_no_secretive_code() {  # 실행 줄(주석 밖)에 Secretive 경로·이름이 남지 않는다 — 설명 주석의 이력(TASK-70)은 남겨 둔다
+  local hits; hits="$(grep -nE 'Secretive|secretive_|maxgoedjen' scripts/_vm.sh scripts/vm.sh Makefile | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' || true)"
+  [ -z "$hits" ] || { echo "실행 줄에 Secretive 가 남았다:"; echo "$hits"; return 1; }
+}
+check "TASK-80#1 scripts/_vm.sh·vm.sh·Makefile 의 실행 줄에 Secretive 경로·이름이 없다(기본값·안내는 enclave-ssh-queue — 기본값은 TASK-70#1 검사)" t80_no_secretive_code
+t80_readme() {
+  ! grep -nE 'secretive_|maxgoedjen' README.md || { echo "README 에 옛 Secretive 경로가 남았다"; return 1; }
+  grep -qF 'IdentityAgent "~/Library/Application Support/enclave-ssh-queue/agent.sock"' README.md || { echo "README ssh 블록의 IdentityAgent 가 enclave-ssh-queue 소켓이 아니다"; return 1; }
+  grep -qF '옛 키 `~/.ssh/rocky-dev_ed25519*`는 **지우지 않는다**' README.md || { echo "README 가 rocky-dev_ed25519 를 지우라고 한다(ebpf VM 이 쓴다)"; return 1; }
+}
+check "TASK-80#3 README: Secretive 경로 없음, ssh 블록은 enclave-ssh-queue 소켓, 옛 rocky-dev_ed25519 는 지우지 않는다(ebpf VM 이 쓴다)" t80_readme
 
 # TASK-69 DoD: D1 은 shellcheck 를 직접 돌리고, D2~D4 는 실제 VM·리뷰에서 얻은 증거가 카드 Implementation Notes 에 남았는지 본다
 if command -v shellcheck >/dev/null 2>&1; then
@@ -1615,11 +1628,11 @@ echo "vm: $passes passed, $failures failed"
 # 8 가짜 hdiutil
 #   설명: makehybrid 의 원본 디렉터리를 $FAKE_STATE/seed 로 복사해 두어, 테스트가 seed ISO 에 들어간 user-data·meta-data 를 읽을 수 있다.
 # 9 가짜 ssh-add
-#   설명: 진짜 agent(Secretive)를 건드리지 않게 호출과 SSH_AUTH_SOCK(어느 소켓에 물었는지)을 기록한다. -l 은 FAKE_AGENT_KEYS
+#   설명: 진짜 agent(enclave-ssh-queue)를 건드리지 않게 호출과 SSH_AUTH_SOCK(어느 소켓에 물었는지)을 기록한다. -l 은 FAKE_AGENT_KEYS
 #   (없으면 "no identities", 1)를 돌려주고, FAKE_AGENT_DOWN=1 이면 소켓에 닿지 못한 것처럼 2 로 끝난다.
 #   관련: TASK-70#2
 # 10 fake_reset
-#   설명: 임시 HOME 에 Secretive 공개키(가짜 한 줄, VM_SSH_PUBKEY 기본 경로)를 둔다. 개인키는 Secure Enclave 에 있어 파일로 두지 않는다.
+#   설명: 임시 HOME 에 enclave-ssh-queue 공개키(가짜 한 줄, VM_SSH_PUBKEY 기본 경로)를 둔다. 개인키는 Secure Enclave 에 있어 파일로 두지 않는다.
 #   관련: TASK-70
 # 11 vm_run <env...> <명령...>
 #   설명: VM_HOST_OS=Darwin 으로 맥을 흉내 내고 가짜 PATH·임시 HOME·캐시를 쓴다. 이미지 sha256 은 가짜 이미지 값으로 고정한다.
@@ -1747,21 +1760,21 @@ echo "vm: $passes passed, $failures failed"
 # 68 HostKeyAlias
 #   설명: 호스트 키를 IP 가 아니라 별칭에 묶는다. DHCP 로 IP 가 바뀌거나 다른 VM 이 그 IP 를 받아도 고정된 키와 비교된다.
 # 69 생성 ssh 블록(TASK-70#1)
-#   설명: 개인키는 Secretive(Secure Enclave)에 있고 파일로 나오지 않는다. IdentityFile 에는 공개키를 적어 agent 의 그 키만 쓰게 하고
+#   설명: 개인키는 enclave-ssh-queue(Secure Enclave)에 있고 파일로 나오지 않는다. IdentityFile 에는 공개키를 적어 agent 의 그 키만 쓰게 하고
 #   (IdentitiesOnly), IdentityAgent 로 소켓을 박아 둔다 — 커밋 훅처럼 SSH_AUTH_SOCK 이 없는 환경에서는 ssh 가 agent 를 못 찾고
 #   .pub 를 개인키로 읽으려다 실패했다(2026-11-29). 가짜 소켓 경로는 임시 HOME 아래라 ~ 로 줄여 쓰인다.
 #   관련: TASK-70, TASK-69#3
 # 70 소켓 덮기
-#   설명: VM_SSH_AGENT·VM_SSH_PUBKEY 로 다른 agent·키(예: ai-antigravity)를 쓸 수 있다. 호출자의 SSH_AUTH_SOCK 은 기본값에 쓰지 않는다 —
+#   설명: VM_SSH_AGENT·VM_SSH_PUBKEY 로 다른 agent·키(예: ai-sign-antigravity)를 쓸 수 있다. 호출자의 SSH_AUTH_SOCK 은 기본값에 쓰지 않는다 —
 #   생성 설정은 SSH_AUTH_SOCK 이 다른 환경(훅·다른 터미널)에서도 같은 소켓을 가리켜야 한다.
 # 71 TASK-69#5·#B2 의 규칙 변경
-#   설명: TASK-69 는 파일 키 + 암호 + 맥 키체인(UseKeychain·ssh-add --apple-use-keychain)이었다. 이 맥의 agent 는 Secretive 라 파일 키를
-#   받지 않아 BatchMode ssh 가 수시로 실패했고, TASK-70 이 Secretive 공개키로 바꿨다. 키체인·암호 입력·평문 키 거부 테스트는 없앴고,
+#   설명: TASK-69 는 파일 키 + 암호 + 맥 키체인(UseKeychain·ssh-add --apple-use-keychain)이었다. 그때 맥의 agent 는 Secretive 라 파일 키를
+#   받지 않아 BatchMode ssh 가 수시로 실패했고, TASK-70 이 Secretive 공개키로 바꿨다(TASK-80 이 enclave-ssh-queue 로 옮김). 키체인·암호 입력·평문 키 거부 테스트는 없앴고,
 #   여전히 맞는 부분(암호 없는 키를 만들지 않는다 → 이제 파일 개인키를 아예 만들지 않는다)만 TASK-69#5·#B2 표식으로 남긴다.
 #   훅이 그 표식을 따라가므로 저장소에서 사라지면 안 된다.
 #   관련: TASK-69, TASK-70#B2
 # 72 Permission denied(키는 agent 에 있음)
-#   설명: agent 확인은 지났는데 VM 이 거부하면 VM authorized_keys 에 Secretive 공개키가 없는 것이다(옛 파일 키로 만든 VM).
+#   설명: agent 확인은 지났는데 VM 이 거부하면 VM authorized_keys 에 enclave-ssh-queue 공개키가 없는 것이다(옛 파일 키로 만든 VM).
 #   make vm-authorize 를 안내하고, 키체인 안내(ssh-add --apple-use-keychain)는 하지 않는다. 같은 실패를 되풀이할 make vm-start 로 보내지 않는다.
 #   관련: TASK-70#2
 # 73 연결 거부(부팅 중)

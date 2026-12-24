@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # ---
 # title: vm
-# description: make vm-* 진입점 — Rocky 개발 VM 생성(이미 있으면 거부)·시작·정지·상태·ssh·ssh 설정·사전 검사·VM 안 명령 실행. 시작·상태·ssh 는 게스트 hostname 이 다르면 실패하고, 상태는 게스트 버전이 이름과 다르면 경고. authorize 는 기존 VM 에 Secretive 공개키를 넣고 BatchMode 를 확인한 뒤에만 옛 키 줄을 지운다
+# description: make vm-* 진입점 — Rocky 개발 VM 생성(이미 있으면 거부)·시작·정지·상태·ssh·ssh 설정·사전 검사·VM 안 명령 실행. 시작·상태·ssh 는 게스트 hostname 이 다르면 실패하고, 상태는 게스트 버전이 이름과 다르면 경고. authorize 는 기존 VM 에 enclave-ssh-queue 공개키를 넣고 BatchMode 를 확인한 뒤에만 옛 키 줄을 지운다
 # authors: [coralstay]
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-06'
-# updated_date: '2026-11-29'
+# updated_date: '2026-12-24'
 # ---
 # [설계 메모] Rocky 개발 VM(UTM, $VM_NAME = board-rocky9.8-…) (TASK-64). make vm-* 가 부른다. 공통 함수·이름 규칙(TASK-69)은 scripts/_vm.sh.
 #   create      이미지 받기(sha256)·raw 변환·seed ISO·AppleScript 로 UTM VM 생성 → 시작 → ssh 설정 → cloud-init 완료 대기.
@@ -18,7 +18,7 @@
 #   status      상태·IP·메모리(VM·맥)·게스트 OS·커널 버전(이름의 버전과 다르면 경고, TASK-69#4). 다른 VM 이면 실패
 #   ssh [명령]  ssh $VM_SSH_HOST(신원 확인 뒤). 꺼져 있으면 켜지 않고 make vm-start 를 안내한다(B2)
 #   ssh-config  켜진 VM 의 IP 로 ssh 설정만 다시 쓴다
-#   authorize [--drop-old]  기존 VM(옛 파일 키로 만든)에 Secretive 공개키(VM_SSH_PUBKEY)를 넣는다(TASK-70#4): ssh 설정을 새 형식으로 쓰고,
+#   authorize [--drop-old]  기존 VM(옛 파일 키로 만든)에 enclave-ssh-queue 공개키(VM_SSH_PUBKEY)를 넣는다(TASK-70#4): ssh 설정을 새 형식으로 쓰고,
 #               새 키로 BatchMode 가 이미 되면 건너뛴다. 안 되면 맥 터미널에서 옛 파일 키로 대화형 ssh(암호 입력) → 없을 때만 더한다.
 #               그 뒤 BatchMode 로 확인하고, --drop-old 면 확인이 성공한 뒤에만 옛 키 줄을 지운다(B3)
 #   preflight   사전 검사(B2) — 테스트·k8s 진입점이 부르는 것과 같다
@@ -179,7 +179,7 @@ $(vm_ssh_fail_hint "$VM_PROBE_ERR")" ;;
       vm_log "VM authorized_keys: $out" ;;
   esac
   vm_verify_identity || vm_die "새 키 BatchMode 확인이 실패했다 — 옛 키 줄은 그대로 둔다(TASK-70#B3)"  # ---- 4
-  vm_log "확인: ssh -o BatchMode=yes $VM_SSH_HOST hostname → $VM_HOSTNAME (Secretive 키 $(vm_tilde "$VM_SSH_PUBKEY"), 암호 입력 없이)"
+  vm_log "확인: ssh -o BatchMode=yes $VM_SSH_HOST hostname → $VM_HOSTNAME (enclave-ssh-queue 키 $(vm_tilde "$VM_SSH_PUBKEY"), 암호 입력 없이)"
   if [ "$drop" = 0 ]; then
     vm_log "VM 의 옛 파일 키 줄은 남겼다. 지우려면(새 키 확인 뒤에만 지운다): make vm-authorize DROP_OLD=1"
     return 0
@@ -208,7 +208,7 @@ esac
 #   VM 이 없으면(absent) 키와 상관없이 make vm-create 안내가 먼저다.
 #   관련: TASK-70#2
 # 2 키를 바꾼다는 알림
-#   설명: ssh 설정은 하나라 authorize 를 다른 키(VM_SSH_PUBKEY, 예: ai-antigravity)로 돌리면 그 키로 다시 쓰이고 make test 등 모든 VM 명령이
+#   설명: ssh 설정은 하나라 authorize 를 다른 키(VM_SSH_PUBKEY, 예: ai-sign-antigravity)로 돌리면 그 키로 다시 쓰이고 make test 등 모든 VM 명령이
 #   그 키를 쓴다. 기본 키가 아니거나 지금 설정(ssh -G 의 identityfile)과 다르면 쓰기 전에 경고한다.
 # 3 옛 키로 넘어가는 조건
 #   설명: 새 키 접속 실패가 Permission denied(VM 에 새 공개키가 없다)일 때만 옛 키로 들어간다. 연결 거부·시간 초과·이름 풀이 실패는 키 문제가

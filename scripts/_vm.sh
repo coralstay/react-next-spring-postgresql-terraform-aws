@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # ---
 # title: _vm
-# description: Rocky 개발 VM(UTM) 공통 함수 — 이름 조합, 사전 검사·신원 확인(다르면 거부), IP 조회, 맥 명령의 VM 위임(잠금·rsync·worktree), Secretive agent 키 확인(없으면 거부)·그 공개키로 VM 생성
+# description: Rocky 개발 VM(UTM) 공통 함수 — 이름 조합, 사전 검사·신원 확인(다르면 거부), IP 조회, 맥 명령의 VM 위임(잠금·rsync·worktree), enclave-ssh-queue agent 키 확인(없으면 거부)·그 공개키로 VM 생성
 # authors: [coralstay]
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-06'
-# updated_date: '2026-11-30'
+# updated_date: '2026-12-24'
 # ---
-# [설계 메모] Rocky 개발 VM(UTM, board-rocky9.8-…) 공통 함수 (TASK-64, 이름·신원 확인 TASK-69, Secretive 키 TASK-70). source 해서 쓴다(scripts/vm.sh·test.sh·test-integration.sh·_k8s.sh).
+# [설계 메모] Rocky 개발 VM(UTM, board-rocky9.8-…) 공통 함수 (TASK-64, 이름·신원 확인 TASK-69, agent 키 TASK-70 Secretive → TASK-80 enclave-ssh-queue). source 해서 쓴다(scripts/vm.sh·test.sh·test-integration.sh·_k8s.sh).
 # 맥에는 컨테이너 런타임이 없다(Docker 삭제, doc-4). 컨테이너·k8s·테스트는 UTM 의 Rocky Linux 9 VM 안(Podman)에서 돈다.
 #   vm_check_agent_key      VM 접속 키 확인(TASK-70#B1): 공개키 파일(VM_SSH_PUBKEY)이 있고 그 지문이 agent(VM_SSH_AGENT 소켓의 ssh-add -l)에
 #                           있는지. 아니면 이유·해결을 내고 실패한다 — VM 에 ssh 하는 모든 경로(신원 확인·vm-start·vm-create·authorize)가 먼저 부른다.
@@ -28,7 +28,7 @@
 # 테스트용 환경변수: VM_HOST_OS(기본 uname -s), UTMCTL, VM_CACHE_DIR, VM_SHARE_DIR, VM_DHCP_LEASES, VM_WAIT_TIMEOUT, VM_QEMU_IMG,
 #   VM_IMAGE_URL·VM_IMAGE_SHA256(이미지 고정값 대신), VM_PROXY=0(맥에서도 VM 으로 보내지 않는다), VM_LOCK_FILE(VM 안 잠금 파일),
 #   VM_CLOUD_INIT_TIMEOUT(초, cloud-init 완료 대기 제한), VM_ASSUME_TTY(1/0, make vm-authorize 가 옛 키 암호를 물을 터미널 여부 판단 대신),
-#   VM_SSH_PUBKEY·VM_SSH_AGENT(다른 Secretive 키·agent 소켓), VM_SSH_OLD_KEY(옛 파일 키, make vm-authorize 이전용).
+#   VM_SSH_PUBKEY·VM_SSH_AGENT(다른 enclave-ssh-queue 키·agent 소켓), VM_SSH_OLD_KEY(옛 파일 키, make vm-authorize 이전용).
 
 VM_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # ---------------------------------------------------------------- 이름 (TASK-69#1) — 모든 이름을 여기 한 곳에서 조합한다
@@ -37,7 +37,7 @@ VM_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 #   VM_NAME      UTM VM 이름                 board-rocky9.8-5.14.0-687.10.1
 #   VM_HOSTNAME  게스트 hostname·DHCP 이름   board-rocky9-8-5-14-0-687-10-1 (점 → 하이픈, 63자 이내) — 임대 조회·신원 확인 기준
 #   VM_SSH_HOST  ssh 별칭 = ~/.ssh/config.d/<별칭>·known_hosts.<별칭>·<별칭>_ed25519(옛 파일 키)·~/.cache/<별칭>   board-rocky9.8
-#   접속 키는 이름과 무관한 Secretive 키(TASK-70): VM_SSH_PUBKEY(공개키 파일)·VM_SSH_AGENT(agent 소켓)
+#   접속 키는 이름과 무관한 enclave-ssh-queue 키(TASK-70·TASK-80): VM_SSH_PUBKEY(공개키 파일)·VM_SSH_AGENT(agent 소켓)
 VM_SERVICE="${VM_SERVICE:-board}"
 VM_OS_VERSION="${VM_OS_VERSION:-9.8}"
 VM_KERNEL_VERSION="${VM_KERNEL_VERSION:-5.14.0-687.10.1}"
@@ -53,9 +53,9 @@ UTMCTL="${UTMCTL:-/Applications/UTM.app/Contents/MacOS/utmctl}"
 VM_CACHE_DIR="${VM_CACHE_DIR:-$HOME/.cache/$VM_SSH_HOST}"
 VM_DHCP_LEASES="${VM_DHCP_LEASES:-/var/db/dhcpd_leases}"
 VM_WAIT_TIMEOUT="${VM_WAIT_TIMEOUT:-300}"
-VM_SSH_PUBKEY_DEFAULT="$HOME/.ssh/secretive_ai_claude_code.pub"
+VM_SSH_PUBKEY_DEFAULT="$HOME/.ssh/enclave_ssh_queue_ai_claude_code.pub"
 VM_SSH_PUBKEY="${VM_SSH_PUBKEY:-$VM_SSH_PUBKEY_DEFAULT}"  # ---- 2
-VM_SSH_AGENT="${VM_SSH_AGENT:-$HOME/Library/Containers/com.maxgoedjen.Secretive.SecretAgent/Data/socket.ssh}"  # ---- 3
+VM_SSH_AGENT="${VM_SSH_AGENT:-$HOME/Library/Application Support/enclave-ssh-queue/agent.sock}"  # ---- 3
 VM_SSH_OLD_KEY="${VM_SSH_OLD_KEY:-$HOME/.ssh/${VM_SSH_HOST}_ed25519}"
 VM_APPLESCRIPT="$VM_ROOT/deploy/dev-vm/create-vm.applescript"
 VM_INSTALL_SCRIPT="$VM_ROOT/deploy/rocky/install.sh"
@@ -120,7 +120,7 @@ vm_ip() {
   printf '%s' "$ip"
 }
 
-# Secretive agent 응답 끊김(communication with agent failed)만 몇 초 뒤 다시 한다(TASK-36#8·TASK-70#B1). 인증 단계 실패(ssh 종료 코드 255)일 때만 —
+# enclave-ssh-queue agent 응답 끊김(communication with agent failed)만 몇 초 뒤 다시 한다(TASK-36#8·TASK-70#B1). 인증 단계 실패(ssh 종료 코드 255)일 때만 —
 # 원격 명령이 돌기 시작한 뒤에는 다시 돌리지 않는다. agent refused operation(맥 잠금 화면)과 다른 오류는 그대로 실패한다(fail-closed)
 VM_SSH_RETRIES="${VM_SSH_RETRIES:-2}"
 VM_SSH_RETRY_DELAY="${VM_SSH_RETRY_DELAY:-3}"
@@ -136,7 +136,7 @@ vm_retry_agent() {
     if [ "$rc" = 255 ] && [ "$n" -lt "$VM_SSH_RETRIES" ] && grep -qF "communication with agent failed" <<<"$head" \
       && grep -qF "Permission denied (publickey" <<<"$head" && ! grep -qF "agent refused operation" "$errf"; then
       n=$((n + 1))
-      vm_warn "Secretive agent 응답이 끊겨 인증하지 못했다(원격 명령은 돌지 않았다) — ${VM_SSH_RETRY_DELAY}초 뒤 다시 ($n/$VM_SSH_RETRIES)"
+      vm_warn "enclave-ssh-queue agent 응답이 끊겨 인증하지 못했다(원격 명령은 돌지 않았다) — ${VM_SSH_RETRY_DELAY}초 뒤 다시 ($n/$VM_SSH_RETRIES)"
       sleep "$VM_SSH_RETRY_DELAY"; : >"$errf"; continue
     fi
     break
@@ -145,14 +145,14 @@ vm_retry_agent() {
 }
 vm_ssh() { vm_retry_agent ssh -o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 -o ForwardAgent=no "$VM_SSH_HOST" "$@"; }  # ---- 11
 
-# VM 접속 키(Secretive agent 의 키)에 문제가 있으면 이유·해결을 출력하고 1, 없으면 아무것도 출력하지 않고 0 (TASK-70#2)
+# VM 접속 키(enclave-ssh-queue agent 의 키)에 문제가 있으면 이유·해결을 출력하고 1, 없으면 아무것도 출력하지 않고 0 (TASK-70#2)
 vm_agent_key_problem() {  # ---- 12
   local pub sock fp list rc=0 fix
   pub="$(vm_tilde "$VM_SSH_PUBKEY")"; sock="$(vm_tilde "$VM_SSH_AGENT")"
-  fix="  해결: Secretive 앱을 연다(agent 가 돌아야 한다) · 앱에 그 키(기본 ai-claude-code)가 있고 공개키를 $pub 로 내보냈는지 본다 ·
+  fix="  해결: enclave-ssh-queue(EnclaveSSHQueue 앱)를 연다(agent 가 돌아야 한다) · 앱에 그 키(기본 ai-sign-claude-code)가 있고 공개키를 $pub 로 내보냈는지 본다 ·
         agent 소켓이 $sock 인지 본다(다르면 VM_SSH_AGENT=<소켓>, 다른 키는 VM_SSH_PUBKEY=<공개키>)"
   if [ ! -f "$VM_SSH_PUBKEY" ]; then
-    printf '공개키 %s 가 없다(VM_SSH_PUBKEY) — 개인키는 Secretive(Secure Enclave)에 있고, ssh 는 이 공개키로 agent 의 키를 고른다.\n%s\n' "$pub" "$fix"
+    printf '공개키 %s 가 없다(VM_SSH_PUBKEY) — 개인키는 enclave-ssh-queue(Secure Enclave)에 있고, ssh 는 이 공개키로 agent 의 키를 고른다.\n%s\n' "$pub" "$fix"
     return 1
   fi
   fp="$(ssh-keygen -lf "$VM_SSH_PUBKEY" 2>/dev/null | awk '{ print $2 }')"
@@ -162,7 +162,7 @@ vm_agent_key_problem() {  # ---- 12
   fi
   list="$(SSH_AUTH_SOCK="$VM_SSH_AGENT" ssh-add -l 2>&1)" || rc=$?
   if [ "$rc" -ge 2 ]; then
-    printf 'agent 소켓 %s 에 닿지 못했다(ssh-add -l: %s) — Secretive agent 가 꺼져 있거나 소켓 경로가 다르다.\n%s\n' "$sock" "$(printf '%s' "$list" | head -n1)" "$fix"
+    printf 'agent 소켓 %s 에 닿지 못했다(ssh-add -l: %s) — enclave-ssh-queue agent 가 꺼져 있거나 소켓 경로가 다르다.\n%s\n' "$sock" "$(printf '%s' "$list" | head -n1)" "$fix"
     return 1
   fi
   if ! grep -qF -- "$fp" <<<"$list"; then
@@ -211,7 +211,7 @@ vm_ssh_fail_hint() {
   else
     case "$err" in
       *"agent refused operation"* | *"communication with agent failed"*)
-        printf '  맥 쪽에서 서명하지 못했다 — Secretive agent 가 키(%s) 서명을 거절했거나 응답이 끊겼다. VM 문제가 아니다.\n  해결: 맥 잠금 화면을 풀고(잠겨 있으면 Secretive 가 서명을 거절한다) Secretive 앱이 떠 있는지 본 뒤 다시. 응답 끊김은 몇 초 뒤 다시 하면 대개 된다\n' \
+        printf '  맥 쪽에서 서명하지 못했다 — enclave-ssh-queue agent 가 키(%s) 서명을 거절했거나 응답이 끊겼다. VM 문제가 아니다.\n  해결: EnclaveSSHQueue 앱이 떠 있는지, 승인 창에서 거절하지 않았는지 보고, 맥 잠금 화면을 푼 뒤 다시. 응답 끊김은 몇 초 뒤 다시 하면 대개 된다\n' \
           "$(vm_tilde "$VM_SSH_PUBKEY")"
         key=1 ;;
       *"Permission denied"*)
@@ -436,7 +436,7 @@ vm_proxy_if_mac() {
 
 # ---------------------------------------------------------------- ssh 설정 (TASK-64#3)
 # ~/.ssh/config 에는 맨 위에 Include 한 줄만 더한다(처음 한 번, 먼저 백업). Host <별칭> 은 ~/.ssh/config.d/<별칭> 에 다시 쓴다.
-# 키는 Secretive agent 의 키다(TASK-70#1): IdentityFile 은 공개키(agent 에서 그 키만 고른다, IdentitiesOnly), IdentityAgent 는 그 소켓.
+# 키는 enclave-ssh-queue agent 의 키다(TASK-70#1): IdentityFile 은 공개키(agent 에서 그 키만 고른다, IdentitiesOnly), IdentityAgent 는 그 소켓.
 # HostKeyAlias: 호스트 키를 IP 가 아니라 별칭에 묶는다 — DHCP 로 IP 가 바뀌거나 다른 VM 이
 # 그 IP 를 받아도 고정된 키와 비교한다(새 VM 을 만들 때 vm-create 가 known_hosts 를 비운다)
 vm_write_ssh_config() {
@@ -693,11 +693,11 @@ EOF
 #   설명: VirtioFS 태그(share)를 여기에 마운트하고, 그 안의 저장소 디렉터리를 /repo 로 bind 한다(deploy/rocky/install.sh dev_share_setup).
 #   공유 루트 배치가 백엔드마다 달라 바로 /repo 에 붙이지 않는다.
 # 2 VM_SSH_PUBKEY
-#   설명: VM 접속 키는 Secretive 키 ai-claude-code(Secure Enclave, 암호·Touch ID 없음)다. 개인키는 맥 밖·파일로 나오지 않고 공개키만 파일로 있다.
-#   ssh 설정의 IdentityFile·seed 의 ssh_authorized_keys·agent 확인의 지문이 모두 이 파일에서 온다. 다른 키(예: ai-antigravity)는 이 변수로 바꾼다.
+#   설명: VM 접속 키는 enclave-ssh-queue 의 키 ai-sign-claude-code(Secure Enclave, 서명 승인은 enclave-ssh-queue 정책)다(TASK-80, 그 전 TASK-70 은 Secretive). 개인키는 맥 밖·파일로 나오지 않고 공개키만 파일로 있다.
+#   ssh 설정의 IdentityFile·seed 의 ssh_authorized_keys·agent 확인의 지문이 모두 이 파일에서 온다. 다른 키(예: ai-sign-antigravity)는 이 변수로 바꾼다.
 #   관련: TASK-70
 # 3 VM_SSH_AGENT
-#   설명: 결정(TASK-70): 기본값은 Secretive agent 소켓 경로이고 SSH_AUTH_SOCK 을 따르지 않는다. 생성 ssh 설정에 IdentityAgent 로 박히므로
+#   설명: 결정(TASK-70, 소켓은 TASK-80 에서 enclave-ssh-queue 로): 기본값은 agent 소켓 경로이고(경로에 빈칸이 있어 설정에는 따옴표로 쓴다) SSH_AUTH_SOCK 을 따르지 않는다. 생성 ssh 설정에 IdentityAgent 로 박히므로
 #   SSH_AUTH_SOCK 이 없거나 다른 곳(커밋 훅·다른 터미널·IDE)에서도 같은 agent 에 묻는다. IdentityAgent 가 없을 때 훅 환경의 ssh 는 agent 를
 #   못 찾고 .pub 를 개인키로 읽으려다 "bad permissions" 로 실패했다(2026-11-29). 다른 agent 는 VM_SSH_AGENT=<소켓> 으로 덮는다.
 # 4 VM 안 실행 잠금
@@ -718,8 +718,8 @@ EOF
 #   설명: started | stopped | starting | paused | ... | absent 중 하나를 낸다. VM 이 없거나 utmctl(UTM)이 없으면 absent 다.
 # 11 vm_ssh keepalive · agent 응답 끊김 재시도
 #   설명: ServerAlive 15초 × 4 로 연결이 끊기면 1분 안에 알아챈다. 오래 걸리는 cloud-init 대기 등이 끝없이 매달리지 않게 한다. BatchMode 라 암호를 묻지 않는다.
-#   vm_retry_agent: Secretive 는 가끔 짧게 읽혀 "sign_and_send_pubkey: signing failed ... communication with agent failed" 로 서명에 실패한다
-#   (2026-11-30 make k8s-stop 실측 — 몇 초 뒤 다시 하면 된다). vm_ssh·신원 확인(vm_verify_identity 는 vm_ssh)·프록시의 ssh·rsync 가 같이 쓴다.
+#   vm_retry_agent: agent(당시 Secretive)는 가끔 짧게 읽혀 "sign_and_send_pubkey: signing failed ... communication with agent failed" 로 서명에 실패한다
+#   (2026-11-30 make k8s-stop 실측 — 몇 초 뒤 다시 하면 된다). enclave-ssh-queue 로 바꾼 뒤(TASK-80)에도 같은 문구면 같게 다시 한다. vm_ssh·신원 확인(vm_verify_identity 는 vm_ssh)·프록시의 ssh·rsync 가 같이 쓴다.
 #   다시 하는 조건은 넷 다일 때뿐이다: 종료 코드 255(ssh 자신의 실패), 표준 오류 앞 4줄(ssh 의 post-quantum 경고 ** 줄은 빼고)에 그 문구와
 #   "Permission denied (publickey" 가 함께 — 인증 단계에서 끝났다, agent refused operation 이 없음. 터미널 없이 돌면 원격 명령의 표준 오류도
 #   같은 파일에 쌓이므로, 원격 명령이 그 문구를 낸 뒤 연결이 255 로 끊긴 경우를 다시 돌리지 않게 앞 몇 줄·인증 거부 문구까지 본다(TASK-36 리뷰).
@@ -794,8 +794,8 @@ EOF
 #   설명: 옛 키 암호를 물을 터미널(stdin·stdout)이 있는지 본다. make vm-authorize 가 옛 파일 키로 들어가야 할 때만 쓴다 — 커밋 훅처럼
 #   터미널이 없으면 들어가지 않고 맥 터미널에서 돌릴 명령을 안내한다. 테스트는 VM_ASSUME_TTY(1/0)로 정한다.
 # 33 파일 개인키를 만들지 않는다
-#   설명: TASK-69 는 여기서 암호 있는 파일 키를 만들고 맥 키체인에 암호를 저장했다. 이 맥의 agent 는 Secretive 라 파일 키를 받지 않아
-#   BatchMode ssh 가 수시로 실패했다(2026-11-29 진단). 이제 키는 Secretive 의 것을 쓰고 VM 접속용 파일 개인키는 만들지 않는다(TASK-70#B2).
+#   설명: TASK-69 는 여기서 암호 있는 파일 키를 만들고 맥 키체인에 암호를 저장했다. 그때 맥의 agent 는 Secretive 라 파일 키를 받지 않아
+#   BatchMode ssh 가 수시로 실패했다(2026-11-29 진단). 이제 키는 agent 의 것(TASK-80 부터 enclave-ssh-queue)을 쓰고 VM 접속용 파일 개인키는 만들지 않는다(TASK-70#B2).
 #   seed 에는 그 공개키를 넣는다. 이미지 받기·VM 만들기 전에 agent 키부터 확인한다.
 #   관련: TASK-70#3, TASK-69#B2
 # 34 cloud-init 완료 대기

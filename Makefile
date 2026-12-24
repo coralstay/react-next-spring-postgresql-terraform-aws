@@ -117,7 +117,7 @@ vm-status: ## 개발 VM 상태·IP·메모리(VM·맥)
 vm-ssh: ## 개발 VM 에 ssh (꺼져 있으면 make vm-start 안내)
 	./scripts/vm.sh ssh
 
-vm-authorize: ## 기존 VM 에 Secretive 공개키(~/.ssh/secretive_ai_claude_code.pub)를 넣고 BatchMode 확인(필요하면 맥 터미널에서 옛 키 암호 1회). DROP_OLD=1 이면 확인 뒤 옛 파일 키 줄 제거
+vm-authorize: ## 기존 VM 에 enclave-ssh-queue 공개키(~/.ssh/enclave_ssh_queue_ai_claude_code.pub)를 넣고 BatchMode 확인(필요하면 맥 터미널에서 옛 키 암호 1회). DROP_OLD=1 이면 확인 뒤 옛 파일 키 줄 제거
 	./scripts/vm.sh authorize $(if $(filter 1,$(DROP_OLD)),--drop-old)
 
 frontend-install: ## 프론트 의존성 설치 (npm ci. frontend-* 타깃은 lock 이 바뀌었을 때만 자동으로 한다)

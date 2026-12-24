@@ -119,8 +119,8 @@ case " $* " in *" status "*) echo started ;; esac
 SH
 cat >"$FAKE/bin/ssh" <<'SH'
 #!/usr/bin/env bash
-# ssh -G(TASK-70, scripts/_vm.sh vm_check_ssh_config): vm-start 가 쓴 설정처럼 Secretive 공개키·가짜 소켓을 답한다
-[ "${1:-}" = -G ] && { echo "identityagent $HOME/agent.sock"; echo "identityfile ~/.ssh/secretive_ai_claude_code.pub"; exit 0; }
+# ssh -G(TASK-70, scripts/_vm.sh vm_check_ssh_config): vm-start 가 쓴 설정처럼 enclave-ssh-queue 공개키·가짜 소켓을 답한다
+[ "${1:-}" = -G ] && { echo "identityagent $HOME/agent.sock"; echo "identityfile ~/.ssh/enclave_ssh_queue_ai_claude_code.pub"; exit 0; }
 printf 'ssh %s\n' "$*" >>"$FAKE_STATE/calls.log"
 case "$*" in
   *" hostname") echo board-rocky9-8-5-14-0-687-10-1 ;;  # 신원 확인(TASK-69#3, scripts/_vm.sh vm_verify_identity)
@@ -172,7 +172,7 @@ sonar_run() {  # ---- 6
     VM_LOCK_FILE="$LOCK" SONAR_WAIT_TIMEOUT=3 SONAR_WAIT_INTERVAL=0 "$@"
 }
 mac_run() {  # ---- 7
-  mkdir -p "$FAKE_HOME/.ssh"; echo "ecdsa-sha2-nistp256 AAAAE2FAKESECRETIVE ai-claude-code" >"$FAKE_HOME/.ssh/secretive_ai_claude_code.pub"
+  mkdir -p "$FAKE_HOME/.ssh"; echo "ecdsa-sha2-nistp256 AAAAE2FAKEENCLAVE ai-sign-claude-code" >"$FAKE_HOME/.ssh/enclave_ssh_queue_ai_claude_code.pub"
   env PATH="$FAKE/bin:$PATH" HOME="$FAKE_HOME" VM_HOST_OS=Darwin UTMCTL="$FAKE/bin/utmctl" VM_SHARE_DIR="$ROOT" VM_SSH_AGENT="$FAKE_HOME/agent.sock" \
     VM_CACHE_DIR="$FAKE_HOME/cache" "$@"
 }
@@ -768,7 +768,7 @@ echo "sonar tests: ${passes} passed, ${failures} failed"
 #   설명: 리눅스(VM 안)를 흉내 낸다 — 가짜 PATH·임시 HOME·설정 디렉터리를 쓰고, 기다림은 짧게 줄인다.
 # 7 mac_run
 #   설명: VM_HOST_OS=Darwin 으로 맥을 흉내 내서, vm_proxy_if_mac 이 명령을 ssh board-rocky9.8 로 보내는지 본다.
-#   VM 접속 키 확인(TASK-70)을 지나도록 임시 HOME 에 Secretive 공개키(가짜)를 두고, 가짜 ssh-keygen·ssh-add 가 같은 지문을 답한다.
+#   VM 접속 키 확인(TASK-70)을 지나도록 임시 HOME 에 enclave-ssh-queue 공개키(가짜)를 두고, 가짜 ssh-keygen·ssh-add 가 같은 지문을 답한다.
 # 8 sonarqube 포트
 #   설명: 127.0.0.1 루프백에만 연다. 자격 증명을 바꾸기 전(admin/admin)에도 VM 밖에서 붙지 못하고, 맥은 ssh 터널로 접속한다(TASK-67 리뷰).
 #   관련: TASK-67
