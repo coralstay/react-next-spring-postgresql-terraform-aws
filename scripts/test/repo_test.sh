@@ -6,7 +6,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-06'
-# updated_date: '2026-12-08'
+# updated_date: '2026-12-24'
 # ---
 # shellcheck disable=SC2016 # sh -c '...' 안의 $ 는 하위 셸에서 풀린다
 # [설계 메모] 리포 골격 검증 테스트 (TASK-1). scripts/test.sh 가 호출한다.
@@ -274,6 +274,31 @@ check "TASK-71#4 도우미 파일에만 맞는 glob 으로는 경계를 덮었�
   map_variant 5 '`backend/src/test/java/com/example/board/support/OAuthProviderStub.java`'
 check "TASK-71#4 테스트 파일이 있는 위치를 '없음(카드)'로 적으면 걸린다(역방향: B7 = 없음 + frontend/src/lib/*.test.ts)" \
   map_variant 7 '없음(카드 TASK-74) `frontend/src/lib/*.test.ts`'
+
+# TASK-79 셸 변수 바로 뒤 비ASCII 글자: 맥 Bash 5 + UTF-8 로케일은 '$CFG·' 의 · 첫 바이트를 이름 글자로 읽어 'CFG�: unbound variable'(set -u)로
+# 스크립트를 멈춘다(VM Bash 는 아님). 중괄호(${CFG}·)로 경계를 적어야 한다. 주석 줄은 펼치지 않으니 뺀다.
+unbraced_before_nonascii() {  # <파일…> — 걸린 줄을 출력하고 있으면 1
+  python3 - "$@" <<'PY2'
+import re, sys
+pat = re.compile(r'\$[A-Za-z_][A-Za-z0-9_]*(?=[^\x00-\x7f])')
+bad = [f"{f}:{i}: {l.strip()}" for f in sys.argv[1:]
+       for i, l in enumerate(open(f, encoding="utf-8", errors="replace"), 1)
+       if not l.lstrip().startswith("#") and pat.search(l)]
+print("\n".join(bad)); sys.exit(1 if bad else 0)
+PY2
+}
+t79_all() { local files; mapfile -t files < <(git ls-files '*.sh'); unbraced_before_nonascii "${files[@]}"; }
+check "TASK-79#2 셸 파일에 중괄호 없는 변수 바로 뒤 비ASCII 글자가 없다(예: CFG 를 중괄호 없이 쓰고 바로 가운데점)" t79_all
+t79_bites() {  # 역방향: 걸러야 할 꼴은 걸고, 중괄호·주석·ASCII 뒤는 통과
+  local d v='$CFG'; d="$(mktemp -d)"  # 사본 글자를 이 파일에 그대로 쓰면 검사가 이 파일을 건다 — 변수로 조립한다
+  printf 'echo "%s·x"\n' "$v" >"$d/bad.sh"
+  printf 'echo "${CFG}·x"\n# 주석 %s·x\necho "%s x·"\n' "$v" "$v" >"$d/good.sh"
+  unbraced_before_nonascii "$d/bad.sh" >/dev/null && { echo "중괄호 없는 변수 + 가운데점을 못 잡았다"; rm -rf "$d"; return 1; }
+  unbraced_before_nonascii "$d/good.sh" || { echo "통과해야 할 줄을 걸었다"; rm -rf "$d"; return 1; }
+  rm -rf "$d"
+}
+check "TASK-79#2 검사는 중괄호 없는 변수 + 가운데점을 잡고 중괄호·주석·ASCII 뒤는 통과시킨다(역방향 사본)" t79_bites
+check "TASK-79#1 cost_test.sh 의 TASK-66#2 파일 존재 검사는 중괄호로 변수 경계를 적는다" grep -qF 'check "TASK-66#2 ${CFG}·${USAGE}·${USAGE_MAIN} 존재"' scripts/test/cost_test.sh
 
 echo "repo tests: ${passes} passed, ${failures} failed"
 [ "$failures" -eq 0 ]

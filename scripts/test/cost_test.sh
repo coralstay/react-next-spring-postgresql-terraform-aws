@@ -128,7 +128,7 @@ CFG=infracost.yml
 USAGE=infracost-usage.yml
 USAGE_MAIN=infracost-usage-main.yml
 yqv() { yq -r "$1" "$2"; }
-check "TASK-66#2 $CFG·$USAGE·$USAGE_MAIN 존재" sh -c "test -f $CFG && test -f $USAGE && test -f $USAGE_MAIN"
+check "TASK-66#2 ${CFG}·${USAGE}·${USAGE_MAIN} 존재" sh -c "test -f $CFG && test -f $USAGE && test -f $USAGE_MAIN"
 if need_linter yq; then
   t_cfg_projects() {
     [ "$(yqv '.version' $CFG)" = 0.1 ] || { echo "version 0.1 아님"; return 1; }

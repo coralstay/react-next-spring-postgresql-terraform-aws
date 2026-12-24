@@ -606,5 +606,9 @@ check "TASK-74#D3 독립 리뷰 지적 반영 기록이 노트에 있다" card_n
 check "TASK-81#D1 SIGPIPE 재현·20번 연속 실행 기록이 노트에 있다" card_notes 81 "### DoD #1 SIGPIPE 재현·20번 실행 기록"
 check "TASK-81#D2 make test(VM) 녹색 기록이 노트에 있다" card_notes 81 "make test(VM) all tests passed"
 
+# TASK-79 DoD(검사는 repo_test.sh, 카드 노트 검사 도우미가 여기 있어 여기 둔다)
+check "TASK-79#D1 고치기 전 실패 재현 출력이 노트에 있다" card_notes 79 "### DoD #1 고치기 전 실패 재현"
+check "TASK-79#D2 make test(VM) 녹색 기록이 노트에 있다" card_notes 79 "make test(VM) all tests passed"
+
 echo "test-layers: $passes passed, $failures failed"
 [ "$failures" -eq 0 ]

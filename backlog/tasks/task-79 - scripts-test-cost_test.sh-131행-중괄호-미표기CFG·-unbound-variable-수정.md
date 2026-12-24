@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-24T03:44:00Z'
-updated_date: '2026-12-24T13:29:00Z'
+updated_date: '2026-12-24T13:46:00Z'
 labels:
   - test
 dependencies: []
@@ -46,3 +46,21 @@ scripts/test/cost_test.sh 131행 check 메시지가 "$CFG·$USAGE·$USAGE_MAIN" 
 3. scripts/ 셸 파일에서 '$이름·' 꼴을 찾는 검사를 테스트에 더하고, 찾은 다른 곳도 같이 고친다.
 4. make test(VM) 로 확인.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+### DoD #1 고치기 전 실패 재현
+- 맥 Homebrew Bash 5, 2026-12-24: `LC_ALL=C` 는 'cost tests: 68 passed, 0 failed'(rc 0), `LC_ALL=en_US.UTF-8` 은 rc 1 —
+  'scripts/test/cost_test.sh: line 131: CFG�: unbound variable' 에서 스크립트가 멈춘다(FAIL 줄도 요약도 없다).
+- 최소 재현: `LC_ALL=en_US.UTF-8 bash -c 'set -u; CFG=a; echo "$CFG·x"'` → 'CFG�: unbound variable', `LC_ALL=C` → 'a·x'. VM(Rocky Bash, en_US.UTF-8)은 'a·x' — 맥 로케일이 · 의 첫 바이트를 이름 글자로 본다. 그래서 커밋 훅(VM)에서는 안 보이고 맥에서 직접 돌릴 때만 터졌다.
+- 덧: TASK-81 맥 전후 비교에서 cost 가 'FAIL 0' 으로 보인 것은 FAIL 줄을 세는 방식 탓이었다(멈춰서 FAIL 줄이 없었다).
+
+### 한 일
+- cost_test.sh 131행을 ${CFG}·${USAGE}·${USAGE_MAIN} 로. 고친 뒤 C·en_US.UTF-8·ko_KR.UTF-8 모두 'cost tests: 68 passed, 0 failed'.
+- repo_test.sh: TASK-79#2 — git ls-files '*.sh' 전체에서 '중괄호 없는 변수 바로 뒤 비ASCII 글자'(주석 줄 제외)를 찾는다. 찾은 곳은 131행 하나뿐이었다. 역방향 사본(걸 것·통과할 것) 검사 포함. 검사 사본 글자는 변수로 조립한다(그대로 쓰면 검사가 repo_test.sh 자신을 건다 — 처음에 그렇게 걸렸다). TASK-79#1 — 131행 문구.
+- HEAD(고치기 전)에서 TASK-79#1·#2 가 FAIL, 고친 뒤 ok 를 확인했다.
+
+### DoD #2 make test(VM)
+make test(VM) all tests passed — 2026-12-24. 1차(239초): repo 243·source-header 20·deploy 156·tools 42·k8s 103·vm 142·platform 107·cost 68·sonar 92 passed, test-layers 90 passed·1 failed(이 노트 전이라 TASK-79#D2 만, 예상). 나머지 test.sh(terraform 부터, 287초): backend BUILD SUCCESSFUL(gradle 캐시), frontend Test Files 62 passed, '==> all tests passed'. 커밋 훅의 make test 가 전체를 다시 돈다.
+<!-- SECTION:NOTES:END -->
