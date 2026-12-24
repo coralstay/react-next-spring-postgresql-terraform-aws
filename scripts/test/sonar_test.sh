@@ -6,7 +6,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-06'
-# updated_date: '2026-12-08'
+# updated_date: '2026-12-24'
 # ---
 # shellcheck disable=SC2016,SC2015 # sh -c '...' 안의 $ 는 하위 셸에서 풀린다, A && B || C 는 실패 출력용
 # [설계 메모] SonarQube 로컬·CI 테스트 (TASK-67). scripts/test.sh 가 호출한다.
@@ -199,8 +199,8 @@ if need_linter yq; then
     local v; for v in sonarqube_data sonarqube_extensions sonar_db; do
       [ "$(yq -r ".volumes | has(\"$v\")" $C)" = true ] || { echo "볼륨 $v 없음"; return 1; }  # ---- 9
     done
-    yq -r '.services.sonarqube.volumes[]' $C | grep -q '^sonarqube_data:/opt/sonarqube/data$' || { echo "sonarqube 데이터 볼륨"; return 1; }
-    yq -r '.services.db.volumes[]' $C | grep -q '^sonar_db:/var/lib/postgresql$' || { echo "db 볼륨(postgres 18 은 /var/lib/postgresql)"; return 1; }
+    grep -q '^sonarqube_data:/opt/sonarqube/data$' <<<"$(yq -r '.services.sonarqube.volumes[]' $C)" || { echo "sonarqube 데이터 볼륨"; return 1; }
+    grep -q '^sonar_db:/var/lib/postgresql$' <<<"$(yq -r '.services.db.volumes[]' $C)" || { echo "db 볼륨(postgres 18 은 /var/lib/postgresql)"; return 1; }
     [ "$(yq -r '.services.sonarqube.depends_on.db.condition' $C)" = service_healthy ] || { echo "db 준비 뒤 기동"; return 1; }
     [ "$(yq -r '.services.sonarqube.environment.SONAR_JDBC_URL' $C)" = "jdbc:postgresql://db:5432/sonar" ] || { echo "JDBC URL"; return 1; }
   }
@@ -385,7 +385,7 @@ t_entrypoints_refuse() {
   [ "$(grep -n 'refuse-if-running' scripts/test.sh | head -1 | cut -d: -f1)" -lt "$(grep -n 'repo_test.sh' scripts/test.sh | head -1 | cut -d: -f1)" ] \
     || { echo "test.sh: 첫 스위트보다 먼저"; return 1; }
   for t in backend-test backend-build; do
-    make -n "$t" VM_PROXY=0 2>/dev/null | grep -q "scripts/sonar.sh refuse-if-running \"make $t\"" || { echo "make $t: refuse-if-running 없음"; return 1; }
+    grep -q "scripts/sonar.sh refuse-if-running \"make $t\"" <<<"$(make -n "$t" VM_PROXY=0 2>/dev/null)" || { echo "make $t: refuse-if-running 없음"; return 1; }
   done
   grep -q 'scripts/sonar.sh" refuse-if-running "make e2e"' scripts/e2e.sh || { echo "e2e.sh"; return 1; }
 }
@@ -500,7 +500,7 @@ t_b2_not_in_repo() {
   ! grep -n 'SONAR_TOKEN' example.env || { echo "example.env 에 SONAR_TOKEN"; return 1; }
   grep -q 'SONAR_CONFIG_DIR:-$HOME/.config/board-sonar' "$L" || { echo "설정 디렉터리 기본값이 VM HOME 아래가 아니다"; return 1; }
   grep -qxF '.scannerwork/' .gitignore || { echo ".gitignore 에 .scannerwork"; return 1; }
-  ! grep -n 'SONAR_TOKEN' "$S" | grep -q 'vm_proxy_if_mac'  # ---- 18
+  ! grep -q 'vm_proxy_if_mac' <<<"$(grep -n 'SONAR_TOKEN' "$S")"  # ---- 18
 }
 check "TASK-67#B2 토큰은 저장소·.env 에 두지 않는다(설정 디렉터리는 VM HOME, .scannerwork 무시)" t_b2_not_in_repo
 t_b2_ci_mask() {

@@ -5,7 +5,7 @@
 # authors: [coralstay]
 # license: AGPL-3.0-only
 # status: draft
-# task: TASK-71, TASK-72, TASK-73, TASK-74
+# task: TASK-71, TASK-72, TASK-73, TASK-74, TASK-81
 # created_date: '2026-12-08'
 # updated_date: '2026-12-24'
 # ---
@@ -413,23 +413,40 @@ check "TASK-71#3 make sonar-scan 의 프론트 커버리지는 하한을 끈다(
   sh -c 'grep -qF "npm run test:coverage -- --coverage.thresholds.lines=0 --coverage.thresholds.branches=0" scripts/sonar.sh && ! grep -qE "gradlew[^#]*jacocoTestCoverageVerification" scripts/sonar.sh'
 check "TASK-71#3 CI 가 make test-coverage 를 돌린다(ci.yml)" grep -qE '^\s+run: make test-coverage$' .github/workflows/ci.yml
 
-# TASK-71 DoD: 실행·리뷰 증거가 카드 Implementation Notes 에 남았는지 본다
-t71_card_notes() {
-  local card; card="$(find backlog/tasks -maxdepth 1 -name 'task-71 -*.md' | head -n1)"
-  [ -n "$card" ] || { echo "TASK-71 카드 없음"; return 1; }
-  awk '/^## Implementation Notes/ { f = 1 } f' "$card" | grep -qF -- "$1"
+# 카드 DoD 증거 검사: card_notes <번호> <문자열> — task-<번호> 카드의 '## Implementation Notes' 아래에 문자열이 그대로 있으면 0.
+# 찾기는 awk 하나로 끝낸다(TASK-81): 예전 'awk … | grep -qF' 는 grep 이 먼저 끝나면 awk 가 SIGPIPE(141)로 죽고 pipefail 이
+# 그것을 실패로 셌다 — VM 에서 300번 중 2번(PIPESTATUS 141 0). 문자열은 ENVIRON 으로 넘긴다(awk -v 는 \ 를 풀어 버린다).
+# CARD_DIR 은 역방향 검사가 사본 카드로 돌릴 때만 바꾼다.
+card_notes() {
+  local card; card="$(find "${CARD_DIR:-backlog/tasks}" -maxdepth 1 -name "task-$1 -*.md")"
+  [ -n "$card" ] || { echo "TASK-$1 카드 없음"; return 1; }
+  [ "$(printf '%s\n' "$card" | wc -l)" -eq 1 ] || { echo "TASK-$1 카드가 여럿: $card"; return 1; }
+  NEEDLE="$2" awk '/^## Implementation Notes/ { f = 1 } f && index($0, ENVIRON["NEEDLE"]) { ok = 1 } END { exit !ok }' "$card" ||
+    { echo "TASK-$1 노트에 없음: $2"; return 1; }
 }
-check "TASK-71#D1 커밋 훅 make test 녹색 기록이 노트에 있다" t71_card_notes "make test(VM) all tests passed"
-check "TASK-71#D2 독립 리뷰 지적 반영 기록이 노트에 있다" t71_card_notes "독립 리뷰 서브에이전트 지적 반영"
+t_card_notes_bites() {
+  local d; d="$(mktemp -d "$TMP/card.XXXX")"
+  printf '%s\n' '# 제목' '찾는 말 (노트 위)' '## Implementation Notes' '앞줄' 'a\tb 그대로' > "$d/task-9 - x.md"
+  CARD_DIR="$d" card_notes 9 '찾는 말' >/dev/null && { echo "노트 위에 있는 문자열을 통과시켰다"; return 1; }
+  CARD_DIR="$d" card_notes 9 '없는 말' >/dev/null && { echo "없는 문자열을 통과시켰다"; return 1; }
+  CARD_DIR="$d" card_notes 8 '앞줄' >/dev/null && { echo "없는 카드를 통과시켰다"; return 1; }
+  CARD_DIR="$d" card_notes 9 'a\tb 그대로' || { echo "역슬래시가 든 문자열을 못 찾았다"; return 1; }
+  CARD_DIR="$d" card_notes 9 '앞줄' || { echo "노트 안 문자열을 못 찾았다"; return 1; }
+}
+check "TASK-81#2 card_notes 는 노트에 없는 문자열·노트 위 문자열·없는 카드에서 실패한다(역방향 사본)" t_card_notes_bites
+t_no_awk_pipe_grep_q() {  # 카드 노트·README 절을 awk 로 잘라 grep -q 에 파이프하는 꼴이 다시 생기지 않게(TASK-81#3)
+  local hits; hits="$(grep -nE "awk '/\^## [^']*'[^|]*\|[[:space:]]*grep[[:space:]]+-[a-zA-Z]*q" scripts/test/*.sh || true)"
+  [ -z "$hits" ] || { echo "awk … | grep -q (pipefail 에서 SIGPIPE 로 간헐 실패):"; echo "$hits"; return 1; }
+}
+check "TASK-81#3 셸 테스트에 'awk 절 자르기 | grep -q' 꼴이 없다" t_no_awk_pipe_grep_q
+
+# TASK-71 DoD: 실행·리뷰 증거가 카드 Implementation Notes 에 남았는지 본다
+check "TASK-71#D1 커밋 훅 make test 녹색 기록이 노트에 있다" card_notes 71 "make test(VM) all tests passed"
+check "TASK-71#D2 독립 리뷰 지적 반영 기록이 노트에 있다" card_notes 71 "독립 리뷰 서브에이전트 지적 반영"
 
 # TASK-72 DoD: 실행·리뷰 증거가 카드 Implementation Notes 에 남았는지 본다
-t72_card_notes() {
-  local card; card="$(find backlog/tasks -maxdepth 1 -name 'task-72 -*.md' | head -n1)"
-  [ -n "$card" ] || { echo "TASK-72 카드 없음"; return 1; }
-  awk '/^## Implementation Notes/ { f = 1 } f' "$card" | grep -qF -- "$1"
-}
-check "TASK-72#D1 make test(VM) 녹색 기록이 노트에 있다" t72_card_notes "make test(VM) all tests passed"
-check "TASK-72#D2 독립 리뷰 지적 반영 기록이 노트에 있다" t72_card_notes "독립 리뷰 서브에이전트 지적 반영"
+check "TASK-72#D1 make test(VM) 녹색 기록이 노트에 있다" card_notes 72 "make test(VM) all tests passed"
+check "TASK-72#D2 독립 리뷰 지적 반영 기록이 노트에 있다" card_notes 72 "독립 리뷰 서브에이전트 지적 반영"
 
 # ================================================================ TASK-74#1 lib·hooks 모듈마다 단위 테스트
 # src/lib·src/hooks 의 모든 모듈(<이름>.ts·.tsx, 생성 타입 api-schema.gen.ts 제외)에 같은 이름의 단위 테스트(<이름>.test.ts·.tsx)가 있다.
@@ -570,25 +587,18 @@ check "TASK-74#3 변이 보고서(frontend/reports·.stryker-tmp)는 소스 헤�
 check "TASK-74#3 README 테스트 절이 make test-mutation 을 안내한다" grep -qF 'make test-mutation' README.md
 
 # TASK-73 DoD: 변이 출력·실행·리뷰 증거가 카드 Implementation Notes 에 남았는지 본다
-t73_card_notes() {
-  local card; card="$(find backlog/tasks -maxdepth 1 -name 'task-73 -*.md' | head -n1)"
-  [ -n "$card" ] || { echo "TASK-73 카드 없음"; return 1; }
-  awk '/^## Implementation Notes/ { f = 1 } f' "$card" | grep -qF -- "$1"
-}
-check "TASK-73#D1 필드 변경 변이 출력이 노트에 있다" t73_card_notes "### DoD #1 필드 변이 출력"
-check "TASK-73#D2 make test(VM) 녹색 기록이 노트에 있다" t73_card_notes "make test(VM) all tests passed"
-check "TASK-73#D3 독립 리뷰 지적 반영 기록이 노트에 있다" t73_card_notes "독립 리뷰 서브에이전트 지적 반영"
+check "TASK-73#D1 필드 변경 변이 출력이 노트에 있다" card_notes 73 "### DoD #1 필드 변이 출력"
+check "TASK-73#D2 make test(VM) 녹색 기록이 노트에 있다" card_notes 73 "make test(VM) all tests passed"
+check "TASK-73#D3 독립 리뷰 지적 반영 기록이 노트에 있다" card_notes 73 "독립 리뷰 서브에이전트 지적 반영"
 
-# TASK-74 DoD: 변이 점수·axe 결과·실행·리뷰 증거가 카드 Implementation Notes 에 남았는지 본다.
-# 찾기는 awk 안에서 끝낸다 — awk | grep -q 는 grep 이 먼저 끝나면 awk 가 SIGPIPE 를 받아 pipefail 에서 간헐 실패한다(TASK-73#D1 에서 관찰)
-t74_card_notes() {
-  local card; card="$(find backlog/tasks -maxdepth 1 -name 'task-74 -*.md' | head -n1)"
-  [ -n "$card" ] || { echo "TASK-74 카드 없음"; return 1; }
-  awk -v s="$1" '/^## Implementation Notes/ { f = 1 } f && index($0, s) { ok = 1 } END { exit !ok }' "$card"
-}
-check "TASK-74#D1 변이 점수·axe 결과 출력이 노트에 있다" t74_card_notes "### DoD #1 변이 점수·axe 결과"
-check "TASK-74#D2 make test(VM) 녹색 기록이 노트에 있다" t74_card_notes "make test(VM) all tests passed"
-check "TASK-74#D3 독립 리뷰 지적 반영 기록이 노트에 있다" t74_card_notes "독립 리뷰 서브에이전트 지적 반영"
+# TASK-74 DoD: 변이 점수·axe 결과·실행·리뷰 증거가 카드 Implementation Notes 에 남았는지 본다
+check "TASK-74#D1 변이 점수·axe 결과 출력이 노트에 있다" card_notes 74 "### DoD #1 변이 점수·axe 결과"
+check "TASK-74#D2 make test(VM) 녹색 기록이 노트에 있다" card_notes 74 "make test(VM) all tests passed"
+check "TASK-74#D3 독립 리뷰 지적 반영 기록이 노트에 있다" card_notes 74 "독립 리뷰 서브에이전트 지적 반영"
+
+# TASK-81 DoD: SIGPIPE 재현·20번 실행·make test 기록이 카드 Implementation Notes 에 남았는지 본다
+check "TASK-81#D1 SIGPIPE 재현·20번 연속 실행 기록이 노트에 있다" card_notes 81 "### DoD #1 SIGPIPE 재현·20번 실행 기록"
+check "TASK-81#D2 make test(VM) 녹색 기록이 노트에 있다" card_notes 81 "make test(VM) all tests passed"
 
 echo "test-layers: $passes passed, $failures failed"
 [ "$failures" -eq 0 ]

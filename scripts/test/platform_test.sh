@@ -6,7 +6,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-06'
-# updated_date: '2026-11-06'
+# updated_date: '2026-12-24'
 # ---
 # shellcheck disable=SC2016 # sh -c '...' 안의 $ 는 하위 셸에서 풀린다
 # [설계 메모] AWS 실배포 플랫폼 스택(infra/platform, TASK-65) 테스트. scripts/test.sh 가 호출한다.
@@ -175,13 +175,13 @@ t_dv_rerun() {
 check "TASK-65#3 다시 돌려도 포맷·fstab 줄을 더하지 않는다" t_dv_rerun
 t_dv_guard() {
   dv_run 2 1
-  dv_dropin | grep -qx "RequiresMountsFor=$DV_STATE/data" && dv_dropin | grep -qx "ExecStartPre=/usr/bin/mountpoint -q $DV_STATE/data" \
+  grep -qx "RequiresMountsFor=$DV_STATE/data" <<<"$(dv_dropin)" && grep -qx "ExecStartPre=/usr/bin/mountpoint -q $DV_STATE/data" <<<"$(dv_dropin)" \
     && dv_called "systemctl daemon-reload"
 }
 check "TASK-65#B2 k3s.service 드롭인: RequiresMountsFor=/data + 시작 전 mountpoint 확인 → 마운트되지 않으면 뜨지 않는다" t_dv_guard
 t_dv_guard_first() {
   dv_run 2 0
-  [ "$DV_RC" != 0 ] && dv_dropin | grep -q "RequiresMountsFor=$DV_STATE/data"
+  [ "$DV_RC" != 0 ] && grep -q "RequiresMountsFor=$DV_STATE/data" <<<"$(dv_dropin)"
 }
 check "TASK-65#B2 볼륨을 못 찾아 실패해도 드롭인은 먼저 써 둔다(나중에 설치되는 k3s 가 빈 루트 디스크에 뜨지 않게)" t_dv_guard_first
 t_dv_mount_fail() {

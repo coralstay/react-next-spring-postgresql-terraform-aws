@@ -6,7 +6,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-06'
-# updated_date: '2026-11-30'
+# updated_date: '2026-12-24'
 # ---
 # shellcheck disable=SC2016,SC2015,SC2088 # sh -c '...' 안의 $ 는 하위 셸에서 풀린다, A && B || C 는 실패 출력용, ~ 는 글자 그대로 찾는다
 # [설계 메모] Rocky 개발 VM(UTM) + Podman 테스트 (TASK-64). scripts/test.sh 가 호출한다.
@@ -299,12 +299,12 @@ t_user_data() {
   rc_is 0 || return 1
   local ud="$FAKE_STATE/seed/user-data" md="$FAKE_STATE/seed/meta-data" pub
   pub="$(cat "$FAKE_HOME/.ssh/secretive_ai_claude_code.pub")"
-  head -n1 "$ud" | grep -qx '#cloud-config' && grep -qF "$pub" "$ud" && grep -q 'NOPASSWD:ALL' "$ud" \
+  grep -qx '#cloud-config' <<<"$(head -n1 "$ud")" && grep -qF "$pub" "$ud" && grep -q 'NOPASSWD:ALL' "$ud" \
     && grep -q "uid: $(id -u)" "$ud" && grep -q 'ssh_pwauth: false' "$ud" && grep -q 'lock_passwd: true' "$ud" \
     && grep -q 'deploy/rocky/install.sh' "$ud" && grep -q -- '--profile dev' "$ud" && grep -q 'encoding: b64' "$ud" \
     && grep -q 'local-hostname: board-rocky9-8-5-14-0-687-10-1' "$md" && grep -q 'instance-id:' "$md" || { echo "--- user-data:"; cat "$ud"; return 1; }
   local b64; b64="$(base64 <deploy/rocky/install.sh | tr -d '\n')"  # ---- 14
-  tr -d '\n ' <"$ud" | grep -qF "$b64" || { echo "install.sh 본문이 seed 에 없다"; return 1; }
+  grep -qF "$b64" <<<"$(tr -d '\n ' <"$ud")" || { echo "install.sh 본문이 seed 에 없다"; return 1; }
 }
 check "TASK-64#2 cloud-init: Secretive 공개키(TASK-70)·비밀번호 로그인 없음·NOPASSWD sudo·맥과 같은 uid·install.sh(--profile dev) 실행" t_user_data
 I=deploy/rocky/install.sh
@@ -496,7 +496,7 @@ t_ssh_config() {
   run_capture vm_run FAKE_VM_IP=192.168.64.7 ./scripts/vm.sh ssh-config
   rc_is 0 || return 1
   local cfg="$FAKE_HOME/.ssh/config" inc="$FAKE_HOME/.ssh/config.d/board-rocky9.8"
-  head -n1 "$cfg" | grep -qx 'Include config.d/board-rocky9.8' || { echo "Include 가 첫 줄이 아니다"; cat "$cfg"; return 1; }
+  grep -qx 'Include config.d/board-rocky9.8' <<<"$(head -n1 "$cfg")" || { echo "Include 가 첫 줄이 아니다"; cat "$cfg"; return 1; }
   grep -q 'Host github.com' "$cfg" && [ "$(wc -l <"$cfg" | tr -d ' ')" = 3 ] || { echo "원래 설정이 바뀌었다"; cat "$cfg"; return 1; }
   bak_count() { local f n=0; for f in "$FAKE_HOME"/.ssh/config.bak-board-rocky9.8*; do [ -e "$f" ] && n=$((n + 1)); done; echo "$n"; }
   [ "$(bak_count)" = 1 ] || { echo "백업 없음"; ls -a "$FAKE_HOME/.ssh"; return 1; }
@@ -535,7 +535,7 @@ check "TASK-64#3 IP 는 utmctl ip-address, 안 되면 DHCP 임대 파일의 게�
 t_ssh_config_no_file() {
   fake_reset; echo started >"$FAKE_STATE/vm"
   run_capture vm_run FAKE_VM_IP=192.168.64.7 ./scripts/vm.sh ssh-config
-  rc_is 0 && head -n1 "$FAKE_HOME/.ssh/config" | grep -qx 'Include config.d/board-rocky9.8' \
+  rc_is 0 && grep -qx 'Include config.d/board-rocky9.8' <<<"$(head -n1 "$FAKE_HOME/.ssh/config")" \
     && [ -n "$(find "$FAKE_HOME/.ssh/config" -perm 600)" ]
 }
 check "TASK-64#3 ~/.ssh/config 가 없으면 Include 한 줄로 만든다(600)" t_ssh_config_no_file
@@ -719,7 +719,7 @@ t_proxy_git_worktree() {
   printf '../..\n' >"$sh/.git/worktrees/x/commondir"; printf '%s/.git\n' "$wt" >"$sh/.git/worktrees/x/gitdir"
   printf 'gitdir: %s/.git/worktrees/x\n' "$sh" >"$wt/.git"  # ---- 44
   run_capture vm_run VM_SHARE_DIR="$sh" "$wt/scripts/test.sh"
-  linked() { grep "ln -sfn" "$FAKE_STATE/calls.log" | grep -F "/repo" | grep -qF "$sh" || { echo "링크 명령 없음"; calls; return 1; }; }  # ---- 45
+  linked() { grep -qF "$sh" <<<"$(grep "ln -sfn" "$FAKE_STATE/calls.log" | grep -F "/repo")" || { echo "링크 명령 없음"; calls; return 1; }; }  # ---- 45
   rc_is 0 && linked && called "$sh/.git/ board-rocky9.8:/repo/.git/" && called "$wt/ board-rocky9.8:/repo/.claude/worktrees/x/" \
     && called "cd '/repo/.claude/worktrees/x'" || return 1
   local ln com wtl mk
@@ -838,7 +838,7 @@ t_readme_ops() {
   sec="$(awk '/^## 로컬 개발 환경/ { f = 1; print; next } f && /^## / { exit } f { print }' README.md)"
   grep -qF "sudo /usr/local/sbin/rocky-install.sh --profile dev --user rocky --share-tag share --share-path /repo" <<<"$sec" \
     && grep -qF "/tmp/board-repo-test.lock" <<<"$sec" && grep -qF "worktree" <<<"$sec" || { echo "README 로컬 개발 환경 절에 재실행 명령·잠금·worktree 설명이 없다"; return 1; }  # ---- 53
-  awk '/^## 개발 워크플로/ { f = 1 } f' README.md | grep -q "시간 제한" || { echo "README 개발 워크플로 절에 훅 시간 제한 안내가 없다"; return 1; }  # ---- 54
+  awk '/^## 개발 워크플로/ { f = 1 } f && /시간 제한/ { ok = 1 } END { exit !ok }' README.md || { echo "README 개발 워크플로 절에 훅 시간 제한 안내가 없다"; return 1; }  # ---- 54
   grep -q "rsync" scripts/test.sh && ! grep -q "저장소는 VirtioFS 공유 /repo" scripts/test.sh || { echo "scripts/test.sh 머리 주석이 저장소 공유 방식을 잘못 말한다"; return 1; }  # ---- 55
 }
 check "TASK-64#7 README: 공유 추가 뒤 install.sh 재실행 명령·동시 실행 잠금·worktree·커밋 훅 시간 제한, test.sh 주석은 rsync 기본" t_readme_ops
@@ -968,12 +968,12 @@ t70_ssh_block() {
   run_capture vm_run FAKE_VM_IP=192.168.64.7 ./scripts/vm.sh ssh-config
   rc_is 0 || return 1
   local inc="$FAKE_HOME/.ssh/config.d/$N_SSH"
-  head -n1 "$FAKE_HOME/.ssh/config" | grep -qx "Include config.d/$N_SSH" || { cat "$FAKE_HOME/.ssh/config"; return 1; }
+  grep -qx "Include config.d/$N_SSH" <<<"$(head -n1 "$FAKE_HOME/.ssh/config")" || { cat "$FAKE_HOME/.ssh/config"; return 1; }
   grep -q "^Host $N_SSH\$" "$inc" && grep -qx '  IdentityFile "~/.ssh/secretive_ai_claude_code.pub"' "$inc" && grep -qx '  IdentitiesOnly yes' "$inc" \
     && grep -qx '  IdentityAgent "~/agent.sock"' "$inc" && grep -qx "  UserKnownHostsFile \"~/.ssh/known_hosts.$N_SSH\"" "$inc" \
     && grep -qx "  HostKeyAlias $N_SSH" "$inc" && grep -qx '  StrictHostKeyChecking accept-new' "$inc" || { cat "$inc"; return 1; }  # ---- 69
   ! grep -nE 'UseKeychain|AddKeysToAgent|_ed25519' "$inc" || { echo "키체인 옵션·파일 개인키 참조가 남았다"; return 1; }
-  [ "$(grep -c '^[[:space:]]*IdentityFile' "$inc")" = 1 ] && grep '^[[:space:]]*IdentityFile' "$inc" | grep -q '\.pub"$' || { echo "IdentityFile 은 공개키 하나여야"; cat "$inc"; return 1; }
+  [ "$(grep -c '^[[:space:]]*IdentityFile' "$inc")" = 1 ] && grep -q '\.pub"$' <<<"$(grep '^[[:space:]]*IdentityFile' "$inc")" || { echo "IdentityFile 은 공개키 하나여야"; cat "$inc"; return 1; }
 }
 check "TASK-70#1 생성 ssh 블록: IdentityFile <Secretive 공개키>·IdentitiesOnly yes·IdentityAgent <VM_SSH_AGENT>(경로는 모두 따옴표), UseKeychain·AddKeysToAgent·파일 개인키 없음, HostKeyAlias·accept-new 유지" t70_ssh_block
 t70_agent_default() {
@@ -1156,7 +1156,7 @@ t69_docs() {
   done
   hits+="$(grep -n "rocky-dev" README.md | grep -v "옛" | sed 's/^/README.md:/' || true)"  # ---- 77
   [ -z "$hits" ] || { echo "옛 이름 rocky-dev 가 남았다:"; echo "$hits"; return 1; }
-  make help 2>/dev/null | grep -q "$N_SSH" || grep -E '^vm-(create|start):' Makefile | grep -q "$N_SSH" || { echo "Makefile vm-* 도움말에 새 이름이 없다"; return 1; }
+  grep -q "$N_SSH" <<<"$(make help 2>/dev/null)" || grep -q "$N_SSH" <<<"$(grep -E '^vm-(create|start):' Makefile)" || { echo "Makefile vm-* 도움말에 새 이름이 없다"; return 1; }
   grep -q "$N_SSH" deploy/k8s/budgets.txt || { echo "budgets.txt 에 새 이름이 없다"; return 1; }
   local sec; sec="$(awk '/^## 로컬 개발 환경/ { f = 1; print; next } f && /^## / { exit } f { print }' README.md)"
   local w
@@ -1219,7 +1219,7 @@ t70_b3_drop_after_verify() {
   v="$(awk -v d="$d" 'NR < d && /BatchMode=yes/ && / hostname$/ { n = NR } END { print n }' "$FAKE_STATE/calls.log")"
   [ -n "$v" ] || { echo "옛 키 줄 제거($d) 전에 BatchMode 확인이 없다"; calls; return 1; }
   grep -qF 'has_key "$nt" "$nb" "$tmp" ||' "$FAKE_STATE/calls.log" || { echo "제거 스크립트가 새 키가 남는지 보지 않는다"; calls; return 1; }  # ---- 80
-  ! grep "vm-authorize-drop" "$FAKE_STATE/calls.log" | grep -q -- " -i " || { echo "옛 키 줄 제거는 새 키(BatchMode)로 해야"; calls; return 1; }
+  ! grep -q -- " -i " <<<"$(grep "vm-authorize-drop" "$FAKE_STATE/calls.log")" || { echo "옛 키 줄 제거는 새 키(BatchMode)로 해야"; calls; return 1; }
 }
 check "TASK-70#4 TASK-70#B3 --drop-old 는 새 키 BatchMode 확인이 성공한 뒤에만, 새 키로 접속해 옛 키 줄을 지운다(새 키 줄이 남는지 확인)" t70_b3_drop_after_verify
 t70_b3_no_drop_on_fail() {
@@ -1257,7 +1257,7 @@ t70_b1_config_mismatch() {
     # shellcheck disable=SC2086 # 명령과 인자를 단어로 나눈다
     run_capture vm_run FAKE_VM_IP=192.168.64.7 $c
     [ "$RC" != 0 ] && has_text "make vm-start" && has_text "identityagent" && not_called "make test" || { echo "($c)"; return 1; }
-    ! grep '^ssh ' "$FAKE_STATE/calls.log" | grep -qv '^ssh -G ' || { echo "($c) 설정이 다른데 ssh 로 접속했다"; calls; return 1; }
+    ! grep -qv '^ssh -G ' < <(grep '^ssh ' "$FAKE_STATE/calls.log") || { echo "($c) 설정이 다른데 ssh 로 접속했다"; calls; return 1; }
   done
   fake_reset; echo started >"$FAKE_STATE/vm"
   run_capture vm_run FAKE_VM_IP=192.168.64.7 VM_SSH_AGENT="$FAKE_HOME/other.sock" ./scripts/vm.sh preflight
@@ -1345,7 +1345,7 @@ t70_readme() {
   for w in "UseKeychain yes" "ssh-add --apple-use-keychain" "AddKeysToAgent"; do
     ! grep -qF -- "$w" <<<"$sec" || { echo "README 에 옛 키체인 안내 '$w' 가 남았다"; return 1; }
   done
-  grep -E '^\| ssh 별칭' <<<"$sec" | grep -qF "secretive_ai_claude_code.pub" || { echo "이름 표의 키 칸이 Secretive 공개키가 아니다"; return 1; }
+  grep -qF "secretive_ai_claude_code.pub" <<<"$(grep -E '^\| ssh 별칭' <<<"$sec")" || { echo "이름 표의 키 칸이 Secretive 공개키가 아니다"; return 1; }
   ! grep -rnE 'VM_SSH_KEY([^_A-Z]|$)' scripts/*.sh Makefile README.md || { echo "VM_SSH_KEY 가 남았다"; return 1; }
 }
 check "TASK-70#5 README: 이름 표·키 절(Secretive 공개키·IdentityAgent·VM_SSH_PUBKEY·VM_SSH_AGENT), make vm-authorize, 옛 파일 키·.bak-task70 직접 정리, ai-antigravity" t70_readme
@@ -1357,7 +1357,7 @@ fi
 t69_card_notes() {
   local card; card="$(find backlog/tasks -maxdepth 1 -name 'task-69 -*.md' | head -n1)"
   [ -n "$card" ] || { echo "TASK-69 카드 없음"; return 1; }
-  awk '/^## Implementation Notes/ { f = 1 } f' "$card" | grep -qF -- "$1"
+  NEEDLE="$1" awk '/^## Implementation Notes/ { f = 1 } f && index($0, ENVIRON["NEEDLE"]) { ok = 1 } END { exit !ok }' "$card"  # 파이프 없이(TASK-81: SIGPIPE)
 }
 check "TASK-69#D2 ebpf VM 을 켠 채 vm-status 가 우리 VM(hostname $N_HOST)을 골랐다는 출력이 노트에 있다" t69_card_notes "(게스트 hostname $N_HOST)"
 check "TASK-69#D3 make test 녹색 요약(all tests passed)이 노트에 있다" t69_card_notes "make test(VM) all tests passed"
@@ -1370,7 +1370,7 @@ fi
 t70_card_notes() {
   local card; card="$(find backlog/tasks -maxdepth 1 -name 'task-70 -*.md' | head -n1)"
   [ -n "$card" ] || { echo "TASK-70 카드 없음"; return 1; }
-  awk '/^## Implementation Notes/ { f = 1 } f' "$card" | grep -qF -- "$1"
+  NEEDLE="$1" awk '/^## Implementation Notes/ { f = 1 } f && index($0, ENVIRON["NEEDLE"]) { ok = 1 } END { exit !ok }' "$card"  # 파이프 없이(TASK-81: SIGPIPE)
 }
 check "TASK-70#D2 실 VM 에서 키체인 없이 BatchMode hostname 이 성공한 출력이 노트에 있다" t70_card_notes "→ $N_HOST (키체인 없이 성공)"
 check "TASK-70#D3 make test 녹색 요약이 노트에 있다" t70_card_notes "make test(VM) all tests passed"

@@ -6,7 +6,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-06'
-# updated_date: '2026-11-06'
+# updated_date: '2026-12-24'
 # ---
 # [설계 메모]
 # 배포 스모크 테스트 (TASK-18#1). 배포된 환경(CloudFront 주소)을 읽기 위주로 확인한다.
@@ -80,7 +80,7 @@ else
 fi
 
 code="$(fetch csrf /api/auth/csrf)"  # ---- 6
-if [ "$code" = 200 ] && header csrf set-cookie | grep -q '^XSRF-TOKEN='; then
+if [ "$code" = 200 ] && grep -q '^XSRF-TOKEN=' <<<"$(header csrf set-cookie)"; then
   ok "TASK-18#1 GET /api/auth/csrf → Set-Cookie XSRF-TOKEN"
 else
   fail "TASK-18#1 GET /api/auth/csrf → Set-Cookie XSRF-TOKEN" "status=$code set-cookie=$(header csrf set-cookie | cut -d= -f1 | tr '\n' ' ')"

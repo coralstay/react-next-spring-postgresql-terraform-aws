@@ -6,7 +6,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-06'
-# updated_date: '2026-12-08'
+# updated_date: '2026-12-24'
 # ---
 # shellcheck disable=SC2016 # sh -c '...' 안의 $ 는 하위 셸에서 풀린다
 # [설계 메모] 로컬 k3s 플랫폼 테스트 (TASK-36). scripts/test.sh 가 호출한다.
@@ -343,9 +343,9 @@ t_make_targets_use_script() {
   for t in k8s-up k8s-profile k8s-smoke k8s-stop k8s-down k8s-status; do
     grep -Eq "^$t:" Makefile || { echo "make $t 없음"; return 1; }
   done
-  make -n k8s-up | grep -q 'scripts/k8s.sh up' && make -n k8s-profile PROFILES=core | grep -q 'scripts/k8s.sh profile' \
-    && make -n k8s-smoke | grep -q 'scripts/k8s.sh smoke' && make -n k8s-stop | grep -q 'scripts/k8s.sh stop' \
-    && make -n k8s-down | grep -q 'scripts/k8s.sh down' && make -n k8s-status | grep -q 'scripts/k8s.sh status'
+  grep -q 'scripts/k8s.sh up' <<<"$(make -n k8s-up)" && grep -q 'scripts/k8s.sh profile' <<<"$(make -n k8s-profile PROFILES=core)" \
+    && grep -q 'scripts/k8s.sh smoke' <<<"$(make -n k8s-smoke)" && grep -q 'scripts/k8s.sh stop' <<<"$(make -n k8s-stop)" \
+    && grep -q 'scripts/k8s.sh down' <<<"$(make -n k8s-down)" && grep -q 'scripts/k8s.sh status' <<<"$(make -n k8s-status)"
 }
 check "TASK-36#7 make k8s-up·k8s-profile·k8s-smoke·k8s-stop·k8s-down·k8s-status 는 scripts/k8s.sh 를 거친다" t_make_targets_use_script
 check "TASK-36#7 k3d 타깃·파일이 남지 않았다(k3d-* 타깃, scripts/k3d.sh·_k3d.sh, deploy/k8s/k3d)" sh -c '
@@ -385,7 +385,7 @@ t_k8s_kubeconfig() {
   run_capture k8s_run SKIP_BUILD=1 ./scripts/k8s.sh up
   rc_is 0 && [ "$(grep '^kubectl ' "$FAKE_STATE/calls.log" | grep -vc -- "--kubeconfig $FAKE_STATE/kube/board-k3s.yaml --context default")" = 0 ] || { calls; return 1; }  # ---- 19
   [ "$(stat -c %a "$FAKE_STATE/kube/board-k3s.yaml" 2>/dev/null || stat -f %Lp "$FAKE_STATE/kube/board-k3s.yaml")" = 600 ] || { echo "kubeconfig 권한이 600 이 아니다"; return 1; }
-  called "sudo -n cat /etc/rancher/k3s/k3s.yaml" && ! grep -hv '^ *#' scripts/k8s.sh scripts/_k8s.sh | grep -Eq 'scp|rsync|ssh .*k3s\.yaml'
+  called "sudo -n cat /etc/rancher/k3s/k3s.yaml" && ! grep -Eq 'scp|rsync|ssh .*k3s\.yaml' <<<"$(grep -hv '^ *#' scripts/k8s.sh scripts/_k8s.sh)"
 }
 check "TASK-36#8 TASK-36#1 kubectl 은 모두 VM 안 kubeconfig(~/.kube/board-k3s.yaml, 0600)로 부르고 맥으로 내보내지 않는다" t_k8s_kubeconfig
 t_mac_proxies() {
@@ -501,7 +501,7 @@ t_make_targets_stop_before_gradle() {
   done
   case "$found" in *" backend-test"*) ;; *) echo "감사 대상에 backend-test 가 없다(found:$found)"; return 1 ;; esac
   case "$found" in *" backend-build"*) ;; *) echo "감사 대상에 backend-build 가 없다(found:$found)"; return 1 ;; esac
-  make -n e2e | grep -q 'scripts/e2e.sh' && grep -qF 'k8s.sh" stop-if-running "make e2e"' scripts/e2e.sh
+  grep -q 'scripts/e2e.sh' <<<"$(make -n e2e)" && grep -qF 'k8s.sh" stop-if-running "make e2e"' scripts/e2e.sh
 }
 check "TASK-36#6 make backend-test·backend-build(gradle 테스트)·e2e 도 시작할 때 떠 있는 k3s 를 멈춘다(Makefile 감사)" t_make_targets_stop_before_gradle
 check "TASK-36#6 make test-integration 타깃은 scripts/test-integration.sh 를 부른다" sh -c 'grep -Eq "^test-integration:" Makefile && make -n test-integration | grep -q "scripts/test-integration.sh"'
@@ -533,7 +533,7 @@ t_tests_never_touch_real_storage() {
   hits="$(grep -rnF -- "$real" scripts/test/ || true)"
   [ -z "$hits" ] || { echo "테스트가 진짜 k3s 저장소 경로를 쓴다:"; echo "$hits"; return 1; }
   case "$FAKE_STORAGE" in "$TMP"/*) ;; *) echo "K3S_STORAGE_DIR 가 임시 디렉터리가 아니다: $FAKE_STORAGE"; return 1 ;; esac
-  printf '%s\n' "${K8S_ENV[@]}" | grep -qx "K3S_STORAGE_DIR=$FAKE_STORAGE" || { echo "k8s_run 이 K3S_STORAGE_DIR 를 임시 디렉터리로 두지 않는다"; return 1; }
+  grep -qx "K3S_STORAGE_DIR=$FAKE_STORAGE" < <(printf '%s\n' "${K8S_ENV[@]}") || { echo "k8s_run 이 K3S_STORAGE_DIR 를 임시 디렉터리로 두지 않는다"; return 1; }
   fake_reset; k3s_state running
   run_capture k8s_run FORCE=1 FAKE_PVS="pvc-zzz" FAKE_PV_ROOT="/var/lib/ranch""er/k3s/storage" K3S_STORAGE_DIR="/var/lib/ranch""er/k3s/storage" \
     K8S_BUDGETS_FILE="$BUD" K8S_PROFILES_DIR="$PDIR" PROFILES=core ./scripts/k8s.sh profile
@@ -1105,7 +1105,7 @@ check "TASK-36#1 맥 → VM 으로 K8S_API_TIMEOUT 도 넘긴다" grep -q 'PASS_
 t36_card_notes() {
   local card; card="$(find backlog/tasks -maxdepth 1 -name 'task-36 -*.md' | head -n1)"
   [ -n "$card" ] || { echo "TASK-36 카드 없음"; return 1; }
-  awk '/^## Implementation Notes/ { f = 1 } f' "$card" | grep -qF -- "$1"
+  NEEDLE="$1" awk '/^## Implementation Notes/ { f = 1 } f && index($0, ENVIRON["NEEDLE"]) { ok = 1 } END { exit !ok }' "$card"  # 파이프 없이(TASK-81: SIGPIPE)
 }
 check "TASK-36#D1 커밋 훅 make test 녹색 기록이 노트에 있다" t36_card_notes "make test(VM) all tests passed"
 check "TASK-36#D2 실 VM 전체 주기(up→smoke→profile→stop→down) 결과가 노트에 있다" t36_card_notes "[DoD #2]"

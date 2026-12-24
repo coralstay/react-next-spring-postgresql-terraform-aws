@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-24T04:15:00Z'
-updated_date: '2026-12-24T12:14:00Z'
+updated_date: '2026-12-24T12:43:00Z'
 labels:
   - test
 dependencies: []
@@ -60,3 +60,23 @@ grep -q 가 먼저 끝나면 awk 가 SIGPIPE(141)로 죽고 pipefail 이 그걸 
 4. 다른 *_test.sh 에서 '큰 출력 | grep -q' + pipefail 꼴을 찾아 목록·판단을 노트에 남기고 위험한 것은 같이 고친다.
 5. VM 에서 20번 연속 실행 기록, make test(VM).
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+### DoD #1 SIGPIPE 재현·20번 실행 기록
+- 원인 재현(VM, 2026-12-24): task-73 카드로 'awk 노트 | grep -qF "### DoD #1 필드 변이 출력"' 을 pipefail 로 300번 → 실패 2번, PIPESTATUS '141 0'(awk 가 SIGPIPE 로 죽고 grep 은 찾음). 같은 300번을 awk 하나(index)로 → 실패 0. 맥에서는 200번 0 실패(노트 13,885바이트, 타이밍 차).
+- 고친 뒤 VM 에서 test_layers_test.sh 20번 연속: 'test-layers: 86 passed, 0 failed | 20회: 통과 20, 실패 0'.
+
+### 한 일
+- test_layers_test.sh: t71~t74_card_notes 넷을 card_notes <번호> <문자열> 하나로 합쳤다(찾기는 awk 하나, 문자열은 ENVIRON — awk -v 는 역슬래시를 푼다, 카드가 여럿이면 실패). 검사 이름·표식은 그대로.
+- AC #2 역방향: t_card_notes_bites — 노트 위에만 있는 문자열·없는 문자열·없는 카드에서 실패, 노트 안 문자열·역슬래시 문자열은 통과.
+- AC #3: 같은 꼴을 shellcheck 0.12 의 SC2337(pipefail 에서 grep -q 경쟁)로 전수 조사 — scripts/test 28곳(cost 1·k8s 9·platform 3·smoke 1·sonar 4·vm 10) + 카드 노트 복사본 4곳(k8s t36·source_header card_notes·vm t69·t70)·vm README 절 1곳·vm user-data tr 1곳·make help 1곳. 모두 grep -q P <<<"$(X)" 로 바꿨다. 입력이 비면 결과가 달라지는 두 곳(! grep -qv, 배열 printf)은 < <(X). 바꾼 뒤 SC2337 0.
+  - 판단: sh -c '…' 안은 pipefail 이 넘어가지 않아 안전(그대로 둠). 실제로 터질 수 있던 것은 출력이 4KB 넘게 여러 번 쓰이는 것(카드 노트·README 절·make help·user-data)이고, 나머지(head -n1·make -n 한 줄·작은 파일)는 위험이 낮지만 같은 꼴로 맞췄다.
+  - 재발 막기: TASK-81#3 검사가 'awk 절 자르기 | grep -q' 꼴을 scripts/test/*.sh 에서 찾는다(HEAD 의 vm_test.sh 에서 3곳을 잡음 확인). VM 의 shellcheck 는 0.11 이라 SC2337 을 모른다 — 맥 0.12 에서만 SC2337 이 잡힌다.
+- 범위 밖(남김): scripts/k8s.sh 148행 'ctr images ls -q | grep -q .'(SKIP_BUILD 일 때 이미지 있는지) 도 SC2337 — 테스트가 아니라 고치지 않았다. 틀리면 이미지를 다시 빌드할 뿐(실패 아님).
+- 맥 전후 비교(HEAD 사본 vs 변경): 모든 스위트 결과 같음, 나아진 것만 — vm_test 의 TASK-69#D1·TASK-70#D1(shellcheck 경고 0)이 맥 0.12 에서 FAIL → ok. 맥에서 원래 실패하던 sonar 23·vm 43·source_header 2(TASK-78 Q001)는 그대로(맥 환경).
+
+### DoD #2 make test(VM)
+make test(VM) all tests passed — 2026-12-24, 465초. repo 240·source-header 20·deploy 156·tools 42·k8s 103·vm 142·platform 107·cost 68·sonar 92·test-layers 86 passed, 0 failed, '==> all tests passed'.
+<!-- SECTION:NOTES:END -->

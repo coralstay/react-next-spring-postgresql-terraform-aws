@@ -6,7 +6,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-06'
-# updated_date: '2026-11-18'
+# updated_date: '2026-12-24'
 # ---
 # shellcheck disable=SC2016 # sh -c '...' 안의 $ 는 하위 셸에서 풀린다
 # [설계 메모] 비용(Infracost, TASK-66) 테스트. scripts/test.sh 가 호출한다.
@@ -392,7 +392,7 @@ if need_linter yq; then
     [ "$(yq -r "[$j.steps[] | select(.env.INFRACOST_API_KEY == \"\${{ secrets.INFRACOST_API_KEY }}\") | .name] | join(\",\")" $W)" \
       = "Check Infracost API key,Cost diff (base branch → PR),Comment on PR" ] || { echo "키를 받는 단계가 다르다"; yq -r "$j.steps[] | .name + \" \" + (.env.INFRACOST_API_KEY // \"-\")" $W; return 1; }
     [ "$(yq -r "$j.steps[0].id" $W)" = key ] || { echo "첫 단계가 키 확인이 아니다"; return 1; }  # ---- 16
-    yq -r "$j.steps[0].run" $W | grep -q '::warning' || { echo "키가 없을 때 경고가 없다"; return 1; }
+    grep -q '::warning' <<<"$(yq -r "$j.steps[0].run" $W)" || { echo "키가 없을 때 경고가 없다"; return 1; }
     [ "$(yq -r "[$j.steps[1:][] | select(.if != \"steps.key.outputs.present == 'true'\")] | length" $W)" = 0 ] || { echo "조건 없는 단계가 있다"; return 1; }
   }
   check "TASK-66#B2 CI: secret INFRACOST_API_KEY 가 없으면 경고 후 나머지 단계를 건너뛴다" t_wf_secret_skip

@@ -7,7 +7,7 @@
 # status: draft
 # task: TASK-68
 # created_date: '2026-11-21'
-# updated_date: '2026-11-29'
+# updated_date: '2026-12-24'
 # ---
 # [설계 메모] 소스 헤더 테스트 (TASK-68). scripts/test.sh 가 호출한다.
 #   - source-header 실행 파일은 맥에만 있다. VM·CI 에서도 돌도록 검사는 scripts/test/source_header_check.py(python3 표준 라이브러리)가 한다.
@@ -45,7 +45,7 @@ check() {
 card_notes() {
   local card; card="$(find backlog/tasks -maxdepth 1 -name 'task-68 -*.md' | head -n1)"
   [ -n "$card" ] || { echo "TASK-68 카드 없음"; return 1; }
-  awk '/^## Implementation Notes/ { f = 1 } f' "$card" | grep -qF -- "$1"
+  NEEDLE="$1" awk '/^## Implementation Notes/ { f = 1 } f && index($0, ENVIRON["NEEDLE"]) { ok = 1 } END { exit !ok }' "$card"  # 파이프 없이(TASK-81: SIGPIPE)
 }
 
 mailmap_only_coralstay() {
