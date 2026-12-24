@@ -4,7 +4,9 @@ title: 플랫폼 개발 VM 접속 키를 enclave-ssh-queue(ai-claude-code)로 �
 status: Draft
 assignee: []
 created_date: '2026-12-24T04:09:00Z'
-labels: []
+updated_date: '2026-12-24T09:40:00Z'
+labels:
+  - platform
 dependencies: []
 ---
 
@@ -15,3 +17,32 @@ dependencies: []
 
 (2026-12-24 커밋 안 된 옛 DRAFT-26 을 CLI 로 다시 만듦. 그날 진행된 것: VM authorized_keys 에 새 공개키 등록(키만 넣는 cloud-init seed, TASK-74 노트), 유저가 UTM VM 이름을 board-rocky9.8-5.14.0-687.10.1-claude 로 바꿈 — 스크립트 기본값(VM_NAME·VM_HOSTNAME·VM_SSH_AGENT·VM_SSH_PUBKEY)은 아직 옛 값이라 .claude/settings.local.json env 로 임시로 맞추고 있다. README 148~150행의 옛 키 rocky-dev_ed25519 삭제 안내는 틀렸다(ebpf VM 이 그 키를 쓴다) — 같이 고친다.)
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 scripts/_vm.sh 의 VM_SSH_PUBKEY·VM_SSH_AGENT 기본값과 키 확인 안내가 enclave-ssh-queue(ai-claude-code)를 가리킨다(vm_test.sh 가 확인)
+- [ ] #2 임시 env 없이 make vm-status 가 VM 에 접속한다(VM 이름은 유저가 고른 방식)
+- [ ] #3 README 의 Secretive 서술이 enclave-ssh-queue 로 바뀌고, rocky-dev_ed25519 삭제 안내가 고쳐진다(ebpf VM 이 그 키를 씀)
+<!-- AC:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 make vm-status 출력과 make test(VM) 녹색 요약을 노트에 첨부
+- [ ] #2 독립 리뷰 서브에이전트 지적 반영
+<!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Subjective
+2026-12-24 유저가 Secretive 를 지우고 SSH agent 를 enclave-ssh-queue 로 옮겼다. 유저가 승격 승인.
+### Objective
+scripts/_vm.sh 기본값은 아직 Secretive: VM_SSH_PUBKEY=~/.ssh/secretive_ai_claude_code.pub(56행), VM_SSH_AGENT=Secretive 소켓(58행), 키 확인 안내 문구(148~165행)도 Secretive. README 74·92·99·116~138행도 Secretive 기준이고, 148~150행의 옛 키 ~/.ssh/rocky-dev_ed25519* 삭제 안내는 틀렸다(ebpf VM 이 그 키를 쓴다). VM authorized_keys 에는 새 enclave 공개키가 이미 들어 있다(TASK-74 노트). 유저가 UTM VM 이름을 board-rocky9.8-5.14.0-687.10.1-claude 로 바꿔, 지금은 프로젝트 로컬 Claude 설정의 env 4개(VM_NAME·VM_HOSTNAME·VM_SSH_AGENT·VM_SSH_PUBKEY)로 임시로 맞춘다.
+### Assessment
+기본값과 안내를 enclave-ssh-queue 로 바꿔 env 없이도 돌게 한다. VM 이름은 착수 전에 유저가 고른다: (가) 스크립트 기본 이름에 -claude 를 붙인다 (나) UTM VM 이름을 원래대로 되돌린다. 고른 쪽만 반영한다.
+### Plan
+1. 유저에게 VM 이름 (가)/(나) 확인.
+2. 검사(vm_test.sh)부터 고친 뒤 _vm.sh 기본값(VM_SSH_PUBKEY·VM_SSH_AGENT, 필요하면 VM_NAME)과 키 확인 안내 문구를 enclave-ssh-queue 로 바꾼다.
+3. README 의 Secretive 서술과 rocky-dev 정리 안내(옛 키는 ebpf VM 이 쓰므로 지우지 않는다)를 고친다.
+4. 임시 env 없이 make vm-status·make test(VM) 가 되는지 확인(env 삭제는 유저가 한다).
+<!-- SECTION:PLAN:END -->
