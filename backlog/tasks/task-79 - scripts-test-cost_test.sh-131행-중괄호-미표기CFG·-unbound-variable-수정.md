@@ -1,11 +1,11 @@
 ---
 id: TASK-79
 title: scripts/test/cost_test.sh 131행 중괄호 미표기(CFG· unbound variable) 수정
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-24T03:44:00Z'
-updated_date: '2026-12-24T13:59:00Z'
+updated_date: '2026-12-24T14:05:00Z'
 labels:
   - test
 dependencies: []
