@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-24T04:15:00Z'
-updated_date: '2026-12-24T12:43:00Z'
+updated_date: '2026-12-24T13:01:00Z'
 labels:
   - test
 dependencies: []
@@ -33,15 +33,15 @@ t71_card_notes·t72_card_notes·t73_card_notes 가 awk '/^## Implementation Note
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 t71·t72·t73_card_notes 가 파이프 없이 찾고, VM 에서 test_layers_test.sh 20번 연속 실행이 모두 통과한다
-- [ ] #2 고친 도우미가 노트에 문자열이 없으면 여전히 실패한다(역방향 사본 검사)
-- [ ] #3 다른 *_test.sh 에 '큰 출력 | grep -q' + pipefail 위험 꼴이 남아 있지 않다(찾은 목록·판단을 노트에)
+- [x] #1 t71·t72·t73_card_notes 가 파이프 없이 찾고, VM 에서 test_layers_test.sh 20번 연속 실행이 모두 통과한다
+- [x] #2 고친 도우미가 노트에 문자열이 없으면 여전히 실패한다(역방향 사본 검사)
+- [x] #3 다른 *_test.sh 에 '큰 출력 | grep -q' + pipefail 위험 꼴이 남아 있지 않다(찾은 목록·판단을 노트에)
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 SIGPIPE(141) 재현 출력과 20번 실행 기록을 노트에 첨부
-- [ ] #2 make test(VM) 녹색 요약을 노트에 첨부
+- [x] #1 SIGPIPE(141) 재현 출력과 20번 실행 기록을 노트에 첨부
+- [x] #2 make test(VM) 녹색 요약을 노트에 첨부
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -80,3 +80,9 @@ grep -q 가 먼저 끝나면 awk 가 SIGPIPE(141)로 죽고 pipefail 이 그걸 
 ### DoD #2 make test(VM)
 make test(VM) all tests passed — 2026-12-24, 465초. repo 240·source-header 20·deploy 156·tools 42·k8s 103·vm 142·platform 107·cost 68·sonar 92·test-layers 86 passed, 0 failed, '==> all tests passed'.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+test_layers_test 카드 노트 검사의 간헐 실패 원인을 VM 에서 재현했다(pipefail 아래 'awk | grep -qF' 300번 중 2번, PIPESTATUS 141 0 = awk SIGPIPE). t71~t74_card_notes 를 파이프 없는 card_notes <번호> <문자열> 하나로 합치고(ENVIRON 으로 문자열 전달, 역방향 사본 검사 추가), 같은 위험을 shellcheck 0.12 SC2337 로 전수 조사해 scripts/test 의 28곳과 카드 노트 복사본 4곳을 grep -q P <<<"$(X)"(빈 입력이 결과를 바꾸는 두 곳은 < <(X)) 로 바꿨다. 재발 방지 검사 TASK-81#3 추가. 확인: VM 20번 연속 통과(86/86), make test(VM) all tests passed(465초), 맥 전후 비교에서 결과 변화는 나아진 것뿐. 남은 것: scripts/k8s.sh 148행(테스트 아님, 범위 밖)도 SC2337 — 틀리면 이미지를 다시 빌드할 뿐. VM shellcheck 0.11 은 SC2337 을 몰라 맥에서만 잡힌다.
+<!-- SECTION:FINAL_SUMMARY:END -->
