@@ -1,10 +1,11 @@
 ---
 id: TASK-80
 title: 플랫폼 개발 VM 접속 키를 enclave-ssh-queue(ai-claude-code)로 전환
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-24T04:09:00Z'
-updated_date: '2026-12-24T09:40:00Z'
+updated_date: '2026-12-24T14:14:00Z'
 labels:
   - platform
 dependencies: []
@@ -45,4 +46,6 @@ scripts/_vm.sh 기본값은 아직 Secretive: VM_SSH_PUBKEY=~/.ssh/secretive_ai_
 2. 검사(vm_test.sh)부터 고친 뒤 _vm.sh 기본값(VM_SSH_PUBKEY·VM_SSH_AGENT, 필요하면 VM_NAME)과 키 확인 안내 문구를 enclave-ssh-queue 로 바꾼다.
 3. README 의 Secretive 서술과 rocky-dev 정리 안내(옛 키는 ebpf VM 이 쓰므로 지우지 않는다)를 고친다.
 4. 임시 env 없이 make vm-status·make test(VM) 가 되는지 확인(env 삭제는 유저가 한다).
+
+결정(2026-12-24 유저): (나) — UTM VM 이름을 원래(board-rocky9.8-5.14.0-687.10.1)로 되돌린다(유저가 직접). 스크립트 이름 기본값은 그대로, 키·agent 기본값과 안내만 enclave-ssh-queue 로.
 <!-- SECTION:PLAN:END -->
