@@ -5,8 +5,13 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-11-06'
+// updated_date: '2026-12-10'
 // ---
+// [왜] step-up 안내 테스트: 화면 흐름이 깨지면 사용자가 바로 겪는다 — StepUpNotice 단일 컴포넌트, 제한 세션의 편집기·댓글 작성과 삭제를 요청 없이 미리 막는지. 이를 렌더·MSW 로 고정한다. 대표 상태의 접근성도 axe 로 함께 본다(TASK-74 AC 2).
+// [동작] 준비: MSW 핸들러(계약 스펙에 맞춤)·next/navigation 대역 → 실행: 화면 렌더·사용자 입력(Testing Library) → 단언: 화면 문구·보낸 요청·이동,
+//   대표 상태에서 axe 접근성 위반 0(src/test/a11y.ts).
+// [확인] 이 파일(vitest slice 프로젝트, make test·make test-slice).
+// [한계] jsdom 이라 실제 브라우저 레이아웃·색 대비·초점 표시·라우팅은 보지 않는다(E2E 몫, TASK-75).
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -18,6 +23,7 @@ import { PostEditor } from "@/components/board/post-editor";
 import { StepUpBanner } from "@/components/step-up-banner";
 import { ApiError } from "@/lib/api";
 import { ERROR_MESSAGES } from "@/lib/errors";
+import { expectNoA11yViolations } from "@/test/a11y";
 import { categoriesHandler, commentsHandler, makeComment, makePost, postHandler } from "@/test/board";
 import { csrfHandler, server } from "@/test/server";
 import { makeMe, meHandler, navigation, renderWithQuery } from "@/test/utils";
@@ -71,13 +77,14 @@ describe("TASK-32#3 step-up 안내 단일 컴포넌트", () => {
     expectStepUpNotice(screen.getByTestId("some-error"));
   });
 
-  it("TASK-32#3 레이아웃 배너도 같은 StepUpNotice 다", async () => {
+  it("TASK-32#3 레이아웃 배너도 같은 StepUpNotice 다 — TASK-74#2 axe 위반 0", async () => {
     server.use(meHandler(RESTRICTED));
     renderWithQuery(<StepUpBanner />);
     const banner = await screen.findByTestId("step-up-banner");
     expectStepUpNotice(banner);
     // TASK-34#3 role=alert 는 오류에만: 제한 세션은 상태라 상단 배너도 status 다(403 오류로 받은 안내만 alert).
     expect(banner).toHaveAttribute("role", "status");
+    await expectNoA11yViolations();
   });
 });
 
@@ -86,7 +93,7 @@ describe("TASK-32#3 제한 세션의 작성 컨트롤", () => {
     navigation.reset("/posts/new/");
   });
 
-  it("TASK-32#3 글 편집기: 입력은 되지만 등록·이미지 올리기는 미리 막고 안내한다(Enter 제출도 요청 없음)", async () => {
+  it("TASK-32#3 글 편집기: 입력은 되지만 등록·이미지 올리기는 미리 막고 안내한다(Enter 제출도 요청 없음) — TASK-74#2 axe 위반 0", async () => {
     const rec = writeRecorder();
     server.use(meHandler(RESTRICTED), csrfHandler(), categoriesHandler(), ...rec.handlers);
     renderWithQuery(<PostEditor />);
@@ -103,6 +110,7 @@ describe("TASK-32#3 제한 세션의 작성 컨트롤", () => {
     fireEvent.submit(screen.getByTestId("post-editor"));
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(rec.calls).toEqual([]);
+    await expectNoA11yViolations();
   });
 
   it("TASK-32#3 제한이 없으면 편집기에 안내가 없고 등록할 수 있다", async () => {

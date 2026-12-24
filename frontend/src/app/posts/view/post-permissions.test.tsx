@@ -5,8 +5,13 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-11-06'
+// updated_date: '2026-12-10'
 // ---
+// [왜] 글 수정·삭제 권한 테스트: 화면 흐름이 깨지면 사용자가 바로 겪는다 — 서버 editable 로만 버튼 노출, 삭제 확인·취소, step_up_required 안내, 수정 화면 권한 없음. 이를 렌더·MSW 로 고정한다. 대표 상태의 접근성도 axe 로 함께 본다(TASK-74 AC 2).
+// [동작] 준비: MSW 핸들러(계약 스펙에 맞춤)·next/navigation 대역 → 실행: 화면 렌더·사용자 입력(Testing Library) → 단언: 화면 문구·보낸 요청·이동,
+//   대표 상태에서 axe 접근성 위반 0(src/test/a11y.ts).
+// [확인] 이 파일(vitest slice 프로젝트, make test·make test-slice).
+// [한계] jsdom 이라 실제 브라우저 레이아웃·색 대비·초점 표시·라우팅은 보지 않는다(E2E 몫, TASK-75).
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -14,6 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PostEditView } from "@/app/posts/edit/post-edit-view";
 import { PostDetailView } from "@/app/posts/view/post-detail-view";
+import { expectNoA11yViolations } from "@/test/a11y";
 import { categoriesHandler, commentsHandler, makePost, postHandler } from "@/test/board";
 import { apiError, csrfHandler, server } from "@/test/server";
 import { anonymous, makeMe, meHandler, navigation, renderWithQuery } from "@/test/utils";
@@ -42,7 +48,7 @@ describe("TASK-14#4 수정·삭제 버튼 노출", () => {
     expect(screen.queryByRole("button", { name: "삭제" })).not.toBeInTheDocument();
   });
 
-  it("TASK-14#4 editable=true 면 수정 링크와 삭제 버튼(작성자든 ADMIN 이든)", async () => {
+  it("TASK-14#4 editable=true 면 수정 링크와 삭제 버튼(작성자든 ADMIN 이든) — TASK-74#2 axe 위반 0", async () => {
     server.use(
       meHandler(makeMe({ role: "ADMIN", id: 50 })),
       postHandler(makePost({ editable: true })),
@@ -51,6 +57,7 @@ describe("TASK-14#4 수정·삭제 버튼 노출", () => {
     renderWithQuery(<PostDetailView />);
     expect(await screen.findByRole("link", { name: "수정" })).toHaveAttribute("href", "/posts/edit/?id=1");
     expect(screen.getByRole("button", { name: "삭제" })).toBeInTheDocument();
+    await expectNoA11yViolations();
   });
 });
 

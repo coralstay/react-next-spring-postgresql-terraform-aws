@@ -42,7 +42,7 @@ test-nfr: ## 비기능 층(부하·DAST·배포 후 확인) — 아직 없음(TA
 test-platform: ## 플랫폼 실측 층(이미지 기동·k3s 스모크) — 아직 없음(TASK-76)
 	./scripts/test-layer.sh platform
 
-test-mutation: ## 변이 테스트(Stryker·PIT) — 아직 없음(TASK-74)
+test-mutation: ## 변이 테스트(TASK-74): 백엔드 PIT(auth·security·글·첨부 서비스, 단위 층) + 프론트 Stryker(핵심 lib 7개) — 변이 점수 출력, 하한 미만이면 실패. 무거워서 make test 에 없다
 	./scripts/test-layer.sh mutation
 
 test-coverage: ## 커버리지 하한 강제: 백엔드 JaCoCo LINE·BRANCH + 프론트 vitest thresholds (Sonar CI 게이트와 같은 값, 전체 테스트를 돈다)

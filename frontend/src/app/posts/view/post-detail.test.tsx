@@ -5,8 +5,13 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-11-06'
+// updated_date: '2026-12-10'
 // ---
+// [왜] 글 상세 테스트: 화면 흐름이 깨지면 사용자가 바로 겪는다 — 본문 텍스트 표시, 첨부 이미지, 404·잘못된 id, 삭제·숨김 배지, 좋아요 낙관적 업데이트·롤백·익명 로그인 이동, 댓글 목록·작성·삭제와 공백·step_up·404 오류. 이를 렌더·MSW 로 고정한다. 대표 상태의 접근성도 axe 로 함께 본다(TASK-74 AC 2).
+// [동작] 준비: MSW 핸들러(계약 스펙에 맞춤)·next/navigation 대역 → 실행: 화면 렌더·사용자 입력(Testing Library) → 단언: 화면 문구·보낸 요청·이동,
+//   대표 상태에서 axe 접근성 위반 0(src/test/a11y.ts).
+// [확인] 이 파일(vitest slice 프로젝트, make test·make test-slice).
+// [한계] jsdom 이라 실제 브라우저 레이아웃·색 대비·초점 표시·라우팅은 보지 않는다(E2E 몫, TASK-75).
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -14,6 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PostDetailView } from "@/app/posts/view/post-detail-view";
 import type { Comment } from "@/lib/board";
+import { expectNoA11yViolations } from "@/test/a11y";
 import { commentsHandler, makeComment, makePost, postHandler } from "@/test/board";
 import { apiError, csrfHandler, server } from "@/test/server";
 import { anonymous, makeMe, meHandler, navigation, renderWithQuery } from "@/test/utils";
@@ -32,7 +38,7 @@ describe("TASK-14#2 글 상세: 본문·이미지·조회수", () => {
     navigation.reset("/posts/view/", "id=1");
   });
 
-  it("TASK-14#2 본문은 HTML 로 해석하지 않고 줄바꿈을 보존한 텍스트로 보인다", async () => {
+  it("TASK-14#2 본문은 HTML 로 해석하지 않고 줄바꿈을 보존한 텍스트로 보인다 — TASK-74#2 axe 위반 0", async () => {
     const content = '<b>굵게</b><img src=x onerror="alert(1)">\n둘째 줄';
     server.use(
       anonymous(),
@@ -50,9 +56,10 @@ describe("TASK-14#2 글 상세: 본문·이미지·조회수", () => {
     expect(screen.getByTestId("view-count")).toHaveTextContent("42");
     expect(screen.getByText("작성자")).toBeInTheDocument();
     expect(screen.getByText("#java")).toBeInTheDocument();
+    await expectNoA11yViolations();
   });
 
-  it("TASK-14#2 첨부 이미지를 attachments[].url 로 보인다", async () => {
+  it("TASK-14#2 첨부 이미지를 attachments[].url 로 보인다 — TASK-74#2 axe 위반 0", async () => {
     server.use(
       anonymous(),
       postHandler(
@@ -70,9 +77,10 @@ describe("TASK-14#2 글 상세: 본문·이미지·조회수", () => {
     const gallery = await screen.findByTestId("post-attachments");
     const images = within(gallery).getAllByRole("img");
     expect(images.map((img) => img.getAttribute("src"))).toEqual(["/uploads/1/a.png", "/uploads/1/b.jpg"]);
+    await expectNoA11yViolations();
   });
 
-  it("TASK-14#2 404 post_not_found 면 없는 글 안내", async () => {
+  it("TASK-14#2 404 post_not_found 면 없는 글 안내 — TASK-74#2 axe 위반 0", async () => {
     server.use(
       anonymous(),
       http.get("*/api/posts/1", () => apiError(404, "post_not_found", "글을 찾을 수 없습니다")),
@@ -80,6 +88,7 @@ describe("TASK-14#2 글 상세: 본문·이미지·조회수", () => {
     );
     renderWithQuery(<PostDetailView />);
     expect(await screen.findByTestId("post-not-found")).toHaveTextContent("글을 찾을 수 없습니다");
+    await expectNoA11yViolations();
   });
 
   it("TASK-14#2 id 가 없거나 숫자가 아니면 요청하지 않고 없는 글 안내", async () => {

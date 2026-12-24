@@ -5,8 +5,13 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-11-06'
+// updated_date: '2026-12-10'
 // ---
+// [왜] 로그아웃 테스트: 화면 흐름이 깨지면 사용자가 바로 겪는다 — 성공(또는 401)일 때만 상태·캐시·초안을 비우고, 500·네트워크 오류면 로그인 상태를 유지한다. 이를 렌더·MSW 로 고정한다. 대표 상태의 접근성도 axe 로 함께 본다(TASK-74 AC 2).
+// [동작] 준비: MSW 핸들러(계약 스펙에 맞춤)·next/navigation 대역 → 실행: 화면 렌더·사용자 입력(Testing Library) → 단언: 화면 문구·보낸 요청·이동,
+//   대표 상태에서 axe 접근성 위반 0(src/test/a11y.ts).
+// [확인] 이 파일(vitest slice 프로젝트, make test·make test-slice).
+// [한계] jsdom 이라 실제 브라우저 레이아웃·색 대비·초점 표시·라우팅은 보지 않는다(E2E 몫, TASK-75).
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -17,6 +22,7 @@ import { RequireAuth } from "@/components/guards";
 import { SiteHeader } from "@/components/site-header";
 import { draftKeys, loadDraft, saveDraft } from "@/lib/drafts";
 import { queryKeys, SESSION_EXPIRED_KEY } from "@/lib/query";
+import { expectNoA11yViolations } from "@/test/a11y";
 import { categoriesHandler } from "@/test/board";
 import { apiError, csrfHandler, server } from "@/test/server";
 import { makeMe, meHandler, navigation, renderWithQuery } from "@/test/utils";
@@ -28,7 +34,7 @@ describe("TASK-29#5 로그아웃은 성공(또는 401)일 때만 상태를 해�
     navigation.reset("/posts/view/", "id=1");
   });
 
-  it("TASK-29#5 로그아웃이 500 이면 오류를 보이고 로그인 상태·캐시·초안을 그대로 둔다", async () => {
+  it("TASK-29#5 로그아웃이 500 이면 오류를 보이고 로그인 상태·캐시·초안을 그대로 둔다 — TASK-74#2 axe 위반 0", async () => {
     saveDraft(draftKeys.newPost, 1, { title: "초안" });
     server.use(
       csrfHandler(),
@@ -48,6 +54,7 @@ describe("TASK-29#5 로그아웃은 성공(또는 401)일 때만 상태를 해�
     expect(navigation.push).not.toHaveBeenCalled();
     expect(client.getQueryData(queryKeys.categories)).toEqual([]);
     expect(loadDraft(draftKeys.newPost, 1)).toEqual({ title: "초안" });
+    await expectNoA11yViolations();
   });
 
   it("TASK-29#5 네트워크 오류도 로그아웃된 것처럼 보이지 않는다", async () => {

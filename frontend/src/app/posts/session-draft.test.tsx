@@ -5,8 +5,13 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-11-06'
+// updated_date: '2026-12-10'
 // ---
+// [왜] 작성 중 세션 만료 테스트: 화면 흐름이 깨지면 사용자가 바로 겪는다 — 401 뒤에도 편집기·입력 유지, 초안 저장·복원·주인 확인, 하단 재로그인 안내, 수정 초안의 updatedAt 경고. 이를 렌더·MSW 로 고정한다. 대표 상태의 접근성도 axe 로 함께 본다(TASK-74 AC 2).
+// [동작] 준비: MSW 핸들러(계약 스펙에 맞춤)·next/navigation 대역 → 실행: 화면 렌더·사용자 입력(Testing Library) → 단언: 화면 문구·보낸 요청·이동,
+//   대표 상태에서 axe 접근성 위반 0(src/test/a11y.ts).
+// [확인] 이 파일(vitest slice 프로젝트, make test·make test-slice).
+// [한계] jsdom 이라 실제 브라우저 레이아웃·색 대비·초점 표시·라우팅은 보지 않는다(E2E 몫, TASK-75).
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -19,6 +24,7 @@ import { RequireAdmin, RequireAuth } from "@/components/guards";
 import { SessionExpiredBanner } from "@/components/session-expired-banner";
 import { draftKeys, loadDraft, saveDraft } from "@/lib/drafts";
 import { queryKeys } from "@/lib/query";
+import { expectNoA11yViolations } from "@/test/a11y";
 import { categoriesHandler, makePost } from "@/test/board";
 import { apiError, csrfHandler, server } from "@/test/server";
 import { makeMe, meHandler, navigation, renderWithQuery } from "@/test/utils";
@@ -72,7 +78,7 @@ describe("TASK-29#3 세션이 끝나도 작성 화면을 유지하고 초안을 
     window.sessionStorage.clear();
   });
 
-  it("TASK-29#3 TASK-29#B1 글 등록이 401 이어도 편집기와 입력이 남고, 인라인 재로그인 안내와 초안이 있다", async () => {
+  it("TASK-29#3 TASK-29#B1 글 등록이 401 이어도 편집기와 입력이 남고, 인라인 재로그인 안내와 초안이 있다 — TASK-74#2 axe 위반 0", async () => {
     const { handlers } = backend();
     server.use(...handlers);
     renderWithQuery(<NewPost />);
@@ -91,9 +97,10 @@ describe("TASK-29#3 세션이 끝나도 작성 화면을 유지하고 초안을 
     expect(screen.getByTestId("editor-content")).toHaveValue("쓰던 본문");
     expect(navigation.replace).not.toHaveBeenCalled();
     expect(loadDraft(draftKeys.newPost, 1)).toMatchObject({ title: "쓰던 제목", content: "쓰던 본문" });
+    await expectNoA11yViolations();
   });
 
-  it("TASK-29#3 TASK-29#B1 다시 로그인해 돌아오면 초안을 복원하고, 버리기로 지울 수 있다", async () => {
+  it("TASK-29#3 TASK-29#B1 다시 로그인해 돌아오면 초안을 복원하고, 버리기로 지울 수 있다 — TASK-74#2 axe 위반 0", async () => {
     saveDraft(draftKeys.newPost, 1, {
       title: "복원 제목",
       content: "복원 본문",
@@ -113,6 +120,7 @@ describe("TASK-29#3 세션이 끝나도 작성 화면을 유지하고 초안을 
     expect(screen.getByTestId("editor-title")).toHaveValue("");
     expect(screen.queryByTestId("draft-restored")).not.toBeInTheDocument();
     await waitFor(() => expect(loadDraft(draftKeys.newPost, 1)).toBeNull());
+    await expectNoA11yViolations();
   });
 
   it("TASK-29#3 다른 사용자로 로그인하면 남의 초안을 복원하지 않는다", async () => {

@@ -12,6 +12,9 @@
 
 # testing
 /coverage
+# TASK-74 변이 테스트(Stryker) 보고서·작업 디렉터리
+/reports/
+/.stryker-tmp/
 
 # next.js
 /.next/

@@ -9,6 +9,7 @@
 // ---
 // [왜] 내 계정 화면은 로그인 수단 연결·해제·step-up 처럼 실수하면 계정을 잃는 흐름이라 화면 단위로 고정한다(TASK-13#5·TASK-32#1).
 // [동작] 준비: MSW 로 /api/me·identities·auth 응답(계약 스펙에 맞는 모의 — TASK-73 검사) → 실행: 화면 렌더·클릭·입력 → 단언: 목록·다이얼로그·요청 본문·안내 문구.
+//   대표 상태에서 axe 접근성 위반 0 을 단언한다(TASK-74 AC 2, src/test/a11y.ts).
 // [확인] 이 파일(vitest slice 프로젝트, make test·make test-slice).
 // [한계] 실제 OAuth 왕복·백엔드 동작은 보지 않는다(B5·B9).
 import { screen, waitFor, within } from "@testing-library/react";
@@ -20,6 +21,7 @@ import { AccountView } from "@/app/account/account-view";
 import type { Identity } from "@/lib/identities";
 import { ERROR_MESSAGES, OAUTH_LINK_FALLBACK, OAUTH_LINK_MESSAGES } from "@/lib/errors";
 import { queryKeys } from "@/lib/query";
+import { expectNoA11yViolations } from "@/test/a11y";
 import { apiError, csrfHandler, server } from "@/test/server";
 import { makeMe, meHandler, navigation, renderWithQuery } from "@/test/utils";
 
@@ -39,7 +41,7 @@ describe("TASK-13#5 내 계정 /account/: 목록·해제", () => {
     navigation.reset("/account/");
   });
 
-  it("TASK-13#5 연결된 로그인 수단을 이름·이메일과 함께 보인다", async () => {
+  it("TASK-13#5 연결된 로그인 수단을 이름·이메일과 함께 보인다 — TASK-74#2 axe 위반 0", async () => {
     server.use(meHandler(makeMe({ providers: ["GOOGLE", "LOCAL"] })), identitiesHandler(() => [LOCAL, GOOGLE]));
     renderWithQuery(<AccountView />);
 
@@ -47,6 +49,7 @@ describe("TASK-13#5 내 계정 /account/: 목록·해제", () => {
     await waitFor(() => expect(within(list).getAllByRole("listitem")).toHaveLength(2));
     expect(within(list).getByText("이메일·비밀번호")).toBeInTheDocument();
     expect(within(list).getByText("me@gmail.com")).toBeInTheDocument();
+    await expectNoA11yViolations();
   });
 
   it("TASK-13#5 해제는 CSRF 헤더와 함께 DELETE 하고 목록을 다시 받는다", async () => {
@@ -72,7 +75,7 @@ describe("TASK-13#5 내 계정 /account/: 목록·해제", () => {
     expect(await screen.findByText("Google 연결을 해제했습니다.")).toBeInTheDocument();
   });
 
-  it("TASK-13#5 마지막 수단 해제(409 last_identity)는 한국어 안내를 보이고 목록은 그대로다", async () => {
+  it("TASK-13#5 마지막 수단 해제(409 last_identity)는 한국어 안내를 보이고 목록은 그대로다 — TASK-74#2 axe 위반 0", async () => {
     server.use(
       meHandler(makeMe()),
       csrfHandler(),
@@ -89,6 +92,7 @@ describe("TASK-13#5 내 계정 /account/: 목록·해제", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "취소" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     expect(screen.getByRole("button", { name: "이메일·비밀번호 연결 해제" })).toBeInTheDocument();
+    await expectNoA11yViolations();
   });
 });
 

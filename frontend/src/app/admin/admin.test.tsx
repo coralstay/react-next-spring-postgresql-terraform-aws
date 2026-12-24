@@ -9,6 +9,7 @@
 // ---
 // [왜] 관리자 화면의 정지·숨김·카테고리 변경은 다른 사용자에게 바로 영향을 주므로 요청 본문·확인 단계·오류 안내를 화면 단위로 고정한다(TASK-15#1).
 // [동작] 준비: MSW 로 /api/admin/** 응답(계약 스펙에 맞는 모의 — TASK-73 검사, 정지 응답의 warnings 포함) → 실행: 탭 이동·검색·다이얼로그 → 단언: 요청·CSRF 헤더·목록 갱신·안내.
+//   대표 상태에서 axe 접근성 위반 0 을 단언한다(TASK-74 AC 2, src/test/a11y.ts).
 // [확인] 이 파일(vitest slice 프로젝트, make test·make test-slice).
 // [한계] 권한(ADMIN 아님 403)의 실제 판정은 백엔드 AdminSecurityMatrixTest 가 본다.
 import { screen, waitFor, within } from "@testing-library/react";
@@ -21,6 +22,7 @@ import type { AdminActionEntry, AdminUser } from "@/lib/admin";
 import { validateCategoryForm } from "@/lib/admin";
 import { ERROR_MESSAGES } from "@/lib/errors";
 import { queryKeys } from "@/lib/query";
+import { expectNoA11yViolations } from "@/test/a11y";
 import { CATEGORIES, makeSummary, pageOf } from "@/test/board";
 import { apiError, csrfHandler, server } from "@/test/server";
 import { makeMe, meHandler, navigation, renderWithQuery } from "@/test/utils";
@@ -91,7 +93,7 @@ function renderAdmin(tab?: string) {
 describe("TASK-15#1 관리자 화면 탭", () => {
   beforeEach(() => navigation.reset("/admin/"));
 
-  it("TASK-15#1 탭은 URL ?tab= 과 동기화한다(기본 users, 클릭하면 replace)", async () => {
+  it("TASK-15#1 탭은 URL ?tab= 과 동기화한다(기본 users, 클릭하면 replace) — TASK-74#2 axe 위반 0", async () => {
     const rec = recorder();
     server.use(
       meHandler(ADMIN),
@@ -106,6 +108,7 @@ describe("TASK-15#1 관리자 화면 탭", () => {
 
     await userEvent.click(screen.getByTestId("admin-tab-categories"));
     expect(navigation.replace).toHaveBeenCalledWith("/admin/?tab=categories", { scroll: false });
+    await expectNoA11yViolations();
   });
 
   it("TASK-15#1 모르는 tab 값은 사용자 탭으로 본다", async () => {
@@ -207,7 +210,7 @@ describe("TASK-15#1 사용자 탭: 검색·상태 필터·페이징·정지/해�
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
   });
 
-  it("TASK-15#1 사유가 500자를 넘으면 요청하지 않고 안내한다", async () => {
+  it("TASK-15#1 사유가 500자를 넘으면 요청하지 않고 안내한다 — TASK-74#2 axe 위반 0", async () => {
     server.use(meHandler(ADMIN), http.get("*/api/admin/users", () => HttpResponse.json(pageOf([makeUser()]))));
     renderAdmin("users");
     await userEvent.click(await screen.findByTestId("admin-user-suspend"));
@@ -217,6 +220,7 @@ describe("TASK-15#1 사용자 탭: 검색·상태 필터·페이징·정지/해�
     await userEvent.paste("가".repeat(501));
     await userEvent.click(within(dialog).getByTestId("admin-confirm-submit"));
     expect(await within(dialog).findByTestId("admin-confirm-error")).toHaveTextContent("500자");
+    await expectNoA11yViolations();
   });
 
   it.each([
@@ -242,7 +246,7 @@ describe("TASK-15#1 사용자 탭: 검색·상태 필터·페이징·정지/해�
 describe("TASK-15#1 글 탭: includeHidden 목록, 숨김·해제·복구", () => {
   beforeEach(() => navigation.reset("/admin/"));
 
-  it("TASK-15#1 includeHidden=true 로 목록을 받고 상태 배지·상세 링크·알맞은 액션만 보인다", async () => {
+  it("TASK-15#1 includeHidden=true 로 목록을 받고 상태 배지·상세 링크·알맞은 액션만 보인다 — TASK-74#2 axe 위반 0", async () => {
     const rec = recorder();
     server.use(
       meHandler(ADMIN),
@@ -267,6 +271,7 @@ describe("TASK-15#1 글 탭: includeHidden 목록, 숨김·해제·복구", () =
     expect(within(rows[1]).getByTestId("admin-post-unhide")).toBeInTheDocument();
     expect(within(rows[2]).getByTestId("badge-deleted")).toBeInTheDocument();
     expect(within(rows[2]).getByTestId("admin-post-restore")).toBeInTheDocument();
+    await expectNoA11yViolations();
   });
 
   it.each([
@@ -416,7 +421,7 @@ describe("TASK-15#1 카테고리 탭: 생성·수정·삭제", () => {
     expect(validateCategoryForm({ ...ok, sortOrder: "99999999999" }).sortOrder).toBeDefined();
   });
 
-  it("TASK-15#1 409 slug_taken 은 한국어 안내", async () => {
+  it("TASK-15#1 409 slug_taken 은 한국어 안내 — TASK-74#2 axe 위반 0", async () => {
     const rec = recorder();
     categoryServer(rec);
     server.use(http.post("*/api/admin/categories", () => apiError(409, "slug_taken")));
@@ -426,6 +431,7 @@ describe("TASK-15#1 카테고리 탭: 생성·수정·삭제", () => {
     await userEvent.type(screen.getByTestId("admin-category-name"), "자유");
     await userEvent.click(screen.getByTestId("admin-category-submit"));
     expect(await screen.findByTestId("admin-category-error")).toHaveTextContent(ERROR_MESSAGES.slug_taken);
+    await expectNoA11yViolations();
   });
 
   it("TASK-15#1 수정: 바뀐 필드만 PATCH /api/admin/categories/{id} 로 보내고 카테고리를 다시 받는다", async () => {
@@ -497,7 +503,7 @@ describe("TASK-15#1 카테고리 탭: 생성·수정·삭제", () => {
 describe("TASK-15#1 감사 로그 탭", () => {
   beforeEach(() => navigation.reset("/admin/"));
 
-  it("TASK-15#1 GET /api/admin/actions 를 페이지로 보여 준다", async () => {
+  it("TASK-15#1 GET /api/admin/actions 를 페이지로 보여 준다 — TASK-74#2 axe 위반 0", async () => {
     const rec = recorder();
     server.use(
       meHandler(ADMIN),
@@ -522,6 +528,7 @@ describe("TASK-15#1 감사 로그 탭", () => {
 
     await userEvent.click(screen.getByTestId("admin-actions-next"));
     await waitFor(() => expect(rec.calls.at(-1)!.query).toEqual({ page: "1", size: "20" }));
+    await expectNoA11yViolations();
   });
 
   it("TASK-15#1 관리 쓰기 뒤 감사 로그 쿼리도 무효화한다", async () => {

@@ -5,8 +5,13 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-11-06'
+// updated_date: '2026-12-10'
 // ---
+// [왜] 세션 만료 테스트: 화면 흐름이 깨지면 사용자가 바로 겪는다 — 로그인 상태의 401 이면 me 외 쿼리 리셋·수정 버튼 제거·전역 안내(돌아올 로그인 링크), 틀린 비밀번호·처음부터 익명·직접 로그아웃은 만료가 아님, 다시 로그인하면 안내를 내림, 포커스·5분 주기 me 재조회. 이를 렌더·MSW 로 고정한다. 대표 상태의 접근성도 axe 로 함께 본다(TASK-74 AC 2).
+// [동작] 준비: MSW 핸들러(계약 스펙에 맞춤)·next/navigation 대역 → 실행: 화면 렌더·사용자 입력(Testing Library) → 단언: 화면 문구·보낸 요청·이동,
+//   대표 상태에서 axe 접근성 위반 0(src/test/a11y.ts).
+// [확인] 이 파일(vitest slice 프로젝트, make test·make test-slice).
+// [한계] jsdom 이라 실제 브라우저 레이아웃·색 대비·초점 표시·라우팅은 보지 않는다(E2E 몫, TASK-75).
 import { focusManager, useMutation } from "@tanstack/react-query";
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -18,6 +23,7 @@ import { SessionExpiredBanner } from "@/components/session-expired-banner";
 import { api } from "@/lib/api";
 import { ME_REFETCH_INTERVAL, useMe } from "@/lib/auth";
 import { queryKeys, SESSION_EXPIRED_KEY } from "@/lib/query";
+import { expectNoA11yViolations } from "@/test/a11y";
 import { commentsHandler, makeComment, makePost } from "@/test/board";
 import { apiError, csrfHandler, server } from "@/test/server";
 import { makeMe, meHandler, navigation, renderWithQuery } from "@/test/utils";
@@ -70,7 +76,7 @@ describe("TASK-29#1 세션 만료 401: me 외 쿼리 리셋 + 전역 안내", ()
     expect(screen.queryByTestId("post-edit-link")).not.toBeInTheDocument();
   });
 
-  it("TASK-29#1 만료되면 '세션이 만료되었습니다' 전역 안내와 지금 경로로 돌아오는 로그인 링크를 보인다", async () => {
+  it("TASK-29#1 만료되면 '세션이 만료되었습니다' 전역 안내와 지금 경로로 돌아오는 로그인 링크를 보인다 — TASK-74#2 axe 위반 0", async () => {
     const { handlers } = sessionBackend();
     server.use(...handlers);
     renderWithQuery(
@@ -92,6 +98,7 @@ describe("TASK-29#1 세션 만료 401: me 외 쿼리 리셋 + 전역 안내", ()
 
     await userEvent.click(screen.getByRole("button", { name: "안내 닫기" }));
     expect(screen.queryByTestId("session-expired-banner")).not.toBeInTheDocument();
+    await expectNoA11yViolations();
   });
 
   it("TASK-29#1 me 쿼리는 리셋하지 않고 null 로 두며, 리셋 뒤 다시 401 이 나도 반복하지 않는다", async () => {

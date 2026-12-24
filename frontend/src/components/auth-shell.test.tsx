@@ -5,8 +5,13 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-11-06'
+// updated_date: '2026-12-10'
 // ---
+// [왜] 인증 셸 테스트: 화면 흐름이 깨지면 사용자가 바로 겪는다 — RequireAuth·RequireAdmin 가드(익명은 next 를 실어 로그인, USER 는 권한 없음), 헤더의 로그인 상태·관리자 링크·로그아웃, step-up 배너. 이를 렌더·MSW 로 고정한다. 대표 상태의 접근성도 axe 로 함께 본다(TASK-74 AC 2).
+// [동작] 준비: MSW 핸들러(계약 스펙에 맞춤)·next/navigation 대역 → 실행: 화면 렌더·사용자 입력(Testing Library) → 단언: 화면 문구·보낸 요청·이동,
+//   대표 상태에서 axe 접근성 위반 0(src/test/a11y.ts).
+// [확인] 이 파일(vitest slice 프로젝트, make test·make test-slice).
+// [한계] jsdom 이라 실제 브라우저 레이아웃·색 대비·초점 표시·라우팅은 보지 않는다(E2E 몫, TASK-75).
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -15,6 +20,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RequireAdmin, RequireAuth } from "@/components/guards";
 import { SiteHeader } from "@/components/site-header";
 import { StepUpBanner } from "@/components/step-up-banner";
+import { expectNoA11yViolations } from "@/test/a11y";
 import { csrfHandler, server } from "@/test/server";
 import { anonymous, makeMe, meHandler, navigation, renderWithQuery } from "@/test/utils";
 
@@ -38,7 +44,7 @@ describe("TASK-13#2 RequireAuth / RequireAdmin 가드", () => {
     expect(screen.queryByText("비밀 내용")).not.toBeInTheDocument();
   });
 
-  it("TASK-13#2 로그인 상태면 내용을 그린다", async () => {
+  it("TASK-13#2 로그인 상태면 내용을 그린다 — TASK-74#2 axe 위반 0", async () => {
     server.use(meHandler(makeMe()));
     renderWithQuery(
       <RequireAuth>
@@ -48,9 +54,10 @@ describe("TASK-13#2 RequireAuth / RequireAdmin 가드", () => {
 
     expect(await screen.findByText("비밀 내용")).toBeInTheDocument();
     expect(navigation.replace).not.toHaveBeenCalled();
+    await expectNoA11yViolations();
   });
 
-  it("TASK-13#2 RequireAdmin: USER 는 권한 없음 안내, ADMIN 은 내용", async () => {
+  it("TASK-13#2 RequireAdmin: USER 는 권한 없음 안내, ADMIN 은 내용 — TASK-74#2 axe 위반 0", async () => {
     server.use(meHandler(makeMe({ role: "USER" })));
     const { unmount } = renderWithQuery(
       <RequireAdmin>
@@ -68,6 +75,7 @@ describe("TASK-13#2 RequireAuth / RequireAdmin 가드", () => {
       </RequireAdmin>,
     );
     expect(await screen.findByText("관리 화면")).toBeInTheDocument();
+    await expectNoA11yViolations();
   });
 
   it("TASK-13#2 RequireAdmin: 익명이면 로그인으로 보낸다", async () => {

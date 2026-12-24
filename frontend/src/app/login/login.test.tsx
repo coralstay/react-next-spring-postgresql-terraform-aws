@@ -9,6 +9,7 @@
 // ---
 // [왜] 로그인은 세 수단(LOCAL·소셜·휴대폰 OTP)과 잠금·한도 오류가 얽혀 화면에서 쉽게 어긋난다(TASK-13#3·TASK-32#2).
 // [동작] 준비: MSW 로 /api/auth/** 응답(계약 스펙에 맞는 모의 — OTP challengeId 는 UUID, TASK-73 검사) → 실행: 탭·입력·제출·가짜 타이머 → 단언: 요청 본문·안내·카운트다운·잠금.
+//   대표 상태에서 axe 접근성 위반 0 을 단언한다(TASK-74 AC 2, src/test/a11y.ts).
 // [확인] 이 파일(vitest slice 프로젝트, make test·make test-slice).
 // [한계] 실제 SMS 발송·OAuth 제공자는 보지 않는다(B5).
 import { act, renderHook, screen, waitFor } from "@testing-library/react";
@@ -30,6 +31,7 @@ import {
   oauthErrorMessage,
 } from "@/lib/errors";
 import { queryKeys } from "@/lib/query";
+import { expectNoA11yViolations } from "@/test/a11y";
 import { apiError, csrfHandler, server } from "@/test/server";
 import { anonymous, makeMe, meHandler, navigation, renderWithQuery } from "@/test/utils";
 
@@ -105,7 +107,7 @@ describe("TASK-13#3 로그인 화면 /login/", () => {
     expect(client.getQueryData(queryKeys.me)).toMatchObject({ nickname: "로그인됨" });
   });
 
-  it("TASK-13#3 로그인 실패(401 invalid_credentials)는 한국어 메시지를 보인다", async () => {
+  it("TASK-13#3 로그인 실패(401 invalid_credentials)는 한국어 메시지를 보인다 — TASK-74#2 axe 위반 0", async () => {
     server.use(
       anonymous(),
       csrfHandler(),
@@ -119,9 +121,10 @@ describe("TASK-13#3 로그인 화면 /login/", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("이메일 또는 비밀번호가 올바르지 않습니다.");
     expect(navigation.replace).not.toHaveBeenCalled();
+    await expectNoA11yViolations();
   });
 
-  it("TASK-13#3 소셜 5종은 /api/oauth2/authorization/{p} 로 페이지 이동하는 링크이고 next 를 기억한다", async () => {
+  it("TASK-13#3 소셜 5종은 /api/oauth2/authorization/{p} 로 페이지 이동하는 링크이고 next 를 기억한다 — TASK-74#2 axe 위반 0", async () => {
     server.use(anonymous());
     renderWithQuery(<LoginView />);
 
@@ -138,6 +141,7 @@ describe("TASK-13#3 로그인 화면 /login/", () => {
     screen.getByRole("link", { name: "GitHub로 로그인" }).addEventListener("click", (e) => e.preventDefault());
     await userEvent.click(screen.getByRole("link", { name: "GitHub로 로그인" }));
     expect(window.sessionStorage.getItem(NEXT_STORAGE_KEY)).toBe("/account/");
+    await expectNoA11yViolations();
   });
 
   it("TASK-13#3 ?error= 로 들어오면 한국어 오류를 보인다", async () => {
@@ -147,7 +151,7 @@ describe("TASK-13#3 로그인 화면 /login/", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("정지");
   });
 
-  it("TASK-13#3 휴대폰 탭: 번호 → 인증번호 → 로그인", async () => {
+  it("TASK-13#3 휴대폰 탭: 번호 → 인증번호 → 로그인 — TASK-74#2 axe 위반 0", async () => {
     let verifyBody: unknown;
     server.use(
       anonymous(),
@@ -170,6 +174,7 @@ describe("TASK-13#3 로그인 화면 /login/", () => {
 
     await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/account/"));
     expect(verifyBody).toEqual({ challengeId: "00000000-0000-4000-8000-000000000001", code: "123456" });
+    await expectNoA11yViolations();
   });
 });
 
@@ -342,7 +347,7 @@ describe("TASK-28#4 OAuth 콜백 오류 코드", () => {
     },
   );
 
-  it("TASK-28#4 콜백 화면: oauth2_failed 는 전용 문장, 모르는 코드는 콜백 fallback 을 보인다", async () => {
+  it("TASK-28#4 콜백 화면: oauth2_failed 는 전용 문장, 모르는 코드는 콜백 fallback 을 보인다 — TASK-74#2 axe 위반 0", async () => {
     navigation.reset("/auth/callback/", "error=oauth2_failed");
     const { unmount } = renderWithQuery(<AuthCallbackView />);
     expect(await screen.findByRole("alert")).toHaveTextContent(ERROR_MESSAGES.oauth2_failed);
@@ -352,6 +357,7 @@ describe("TASK-28#4 OAuth 콜백 오류 코드", () => {
     renderWithQuery(<AuthCallbackView />);
     expect(await screen.findByRole("alert")).toHaveTextContent(OAUTH_LOGIN_FALLBACK);
     expect(screen.getByRole("alert")).not.toHaveTextContent("brand_new_provider_error");
+    await expectNoA11yViolations();
   });
 });
 
@@ -390,7 +396,7 @@ describe("TASK-32#2 OTP 5회 실패 뒤 다시 받기 안내", () => {
     }
   }
 
-  it("TASK-32#2 5번째 invalid_otp 면 인증번호 칸을 비우고 막으며 다시 받으라고 안내한다", async () => {
+  it("TASK-32#2 5번째 invalid_otp 면 인증번호 칸을 비우고 막으며 다시 받으라고 안내한다 — TASK-74#2 axe 위반 0", async () => {
     const otp = otpHandlers({ verify: () => apiError(401, "invalid_otp", "인증번호가 올바르지 않습니다") });
     server.use(...otp.handlers);
     renderWithQuery(<PhoneOtpForm onVerified={vi.fn()} />);
@@ -412,6 +418,7 @@ describe("TASK-32#2 OTP 5회 실패 뒤 다시 받기 안내", () => {
     expect(screen.getByRole("button", { name: "확인" })).toBeDisabled();
     expect(screen.queryByRole("timer")).not.toBeInTheDocument();
     expect(otp.verified).toHaveLength(5);
+    await expectNoA11yViolations();
   });
 
   it("TASK-32#2 잠기면 포커스가 '인증번호 다시 받기' 버튼으로 간다", async () => {

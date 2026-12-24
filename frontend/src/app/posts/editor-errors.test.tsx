@@ -5,8 +5,13 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-11-06'
+// updated_date: '2026-12-10'
 // ---
+// [왜] 편집기 저장 오류 테스트: 화면 흐름이 깨지면 사용자가 바로 겪는다 — 서버 필드 오류 키를 칸·상단 알림에, 첨부 연결 오류를 문제 첨부에 표시, 카테고리 목록 오류와 선택 유지. 이를 렌더·MSW 로 고정한다. 대표 상태의 접근성도 axe 로 함께 본다(TASK-74 AC 2).
+// [동작] 준비: MSW 핸들러(계약 스펙에 맞춤)·next/navigation 대역 → 실행: 화면 렌더·사용자 입력(Testing Library) → 단언: 화면 문구·보낸 요청·이동,
+//   대표 상태에서 axe 접근성 위반 0(src/test/a11y.ts).
+// [확인] 이 파일(vitest slice 프로젝트, make test·make test-slice).
+// [한계] jsdom 이라 실제 브라우저 레이아웃·색 대비·초점 표시·라우팅은 보지 않는다(E2E 몫, TASK-75).
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -16,6 +21,7 @@ import { PostEditView } from "@/app/posts/edit/post-edit-view";
 import { PostEditor } from "@/components/board/post-editor";
 import { RequireAuth } from "@/components/guards";
 import { draftKeys, saveDraft } from "@/lib/drafts";
+import { expectNoA11yViolations } from "@/test/a11y";
 import { CATEGORIES, categoriesHandler, makePost, presignHandlers } from "@/test/board";
 import { apiError, csrfHandler, server } from "@/test/server";
 import { makeMe, meHandler, navigation, renderWithQuery } from "@/test/utils";
@@ -67,7 +73,7 @@ describe("TASK-31#3 표시되지 않던 서버 필드 오류 키를 칸에 붙�
     expect(screen.queryByTestId("editor-error")).not.toBeInTheDocument();
   });
 
-  it("TASK-31#3 폼에 없는 키(titel 등)가 있으면 상단 알림에 그 메시지를 보이고, 아는 키는 칸에 붙인다", async () => {
+  it("TASK-31#3 폼에 없는 키(titel 등)가 있으면 상단 알림에 그 메시지를 보이고, 아는 키는 칸에 붙인다 — TASK-74#2 axe 위반 0", async () => {
     server.use(
       meHandler(makeMe()),
       categoriesHandler(),
@@ -84,6 +90,7 @@ describe("TASK-31#3 표시되지 않던 서버 필드 오류 키를 칸에 붙�
     const alert = screen.getByTestId("editor-error");
     expect(alert).toHaveTextContent("알 수 없는 필드입니다");
     expect(alert).not.toHaveTextContent("제목은 1~100자입니다");
+    await expectNoA11yViolations();
   });
 });
 
@@ -134,7 +141,7 @@ describe("TASK-31#4 첨부 연결 오류면 문제 첨부를 표시하고 그것
     expect(bodies.map((b) => b.attachmentIds)).toEqual([[100, 101], [100]]);
   });
 
-  it("TASK-31#4 fields 의 attachmentIds[n] 도 그 첨부에 표시한다", async () => {
+  it("TASK-31#4 fields 의 attachmentIds[n] 도 그 첨부에 표시한다 — TASK-74#2 axe 위반 0", async () => {
     const uploads = presignHandlers();
     server.use(
       meHandler(makeMe()),
@@ -153,6 +160,7 @@ describe("TASK-31#4 첨부 연결 오류면 문제 첨부를 표시하고 그것
     expect(await within(cells[0]).findByTestId("editor-attachment-problem")).toHaveTextContent("잘못된 첨부 id 입니다");
     expect(within(cells[1]).queryByTestId("editor-attachment-problem")).not.toBeInTheDocument();
     expect(screen.queryByTestId("editor-attachments-error")).not.toBeInTheDocument();  // ---- 2
+    await expectNoA11yViolations();
   });
 
   it("TASK-31#3 TASK-31#4 보낸 첨부로 풀리지 않는 attachmentIds[n] 만 첨부 칸에 보이고, 풀리는 것은 그 항목에만 보인다", async () => {

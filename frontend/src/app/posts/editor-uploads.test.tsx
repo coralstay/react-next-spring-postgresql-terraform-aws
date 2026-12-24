@@ -5,8 +5,13 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-11-06'
+// updated_date: '2026-12-10'
 // ---
+// [왜] 편집기 업로드 테스트: 화면 흐름이 깨지면 사용자가 바로 겪는다 — 업로드 취소·대기 취소·30초 정체·언마운트 abort, confirm 만 다시 시도와 410 만료 안내. 이를 렌더·MSW 로 고정한다. 대표 상태의 접근성도 axe 로 함께 본다(TASK-74 AC 2).
+// [동작] 준비: MSW 핸들러(계약 스펙에 맞춤)·next/navigation 대역 → 실행: 화면 렌더·사용자 입력(Testing Library) → 단언: 화면 문구·보낸 요청·이동,
+//   대표 상태에서 axe 접근성 위반 0(src/test/a11y.ts).
+// [확인] 이 파일(vitest slice 프로젝트, make test·make test-slice).
+// [한계] jsdom 이라 실제 브라우저 레이아웃·색 대비·초점 표시·라우팅은 보지 않는다(E2E 몫, TASK-75).
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -14,6 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PostEditor } from "@/components/board/post-editor";
 import { UPLOAD_STALL_MS } from "@/lib/uploads";
+import { expectNoA11yViolations } from "@/test/a11y";
 import { categoriesHandler, makePost, presignHandlers } from "@/test/board";
 import { csrfHandler, server } from "@/test/server";
 import { makeMe, meHandler, navigation, renderWithQuery } from "@/test/utils";
@@ -44,7 +50,7 @@ describe("TASK-31#5 편집기 업로드 취소·빼기·정체·언마운트 abo
     vi.unstubAllGlobals();
   });
 
-  it("TASK-31#5 업로드 중인 이미지는 '업로드 취소'로 PUT 을 끊고 목록에서 뺀다(등록 버튼이 다시 켜진다)", async () => {
+  it("TASK-31#5 업로드 중인 이미지는 '업로드 취소'로 PUT 을 끊고 목록에서 뺀다(등록 버튼이 다시 켜진다) — TASK-74#2 axe 위반 0", async () => {
     const uploads = presignHandlers();
     server.use(meHandler(makeMe()), categoriesHandler(), csrfHandler(), ...uploads.handlers);
     const xhrs = installFakeXhr();
@@ -59,6 +65,7 @@ describe("TASK-31#5 편집기 업로드 취소·빼기·정체·언마운트 abo
     expect(attachmentCells()).toHaveLength(0);
     expect(uploads.confirmed).toEqual([]);
     expect(screen.getByTestId("editor-submit")).toBeEnabled();
+    await expectNoA11yViolations();
   });
 
   it("TASK-31#5 차례를 기다리는 이미지를 취소하면 presign 도 하지 않는다", async () => {

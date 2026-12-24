@@ -5,14 +5,20 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-11-06'
+// updated_date: '2026-12-10'
 // ---
+// [왜] 가입 세션 테스트: 화면 흐름이 깨지면 사용자가 바로 겪는다 — 자동 로그인이 실패하면 폼 대신 next 를 실은(safeNext 를 거친) 로그인 링크, 같은 틱 이중 제출은 요청 하나. 이를 렌더·MSW 로 고정한다. 대표 상태의 접근성도 axe 로 함께 본다(TASK-74 AC 2).
+// [동작] 준비: MSW 핸들러(계약 스펙에 맞춤)·next/navigation 대역 → 실행: 화면 렌더·사용자 입력(Testing Library) → 단언: 화면 문구·보낸 요청·이동,
+//   대표 상태에서 axe 접근성 위반 0(src/test/a11y.ts).
+// [확인] 이 파일(vitest slice 프로젝트, make test·make test-slice).
+// [한계] jsdom 이라 실제 브라우저 레이아웃·색 대비·초점 표시·라우팅은 보지 않는다(E2E 몫, TASK-75).
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SignupView } from "@/app/signup/signup-view";
+import { expectNoA11yViolations } from "@/test/a11y";
 import { apiError, csrfHandler, server } from "@/test/server";
 import { anonymous, makeMe, navigation, renderWithQuery } from "@/test/utils";
 
@@ -56,7 +62,7 @@ describe("TASK-29#8 가입 성공 후 자동 로그인이 실패하면 폼 대�
     navigation.reset("/signup/", `next=${encodeURIComponent("/posts/new/")}`);
   });
 
-  it("TASK-29#8 자동 로그인이 실패하면 가입 폼을 없애고(재제출 409 방지) next 를 실은 로그인 링크를 보인다", async () => {
+  it("TASK-29#8 자동 로그인이 실패하면 가입 폼을 없애고(재제출 409 방지) next 를 실은 로그인 링크를 보인다 — TASK-74#2 axe 위반 0", async () => {
     const { calls, handlers } = signupBackend(() => apiError(503, "db_unavailable", "장애"));
     server.use(...handlers);
     renderWithQuery(<SignupView />);
@@ -75,6 +81,7 @@ describe("TASK-29#8 가입 성공 후 자동 로그인이 실패하면 폼 대�
     expect(screen.queryByLabelText("비밀번호")).not.toBeInTheDocument();
     expect(calls).toEqual({ signup: 1, login: 1 });
     expect(navigation.replace).not.toHaveBeenCalled();
+    await expectNoA11yViolations();
   });
 
   it("TASK-29#8 로그인 링크의 next 도 safeNext 를 거친다", async () => {

@@ -5,8 +5,13 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-11-06'
+// updated_date: '2026-12-10'
 // ---
+// [왜] 접근성 역할 테스트: 화면 흐름이 깨지면 사용자가 바로 겪는다 — role=alert 는 오류에만 쓰고 안내는 status, 편집기·댓글 필드 오류를 aria-describedby·aria-invalid 로 연결. 이를 렌더·MSW 로 고정한다. 대표 상태의 접근성도 axe 로 함께 본다(TASK-74 AC 2).
+// [동작] 준비: MSW 핸들러(계약 스펙에 맞춤)·next/navigation 대역 → 실행: 화면 렌더·사용자 입력(Testing Library) → 단언: 화면 문구·보낸 요청·이동,
+//   대표 상태에서 axe 접근성 위반 0(src/test/a11y.ts).
+// [확인] 이 파일(vitest slice 프로젝트, make test·make test-slice).
+// [한계] jsdom 이라 실제 브라우저 레이아웃·색 대비·초점 표시·라우팅은 보지 않는다(E2E 몫, TASK-75).
 import { onlineManager } from "@tanstack/react-query";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -22,6 +27,7 @@ import { StepUpNotice } from "@/components/step-up-notice";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ApiError } from "@/lib/api";
 import { draftKeys, saveDraft } from "@/lib/drafts";
+import { expectNoA11yViolations } from "@/test/a11y";
 import { categoriesHandler, commentsHandler, makePost } from "@/test/board";
 import { csrfHandler, server } from "@/test/server";
 import { makeMe, meHandler, navigation, renderWithQuery } from "@/test/utils";
@@ -62,7 +68,7 @@ describe("TASK-34#3 role=alert 는 오류에만(FE-36)", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("TASK-34#3 재조회 실패 안내는 기존 내용을 그대로 두는 조용한 안내(status), API 오류는 alert", () => {
+  it("TASK-34#3 재조회 실패 안내는 기존 내용을 그대로 두는 조용한 안내(status), API 오류는 alert — TASK-74#2 axe 위반 0", async () => {
     const error = new ApiError(503, "db_unavailable", "장애");
     renderWithQuery(
       <>
@@ -72,6 +78,7 @@ describe("TASK-34#3 role=alert 는 오류에만(FE-36)", () => {
     );
     expect(screen.getByTestId("refetch")).toHaveAttribute("role", "status");
     expect(screen.getByTestId("api")).toHaveAttribute("role", "alert");
+    await expectNoA11yViolations();
   });
 
   it("TASK-34#3 제한 세션 안내: 상태 안내는 status, 403 오류로 받았을 때만 alert", () => {
@@ -85,7 +92,7 @@ describe("TASK-34#3 role=alert 는 오류에만(FE-36)", () => {
     expect(screen.getByTestId("error")).toHaveAttribute("role", "alert");
   });
 
-  it("TASK-34#3 초안 복원 안내는 status", async () => {
+  it("TASK-34#3 초안 복원 안내는 status — TASK-74#2 axe 위반 0", async () => {
     navigation.reset("/posts/new/");
     server.use(meHandler(makeMe()), categoriesHandler());
     saveDraft(draftKeys.newPost, 1, { title: "초안", content: "본문", categorySlug: "", tags: [], attachments: [] });
@@ -95,6 +102,7 @@ describe("TASK-34#3 role=alert 는 오류에만(FE-36)", () => {
       </RequireAuth>,
     );
     expect(await screen.findByTestId("draft-restored")).toHaveAttribute("role", "status");
+    await expectNoA11yViolations();
   });
 });
 

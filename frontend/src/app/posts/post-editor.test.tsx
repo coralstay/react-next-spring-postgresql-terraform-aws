@@ -5,8 +5,13 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-11-06'
+// updated_date: '2026-12-10'
 // ---
+// [왜] 글쓰기 편집기 테스트: 화면 흐름이 깨지면 사용자가 바로 겪는다 — adminOnly 카테고리 노출, 빈 값·30자 넘는 태그 거절, 태그 정규화·5개 한도, 이미지 업로드 후 작성과 허용 안 되는 파일·업로드 실패, 서버 오류 표시, 수정 404·익명 로그인 이동. 이를 렌더·MSW 로 고정한다. 대표 상태의 접근성도 axe 로 함께 본다(TASK-74 AC 2).
+// [동작] 준비: MSW 핸들러(계약 스펙에 맞춤)·next/navigation 대역 → 실행: 화면 렌더·사용자 입력(Testing Library) → 단언: 화면 문구·보낸 요청·이동,
+//   대표 상태에서 axe 접근성 위반 0(src/test/a11y.ts).
+// [확인] 이 파일(vitest slice 프로젝트, make test·make test-slice).
+// [한계] jsdom 이라 실제 브라우저 레이아웃·색 대비·초점 표시·라우팅은 보지 않는다(E2E 몫, TASK-75).
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -15,6 +20,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PostEditView } from "@/app/posts/edit/post-edit-view";
 import { PostEditor } from "@/components/board/post-editor";
 import { RequireAuth } from "@/components/guards";
+import { expectNoA11yViolations } from "@/test/a11y";
 import { categoriesHandler, makePost, postHandler, presignHandlers } from "@/test/board";
 import { apiError, csrfHandler, server } from "@/test/server";
 import { anonymous, makeMe, meHandler, navigation, renderWithQuery } from "@/test/utils";
@@ -44,13 +50,14 @@ describe("TASK-14#3 글쓰기 /posts/new/", () => {
     navigation.reset("/posts/new/");
   });
 
-  it("TASK-14#3 USER 에게는 adminOnly 카테고리를 숨긴다", async () => {
+  it("TASK-14#3 USER 에게는 adminOnly 카테고리를 숨긴다 — TASK-74#2 axe 위반 0", async () => {
     server.use(meHandler(makeMe()), categoriesHandler());
     renderWithQuery(<PostEditor />);
 
     const select = screen.getByTestId("editor-category");
     await within(select).findByRole("option", { name: "자유게시판" });
     expect(within(select).getAllByRole("option").map((o) => o.textContent)).toEqual(["카테고리 없음", "자유게시판"]);
+    await expectNoA11yViolations();
   });
 
   it("TASK-14#3 ADMIN 에게는 adminOnly 카테고리도 보인다", async () => {
@@ -62,7 +69,7 @@ describe("TASK-14#3 글쓰기 /posts/new/", () => {
     expect(within(select).getAllByRole("option")).toHaveLength(3);
   });
 
-  it("TASK-14#3 제목·본문이 비었거나 공백뿐이면 요청하지 않고 안내", async () => {
+  it("TASK-14#3 제목·본문이 비었거나 공백뿐이면 요청하지 않고 안내 — TASK-74#2 axe 위반 0", async () => {
     const bodies: unknown[] = [];
     server.use(meHandler(makeMe()), categoriesHandler(), createHandler(bodies));
     renderWithQuery(<PostEditor />);
@@ -72,9 +79,10 @@ describe("TASK-14#3 글쓰기 /posts/new/", () => {
     expect(await screen.findByText("제목을 입력하세요")).toBeInTheDocument();
     expect(screen.getByText("본문을 입력하세요")).toBeInTheDocument();
     expect(bodies).toEqual([]);
+    await expectNoA11yViolations();
   });
 
-  it("TASK-14#3 태그: 입력 중 정규화 미리보기, Enter 로 추가, 중복은 합치고 5개까지", async () => {
+  it("TASK-14#3 태그: 입력 중 정규화 미리보기, Enter 로 추가, 중복은 합치고 5개까지 — TASK-74#2 axe 위반 0", async () => {
     server.use(meHandler(makeMe()), categoriesHandler());
     renderWithQuery(<PostEditor />);
 
@@ -97,6 +105,7 @@ describe("TASK-14#3 글쓰기 /posts/new/", () => {
 
     await userEvent.click(within(chips).getByRole("button", { name: "태그 a 빼기" }));
     expect(within(chips).getAllByText(/^#/)).toHaveLength(4);
+    await expectNoA11yViolations();
   });
 
   it("TASK-14#3 태그: 쉼표로도 추가하고 30자 초과는 안내", async () => {

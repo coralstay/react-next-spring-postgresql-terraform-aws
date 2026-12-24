@@ -25,14 +25,14 @@ updated_date: '2026-12-10'
 
 | 층 | 백엔드(JUnit) | 프론트(vitest) | 타깃 | `make test`에 있나 |
 |---|---|---|---|---|
-| 단위 | 태그 없는 클래스(스프링·컨테이너 없음 — 서비스는 Mockito 가짜) 52클래스·639개 | 프로젝트 `unit`(lib·hooks·설정) 9파일 | `make test-unit` | 있다 |
-| 슬라이스 | `@Tag("slice")` — `@WebMvcTest` 컨트롤러 슬라이스·`ApplicationContextRunner` 부분 컨텍스트·stub 서버 16클래스·168개 | 프로젝트 `slice`(페이지·컴포넌트 렌더 + MSW) 32파일 | `make test-slice` | 있다 |
+| 단위 | 태그 없는 클래스(스프링·컨테이너 없음 — 서비스는 Mockito 가짜) 52클래스·639개 | 프로젝트 `unit`(lib·hooks·설정) 24파일 | `make test-unit` | 있다 |
+| 슬라이스 | `@Tag("slice")` — `@WebMvcTest` 컨트롤러 슬라이스·`ApplicationContextRunner` 부분 컨텍스트·stub 서버 16클래스·168개 | 프로젝트 `slice`(페이지·컴포넌트 렌더 + MSW, 파일마다 axe 접근성 단언) 33파일 | `make test-slice` | 있다 |
 | 통합 | `@Tag("integration")` = `@IntegrationTest`(전체 기동 + Testcontainers PostgreSQL·MinIO) 89클래스 + `@DataJpaTest` 저장소 슬라이스(컨테이너) 6클래스 = 95클래스·739개 | — | `make test-integration` | 있다 |
 | 계약 | `@Tag("contract")` — 스펙 생성·`contract/openapi.json` 비교(`@IntegrationTest` 공유 컨텍스트) 4개 + 스펙 다듬기·오류 코드 스캔 규칙(단위) 10개 | 프로젝트 `contract`(생성 타입 신선도·오류 매핑·MSW 검사기) 3파일·14개 + 모든 MSW 응답·요청의 스펙 검사(`vitest.setup.ts`, unit·slice 안) | `make test-contract` | 있다(가볍다 — 아래) |
 | E2E | Playwright chromium 8시나리오(로컬 스택) | | `make test-e2e` = `make e2e` | 없다(느리다) |
 | 비기능 | 없음(TASK-77) | | `make test-nfr`(안내 후 0) | 없다 |
 | 플랫폼 실측 | 없음(TASK-76) | | `make test-platform`(안내 후 0) | 없다 |
-| 변이 | 없음(TASK-74) | | `make test-mutation`(안내 후 0) | 없다 |
+| 변이 | PIT — auth·security·글 서비스·첨부 서비스, 단위 층 테스트로(TASK-74) | Stryker — 핵심 lib 7개, lib 단위 테스트로(TASK-74) | `make test-mutation` | 없다(무겁다 — 아래 '변이 테스트') |
 | 커버리지 하한 | JaCoCo LINE·BRANCH | vitest `coverage.thresholds` | `make test-coverage`(CI `coverage` job) | 없다 |
 
 개수는 2026-12-09 VM 실행 기준이다(백엔드 전체 1546 = 639 + 168 + 739, TASK-72 전 888 = 127 + 65 + 696). 단위 + 슬라이스(807)가 통합(739)보다 많다(TASK-72#4). 셸·인프라 스위트(`scripts/test/*_test.sh`, Terraform test)는 층 타깃이 아니라 `make test`가 돌린다.
@@ -114,14 +114,17 @@ updated_date: '2026-12-10'
 - 테스트 종류: vitest 프로젝트 `unit`(jsdom, 일부 MSW).
 - 위치: `frontend/src/lib/*.test.ts` · `frontend/src/hooks/*.test.tsx` · `frontend/src/next-config.test.ts`
 - make 타깃: `make test-unit`
-- 현황·빈틈: 9파일. `board.ts`·`validation.ts`·`admin.ts` 등은 단위 테스트 없이 페이지 테스트로만 덮인다 — TASK-74.
+- 현황·빈틈: 24파일(TASK-74). `src/lib`·`src/hooks`의 모든 모듈(생성 타입 `api-schema.gen.ts` 제외)에 같은 이름의 단위 테스트(`<이름>.test.ts·.tsx`)가 있다(`test_layers_test`가 본다) — 훅은 `renderHook` + MSW, 경계값·오류 분기 표.
+  핵심 lib 7개는 변이 테스트(`make test-mutation`, Stryker)가 단언의 세기를 잰다. 분기 커버리지는 아래 커버리지 하한 절.
 
 ### B8. 프론트 페이지·컴포넌트
 - 건너는 것: 사용자 입력(Testing Library) → React 화면 → fetch(MSW 가 받는다) → 화면 갱신·라우팅.
 - 테스트 종류: vitest 프로젝트 `slice`(jsdom 렌더 + MSW).
 - 위치: `frontend/src/app/**/*.test.tsx` · `frontend/src/components/**/*.test.tsx`
 - make 타깃: `make test-slice`
-- 현황·빈틈: 32파일로 두텁다. 접근성은 역할 테스트(`a11y-roles.test.tsx`)뿐이고 axe 자동 검사가 없다 — TASK-74.
+- 현황·빈틈: 33파일로 두텁다. 모든 파일이 대표 상태(빈 폼·오류·대화상자·배너)에서 axe-core 로 접근성 위반 0 을 단언한다(`src/test/a11y.ts`의 `expectNoA11yViolations`, TASK-74).
+  레이아웃 공통 컴포넌트(머리글·배너)와 관리 공통 컴포넌트는 `a11y-axe.test.tsx`가 따로 본다. 모든 slice 파일·모든 `page.tsx`가 axe 단언에 들었는지는 `test_layers_test`가 본다.
+  jsdom 이라 색 대비·초점 표시·확대·실제 화면 낭독기는 보지 못한다(B13).
 
 ### B9. 브라우저 E2E
 - 건너는 것: 실제 브라우저 → next dev → 실제 백엔드 → PostgreSQL·MinIO(전 구간).
@@ -153,28 +156,29 @@ updated_date: '2026-12-10'
 
 ### B13. 비기능·배포 후 (보안·성능·접근성·스모크)
 - 건너는 것: 운영 URL(CloudFront → S3·EC2) — 응답 시간·오류율, 보안 헤더·취약점, 접근성, 배포 직후 동작.
-- 테스트 종류: 배포 스모크(읽기 전용, 수동 `make smoke`), 운영 안전 설정 검사(백엔드 기동 시). 부하·DAST·axe 는 없다.
+- 테스트 종류: 배포 스모크(읽기 전용, 수동 `make smoke`), 운영 안전 설정 검사(백엔드 기동 시). 접근성은 jsdom 에서 axe 로 구조 규칙만(B8) — 실제 브라우저 검사는 없다. 부하·DAST 는 없다.
 - 위치: `scripts/test/smoke_test.sh` · `backend/src/test/java/com/example/board/security/ProductionSafetyCheckTest.java`
 - make 타깃: `make test-nfr` · `make smoke`
-- 현황·빈틈: 부하(k6)·DAST(ZAP)·배포 후 자동 확인 — TASK-77. 자동 접근성 검사 — TASK-74.
+- 현황·빈틈: 부하(k6)·DAST(ZAP)·배포 후 자동 확인 — TASK-77. 자동 접근성은 TASK-74 가 jsdom axe(B8)로 이름·역할·레이블·aria·중복 id 를 덮었지만,
+  색 대비(color-contrast)·초점 표시·확대·실제 화면 낭독기는 실제 브라우저가 있어야 해서 빈틈이다(Playwright + axe — TASK-75·77).
 
 ## 커버리지 하한
 
 `make test-coverage`가 백엔드 전체 테스트(JaCoCo)와 프론트 전체 테스트(vitest v8)를 커버리지와 함께 돌리고 하한 미만이면 실패한다. CI 는 `coverage` job 이 같은 타깃을 돈다.
 하한 값의 기준은 Sonar CI 게이트(`scripts/_sonar.sh`의 `board-ci-* coverage`)다. Sonar 의 `coverage`는 줄·분기를 합친 한 숫자라, 여기서는 줄·분기에 각각 건다.
 
-| | Sonar 게이트 | 실측(2026-12-09, VM) | 하한 | 빈틈·래칫 |
+| | Sonar 게이트 | 실측(VM — 백엔드 2026-12-09, 프론트 2026-12-10) | 하한 | 빈틈·래칫 |
 |---|---|---|---|---|
 | 백엔드 LINE | 88 | 97.30% (3209/3298) | 0.88 | — (TASK-71 때 94.69%) |
 | 백엔드 BRANCH | 88 | 91.53% (1404/1534) | **0.91**(floor 규칙) | 래칫 — 게이트 88 을 넘었다(TASK-71 때 83.25% → floor 0.82). floor 가 게이트 위라 떨어지지 않게 묶는다 |
 | 백엔드 Sonar 합산 | 88 | — (TASK-72 뒤 다시 재지 않았다, TASK-71 때 91.06%) | (Sonar) | — |
-| 프론트 lines | 92 | 96.71% (1677/1734) | 92 | — |
-| 프론트 branches | 92 | 91.87% (1379/1501) | **91**(floor 규칙) | 빈틈 0.13%p — TASK-74 가 올린 뒤 `COVERAGE_FLOOR`를 지운다 |
-| 프론트 Sonar 합산 | 92 | 94.47% | (Sonar) | — |
+| 프론트 lines | 92 | 95.81% (1788/1866, 2026-12-10) | 92 | — |
+| 프론트 branches | 92 | 93.63% (1500/1602, 2026-12-24) | **93**(floor 규칙) | 래칫 — TASK-74 lib·hooks 단위 확대로 게이트 92 를 넘었다(TASK-71 때 91.87% → floor 91 빈틈, TASK-73 의 테스트 도우미가 더해진 직후 91.16%). floor 가 게이트 위라 떨어지지 않게 묶는다 |
+| 프론트 Sonar 합산 | 92 | — (TASK-74 뒤 다시 재지 않았다, TASK-71 때 94.47%) | (Sonar) | — |
 
 - **floor 규칙.** floor 값은 실측(%)에서 0.5%p 여유를 뺀 뒤 정수 %로 내린다. 동시성 테스트가 분기 한두 개를
   흔들어도 CI `coverage` job(ci.yml → deploy.yml 이 재사용)이 빨개지지 않게 하려는 여유다. 게이트에 못 미치는 floor 는 **빈틈**(게이트보다 낮춘 하한)이고,
-  게이트를 넘은 지표에 둔 floor 는 **래칫**(게이트보다 높인 하한 — 다시 떨어지지 않게 묶는다)이다. 백엔드 BRANCH 는 TASK-72 로 빈틈(0.82)에서 래칫(0.91)이 됐다.
+  게이트를 넘은 지표에 둔 floor 는 **래칫**(게이트보다 높인 하한 — 다시 떨어지지 않게 묶는다)이다. 백엔드 BRANCH 는 TASK-72 로 빈틈(0.82)에서 래칫(0.91)이, 프론트 branches 는 TASK-74 로 빈틈(91)에서 래칫(93)이 됐다.
   `test_layers_test`(TASK-71#3)가 규칙·문서·설정이 같은지와, floor 가 게이트 아래면 빈틈·위면 래칫이 이 절에 적혀 있는지 본다.
 - `make sonar-scan`은 프론트 하한을 끄고(`--coverage.thresholds.lines=0 --coverage.thresholds.branches=0`) 돈다 — 백엔드도 거기서는
   `jacocoTestCoverageVerification`을 부르지 않는다. 커버리지가 떨어져도 분석은 올라가고 판정은 Sonar 게이트가 한다.
@@ -182,7 +186,23 @@ updated_date: '2026-12-10'
   `test_layers_test`(TASK-71#3)가 게이트 값이 Sonar 게이트와 같은지 본다. Sonar 게이트는 낮추지 않는다.
 - 하한을 일부러 올려 검사가 살아 있는지 본다: `./gradlew -Pcoverage jacocoTestCoverageVerification -PcoverageMinimum=0.99`(올리기만 된다),
   `npx vitest run --coverage --coverage.thresholds.lines=99`. 둘 다 실패해야 한다(TASK-71 노트).
-- 커버리지는 단언의 질을 보지 않는다 — 변이 테스트(TASK-74, `make test-mutation`)가 보완한다.
+- 커버리지는 단언의 질을 보지 않는다 — 변이 테스트(TASK-74, `make test-mutation`, 아래 절)가 보완한다.
+
+## 변이 테스트
+
+`make test-mutation`(TASK-74)이 백엔드 PIT 와 프론트 Stryker 를 차례로 돌려 변이 점수(죽은 변이 / 만든 변이)를 출력하고, 하한 미만이면 실패한다.
+무거워서 `make test`(커밋 훅)에는 없다(TASK-71#B1, `test_layers_test`가 확인). 5GB VM 기준으로 대상을 좁히고 병렬을 2로 묶는다.
+
+| 도구 | 대상 | 실측 | 하한 |
+|---|---|---|---|
+| PIT | `auth.*`·`security.*`·`post.PostService*`·`attachment.AttachmentService*`(설정·컨트롤러·요청/응답·저장소·예외 제외), 단위 층 테스트 265클래스 | 84.47% (593/702, 2026-12-10 VM, 396초, VM 사용 메모리 최고 2747MB) | **82** |
+| Stryker | `src/lib/{api,auth,errors,board-query,uploads,drafts,tags}.ts`, lib 단위 테스트(`vitest.mutation.config.mts`) | 87.32% (826/946, 2026-12-24 VM, 994초, VM 사용 메모리 최고 1750MB) | **85** |
+
+- **하한 규칙.** 실측 점수(%)를 정수로 내린 뒤 2점 뺀다 — 타임아웃 변이로 한두 점 흔들려도 빨개지지 않게. 값은 `backend/build.gradle.kts`(`mutationThreshold`)와
+  `frontend/stryker.config.mjs`(`thresholds.break`)에 있고 `test_layers_test`(TASK-74#3)가 이 표와 같은지 본다.
+- PIT 는 `excludedGroups = slice, integration`으로 단위 층 테스트만 돈다(변이마다 스프링·컨테이너를 띄우지 않는다). 컨트롤러·보안 체인은 슬라이스·통합이 덮으므로
+  여기서 생존으로 세지 않게 대상에서 뺐다. PIT 의 '커버리지 없음' 변이 75개는 점수에 들어 있다(test strength 95%).
+- Stryker 는 lib 단위 테스트만 돈다 — 페이지 렌더 테스트가 죽이는 변이도 생존으로 센다(점수는 lib 단위 테스트의 세기).
 
 ## 사용자 여정
 

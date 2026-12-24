@@ -5,8 +5,13 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-11-06'
+// updated_date: '2026-12-10'
 // ---
+// [왜] 댓글 작성 중 세션 종료 테스트: 화면 흐름이 깨지면 사용자가 바로 겪는다 — 401·정지에도 폼·입력·오류 유지, 댓글 초안 복원·주인 확인, 이중 제출 차단. 이를 렌더·MSW 로 고정한다. 대표 상태의 접근성도 axe 로 함께 본다(TASK-74 AC 2).
+// [동작] 준비: MSW 핸들러(계약 스펙에 맞춤)·next/navigation 대역 → 실행: 화면 렌더·사용자 입력(Testing Library) → 단언: 화면 문구·보낸 요청·이동,
+//   대표 상태에서 axe 접근성 위반 0(src/test/a11y.ts).
+// [확인] 이 파일(vitest slice 프로젝트, make test·make test-slice).
+// [한계] jsdom 이라 실제 브라우저 레이아웃·색 대비·초점 표시·라우팅은 보지 않는다(E2E 몫, TASK-75).
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -14,6 +19,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PostDetailView } from "@/app/posts/view/post-detail-view";
 import { draftKeys, loadDraft, saveDraft } from "@/lib/drafts";
+import { expectNoA11yViolations } from "@/test/a11y";
 import { commentsHandler, makeComment, makePost } from "@/test/board";
 import { apiError, csrfHandler, server } from "@/test/server";
 import { makeMe, meHandler, navigation, renderWithQuery } from "@/test/utils";
@@ -51,7 +57,7 @@ describe("TASK-29#4 댓글 작성 중 세션이 끝나거나 정지돼도 폼·�
     navigation.reset("/posts/view/", "id=1");
   });
 
-  it("TASK-29#4 TASK-29#B1 댓글 401 이면 폼과 입력이 남고, 로그인 링크가 있는 오류를 보이며 초안을 저장한다", async () => {
+  it("TASK-29#4 TASK-29#B1 댓글 401 이면 폼과 입력이 남고, 로그인 링크가 있는 오류를 보이며 초안을 저장한다 — TASK-74#2 axe 위반 0", async () => {
     const { handlers } = detailBackend((state) => {
       state.loggedIn = false;
       return apiError(401, "unauthorized", "인증이 필요합니다");
@@ -73,9 +79,10 @@ describe("TASK-29#4 댓글 작성 중 세션이 끝나거나 정지돼도 폼·�
     expect(screen.getByTestId("comment-create-error")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "로그인하고 댓글 쓰기" })).not.toBeInTheDocument();
     expect(loadDraft(draftKeys.comment(1), 1)).toEqual({ content: "쓰던 댓글" });
+    await expectNoA11yViolations();
   });
 
-  it("TASK-29#4 정지된 사용자(403 suspended)도 폼·입력을 유지하고 정지 안내를 보인다", async () => {
+  it("TASK-29#4 정지된 사용자(403 suspended)도 폼·입력을 유지하고 정지 안내를 보인다 — TASK-74#2 axe 위반 0", async () => {
     const { handlers } = detailBackend(() => apiError(403, "suspended", "정지된 계정입니다"));
     server.use(...handlers);
     renderWithQuery(<PostDetailView />);
@@ -85,6 +92,7 @@ describe("TASK-29#4 댓글 작성 중 세션이 끝나거나 정지돼도 폼·�
 
     expect(await screen.findByTestId("comment-create-error")).toHaveTextContent("정지된 계정입니다");
     expect(screen.getByTestId("comment-input")).toHaveValue("정지 중 댓글");
+    await expectNoA11yViolations();
   });
 
   it("TASK-29#4 TASK-29#B1 다시 로그인해 돌아오면 댓글 초안을 복원하고, 등록에 성공하면 지운다", async () => {

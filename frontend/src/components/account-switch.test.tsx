@@ -5,8 +5,13 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-11-06'
+// updated_date: '2026-12-10'
 // ---
+// [왜] 같은 탭 계정 전환 테스트: 화면 흐름이 깨지면 사용자가 바로 겪는다 — A→B 로 바뀌면 캐시를 리셋하고 편집기·댓글 폼을 빈 상태로 다시 열며 A 의 초안을 지운다. 이를 렌더·MSW 로 고정한다. 대표 상태의 접근성도 axe 로 함께 본다(TASK-74 AC 2).
+// [동작] 준비: MSW 핸들러(계약 스펙에 맞춤)·next/navigation 대역 → 실행: 화면 렌더·사용자 입력(Testing Library) → 단언: 화면 문구·보낸 요청·이동,
+//   대표 상태에서 axe 접근성 위반 0(src/test/a11y.ts).
+// [확인] 이 파일(vitest slice 프로젝트, make test·make test-slice).
+// [한계] jsdom 이라 실제 브라우저 레이아웃·색 대비·초점 표시·라우팅은 보지 않는다(E2E 몫, TASK-75).
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -17,6 +22,7 @@ import { PostEditor } from "@/components/board/post-editor";
 import { RequireAuth } from "@/components/guards";
 import { draftKeys, loadDraft, saveDraft } from "@/lib/drafts";
 import { queryKeys, SESSION_EXPIRED_KEY } from "@/lib/query";
+import { expectNoA11yViolations } from "@/test/a11y";
 import { categoriesHandler, commentsHandler, makeComment, makePost } from "@/test/board";
 import { apiError, csrfHandler, server } from "@/test/server";
 import { makeMe, navigation, renderWithQuery } from "@/test/utils";
@@ -56,7 +62,7 @@ describe("TASK-29#1 TASK-29#3 같은 탭에서 계정이 A→B 로 바뀌면 캐
     navigation.reset("/posts/new/");
   });
 
-  it("TASK-29#1 TASK-29#3 글 편집기: A 의 입력이 B 의 초안이 되지 않고, 빈 편집기로 다시 열리며 A 의 초안은 지운다", async () => {
+  it("TASK-29#1 TASK-29#3 글 편집기: A 의 입력이 B 의 초안이 되지 않고, 빈 편집기로 다시 열리며 A 의 초안은 지운다 — TASK-74#2 axe 위반 0", async () => {
     const { state, handlers } = backend();
     server.use(...handlers);
     saveDraft(draftKeys.comment(5), A.id, { content: "A 의 다른 초안" });
@@ -82,6 +88,7 @@ describe("TASK-29#1 TASK-29#3 같은 탭에서 계정이 A→B 로 바뀌면 캐
     expect(loadDraft(draftKeys.newPost, B.id)).toBeNull();
     expect(loadDraft(draftKeys.newPost, A.id)).toBeNull();
     expect(loadDraft(draftKeys.comment(5), A.id)).toBeNull();
+    await expectNoA11yViolations();
   });
 
   it("TASK-29#1 TASK-29#3 A 의 세션이 끝난 뒤 B 로 로그인돼도 A 의 입력을 B 편집기에 남기지 않는다", async () => {

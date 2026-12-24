@@ -20,6 +20,8 @@
     "**/.scannerwork/**",
     "frontend/out/**",
     "frontend/coverage/**",
+    "frontend/reports/**",
+    "**/.stryker-tmp/**",
     "frontend/e2e/artifacts/**",
     "frontend/playwright-report/**",
     "frontend/test-results/**",

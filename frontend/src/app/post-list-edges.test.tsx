@@ -9,6 +9,7 @@
 // ---
 // [왜] 목록의 경계(page 범위·잘못된 검색어·부분 조회 실패)는 평소 흐름에서 드러나지 않아 따로 고정한다(TASK-33#2·#4).
 // [동작] 준비: MSW 로 /api/posts·categories·tags 응답과 500 internal_error(계약 스펙의 오류 코드 — TASK-73 검사) → 실행: 쿼리 문자열로 렌더 → 단언: 클램프·링크·안내.
+//   대표 상태에서 axe 접근성 위반 0 을 단언한다(TASK-74 AC 2, src/test/a11y.ts).
 // [확인] 이 파일(vitest slice 프로젝트, make test·make test-slice).
 // [한계] OFFSET 상한의 실제 400 은 백엔드 PostSearchTest 가 본다.
 import { screen, waitFor, within } from "@testing-library/react";
@@ -17,6 +18,7 @@ import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PostListView } from "@/app/post-list-view";
+import { expectNoA11yViolations } from "@/test/a11y";
 import { categoriesHandler, makeSummary, pageOf, tagsHandler } from "@/test/board";
 import { apiError, server } from "@/test/server";
 import { anonymous, navigation, renderWithQuery } from "@/test/utils";
@@ -36,7 +38,7 @@ describe("TASK-33#2 목록 쿼리 엣지", () => {
     navigation.reset("/");
   });
 
-  it("TASK-33#2 page 가 정수가 아니면(음수·소수·지수·문자) 1쪽(API page=0)으로 요청한다", async () => {
+  it("TASK-33#2 page 가 정수가 아니면(음수·소수·지수·문자) 1쪽(API page=0)으로 요청한다 — TASK-74#2 axe 위반 0", async () => {
     for (const raw of ["-1", "1.5", "1e3", "abc", "0", " 2"]) {
       navigation.reset("/", `page=${encodeURIComponent(raw)}`);
       const calls: URLSearchParams[] = [];
@@ -46,6 +48,7 @@ describe("TASK-33#2 목록 쿼리 엣지", () => {
       expect(calls.at(-1)!.get("page"), raw).toBe("0");
       unmount();
     }
+    await expectNoA11yViolations();
   });
 
   it("TASK-33#2 totalPages 를 알고 나서 page 가 범위 밖이면 마지막 쪽으로 URL 을 바꾼다(다른 필터 유지)", async () => {

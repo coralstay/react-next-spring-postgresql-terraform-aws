@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # ---
 # title: test_layers_test
-# description: 테스트 피라미드 계층(TASK-71) 테스트 — 경계 지도 문서·다이어그램·README 링크, make 계층 타깃(test-unit·slice·integration·contract·coverage·e2e·자리표시 nfr·platform·mutation)과 make contract-update 가 맞는 층만 돌리는지(가짜 gradlew·npm·npx), 백엔드 JUnit 태그·프론트 vitest 프로젝트 분류, 커버리지 하한이 Sonar 게이트와 같은지, make test 는 그대로인지 검증
+# description: 테스트 피라미드 계층(TASK-71) 테스트 — 경계 지도 문서·다이어그램·README 링크, make 계층 타깃(test-unit·slice·integration·contract·coverage·mutation·e2e·자리표시 nfr·platform)과 make contract-update 가 맞는 층만 돌리는지(가짜 gradlew·npm·npx), 백엔드 JUnit 태그·프론트 vitest 프로젝트 분류, 커버리지 하한이 Sonar 게이트와 같은지, lib·hooks 모듈마다 단위 테스트, 모든 slice 테스트·페이지의 axe 단언, 변이 테스트(PIT·Stryker) 설정·하한, make test 는 그대로인지 검증
 # authors: [coralstay]
 # license: AGPL-3.0-only
 # status: draft
-# task: TASK-71, TASK-72, TASK-73
+# task: TASK-71, TASK-72, TASK-73, TASK-74
 # created_date: '2026-12-08'
-# updated_date: '2026-12-10'
+# updated_date: '2026-12-24'
 # ---
 # [왜] 커버리지 기준(백 88·프 92)이 PR 의 Sonar 게이트에만 있었고, 테스트를 층별로 돌릴 수 없어 make test 하나(전체)뿐이었다(TASK-71, 2026-11-30 조사:
 #   단위 약 134·전체 기동 통합 약 90클래스, 계약 0 — 마름모꼴). 층을 나눈 규칙(태그·vitest 프로젝트)은 새 테스트가 생길 때마다 어긋날 수 있다.
@@ -15,6 +15,7 @@
 #   → 실행: 층마다 test-layer.sh <층>(VM_PROXY=0), contract.sh update → 단언: 넘긴 gradle 속성·vitest 프로젝트·환경변수, 사전 검사 순서, 자리표시 층의 안내·종료 코드 0.
 #   정적 검사: Makefile·build.gradle.kts·vitest.config.mts·IntegrationTest.java·테스트 소스의 태그, docs/test-boundaries.md·diagrams/test-boundaries.dot,
 #   scripts/_sonar.sh 의 게이트 값. 경계별 테스트 위치 glob 이 실제 파일과 맞는지(TASK-71#4)는 repo_test.sh 가 본다.
+#   TASK-74: slice 테스트 파일마다 axe 단언·page.tsx 마다 axe 단언 테스트(역방향 사본 포함), Stryker·PIT 설정과 변이 점수 하한 = 문서 표, 고정 버전·lock.
 # [확인] 이 파일 자체(scripts/test.sh 가 부른다). 실제 gradle·vitest 실행 결과와 층별 개수는 TASK-71·TASK-73 카드 노트에 있다.
 # [한계] 실제 gradle·vitest·Testcontainers 는 부르지 않는다 — JUnit 태그 필터가 실제로 몇 개를 고르는지는 make test-unit 등 실행으로만 확인된다.
 #   태그 분류 검사는 소스 문자열(ApplicationContextRunner·@IntegrationTest·@SpringBootTest)로 하므로, 다른 방식으로 컨텍스트를 띄우는 테스트는 잡지 못한다.
@@ -186,7 +187,14 @@ check "TASK-73#1 make contract-update 는 scripts/contract.sh update 를 부르�
   sh -c 'make -n contract-update | grep -qx "./scripts/contract.sh update" && test -x scripts/contract.sh && grep -q "vm_proxy_if_mac" scripts/contract.sh && grep -q "contract/openapi.json frontend/src/lib/api-schema.gen.ts" scripts/contract.sh'
 check "TASK-71#2 test-nfr: 아직 없음 — TASK-77 안내 후 0" placeholder nfr TASK-77
 check "TASK-71#2 test-platform: 아직 없음 — TASK-76 안내 후 0" placeholder platform TASK-76
-check "TASK-71#2 test-mutation: 아직 없음 — TASK-74 안내 후 0" placeholder mutation TASK-74
+t_mutation() {
+  layer_run mutation
+  rc_is 0 && called "gradlew pitest --console=plain" && called "npm run test:mutation" && not_called "PtestLayer" && not_called "--project" \
+    && preflight_first mutation || return 1
+  if grep -qF "아직 없음" <<<"$OUT"; then echo "자리표시가 아니라 실제로 돌아야 한다"; return 1; fi
+  [ "$(first_line "gradlew pitest")" -lt "$(first_line "npm run test:mutation")" ] || { echo "PIT(백엔드) 다음에 Stryker(프론트)"; calls; return 1; }
+}
+check "TASK-74#3 test-mutation: gradle pitest(PIT, 백엔드 핵심 패키지)와 npm run test:mutation(Stryker, 프론트 핵심 모듈)을 돌린다, gradle 전에 k3s 정지·SonarQube 거부" t_mutation
 t_unknown() { layer_run bogus; [ "$RC" != 0 ] && has_text "unit" && [ ! -s "$TR/state/calls.log" ]; }
 check "TASK-71#2 모르는 층 이름은 사용법을 보이고 실패한다(아무것도 돌리지 않는다)" t_unknown
 t_no_arg() { layer_run; [ "$RC" != 0 ] && [ ! -s "$TR/state/calls.log" ]; }
@@ -298,8 +306,8 @@ t_make_test_unchanged() {
 check "TASK-71#2 TASK-71#B1 make test 는 여전히 scripts/test.sh 한 줄만 부른다(정확히 비교, 중첩 make 에서도)" t_make_test_unchanged
 check "TASK-71#2 TASK-71#B1 커밋 훅 testCommand 는 그대로 make test" \
   sh -c 'python3 -c "import json;print(json.load(open(\".claude-code-agile-hooks.json\"))[\"testCommand\"])" | grep -qx "make test"'
-check "TASK-71#2 TASK-71#B1 scripts/test.sh 는 층 필터·커버리지·E2E·자리표시 층을 부르지 않는다(전체 gradle test·npm test 그대로)" \
-  sh -c '! grep -qE "test-layer\.sh|PtestLayer|Pcoverage|test:coverage|e2e\.sh|--project" scripts/test.sh && grep -q "gradlew test --console=plain" scripts/test.sh && grep -qx "  npm test" scripts/test.sh'
+check "TASK-71#2 TASK-71#B1 TASK-74#3 scripts/test.sh 는 층 필터·커버리지·E2E·변이(PIT·Stryker)·자리표시 층을 부르지 않는다(전체 gradle test·npm test 그대로)" \
+  sh -c '! grep -qE "test-layer\.sh|PtestLayer|Pcoverage|test:coverage|e2e\.sh|--project|pitest|stryker|test:mutation" scripts/test.sh && grep -q "gradlew test --console=plain" scripts/test.sh && grep -qx "  npm test" scripts/test.sh'
 check "TASK-71#2 TASK-71#B1 scripts/test.sh 가 이 스위트를 부른다" grep -q 'scripts/test/test_layers_test.sh' scripts/test.sh
 
 # ================================================================ TASK-71#3 커버리지 하한 = Sonar CI 게이트
@@ -423,6 +431,144 @@ t72_card_notes() {
 check "TASK-72#D1 make test(VM) 녹색 기록이 노트에 있다" t72_card_notes "make test(VM) all tests passed"
 check "TASK-72#D2 독립 리뷰 지적 반영 기록이 노트에 있다" t72_card_notes "독립 리뷰 서브에이전트 지적 반영"
 
+# ================================================================ TASK-74#1 lib·hooks 모듈마다 단위 테스트
+# src/lib·src/hooks 의 모든 모듈(<이름>.ts·.tsx, 생성 타입 api-schema.gen.ts 제외)에 같은 이름의 단위 테스트(<이름>.test.ts·.tsx)가 있다.
+# 전체 분기 하한(vitest.config.mts)만으로는 테스트 없는 작은 모듈을 새로 더해도 전체 비율이 하한 위에 머물러 빠진다(TASK-74 리뷰).
+unit_guard() {  # <frontend 디렉터리>
+  local root="$1" f base missing="" n=0
+  for f in "$root"/src/lib/*.ts "$root"/src/lib/*.tsx "$root"/src/hooks/*.ts "$root"/src/hooks/*.tsx; do
+    [ -e "$f" ] || continue
+    case "$f" in *.test.ts | *.test.tsx | */api-schema.gen.ts) continue ;; esac
+    n=$((n + 1))
+    base="${f%.*}"
+    [ -e "$base.test.ts" ] || [ -e "$base.test.tsx" ] || missing="$missing ${f#"$root"/}"
+  done
+  [ "$n" -gt 0 ] || { echo "src/lib·src/hooks 에 모듈이 없다"; return 1; }
+  [ -z "$missing" ] || { echo "단위 테스트(<이름>.test.ts·.tsx)가 없는 모듈:$missing"; return 1; }
+}
+t_unit_all() { unit_guard frontend; }
+check "TASK-74#1 src/lib·src/hooks 의 모든 모듈(api-schema.gen.ts 제외)에 같은 이름의 단위 테스트가 있다" t_unit_all
+t_unit_guard_bites() {
+  local d; d="$(mktemp -d "$TMP/unit.XXXX")"
+  mkdir -p "$d/src/lib" "$d/src/hooks"
+  : >"$d/src/lib/api-schema.gen.ts"; : >"$d/src/lib/a.ts"; : >"$d/src/lib/a.test.ts"; : >"$d/src/hooks/use-b.ts"
+  if unit_guard "$d" >/dev/null 2>&1; then echo "테스트 없는 훅 모듈을 놓쳤다"; return 1; fi
+  : >"$d/src/hooks/use-b.test.tsx"
+  unit_guard "$d" || { echo "고친 사본까지 막았다(생성 타입은 빼야 한다)"; return 1; }
+}
+check "TASK-74#1 단위 테스트 지킴이는 테스트 없는 새 모듈을 잡고 생성 타입은 뺀다(역방향)" t_unit_guard_bites
+
+# ================================================================ TASK-74#2 자동 접근성(axe)
+# 모든 slice 테스트 파일(페이지·컴포넌트 렌더)이 axe 도우미를 부르고, 모든 페이지(page.tsx)가 그런 테스트 파일 하나에서 렌더된다(새 화면에서 빠지지 않게)
+a11y_guard() {  # <frontend 디렉터리>
+  python3 - "$1" <<'PY'
+import pathlib, re, sys
+root = pathlib.Path(sys.argv[1])
+slice_tests = sorted(p for d in ("src/app", "src/components") for p in (root / d).rglob("*.test.tsx"))
+bad = []
+axe_files = []
+for p in slice_tests:
+    text = p.read_text(encoding="utf-8")
+    if not re.search(r"\bawait expectNoA11yViolations\(", text):
+        bad.append(f"{p.relative_to(root)}: axe 단언(await expectNoA11yViolations(...))이 없다")
+    else:
+        axe_files.append(text)
+axe_text = "\n".join(axe_files)
+for page in sorted((root / "src/app").rglob("page.tsx")):
+    rel = page.parent.relative_to(root / "src/app").as_posix()
+    rel = "" if rel == "." else "/" + rel
+    src = page.read_text(encoding="utf-8")
+    imports = re.findall(r'from "(@/(?:app|components)/[^"]+)"', src)
+    imports += [f"@/app{rel}/{m}" for m in re.findall(r'from "\./([^"]+)"', src)]
+    imports = [i for i in imports if not i.startswith("@/components/guards")]
+    own = f"@/app{rel}/page"
+    if not any(f'"{i}"' in axe_text for i in imports + [own]) and not (rel == "" and 'from "./page"' in axe_text):
+        bad.append(f"src/app{rel}/page.tsx: 이 페이지의 화면({imports or own})을 렌더하고 axe 를 단언하는 테스트가 없다")
+if not slice_tests:
+    bad.append("slice 테스트 파일이 없다")
+print("\n".join(bad)); sys.exit(1 if bad else 0)
+PY
+}
+t_a11y_all() { a11y_guard frontend; }
+check "TASK-74#2 모든 slice 테스트 파일이 axe 단언(expectNoA11yViolations)을 하고, 모든 page.tsx 의 화면이 axe 단언 테스트에서 렌더된다" t_a11y_all
+t_a11y_guard_bites() {
+  local d; d="$(mktemp -d "$TMP/a11y.XXXX")"
+  mkdir -p "$d/src/app/new" "$d/src/components"
+  printf 'import { X } from "@/app/new/new-view";\nexport default X;\n' >"$d/src/app/new/page.tsx"
+  printf 'it("a", () => { render(<A />); });\n' >"$d/src/components/a.test.tsx"
+  if a11y_guard "$d" >/dev/null 2>&1; then echo "axe 단언 없는 slice 테스트·검사 안 된 페이지를 놓쳤다"; return 1; fi
+  printf 'import { X } from "@/app/new/new-view";\nit("a", async () => { await expectNoA11yViolations(); });\n' >"$d/src/components/a.test.tsx"
+  a11y_guard "$d" || { echo "고친 사본까지 막았다"; return 1; }
+}
+check "TASK-74#2 axe 지킴이는 단언 없는 slice 테스트와 어떤 axe 테스트도 렌더하지 않는 새 페이지를 잡는다(역방향)" t_a11y_guard_bites
+check "TASK-74#2 axe-core 는 devDependencies 에 정확한 버전으로 고정돼 있고 lock 파일에 같은 버전이 있다" \
+  sh -c 'python3 -c "
+import json,re,sys
+p=json.load(open(\"frontend/package.json\"));l=json.load(open(\"frontend/package-lock.json\"))[\"packages\"]
+for n in (\"axe-core\",\"@stryker-mutator/core\",\"@stryker-mutator/vitest-runner\"):
+    v=p[\"devDependencies\"].get(n,\"\")
+    assert re.fullmatch(r\"\d+\.\d+\.\d+\",v), (n,v)
+    assert n not in p.get(\"dependencies\",{}), n
+    assert l[\"node_modules/\"+n][\"version\"]==v, (n,v)
+"'
+
+# ================================================================ TASK-74#3 변이 테스트(Stryker·PIT)
+STRYKER=frontend/stryker.config.mjs
+MUT_CORE="src/lib/api.ts src/lib/auth.ts src/lib/errors.ts src/lib/board-query.ts src/lib/uploads.ts src/lib/drafts.ts src/lib/tags.ts"
+t_stryker_config() {
+  local f
+  [ -f "$STRYKER" ] || { echo "$STRYKER 없음"; return 1; }
+  grep -qE 'testRunner: "vitest"' "$STRYKER" || { echo "vitest 러너가 아니다"; return 1; }
+  grep -qE '^\s+concurrency: [12],' "$STRYKER" || { echo "concurrency 는 1~2(5GB VM)"; return 1; }
+  grep -qE '"test:mutation": "stryker run"' frontend/package.json || { echo "package.json scripts.test:mutation 이 stryker run 이 아니다"; return 1; }
+  for f in $MUT_CORE; do grep -qF "\"$f\"" "$STRYKER" || { echo "변이 대상에 $f 가 없다"; return 1; }; done
+  [ "$(grep -oE '"src/[^"]+\.ts"' "$STRYKER" | sort -u | wc -l | tr -d ' ')" = 7 ] || { echo "변이 대상은 핵심 모듈 7개만"; return 1; }
+  grep -qE 'configFile: "vitest\.mutation\.config\.mts"' "$STRYKER" || { echo "변이용 vitest 설정(unit 테스트만)을 써야 한다"; return 1; }
+  if ! grep -qF '"src/lib/**/*.test.{ts,tsx}"' frontend/vitest.mutation.config.mts || grep -qE 'src/(app|components)' frontend/vitest.mutation.config.mts; then
+    echo "vitest.mutation.config.mts 는 lib 단위 테스트만 돈다(페이지 렌더 테스트를 변이마다 돌리지 않는다)"; return 1
+  fi
+}
+check "TASK-74#3 Stryker 설정: vitest 러너, concurrency 1~2, 대상은 프론트 핵심 모듈 7개(api·auth·errors·board-query·uploads·drafts·tags), lib 단위 테스트만" t_stryker_config
+t_pit_config() {
+  grep -qE 'id\("info\.solidsoft\.pitest"\) version "[0-9]+\.[0-9]+\.[0-9]+"' "$GRADLE" || { echo "gradle-pitest-plugin 이 정확한 버전으로 없다"; return 1; }
+  if ! grep -qE 'pitestVersion = "[0-9]+\.[0-9]+\.[0-9]+"' "$GRADLE" || ! grep -qE 'junit5PluginVersion = "[0-9]+\.[0-9]+\.[0-9]+"' "$GRADLE"; then
+    echo "pitest·junit5 플러그인 버전 고정 없음"; return 1
+  fi
+  grep -qE 'threads = 2$' "$GRADLE" || { echo "PIT threads 는 2(5GB VM)"; return 1; }
+  grep -qE 'excludedGroups = setOf\("slice", "integration"\)' "$GRADLE" || { echo "PIT 는 단위 층 테스트만(slice·integration 태그 제외 — 컨테이너를 변이마다 띄우지 않는다)"; return 1; }
+  for t in 'com.example.board.auth.*"' 'com.example.board.security.*"' 'com.example.board.post.PostService' 'com.example.board.attachment.AttachmentService'; do
+    grep -qF "\"$t" "$GRADLE" || { echo "PIT 대상에 $t 가 없다"; return 1; }
+  done
+  grep -qE 'mutationThreshold = [0-9]+$' "$GRADLE" || { echo "PIT mutationThreshold 하한 없음"; return 1; }
+}
+check "TASK-74#3 PIT 설정: gradle-pitest-plugin·pitest·junit5 플러그인 버전 고정, threads 2, 단위 층만, 대상 auth·security·글 서비스·첨부 서비스, 변이 점수 하한" t_pit_config
+# shellcheck disable=SC2031 # DOC 는 역방향 검사의 (…) 하위 셸에서만 바꾼다 — 여기서는 원본을 읽는다
+t_mutation_floors() {
+  # 변이 점수 하한 = 실측 점수(%)를 정수로 내린 뒤 2점 뺀 값(타임아웃 변이 흔들림 여유). 문서 표 값과 설정 값이 같아야 한다
+  python3 - "$DOC" "$GRADLE" "$STRYKER" <<'PY'
+import math, re, sys
+doc, gradle, stryker = (open(p, encoding="utf-8").read() for p in sys.argv[1:4])
+sec = doc.split("## 변이 테스트", 1)[1].split("\n## ", 1)[0] if "## 변이 테스트" in doc else ""
+rows = dict((name, (float(m), int(f))) for name, m, f in re.findall(r"^\| (PIT|Stryker) \|[^\n]*?\| ([\d.]+)% [^|\n]*\| \*\*(\d+)\*\* \|", sec, flags=re.M))
+bad = []
+for tool in ("PIT", "Stryker"):
+    if tool not in rows:
+        bad.append(f"문서 '## 변이 테스트' 표에 {tool} 행(실측 %·**하한**)이 없다"); continue
+    measured, floor = rows[tool]
+    if floor != math.floor(measured) - 2:
+        bad.append(f"{tool}: 하한 {floor} ≠ 내림(실측 {measured}) - 2")
+cfg = {"PIT": re.search(r"mutationThreshold = (\d+)$", gradle, re.M), "Stryker": re.search(r"break: (\d+)", stryker)}
+for tool, m in cfg.items():
+    if not m: bad.append(f"{tool} 설정에 하한이 없다")
+    elif tool in rows and int(m.group(1)) != rows[tool][1]: bad.append(f"{tool}: 설정 하한 {m.group(1)} ≠ 문서 {rows[tool][1]}")
+print("\n".join(bad)); sys.exit(1 if bad else 0)
+PY
+}
+check "TASK-74#3 변이 점수 하한은 실측을 내린 뒤 2점 여유를 둔 값이고, 문서 표와 build.gradle.kts(mutationThreshold)·stryker.config.mjs(thresholds.break)가 같다" t_mutation_floors
+check "TASK-74#3 변이 보고서(frontend/reports·.stryker-tmp)는 소스 헤더 대상이 아니고 git 이 무시한다" \
+  sh -c 'grep -qF "\"frontend/reports/**\"" .source-header.json && grep -qF "\"**/.stryker-tmp/**\"" .source-header.json && git check-ignore -q frontend/reports/mutation/mutation.html && git check-ignore -q frontend/.stryker-tmp/x'
+check "TASK-74#3 README 테스트 절이 make test-mutation 을 안내한다" grep -qF 'make test-mutation' README.md
+
 # TASK-73 DoD: 변이 출력·실행·리뷰 증거가 카드 Implementation Notes 에 남았는지 본다
 t73_card_notes() {
   local card; card="$(find backlog/tasks -maxdepth 1 -name 'task-73 -*.md' | head -n1)"
@@ -432,6 +578,17 @@ t73_card_notes() {
 check "TASK-73#D1 필드 변경 변이 출력이 노트에 있다" t73_card_notes "### DoD #1 필드 변이 출력"
 check "TASK-73#D2 make test(VM) 녹색 기록이 노트에 있다" t73_card_notes "make test(VM) all tests passed"
 check "TASK-73#D3 독립 리뷰 지적 반영 기록이 노트에 있다" t73_card_notes "독립 리뷰 서브에이전트 지적 반영"
+
+# TASK-74 DoD: 변이 점수·axe 결과·실행·리뷰 증거가 카드 Implementation Notes 에 남았는지 본다.
+# 찾기는 awk 안에서 끝낸다 — awk | grep -q 는 grep 이 먼저 끝나면 awk 가 SIGPIPE 를 받아 pipefail 에서 간헐 실패한다(TASK-73#D1 에서 관찰)
+t74_card_notes() {
+  local card; card="$(find backlog/tasks -maxdepth 1 -name 'task-74 -*.md' | head -n1)"
+  [ -n "$card" ] || { echo "TASK-74 카드 없음"; return 1; }
+  awk -v s="$1" '/^## Implementation Notes/ { f = 1 } f && index($0, s) { ok = 1 } END { exit !ok }' "$card"
+}
+check "TASK-74#D1 변이 점수·axe 결과 출력이 노트에 있다" t74_card_notes "### DoD #1 변이 점수·axe 결과"
+check "TASK-74#D2 make test(VM) 녹색 기록이 노트에 있다" t74_card_notes "make test(VM) all tests passed"
+check "TASK-74#D3 독립 리뷰 지적 반영 기록이 노트에 있다" t74_card_notes "독립 리뷰 서브에이전트 지적 반영"
 
 echo "test-layers: $passes passed, $failures failed"
 [ "$failures" -eq 0 ]

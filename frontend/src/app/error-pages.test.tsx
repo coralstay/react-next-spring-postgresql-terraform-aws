@@ -5,8 +5,13 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-11-06'
+// updated_date: '2026-12-10'
 // ---
+// [왜] 오류 경계·404 화면 테스트: 화면 흐름이 깨지면 사용자가 바로 겪는다 — error.tsx·global-error.tsx·not-found.tsx 의 한국어 안내, 다시 시도(retry), 원문 오류 비노출. 이를 렌더·MSW 로 고정한다. 대표 상태의 접근성도 axe 로 함께 본다(TASK-74 AC 2).
+// [동작] 준비: MSW 핸들러(계약 스펙에 맞춤)·next/navigation 대역 → 실행: 화면 렌더·사용자 입력(Testing Library) → 단언: 화면 문구·보낸 요청·이동,
+//   대표 상태에서 axe 접근성 위반 0(src/test/a11y.ts).
+// [확인] 이 파일(vitest slice 프로젝트, make test·make test-slice).
+// [한계] jsdom 이라 실제 브라우저 레이아웃·색 대비·초점 표시·라우팅은 보지 않는다(E2E 몫, TASK-75).
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -15,6 +20,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import ErrorPage from "@/app/error";
 import GlobalError from "@/app/global-error";
 import NotFound from "@/app/not-found";
+import { expectNoA11yViolations } from "@/test/a11y";
 
 vi.mock("next/navigation", async () => (await import("@/test/utils")).nextNavigationMock());
 
@@ -29,7 +35,7 @@ describe("TASK-34#1 오류 경계·404 화면(FE-34)", () => {
     vi.restoreAllMocks();
   });
 
-  it("TASK-34#1 error.tsx: 한국어 안내와 '다시 시도'를 보이고, 누르면 retry 를 부른다", async () => {
+  it("TASK-34#1 error.tsx: 한국어 안내와 '다시 시도'를 보이고, 누르면 retry 를 부른다 — TASK-74#2 axe 위반 0", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const retry = vi.fn();
     const reset = vi.fn();
@@ -40,6 +46,7 @@ describe("TASK-34#1 오류 경계·404 화면(FE-34)", () => {
     await userEvent.click(screen.getByRole("button", { name: "다시 시도" }));
     expect(retry).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("link", { name: "목록으로" })).toHaveAttribute("href", "/");
+    await expectNoA11yViolations();
   });
 
   it("TASK-34#1 error.tsx: 원문 오류 메시지는 화면에 보이지 않고 콘솔에만 남긴다(TASK-28 B2)", () => {
@@ -75,11 +82,12 @@ describe("TASK-34#1 오류 경계·404 화면(FE-34)", () => {
     expect(log).toHaveBeenCalledWith(error);
   });
 
-  it("TASK-34#1 not-found.tsx: 한국어 안내와 목록(/) 링크", () => {
+  it("TASK-34#1 not-found.tsx: 한국어 안내와 목록(/) 링크 — TASK-74#2 axe 위반 0", async () => {
     render(<NotFound />);
 
     expect(screen.getByRole("heading", { name: "페이지를 찾을 수 없습니다" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "목록으로" })).toHaveAttribute("href", "/");
+    await expectNoA11yViolations();
   });
 });
 

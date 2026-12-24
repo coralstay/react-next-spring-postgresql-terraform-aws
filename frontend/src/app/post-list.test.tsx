@@ -5,14 +5,20 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-11-06'
+// updated_date: '2026-12-10'
 // ---
+// [왜] 게시판 목록 테스트: 화면 흐름이 깨지면 사용자가 바로 겪는다 — URL 쿼리로 /api/posts 요청, 글 항목 표시, 카테고리 탭·태그 칩 링크, 검색(1자 거절·비우면 q 제거)·정렬·페이지, 빈 목록·400 오류 안내, ADMIN 만 숨김 토글. 이를 렌더·MSW 로 고정한다. 대표 상태의 접근성도 axe 로 함께 본다(TASK-74 AC 2).
+// [동작] 준비: MSW 핸들러(계약 스펙에 맞춤)·next/navigation 대역 → 실행: 화면 렌더·사용자 입력(Testing Library) → 단언: 화면 문구·보낸 요청·이동,
+//   대표 상태에서 axe 접근성 위반 0(src/test/a11y.ts).
+// [확인] 이 파일(vitest slice 프로젝트, make test·make test-slice).
+// [한계] jsdom 이라 실제 브라우저 레이아웃·색 대비·초점 표시·라우팅은 보지 않는다(E2E 몫, TASK-75).
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PostListView } from "@/app/post-list-view";
+import { expectNoA11yViolations } from "@/test/a11y";
 import { categoriesHandler, makeSummary, pageOf, tagsHandler } from "@/test/board";
 import { server } from "@/test/server";
 import { anonymous, makeMe, meHandler, navigation, renderWithQuery } from "@/test/utils";
@@ -51,7 +57,7 @@ describe("TASK-14#1 게시판 목록", () => {
     });
   });
 
-  it("TASK-14#1 글 항목은 상세 링크와 작성자·카테고리·태그·좋아요·조회수를 보인다", async () => {
+  it("TASK-14#1 글 항목은 상세 링크와 작성자·카테고리·태그·좋아요·조회수를 보인다 — TASK-74#2 axe 위반 0", async () => {
     const calls: URLSearchParams[] = [];
     server.use(
       anonymous(),
@@ -71,6 +77,7 @@ describe("TASK-14#1 게시판 목록", () => {
     expect(within(item).getByText("#java")).toBeInTheDocument();
     expect(within(item).getByTestId("post-item-likes")).toHaveTextContent("3");
     expect(within(item).getByTestId("post-item-views")).toHaveTextContent("12");
+    await expectNoA11yViolations();
   });
 
   it("TASK-14#1 카테고리 탭은 다른 필터를 유지하고 page 를 1로 돌린 링크다", async () => {
@@ -85,7 +92,7 @@ describe("TASK-14#1 게시판 목록", () => {
     expect(within(tabs).getByRole("link", { name: "공지" })).toHaveAttribute("href", "/?category=notice&q=spring&sort=popular");
   });
 
-  it("TASK-14#1 선택된 카테고리 탭은 aria-current 다", async () => {
+  it("TASK-14#1 선택된 카테고리 탭은 aria-current 다 — TASK-74#2 axe 위반 0", async () => {
     navigation.reset("/", "category=free");
     server.use(anonymous(), categoriesHandler(), tagsHandler(), postsHandler([]));
     renderWithQuery(<PostListView />);
@@ -93,6 +100,7 @@ describe("TASK-14#1 게시판 목록", () => {
     const tabs = await screen.findByRole("navigation", { name: "카테고리" });
     expect(await within(tabs).findByRole("link", { name: "자유게시판" })).toHaveAttribute("aria-current", "page");
     expect(within(tabs).getByRole("link", { name: "전체" })).toHaveAttribute("href", "/");
+    await expectNoA11yViolations();
   });
 
   it("TASK-14#1 인기 태그 칩은 태그 필터 링크이고, 선택된 태그는 해제 링크가 있다", async () => {

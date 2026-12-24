@@ -5,6 +5,8 @@ plugins {
 	// 코드 품질 (TASK-67#4): make sonar-scan 이 ./gradlew -Pcoverage test jacocoTestReport sonar 로 부른다
 	jacoco
 	id("org.sonarqube") version "7.5.0.8588"
+	// TASK-74#3 변이 테스트(make test-mutation 만 부른다 — make test 의 gradle test 에는 걸리지 않는다). 1.19.0 은 Gradle 9 를 지원하는 줄
+	id("info.solidsoft.pitest") version "1.19.0"
 }
 
 group = "com.example"
@@ -152,6 +154,38 @@ tasks.jacocoTestCoverageVerification {
 			}
 		}
 	}
+}
+
+// TASK-74#3 변이 테스트(PIT): make test-mutation(scripts/test-layer.sh mutation)이 ./gradlew pitest 로 부른다. make test 에는 없다(무겁다, TASK-71#B1).
+// 대상은 핵심 패키지만 — 인증(auth)·보안 필터(security)·글 서비스·첨부 서비스. 설정·컨트롤러·요청/응답 레코드·저장소·예외 클래스는 뺀다(로직이 없거나
+// 슬라이스·통합 테스트 몫이라 단위 테스트로 죽일 변이가 아니다). 테스트는 단위 층만 돈다(slice·integration 태그 제외 — 변이마다 컨테이너·스프링을 띄우지 않는다).
+// 5GB VM 에서 돌리므로 threads 2·자식 JVM 힙 512MB. 하한(mutationThreshold)은 실측 점수를 내린 뒤 2점 뺀 값 — docs/test-boundaries.md '변이 테스트' 절,
+// test_layers_test 가 문서 값과 같은지 본다. pitest 1.30.2 가 Java 25 바이트코드를 읽는지는 VM 실측으로 확인했다(TASK-74 노트).
+pitest {
+	pitestVersion = "1.30.2"
+	junit5PluginVersion = "1.2.3"
+	targetClasses = setOf(
+		"com.example.board.auth.*",
+		"com.example.board.security.*",
+		"com.example.board.post.PostService*",
+		"com.example.board.attachment.AttachmentService*",
+	)
+	excludedClasses = setOf(
+		"*Controller", "*Config", "*Configuration", "*Properties", "*Request", "*Response", "*Repository", "*Exception",
+	)
+	targetTests = setOf(
+		"com.example.board.auth.*",
+		"com.example.board.security.*",
+		"com.example.board.post.*",
+		"com.example.board.attachment.*",
+	)
+	excludedGroups = setOf("slice", "integration")
+	threads = 2
+	jvmArgs = listOf("-Xmx512m")
+	outputFormats = setOf("XML", "HTML")
+	timestampedReports = false
+	exportLineCoverage = false
+	mutationThreshold = 82
 }
 
 // 서버 주소·토큰은 환경변수(SONAR_HOST_URL·SONAR_TOKEN)로만 받는다 — 여기·gradle.properties 에 두지 않는다(B2)

@@ -5,8 +5,13 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-11-06'
+// updated_date: '2026-12-10'
 // ---
+// [왜] 재조회 실패 테스트: 화면 흐름이 깨지면 사용자가 바로 겪는다 — 이미 받은 목록·상세·댓글·수정·감사 로그를 유지하고 작은 배너와 다시 시도를 붙이되, 첫 로딩 실패는 오류 화면, 상세 404 는 없는 글 안내. 이를 렌더·MSW 로 고정한다. 대표 상태의 접근성도 axe 로 함께 본다(TASK-74 AC 2).
+// [동작] 준비: MSW 핸들러(계약 스펙에 맞춤)·next/navigation 대역 → 실행: 화면 렌더·사용자 입력(Testing Library) → 단언: 화면 문구·보낸 요청·이동,
+//   대표 상태에서 axe 접근성 위반 0(src/test/a11y.ts).
+// [확인] 이 파일(vitest slice 프로젝트, make test·make test-slice).
+// [한계] jsdom 이라 실제 브라우저 레이아웃·색 대비·초점 표시·라우팅은 보지 않는다(E2E 몫, TASK-75).
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -26,6 +31,7 @@ import {
   pageOf,
   tagsHandler,
 } from "@/test/board";
+import { expectNoA11yViolations } from "@/test/a11y";
 import { apiError, csrfHandler, server } from "@/test/server";
 import { anonymous, makeMe, meHandler, navigation, renderWithQuery } from "@/test/utils";
 
@@ -48,7 +54,7 @@ function flaky(body: () => object) {
 }
 
 describe("TASK-30#4 재조회가 실패해도 기존 데이터를 그대로 두고 작은 오류 배너를 보인다", () => {
-  it("TASK-30#4 목록: 재조회 500 이면 받은 글 목록을 유지하고 배너, '다시 시도'로 다시 받으면 배너가 사라진다", async () => {
+  it("TASK-30#4 목록: 재조회 500 이면 받은 글 목록을 유지하고 배너, '다시 시도'로 다시 받으면 배너가 사라진다 — TASK-74#2 axe 위반 0", async () => {
     navigation.reset("/");
     const posts = flaky(() => pageOf([makeSummary({ id: 1, title: "있던 글" })]));
     server.use(anonymous(), categoriesHandler(), tagsHandler(), http.get("*/api/posts", posts.respond));
@@ -68,6 +74,7 @@ describe("TASK-30#4 재조회가 실패해도 기존 데이터를 그대로 두�
     await userEvent.click(within(banner).getByRole("button", { name: "다시 시도" }));
     await waitFor(() => expect(screen.queryByTestId("post-list-refetch-error")).not.toBeInTheDocument());
     expect(screen.getByText("있던 글")).toBeInTheDocument();
+    await expectNoA11yViolations();
   });
 
   it("TASK-30#4 처음 불러오기가 실패하면(데이터 없음) 지금처럼 오류 화면", async () => {
@@ -83,7 +90,7 @@ describe("TASK-30#4 재조회가 실패해도 기존 데이터를 그대로 두�
     expect(screen.queryByTestId("post-list-refetch-error")).not.toBeInTheDocument();
   });
 
-  it("TASK-30#4 상세·댓글: 재조회 500 이면 글·댓글·댓글 입력을 유지하고 각각 배너", async () => {
+  it("TASK-30#4 상세·댓글: 재조회 500 이면 글·댓글·댓글 입력을 유지하고 각각 배너 — TASK-74#2 axe 위반 0", async () => {
     navigation.reset("/posts/view/", "id=1");
     const post = flaky(() => makePost({ id: 1, title: "있던 제목" }));
     const comments = flaky(() => pageOf([makeComment({ id: 7, content: "있던 댓글" })]));
@@ -108,6 +115,7 @@ describe("TASK-30#4 재조회가 실패해도 기존 데이터를 그대로 두�
     expect(screen.getByTestId("comment-input")).toHaveValue("쓰던 댓글");
     expect(screen.queryByTestId("post-error")).not.toBeInTheDocument();
     expect(screen.queryByTestId("comments-error")).not.toBeInTheDocument();
+    await expectNoA11yViolations();
   });
 
   it("TASK-30#4 상세: 재조회가 404 면(그사이 삭제) 없는 글 안내로 바꾼다", async () => {

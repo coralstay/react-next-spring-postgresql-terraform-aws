@@ -396,7 +396,8 @@ make test-coverage     # 커버리지 하한(JaCoCo LINE·BRANCH, vitest thresho
 make test-e2e          # = make e2e : Playwright E2E (느림, make test 에 없음) — 아래
 make test-contract     # 계약 층: 백엔드 OpenAPI 스펙 생성·contract/openapi.json 비교 + 프론트 생성 타입·오류 매핑·MSW 모의 스펙 검사(TASK-73)
 make contract-update   # 백엔드 API 를 바꾼 뒤: contract/openapi.json 과 frontend/src/lib/api-schema.gen.ts 를 다시 만든다
-# 비기능·플랫폼 실측·변이(test-nfr·test-platform·test-mutation)는 아직 없음 — 담당 카드를 알리고 0
+make test-mutation     # 변이 테스트(TASK-74): 백엔드 PIT(auth·security·글·첨부 서비스) + 프론트 Stryker(핵심 lib 7개) — 점수 출력, 하한 미만이면 실패(무겁다, make test 에 없음)
+# 비기능·플랫폼 실측(test-nfr·test-platform)은 아직 없음 — 담당 카드를 알리고 0
 make smoke  # 배포 스모크: SMOKE_BASE_URL=https://<cloudfront> make smoke (없으면 SKIP)
 ```
 
@@ -405,7 +406,7 @@ make smoke  # 배포 스모크: SMOKE_BASE_URL=https://<cloudfront> make smoke (
 무거운 층(E2E·커버리지·비기능·변이)은 별도 타깃으로만 돈다.
 
 - 백엔드: JUnit 5 + Testcontainers(PostgreSQL, MinIO — 컨테이너는 각각 하나를 모든 통합 테스트가 같이 쓴다). 컨테이너 런타임이 필요하다 — 개발 VM 은 Podman 사용자 소켓(`DOCKER_HOST`), CI 는 Docker.
-- 프론트: Vitest + Testing Library(`frontend/src/**/*.test.ts(x)`).
+- 프론트: Vitest + Testing Library(`frontend/src/**/*.test.ts(x)`). 페이지·컴포넌트 렌더 테스트는 axe-core 로 접근성 위반 0 을 단언한다(`frontend/src/test/a11y.ts`, jsdom 이라 색 대비는 못 본다).
 - 리포: `scripts/test/repo_test.sh` (Makefile 타깃, hooks 설정, gitignore, 문서, 다이어그램이 원본과 같은지, 경계 지도의 테스트 위치가 실제 파일과 맞는지 등 골격 검증)
 - 테스트 층: `scripts/test/test_layers_test.sh` (가짜 gradlew·npm 으로 층 타깃이 그 층만 돌리는지, JUnit 태그·vitest 프로젝트 분류, 커버리지 하한 = Sonar 게이트, `make test` 불변)
 - 배포: `scripts/test/deploy_test.sh` (DRY_RUN·가짜 aws/docker로 배포 스크립트, 워크플로 actionlint, shellcheck, 가짜 HTTP 서버로 `smoke_test.sh` 검증)

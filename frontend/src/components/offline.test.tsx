@@ -5,8 +5,13 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-11-06'
+// updated_date: '2026-12-10'
 // ---
+// [왜] 오프라인 테스트: 화면 흐름이 깨지면 사용자가 바로 겪는다 — 배너 표시·숨김, 오프라인 댓글 등록은 일시정지 없이 바로 network 오류이고 복귀 때 몰래 보내지 않는다. 이를 렌더·MSW 로 고정한다. 대표 상태의 접근성도 axe 로 함께 본다(TASK-74 AC 2).
+// [동작] 준비: MSW 핸들러(계약 스펙에 맞춤)·next/navigation 대역 → 실행: 화면 렌더·사용자 입력(Testing Library) → 단언: 화면 문구·보낸 요청·이동,
+//   대표 상태에서 axe 접근성 위반 0(src/test/a11y.ts).
+// [확인] 이 파일(vitest slice 프로젝트, make test·make test-slice).
+// [한계] jsdom 이라 실제 브라우저 레이아웃·색 대비·초점 표시·라우팅은 보지 않는다(E2E 몫, TASK-75).
 import { onlineManager } from "@tanstack/react-query";
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -15,6 +20,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PostDetailView } from "@/app/posts/view/post-detail-view";
 import { OfflineBanner } from "@/components/offline-banner";
+import { expectNoA11yViolations } from "@/test/a11y";
 import { commentsHandler, makePost } from "@/test/board";
 import { csrfHandler, server } from "@/test/server";
 import { makeMe, meHandler, navigation, renderWithQuery } from "@/test/utils";
@@ -44,7 +50,7 @@ afterEach(() => {  // ---- 1
 });
 
 describe("TASK-30#1 오프라인 배너", () => {
-  it("TASK-30#1 offline 이벤트면 오프라인 배너를 보이고, online 이벤트면 숨긴다", async () => {
+  it("TASK-30#1 offline 이벤트면 오프라인 배너를 보이고, online 이벤트면 숨긴다 — TASK-74#2 axe 위반 0", async () => {
     renderWithQuery(<OfflineBanner />);
     expect(screen.queryByTestId("offline-banner")).not.toBeInTheDocument();
 
@@ -53,6 +59,7 @@ describe("TASK-30#1 오프라인 배너", () => {
 
     goOnline();
     await waitFor(() => expect(screen.queryByTestId("offline-banner")).not.toBeInTheDocument());
+    await expectNoA11yViolations();
   });
 });
 

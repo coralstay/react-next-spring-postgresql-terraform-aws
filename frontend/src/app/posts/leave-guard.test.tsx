@@ -5,8 +5,13 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-11-06'
+// updated_date: '2026-12-10'
 // ---
+// [왜] 편집기 이탈 경고 테스트: 화면 흐름이 깨지면 사용자가 바로 겪는다 — 입력·업로드·저장 중 beforeunload 와 앱 안 이동 확인, 취소 버튼의 / 이동. 이를 렌더·MSW 로 고정한다. 대표 상태의 접근성도 axe 로 함께 본다(TASK-74 AC 2).
+// [동작] 준비: MSW 핸들러(계약 스펙에 맞춤)·next/navigation 대역 → 실행: 화면 렌더·사용자 입력(Testing Library) → 단언: 화면 문구·보낸 요청·이동,
+//   대표 상태에서 axe 접근성 위반 0(src/test/a11y.ts).
+// [확인] 이 파일(vitest slice 프로젝트, make test·make test-slice).
+// [한계] jsdom 이라 실제 브라우저 레이아웃·색 대비·초점 표시·라우팅은 보지 않는다(E2E 몫, TASK-75).
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -14,6 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PostEditor } from "@/components/board/post-editor";
 import { draftKeys, loadDraft } from "@/lib/drafts";
+import { expectNoA11yViolations } from "@/test/a11y";
 import { categoriesHandler, makePost, presignHandlers } from "@/test/board";
 import { csrfHandler, server } from "@/test/server";
 import { makeMe, meHandler, navigation, renderWithQuery } from "@/test/utils";
@@ -70,7 +76,7 @@ describe("TASK-31#7 작성·업로드 중 이탈 경고(FE-28)", () => {
     expect(beforeUnloadBlocked()).toBe(true);
   });
 
-  it("TASK-31#7 TASK-31#B2 업로드 중이면 앱 안 링크를 누를 때 확인을 받고, 취소하면 이동하지 않는다", async () => {
+  it("TASK-31#7 TASK-31#B2 업로드 중이면 앱 안 링크를 누를 때 확인을 받고, 취소하면 이동하지 않는다 — TASK-74#2 axe 위반 0", async () => {
     const uploads = presignHandlers();
     server.use(meHandler(makeMe()), categoriesHandler(), csrfHandler(), ...uploads.handlers);
     const xhrs = installFakeXhr();
@@ -89,6 +95,7 @@ describe("TASK-31#7 작성·업로드 중 이탈 경고(FE-28)", () => {
     confirm.mockReturnValue(true);
     fireEvent.click(screen.getByRole("link", { name: "내 계정" }));
     expect(navigate).toHaveBeenCalledTimes(1);
+    await expectNoA11yViolations();
   });
 
   it("TASK-31#7 TASK-31#B2 글자 입력만 있으면 앱 안 이동은 묻지 않는다 — 초안(TASK-29)에 남아 다시 열면 복원된다", async () => {

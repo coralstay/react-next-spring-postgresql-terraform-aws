@@ -5,8 +5,13 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-11-06'
+// updated_date: '2026-12-10'
 // ---
+// [왜] 관리자 화면 엣지 테스트: 화면 흐름이 깨지면 사용자가 바로 겪는다 — 페이저 범위 클램프·OFFSET 상한, 정지 경고(warnings) 재시도, 카테고리 순서 범위. 이를 렌더·MSW 로 고정한다. 대표 상태의 접근성도 axe 로 함께 본다(TASK-74 AC 2).
+// [동작] 준비: MSW 핸들러(계약 스펙에 맞춤)·next/navigation 대역 → 실행: 화면 렌더·사용자 입력(Testing Library) → 단언: 화면 문구·보낸 요청·이동,
+//   대표 상태에서 axe 접근성 위반 0(src/test/a11y.ts).
+// [확인] 이 파일(vitest slice 프로젝트, make test·make test-slice).
+// [한계] jsdom 이라 실제 브라우저 레이아웃·색 대비·초점 표시·라우팅은 보지 않는다(E2E 몫, TASK-75).
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -18,6 +23,7 @@ import type { AdminActionEntry, AdminUser } from "@/lib/admin";
 import { SORT_ORDER_MAX, SORT_ORDER_MESSAGE, updatePayload, validateCategoryForm } from "@/lib/admin";
 import type { Category } from "@/lib/board";
 import { queryKeys } from "@/lib/query";
+import { expectNoA11yViolations } from "@/test/a11y";
 import { CATEGORIES, makeSummary, pageOf } from "@/test/board";
 import { csrfHandler, server } from "@/test/server";
 import { makeMe, meHandler, navigation, renderWithQuery } from "@/test/utils";
@@ -73,7 +79,7 @@ function pagedHandler<T>(path: string, pages: number[], total: () => number, ite
 describe("TASK-33#3 관리자 페이저 범위 클램프", () => {
   beforeEach(() => navigation.reset("/admin/"));
 
-  it("TASK-33#3 사용자 탭: 3쪽에서 결과가 2쪽으로 줄면 2쪽으로 옮겨 다시 받는다", async () => {
+  it("TASK-33#3 사용자 탭: 3쪽에서 결과가 2쪽으로 줄면 2쪽으로 옮겨 다시 받는다 — TASK-74#2 axe 위반 0", async () => {
     const pages: number[] = [];
     let total = 3;
     server.use(meHandler(ADMIN), pagedHandler("*/api/admin/users", pages, () => total, () => makeUser()));
@@ -89,6 +95,7 @@ describe("TASK-33#3 관리자 페이저 범위 클램프", () => {
     expect(await screen.findByText("2 / 2")).toBeInTheDocument();
     await waitFor(() => expect(pages.at(-1)).toBe(1));
     expect(await screen.findByTestId("admin-user-row")).toBeInTheDocument();
+    await expectNoA11yViolations();
   });
 
   it("TASK-33#3 결과가 0건이 되면 1쪽으로 돌아간다", async () => {

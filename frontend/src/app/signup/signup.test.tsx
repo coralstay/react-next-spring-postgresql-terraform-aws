@@ -5,8 +5,13 @@
 // license: AGPL-3.0-only
 // status: draft
 // created_date: '2026-11-06'
-// updated_date: '2026-11-06'
+// updated_date: '2026-12-10'
 // ---
+// [왜] 가입 화면 테스트: 화면 흐름이 깨지면 사용자가 바로 겪는다 — validateSignup 이 서버 규칙(이메일·비밀번호 72바이트·닉네임)과 같은지, 검증 실패면 요청 없음, 409 email_taken·400 fields 표시, 가입 뒤 자동 로그인. 이를 렌더·MSW 로 고정한다. 대표 상태의 접근성도 axe 로 함께 본다(TASK-74 AC 2).
+// [동작] 준비: MSW 핸들러(계약 스펙에 맞춤)·next/navigation 대역 → 실행: 화면 렌더·사용자 입력(Testing Library) → 단언: 화면 문구·보낸 요청·이동,
+//   대표 상태에서 axe 접근성 위반 0(src/test/a11y.ts).
+// [확인] 이 파일(vitest slice 프로젝트, make test·make test-slice).
+// [한계] jsdom 이라 실제 브라우저 레이아웃·색 대비·초점 표시·라우팅은 보지 않는다(E2E 몫, TASK-75).
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -15,6 +20,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SignupView } from "@/app/signup/signup-view";
 import { validateSignup } from "@/lib/validation";
 import { queryKeys } from "@/lib/query";
+import { expectNoA11yViolations } from "@/test/a11y";
 import { apiError, csrfHandler, server } from "@/test/server";
 import { anonymous, makeMe, navigation, renderWithQuery } from "@/test/utils";
 
@@ -67,7 +73,7 @@ describe("TASK-13#4 가입 화면 /signup/", () => {
     await userEvent.click(screen.getByRole("button", { name: "가입하기" }));
   }
 
-  it("TASK-13#4 클라이언트 검증에 걸리면 요청을 보내지 않고 필드 오류를 보인다", async () => {
+  it("TASK-13#4 클라이언트 검증에 걸리면 요청을 보내지 않고 필드 오류를 보인다 — TASK-74#2 axe 위반 0", async () => {
     let calls = 0;
     server.use(
       anonymous(),
@@ -84,6 +90,7 @@ describe("TASK-13#4 가입 화면 /signup/", () => {
     expect(screen.getByText("닉네임은 2~20자입니다")).toBeInTheDocument();
     expect(screen.getByLabelText("이메일")).toHaveAttribute("aria-invalid", "true");
     expect(calls).toBe(0);
+    await expectNoA11yViolations();
   });
 
   it("TASK-13#4 409 email_taken 은 이메일 필드 오류로 보인다", async () => {
@@ -96,7 +103,7 @@ describe("TASK-13#4 가입 화면 /signup/", () => {
     expect(navigation.replace).not.toHaveBeenCalled();
   });
 
-  it("TASK-13#4 서버 400 validation 의 fields 를 필드 오류로 보인다", async () => {
+  it("TASK-13#4 서버 400 validation 의 fields 를 필드 오류로 보인다 — TASK-74#2 axe 위반 0", async () => {
     server.use(
       anonymous(),
       csrfHandler(),
@@ -108,6 +115,7 @@ describe("TASK-13#4 가입 화면 /signup/", () => {
 
     await fill("a@example.com", "passw0rd", "철수");
     expect(await screen.findByText("서버 닉네임 오류")).toBeInTheDocument();
+    await expectNoA11yViolations();
   });
 
   it("TASK-13#4 가입(201) 뒤 같은 이메일·비밀번호로 /api/auth/login 을 불러 자동 로그인하고 홈으로 간다", async () => {
