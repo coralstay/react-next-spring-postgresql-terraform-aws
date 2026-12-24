@@ -1,10 +1,11 @@
 ---
 id: TASK-81
 title: '[테스트] test_layers_test 카드 노트 검사(t71·t72·t73_card_notes) 간헐 실패(SIGPIPE) 수정'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-24T04:15:00Z'
-updated_date: '2026-12-24T09:40:00Z'
+updated_date: '2026-12-24T12:14:00Z'
 labels:
   - test
 dependencies: []
