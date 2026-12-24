@@ -1,7 +1,7 @@
 ---
-id: DRAFT-24
+id: TASK-79
 title: scripts/test/cost_test.sh 131행 중괄호 미표기(CFG· unbound variable) 수정
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-12-24T03:44:00Z'
 updated_date: '2026-12-24T09:40:00Z'
