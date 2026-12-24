@@ -73,8 +73,8 @@ cat >"$FAKE/bin/ssh" <<'SH'  # ---- 3
 printf 'ssh %s\n' "$*" >>"$FAKE_STATE/calls.log"
 if [ "${1:-}" = -G ]; then  # ---- 4
   f="$HOME/.ssh/config.d/$2"; [ -f "$f" ] || exit 0
-  awk -v h="$HOME" '$1 == "IdentityAgent" { v = $2; gsub(/"/, "", v); sub(/^~/, h, v); print "identityagent " v }
-    $1 == "IdentityFile" { v = $2; gsub(/"/, "", v); print "identityfile " v }' "$f"
+  awk -v h="$HOME" '$1 == "IdentityAgent" { v = $0; sub(/^[[:space:]]*IdentityAgent[[:space:]]+/, "", v); gsub(/"/, "", v); sub(/^~/, h, v); print "identityagent " v }
+    $1 == "IdentityFile" { v = $0; sub(/^[[:space:]]*IdentityFile[[:space:]]+/, "", v); gsub(/"/, "", v); print "identityfile " v }' "$f"  # 값은 빈칸까지 통째로(TASK-80)
   exit 0
 fi
 # FAKE_SSH_AGENT_FLAKY=N: (FAKE_SSH_AGENT_FLAKY_ON 이 있으면 그 문자열이 든 호출만) 처음 N번은 enclave-ssh-queue 응답 끊김으로 인증 실패(원격 명령은 돌지 않는다)
@@ -197,8 +197,8 @@ fake_reset() {  # ---- 10
   printf 'Host board-rocky9.8\n  IdentityFile "~/.ssh/enclave_ssh_queue_ai_claude_code.pub"\n  IdentityAgent "~/agent.sock"\n' >"$FAKE_HOME/.ssh/config.d/board-rocky9.8"
 }
 vm_run() {  # ---- 11
-  env PATH="$FAKE/bin:$PATH" HOME="$FAKE_HOME" VM_HOST_OS=Darwin UTMCTL="$FAKE/bin/utmctl" VM_ASSUME_TTY=1 HOSTS_FILE="${HOSTS_FILE:-$TMP/hosts-none}" \
-    VM_SSH_AGENT="$FAKE_HOME/agent.sock" FAKE_AGENT_KEYS="256 SHA256:FAKEFP ai-claude-code (ECDSA)" \
+  env -u VM_NAME -u VM_HOSTNAME -u VM_SSH_HOST -u VM_SSH_PUBKEY -u VM_SSH_OLD_KEY PATH="$FAKE/bin:$PATH" HOME="$FAKE_HOME" VM_HOST_OS=Darwin UTMCTL="$FAKE/bin/utmctl" VM_ASSUME_TTY=1 HOSTS_FILE="${HOSTS_FILE:-$TMP/hosts-none}" \
+    VM_SSH_AGENT="$FAKE_HOME/agent.sock" FAKE_AGENT_KEYS="256 SHA256:FAKEFP ai-sign-claude-code@enclave-ssh-queue (ECDSA)" \
     VM_CACHE_DIR="$FAKE_HOME/cache" VM_IMAGE_SHA256="$IMG_SHA" FAKE_CHECKSUM_SHA="$IMG_SHA" \
     VM_DHCP_LEASES="$FAKE_STATE/leases" VM_WAIT_TIMEOUT=3 VM_SHARE_DIR="$ROOT" VM_SSH_RETRY_DELAY=0 "$@"
 }
@@ -973,6 +973,7 @@ t70_ssh_block() {
     && grep -qx '  IdentityAgent "~/agent.sock"' "$inc" && grep -qx "  UserKnownHostsFile \"~/.ssh/known_hosts.$N_SSH\"" "$inc" \
     && grep -qx "  HostKeyAlias $N_SSH" "$inc" && grep -qx '  StrictHostKeyChecking accept-new' "$inc" || { cat "$inc"; return 1; }  # ---- 69
   ! grep -nE 'UseKeychain|AddKeysToAgent|_ed25519' "$inc" || { echo "키체인 옵션·파일 개인키 참조가 남았다"; return 1; }
+  ! grep -niE 'secretive|maxgoedjen' "$inc" || { echo "생성 ssh 설정에 Secretive 가 남았다(TASK-80)"; return 1; }
   [ "$(grep -c '^[[:space:]]*IdentityFile' "$inc")" = 1 ] && grep -q '\.pub"$' <<<"$(grep '^[[:space:]]*IdentityFile' "$inc")" || { echo "IdentityFile 은 공개키 하나여야"; cat "$inc"; return 1; }
 }
 check "TASK-70#1 생성 ssh 블록: IdentityFile <enclave-ssh-queue 공개키>·IdentitiesOnly yes·IdentityAgent <VM_SSH_AGENT>(경로는 모두 따옴표), UseKeychain·AddKeysToAgent·파일 개인키 없음, HostKeyAlias·accept-new 유지" t70_ssh_block
@@ -1075,10 +1076,10 @@ t70_agent_sign_refused_hint() {
     fake_reset; echo started >"$FAKE_STATE/vm"
     run_capture vm_run FAKE_SSH_ERR="$e
 rocky@192.168.64.7: Permission denied (publickey)." ./scripts/test.sh
-    rc_is 1 && has_text "enclave-ssh-queue" && has_text "잠금" && lacks_text "make vm-authorize" && not_called "make test" || return 1
+    rc_is 1 && has_text "enclave-ssh-queue" && has_text "승인" && lacks_text "make vm-authorize" && not_called "make test" || return 1
   done
 }
-check "TASK-70#2 TASK-70#B1 맥 쪽 서명 거부(agent refused operation·communication with agent failed)는 잠금 화면·enclave-ssh-queue 를 안내하고 make vm-authorize 로 보내지 않는다" t70_agent_sign_refused_hint
+check "TASK-70#2 TASK-70#B1 맥 쪽 서명 거부(agent refused operation·communication with agent failed)는 enclave-ssh-queue·승인 창을 안내하고 make vm-authorize 로 보내지 않는다" t70_agent_sign_refused_hint
 ssh_count() { grep -c -- "$1" "$FAKE_STATE/calls.log" 2>/dev/null || true; }
 t36_ssh_agent_retry() {
   fake_reset; echo started >"$FAKE_STATE/vm"
@@ -1352,16 +1353,36 @@ check "TASK-70#5 README: 이름 표·키 절(enclave-ssh-queue 공개키·Identi
 
 # ================================================================ TASK-80 agent 를 Secretive 에서 enclave-ssh-queue 로
 t80_no_secretive_code() {  # 실행 줄(주석 밖)에 Secretive 경로·이름이 남지 않는다 — 설명 주석의 이력(TASK-70)은 남겨 둔다
-  local hits; hits="$(grep -nE 'Secretive|secretive_|maxgoedjen' scripts/_vm.sh scripts/vm.sh Makefile | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' || true)"
+  local files hits; mapfile -t files < <(git ls-files 'scripts/*.sh' 'deploy/*' Makefile | grep -v '^scripts/test/')
+  hits="$(grep -nE 'Secretive|secretive_|maxgoedjen' "${files[@]}" | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' || true)"
   [ -z "$hits" ] || { echo "실행 줄에 Secretive 가 남았다:"; echo "$hits"; return 1; }
 }
-check "TASK-80#1 scripts/_vm.sh·vm.sh·Makefile 의 실행 줄에 Secretive 경로·이름이 없다(기본값·안내는 enclave-ssh-queue — 기본값은 TASK-70#1 검사)" t80_no_secretive_code
+check "TASK-80#1 scripts(테스트 밖)·deploy·Makefile 의 실행 줄에 Secretive 경로·이름이 없다(기본값·안내는 enclave-ssh-queue — 기본값은 TASK-70#1 검사)" t80_no_secretive_code
 t80_readme() {
   ! grep -nE 'secretive_|maxgoedjen' README.md || { echo "README 에 옛 Secretive 경로가 남았다"; return 1; }
   grep -qF 'IdentityAgent "~/Library/Application Support/enclave-ssh-queue/agent.sock"' README.md || { echo "README ssh 블록의 IdentityAgent 가 enclave-ssh-queue 소켓이 아니다"; return 1; }
-  grep -qF '옛 키 `~/.ssh/rocky-dev_ed25519*`는 **지우지 않는다**' README.md || { echo "README 가 rocky-dev_ed25519 를 지우라고 한다(ebpf VM 이 쓴다)"; return 1; }
+  grep -qF '옛 키 `~/.ssh/rocky-dev_ed25519*`는 **지우지 않는다**' README.md || { echo "README 가 rocky-dev_ed25519 를 지우지 말라고 하지 않는다(ebpf VM 이 쓴다)"; return 1; }
+  local cleanup; cleanup="$(awk '/^옛 이름에서 옮기기/ { f = 1 } f && index($0, "**지우지 않는다**") { exit } f { print }' README.md)"
+  [ -n "$cleanup" ] || { echo "README 에 '옛 이름에서 옮기기' 문단이 없다"; return 1; }
+  ! grep -qF 'rocky-dev_ed25519' <<<"$cleanup" || { echo "README 정리 목록에 rocky-dev_ed25519 가 다시 들어갔다"; return 1; }
 }
 check "TASK-80#3 README: Secretive 경로 없음, ssh 블록은 enclave-ssh-queue 소켓, 옛 rocky-dev_ed25519 는 지우지 않는다(ebpf VM 이 쓴다)" t80_readme
+t80_agent_path_space() {  # 기본 소켓 경로에는 빈칸이 있다(Application Support) — 설정 쓰기·ssh -G 읽기·agent 묻기를 그 경로로 끝까지 돌린다
+  local sock="$FAKE_HOME/Library/Application Support/enclave-ssh-queue/agent.sock" inc="$FAKE_HOME/.ssh/config.d/$N_SSH" g
+  fake_reset; echo started >"$FAKE_STATE/vm"
+  run_capture vm_run VM_SSH_AGENT="$sock" FAKE_VM_IP=192.168.64.7 ./scripts/vm.sh ssh-config
+  rc_is 0 || return 1
+  grep -qxF '  IdentityAgent "~/Library/Application Support/enclave-ssh-queue/agent.sock"' "$inc" || { echo "IdentityAgent 줄이 따옴표 친 빈칸 경로가 아니다"; cat "$inc"; return 1; }
+  run_capture vm_run VM_SSH_AGENT="$sock" ./scripts/vm.sh preflight
+  rc_is 0 || return 1
+  grep -qxF "ssh-add -l SOCK=$sock" "$FAKE_STATE/calls.log" || { echo "agent 에 빈칸 경로 그대로 묻지 않았다"; calls; return 1; }
+  # 진짜 OpenSSH 가 생성 파일을 같은 경로로 읽는지(접속하지 않는다, ~ 는 진짜 홈으로 풀린다)
+  if [ -x /usr/bin/ssh ]; then
+    g="$(/usr/bin/ssh -F "$inc" -G "$N_SSH" 2>/dev/null)"
+    grep -qE '^identityagent .*/Library/Application Support/enclave-ssh-queue/agent\.sock$' <<<"$g" || { echo "진짜 ssh -G 가 소켓 경로를 다르게 읽었다:"; grep -i identityagent <<<"$g"; return 1; }
+  fi
+}
+check "TASK-80#1 agent 소켓 경로의 빈칸: 생성 설정은 따옴표, ssh -G·preflight·ssh-add 가 경로를 통째로 쓴다(진짜 OpenSSH 로도 읽어 본다)" t80_agent_path_space
 
 # TASK-69 DoD: D1 은 shellcheck 를 직접 돌리고, D2~D4 는 실제 VM·리뷰에서 얻은 증거가 카드 Implementation Notes 에 남았는지 본다
 if command -v shellcheck >/dev/null 2>&1; then

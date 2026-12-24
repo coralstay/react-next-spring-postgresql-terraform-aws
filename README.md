@@ -127,7 +127,7 @@ enclave-ssh-queue 의 정책을 따른다. 개인키는 맥 밖으로도 파일�
 - `IdentityFile`은 공개키다 — agent 에서 그 키만 골라 서명하게 한다(`IdentitiesOnly`).
 - `IdentityAgent`는 enclave-ssh-queue 소켓을 **명시**한다(경로에 빈칸이 있어 따옴표로 쓴다). 기본값은 이 경로이고 `SSH_AUTH_SOCK`을 따르지 않는다: 설정 파일은 커밋 훅·IDE 처럼
   `SSH_AUTH_SOCK`이 없거나 다른 환경에서도 같은 agent 를 가리켜야 한다(없을 때 ssh 는 agent 를 못 찾고 `.pub`를 개인키로 읽으려다 실패했다).
-  다른 agent 는 `VM_SSH_AGENT=<소켓>`, 다른 키는 `VM_SSH_PUBKEY=<공개키>`로 바꾼다 — 예를 들어 Antigravity 용 enclave-ssh-queue 키 `ai-sign-antigravity`는
+  다른 agent 는 `VM_SSH_AGENT="<소켓>"`(경로에 빈칸이 있으면 따옴표 — 기본 경로도 `Application Support`에 빈칸이 있다), 다른 키는 `VM_SSH_PUBKEY=<공개키>`로 바꾼다 — 예를 들어 Antigravity 용 enclave-ssh-queue 키 `ai-sign-antigravity`는
   `VM_SSH_PUBKEY=$HOME/.ssh/enclave_ssh_queue_ai_antigravity.pub`로 쓸 수 있다(`~`가 아니라 `$HOME` — zsh 는 make 인자 `VAR=~/…`의 `~`를 풀지 않는다).
   그 공개키도 VM 에 넣어야 한다: `make vm-authorize VM_SSH_PUBKEY=$HOME/.ssh/enclave_ssh_queue_ai_antigravity.pub`. 설정이 하나라 authorize 는 ssh 설정을
   그 키로 다시 쓰고 그렇다고 경고한다 — 이후 모든 VM 명령이 그 키를 쓴다(기본 키로 돌리려면 `VM_SSH_PUBKEY` 없이 `make vm-start`).

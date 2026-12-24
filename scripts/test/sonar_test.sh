@@ -173,7 +173,8 @@ sonar_run() {  # ---- 6
 }
 mac_run() {  # ---- 7
   mkdir -p "$FAKE_HOME/.ssh"; echo "ecdsa-sha2-nistp256 AAAAE2FAKEENCLAVE ai-sign-claude-code" >"$FAKE_HOME/.ssh/enclave_ssh_queue_ai_claude_code.pub"
-  env PATH="$FAKE/bin:$PATH" HOME="$FAKE_HOME" VM_HOST_OS=Darwin UTMCTL="$FAKE/bin/utmctl" VM_SHARE_DIR="$ROOT" VM_SSH_AGENT="$FAKE_HOME/agent.sock" \
+  env -u VM_NAME -u VM_HOSTNAME -u VM_SSH_HOST -u VM_SSH_PUBKEY -u VM_SSH_OLD_KEY \
+    PATH="$FAKE/bin:$PATH" HOME="$FAKE_HOME" VM_HOST_OS=Darwin UTMCTL="$FAKE/bin/utmctl" VM_SHARE_DIR="$ROOT" VM_SSH_AGENT="$FAKE_HOME/agent.sock" \
     VM_CACHE_DIR="$FAKE_HOME/cache" "$@"
 }
 

@@ -150,7 +150,7 @@ vm_agent_key_problem() {  # ---- 12
   local pub sock fp list rc=0 fix
   pub="$(vm_tilde "$VM_SSH_PUBKEY")"; sock="$(vm_tilde "$VM_SSH_AGENT")"
   fix="  해결: enclave-ssh-queue(EnclaveSSHQueue 앱)를 연다(agent 가 돌아야 한다) · 앱에 그 키(기본 ai-sign-claude-code)가 있고 공개키를 $pub 로 내보냈는지 본다 ·
-        agent 소켓이 $sock 인지 본다(다르면 VM_SSH_AGENT=<소켓>, 다른 키는 VM_SSH_PUBKEY=<공개키>)"
+        agent 소켓이 \"$sock\" 인지 본다(다르면 VM_SSH_AGENT=\"<소켓>\" — 경로에 빈칸이 있으면 따옴표, 다른 키는 VM_SSH_PUBKEY=\"<공개키>\")"
   if [ ! -f "$VM_SSH_PUBKEY" ]; then
     printf '공개키 %s 가 없다(VM_SSH_PUBKEY) — 개인키는 enclave-ssh-queue(Secure Enclave)에 있고, ssh 는 이 공개키로 agent 의 키를 고른다.\n%s\n' "$pub" "$fix"
     return 1
@@ -195,7 +195,7 @@ vm_check_ssh_config() {  # ---- 14
   done <<<"$files"
   if [ "$ok" = 1 ] && [ "${agent/#\~/$HOME}" = "$VM_SSH_AGENT" ]; then VM_SSH_CONFIG_OK=1; return 0; fi
   vm_err "ssh 가 쓰는 설정(ssh -G $VM_SSH_HOST, $(vm_tilde "$VM_SSH_CONFIG_FILE"))이 확인한 키와 다르다 — 이대로면 ssh 가 다른 키·agent 를 쓴다. VM 명령을 돌리지 않는다.
-  identityagent ${agent:-(없음)} (기대 $VM_SSH_AGENT)
+  identityagent \"${agent:-(없음)}\" (기대 \"$VM_SSH_AGENT\")
   identityfile $(printf '%s' "${files:-(없음)}" | tr '\n' ' ')(기대 $(vm_tilde "$VM_SSH_PUBKEY"))
   해결: make vm-start (ssh 설정을 다시 쓴다)"
   return 1
@@ -211,7 +211,7 @@ vm_ssh_fail_hint() {
   else
     case "$err" in
       *"agent refused operation"* | *"communication with agent failed"*)
-        printf '  맥 쪽에서 서명하지 못했다 — enclave-ssh-queue agent 가 키(%s) 서명을 거절했거나 응답이 끊겼다. VM 문제가 아니다.\n  해결: EnclaveSSHQueue 앱이 떠 있는지, 승인 창에서 거절하지 않았는지 보고, 맥 잠금 화면을 푼 뒤 다시. 응답 끊김은 몇 초 뒤 다시 하면 대개 된다\n' \
+        printf '  맥 쪽에서 서명하지 못했다 — enclave-ssh-queue agent 가 키(%s) 서명을 거절했거나 응답이 끊겼다. VM 문제가 아니다.\n  해결: EnclaveSSHQueue 앱이 떠 있는지, 승인 창에서 거절하거나 시간이 지나지 않았는지 본 뒤 다시. 응답 끊김은 몇 초 뒤 다시 하면 대개 된다\n' \
           "$(vm_tilde "$VM_SSH_PUBKEY")"
         key=1 ;;
       *"Permission denied"*)
