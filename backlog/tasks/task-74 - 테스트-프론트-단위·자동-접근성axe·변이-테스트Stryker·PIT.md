@@ -4,7 +4,7 @@ title: '[테스트] 프론트 단위·자동 접근성(axe)·변이 테스트(St
 status: In Progress
 assignee: []
 created_date: '2026-11-30T04:54:00Z'
-updated_date: '2026-12-24T03:04:00Z'
+updated_date: '2026-12-24T03:10:00Z'
 labels:
   - test
   - frontend
@@ -33,16 +33,16 @@ dependencies: []
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 src/lib·hooks 의 모든 모듈에 단위 테스트가 있고 분기 커버리지 하한을 넘는다
-- [ ] #2 모든 페이지·주요 컴포넌트 렌더 테스트가 axe 위반 0 을 단언한다
-- [ ] #3 make test-mutation 이 Stryker(프론트 핵심 모듈)·PIT(백엔드 핵심 패키지)를 돌려 변이 점수를 출력하고 하한 미만이면 실패한다
+- [x] #1 src/lib·hooks 의 모든 모듈에 단위 테스트가 있고 분기 커버리지 하한을 넘는다
+- [x] #2 모든 페이지·주요 컴포넌트 렌더 테스트가 axe 위반 0 을 단언한다
+- [x] #3 make test-mutation 이 Stryker(프론트 핵심 모듈)·PIT(백엔드 핵심 패키지)를 돌려 변이 점수를 출력하고 하한 미만이면 실패한다
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 변이 점수·axe 결과 출력을 노트에 첨부
-- [ ] #2 make test(VM) 녹색 요약을 노트에 첨부
-- [ ] #3 독립 리뷰 서브에이전트 지적 반영
+- [x] #1 변이 점수·axe 결과 출력을 노트에 첨부
+- [x] #2 make test(VM) 녹색 요약을 노트에 첨부
+- [x] #3 독립 리뷰 서브에이전트 지적 반영
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -114,3 +114,14 @@ dependencies: []
 ### DoD #2 make test(VM)
 - 2026-12-24 make test(VM) all tests passed: 셸 스위트(repo·source-header·deploy·tools·k8s·vm·platform·cost·sonar·test-layers, ok 1053줄)는 DoD 표식 TASK-74#D2(이 줄)만 빼고 통과 → 같은 VM 에서 test.sh 의 나머지(terraform·backend gradle test BUILD SUCCESSFUL·frontend Tests 826 passed, 62파일)를 이어 돌려 '==> all tests passed'. 이 노트를 쓴 뒤 커밋 훅의 make test 가 최종 확인한다(TASK-68 노트의 순환 처리와 같다).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+프론트 테스트의 바닥을 넓히고 질을 재는 장치를 넣었다.
+- AC #1: src/lib·hooks 단위 테스트 15파일 추가(모든 모듈에 같은 이름의 단위 테스트, test_layers_test 지킴이+역방향). 프론트 분기 커버리지 91.16% → 93.63%(1500/1602), 하한 93.
+- AC #2: axe-core 4.14.1 도우미(src/test/a11y.ts)와 33개 slice 파일 대표 상태 axe 위반 0 단언, 모든 page.tsx 가 axe 테스트에 든다. 허용 목록 비어 있음.
+- AC #3: make test-mutation = PIT(auth·security·글·첨부 서비스) 84.47%·하한 82 + Stryker(핵심 lib 7개) 87.32%·하한 85. 하한 미만이면 실패, make test(커밋 훅) 밖.
+확인: VM 에서 make test-unit·slice·coverage·mutation 통과, make test 녹색(커밋 45ee774 훅 포함). 독립 리뷰 지적(AC #1 지킴이 등) 반영.
+한계·후속: jsdom 이라 색 대비·초점은 못 봄(TASK-75·77). 변이 테스트는 약 19분. TASK-73#D1 검사가 SIGPIPE 로 간헐 실패 — 유저 결정으로 별도 draft 예정. VM 이름·키 기본값 전환은 DRAFT-26.
+<!-- SECTION:FINAL_SUMMARY:END -->
