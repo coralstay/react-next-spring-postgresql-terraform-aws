@@ -1,11 +1,11 @@
 ---
 id: TASK-80
 title: 플랫폼 개발 VM 접속 키를 enclave-ssh-queue(ai-sign-claude-code)로 전환
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-24T04:09:00Z'
-updated_date: '2026-12-24T15:32:00Z'
+updated_date: '2026-12-24T15:39:00Z'
 labels:
   - platform
 dependencies: []

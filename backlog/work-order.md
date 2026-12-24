@@ -1,4 +1,4 @@
-<!-- work-order-hash: 9518e9e2bbc21c589c95befd50c6e3f955141cfe3260800b490c74337f6dafdf -->
+<!-- work-order-hash: ea60981a3d2f237d296394145305968890dd9688892a8bc9631f359811582669 -->
 # 작업 순서
 
 `work_order.py`가 backlog/tasks의 의존(`dependencies`)으로 만든 파일이다 — 직접 고치지 말고 다시 생성한다. 같은 단계의 태스크는 병렬로, 단계는 위에서 아래로 순차로 진행한다. Done 태스크와 없는 태스크에 대한 의존은 충족된 것으로 본다.
@@ -12,7 +12,6 @@
 | 1 | TASK-76 | [테스트] 빌드·이미지·플랫폼 실측 테스트(이미지 기동·k3s 스모크 자동) |
 | 1 | TASK-77 | [테스트] 비기능 — 부하(k6)·DAST(ZAP)·배포 후 자동 확인 |
 | 1 | TASK-78 | [품질] source-header Q001 4절([왜][동작][확인][한계]) 적용 |
-| 1 | TASK-80 | 플랫폼 개발 VM 접속 키를 enclave-ssh-queue(ai-claude-code)로 전환 |
 | 2 | TASK-38 | [보안] 백엔드 하드닝: CORS·헤더·인증·세션·로그 |
 | 2 | TASK-39 | [보안] 프론트 하드닝: CSP·헤더·SSR 방어 |
 | 2 | TASK-40 | [보안] 공급망·CI 보안 |
