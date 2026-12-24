@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-24T04:09:00Z'
-updated_date: '2026-12-24T15:19:00Z'
+updated_date: '2026-12-24T15:32:00Z'
 labels:
   - platform
 dependencies: []
@@ -21,15 +21,15 @@ dependencies: []
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 scripts/_vm.sh 의 VM_SSH_PUBKEY·VM_SSH_AGENT 기본값과 키 확인 안내가 enclave-ssh-queue(ai-sign-claude-code)를 가리킨다(vm_test.sh 가 확인)
-- [ ] #2 임시 env 없이 make vm-status 가 VM 에 접속한다(VM 이름은 유저가 고른 방식)
-- [ ] #3 README 의 Secretive 서술이 enclave-ssh-queue 로 바뀌고, rocky-dev_ed25519 삭제 안내가 고쳐진다(ebpf VM 이 그 키를 씀)
+- [x] #1 scripts/_vm.sh 의 VM_SSH_PUBKEY·VM_SSH_AGENT 기본값과 키 확인 안내가 enclave-ssh-queue(ai-sign-claude-code)를 가리킨다(vm_test.sh 가 확인)
+- [x] #2 임시 env 없이 make vm-status 가 VM 에 접속한다(VM 이름은 유저가 고른 방식)
+- [x] #3 README 의 Secretive 서술이 enclave-ssh-queue 로 바뀌고, rocky-dev_ed25519 삭제 안내가 고쳐진다(ebpf VM 이 그 키를 씀)
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 make vm-status 출력과 make test(VM) 녹색 요약을 노트에 첨부
-- [ ] #2 독립 리뷰 서브에이전트 지적 반영
+- [x] #1 make vm-status 출력과 make test(VM) 녹색 요약을 노트에 첨부
+- [x] #2 독립 리뷰 서브에이전트 지적 반영
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -83,3 +83,9 @@ VM 'board-rocky9.8-5.14.0-687.10.1-claude': started (설정 5120 MiB, CPU 4)
 ### DoD #1 make vm-status·make test(VM)
 make test(VM) all tests passed — 2026-12-25, 임시 env 를 뺀 채(env -u 넷), 323초. repo 243·source-header 20·deploy 156·tools 42·k8s 103·vm 146·platform 107·cost 68·sonar 92·test-layers 91 passed, 0 failed, backend BUILD SUCCESSFUL, frontend Test Files 62 passed, '==> all tests passed'. vm-status 출력은 위 AC #2.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+개발 VM 접속 키·agent 기본값과 모든 안내를 Secretive 에서 enclave-ssh-queue 로 옮겼다(VM_SSH_PUBKEY=~/.ssh/enclave_ssh_queue_ai_claude_code.pub, VM_SSH_AGENT=~/Library/Application Support/enclave-ssh-queue/agent.sock — 빈칸 경로라 설정·안내에 따옴표). 유저 결정(2026-12-25)대로 UTM VM 이름 끝에 VM_OWNER(기본 claude)를 붙여 board-rocky9.8-5.14.0-687.10.1-claude 가 기본이 됐고, 게스트 hostname·ssh 별칭은 그대로(신원 확인 기준). 이제 임시 env 없이 기본값만으로 접속된다. README 의 Secretive 서술과 '옛 rocky-dev_ed25519 삭제' 안내(ebpf VM 이 쓴다)를 고쳤다. 독립 리뷰(e0afbc8) 지적 8개 반영 — 빈칸 경로를 끝까지 돌리는 테스트, 테스트가 호출자 VM_* env 를 끊음(맥 42 FAIL → 0) 등. 확인: env -u 로 make vm-status 접속, make test(VM) all tests passed(323초). 남은 것: 프로젝트 로컬 Claude 설정의 env 4개는 이제 기본값과 같아 지워도 된다(유저 몫). 맥의 ~/.ssh/secretive_*.pub 4개는 쓰지 않는다(지우기는 유저 몫). VM_OWNER 변경(25d0cf3)은 리뷰 뒤에 더한 작은 변경이라 리뷰 대상이 아니었다.
+<!-- SECTION:FINAL_SUMMARY:END -->
