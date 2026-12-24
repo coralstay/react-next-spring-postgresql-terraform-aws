@@ -1,7 +1,7 @@
 ---
-id: DRAFT-26
+id: TASK-80
 title: 플랫폼 개발 VM 접속 키를 enclave-ssh-queue(ai-claude-code)로 전환
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-12-24T04:09:00Z'
 updated_date: '2026-12-24T09:40:00Z'
