@@ -433,6 +433,12 @@ t_card_notes_bites() {
   CARD_DIR="$d" card_notes 9 'a\tb 그대로' || { echo "역슬래시가 든 문자열을 못 찾았다"; return 1; }
   CARD_DIR="$d" card_notes 9 '앞줄' || { echo "노트 안 문자열을 못 찾았다"; return 1; }
 }
+t_card_notes_no_pipe() {  # 카드 노트 찾기는 파이프 없이 card_notes 하나로(옛 t71~t74_card_notes 가 남지 않게)
+  local body; body="$(declare -f card_notes)"
+  [[ "$body" != *"| grep"* ]] || { echo "card_notes 가 grep 에 파이프한다"; return 1; }
+  ! grep -qE '^t7[1-4]_card_notes\(\)' scripts/test/test_layers_test.sh || { echo "옛 t7x_card_notes 가 남았다"; return 1; }
+}
+check "TASK-81#1 카드 노트 검사는 파이프 없는 card_notes 하나로 찾는다(VM 20번 연속 통과는 카드 노트 DoD #1)" t_card_notes_no_pipe
 check "TASK-81#2 card_notes 는 노트에 없는 문자열·노트 위 문자열·없는 카드에서 실패한다(역방향 사본)" t_card_notes_bites
 t_no_awk_pipe_grep_q() {  # 카드 노트·README 절을 awk 로 잘라 grep -q 에 파이프하는 꼴이 다시 생기지 않게(TASK-81#3)
   local hits; hits="$(grep -nE "awk '/\^## [^']*'[^|]*\|[[:space:]]*grep[[:space:]]+-[a-zA-Z]*q" scripts/test/*.sh || true)"
