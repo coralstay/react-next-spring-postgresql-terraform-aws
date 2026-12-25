@@ -1,7 +1,7 @@
 ---
-id: DRAFT-25
+id: TASK-83
 title: '[품질] 관례 대비 현재 코드 격차 측정과 리팩토링 단위 나누기'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-12-24T15:58:00Z'
 updated_date: '2026-12-25T01:46:00Z'
