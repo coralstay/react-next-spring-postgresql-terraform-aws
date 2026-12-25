@@ -4,10 +4,11 @@ title: '[품질] 관례 대비 현재 코드 격차 측정과 리팩토링 단�
 status: To Do
 assignee: []
 created_date: '2026-12-24T15:58:00Z'
-updated_date: '2026-12-25T01:46:00Z'
+updated_date: '2026-12-25T02:14:00Z'
 labels:
   - quality
-dependencies: []
+dependencies:
+  - TASK-82
 ---
 
 ## Description

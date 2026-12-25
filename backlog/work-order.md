@@ -1,4 +1,4 @@
-<!-- work-order-hash: 77fd3f7b34665678226cbbf4683951d0165ec9ebc075a776f57af76f8127cbe5 -->
+<!-- work-order-hash: 9c62f2d57a9a00e309d99e59529a2ab232cfce93e7427ab03aad65a50405e7ae -->
 # 작업 순서
 
 `work_order.py`가 backlog/tasks의 의존(`dependencies`)으로 만든 파일이다 — 직접 고치지 말고 다시 생성한다. 같은 단계의 태스크는 병렬로, 단계는 위에서 아래로 순차로 진행한다. Done 태스크와 없는 태스크에 대한 의존은 충족된 것으로 본다.
@@ -20,6 +20,7 @@
 | 2 | TASK-45 | [배포] 섀도우: Traefik 미러링 |
 | 2 | TASK-53 | [관측] eBPF 에이전트 기반 + pod별 네트워크 건강 모니터 |
 | 2 | TASK-75 | [테스트] E2E 확대 — 사용자 여정·여러 브라우저·k3s 대상 |
+| 2 | TASK-83 | [품질] 관례 대비 현재 코드 격차 측정과 리팩토링 단위 나누기 |
 | 3 | TASK-42 | [플랫폼] CI/CD 파이프라인 |
 | 3 | TASK-44 | [배포] 카나리: Argo Rollouts + Traefik |
 | 3 | TASK-47 | [프로토콜] gRPC + Connect(gRPC-Web) |
