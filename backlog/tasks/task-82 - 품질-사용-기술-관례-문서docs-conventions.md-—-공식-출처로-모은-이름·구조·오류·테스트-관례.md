@@ -1,7 +1,7 @@
 ---
-id: DRAFT-24
+id: TASK-82
 title: '[품질] 사용 기술 관례 문서(docs/conventions.md) — 공식 출처로 모은 이름·구조·오류·테스트 관례'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-12-24T15:51:00Z'
 updated_date: '2026-12-25T01:46:00Z'
