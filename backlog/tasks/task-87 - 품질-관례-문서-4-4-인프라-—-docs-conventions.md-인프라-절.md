@@ -1,7 +1,7 @@
 ---
-id: DRAFT-27
+id: TASK-87
 title: '[품질] 관례 문서 (4/4 인프라) — docs/conventions.md 인프라 절'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-12-25T03:03:00Z'
 updated_date: '2026-12-25T04:07:00Z'
