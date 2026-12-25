@@ -4,9 +4,12 @@ title: '[품질] 격차 측정 (3/4 프론트) — 관례 대비 프론트 코�
 status: Draft
 assignee: []
 created_date: '2026-12-25T03:03:00Z'
+updated_date: '2026-12-25T04:07:00Z'
 labels:
   - quality
 dependencies: []
+documentation:
+  - backlog/docs/doc-5 - 관례-범위-정의-—-기술마다-관례가-무엇을-뜻하는가-2026-12-25.md
 ---
 
 ## Description
@@ -17,3 +20,34 @@ dependencies: []
 
 이 카드는 2단계(격차 측정)의 3/4: 프론트. 영역: frontend/: tsx 95개·ts 53개, eslint.config.mjs.
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 docs/refactor-gap.md 프론트 절의 행이 conventions.md 프론트 규칙과 1:1이고, 행마다 격차 수(또는 격차 없음)와 다시 돌릴 수 있는 명령 또는 표본 목록이 있다(테스트가 확인)
+- [ ] #2 프론트 리팩토링 후보가 한 PR 크기 단위로 나뉘고 단위마다 예상 파일 수·지킬 테스트·위험·우선순위가 있다
+- [ ] #3 새 도구 제안이 있으면 Why·How·Verify·Limit 비교가 있고, 저장소에 도구 설정 파일이 추가되지 않았다
+<!-- AC:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 make test(VM) all tests passed 기록이 노트에 있다
+- [ ] #2 독립 리뷰 서브에이전트 지적 반영 기록이 노트에 있다
+<!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Subjective
+유저(2026-12-25): 사용 기술의 공식 관례를 문서로 모으고(1단계) → 지금 코드와의 격차를 재고(2단계) → 영역별로 리팩토링(3단계)한다. 유저는 enclave-ssh-queue 승인 창에서 카드·코드(P4Merge)를 보며 AC 단위로 push 를 승인하려 한다(2026-12-25 결정). push 훅(pre_push_check)은 task/<ID> 카드가 Done 일 때만 push 를 허용하므로, 원래 TASK-82·TASK-83 을 영역별 카드 4개씩으로 나눠 카드 하나 = push 승인 하나가 되게 했다(유저 승인 2026-12-25).
+### Objective
+관례의 뜻·갈래·볼 출처는 doc-5(관례 범위 정의)를 따른다. 영역: frontend/: tsx 95개·ts 53개, eslint.config.mjs. 이 영역 관례는 docs/conventions.md 프론트 절(앞 카드). 커밋마다 make test(VM, 약 5~10분), push 는 3~5파일 버킷 예산. 쓸 수 있는 도구: ESLint, tsc --noEmit.
+### Assessment
+규칙마다 '어디서 몇 번 어긋나는지'를 다시 돌릴 수 있는 명령으로 재야 3단계 리팩토링을 한 PR 크기로 나눌 수 있다. 파일을 하나씩 읽지 않고 도구로 영역 전체를 한 번에 재고, 도구가 없는 규칙만 표본(영역마다 3~5파일)을 읽는다. 새 도구는 제안만.
+### Plan
+1. 검사부터: 이 영역 규칙과 docs/refactor-gap.md 행이 1:1인지 검사에 더한다.
+2. 도구로 잴 수 있는 규칙은 저장소를 바꾸지 않고 VM 에서 돌려 센다(설치가 필요한 도구는 임시 실행만, 설정 파일을 남기지 않는다).
+3. 사람 판단 규칙은 표본을 읽어 기록한다.
+4. 리팩토링 후보 단위와 우선순위, 새 도구 제안(Why·How·Verify·Limit)을 쓴다.
+5. make test(VM) 녹색, 독립 리뷰 반영. 리팩토링 카드는 유저 승인 뒤 따로.
+범위 밖: 코드 변경, 도구 설정 파일 추가.
+<!-- SECTION:PLAN:END -->
