@@ -4,7 +4,7 @@ title: '[품질] 사용 기술 관례 문서(docs/conventions.md) — 공식 출
 status: To Do
 assignee: []
 created_date: '2026-12-24T15:51:00Z'
-updated_date: '2026-12-25T01:46:00Z'
+updated_date: '2026-12-25T04:19:00Z'
 labels:
   - quality
 dependencies: []
@@ -66,3 +66,9 @@ dependencies: []
 4. docs/conventions.md 에 source-header 머리를 단다. make test(VM) 녹색, 독립 리뷰 서브에이전트로 출처·규칙 정확성 검토 후 반영.
 범위 밖: 코드 변경, 새 린터 도입(다음 카드에서 제안), 주석 형식(source-header 몫).
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-25 유저 결정(AC 단위 push)에 따라 영역별 카드 4개(관례 문서 1/4~4/4, DRAFT-24~27)로 나눴다 — push 훅이 Done 카드만 push 를 허용하므로 카드 하나 = push 승인 하나. 이 카드는 보관.
+<!-- SECTION:NOTES:END -->

@@ -4,7 +4,7 @@ title: '[품질] 관례 대비 현재 코드 격차 측정과 리팩토링 단�
 status: To Do
 assignee: []
 created_date: '2026-12-24T15:58:00Z'
-updated_date: '2026-12-25T02:14:00Z'
+updated_date: '2026-12-25T04:19:00Z'
 labels:
   - quality
 dependencies:
@@ -63,3 +63,9 @@ dependencies:
 5. make test(VM) 녹색, 독립 리뷰 반영. 리팩토링 카드는 유저 승인 뒤 따로 만든다.
 범위 밖: 코드 변경, 도구 설정 파일 추가.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-25 같은 이유로 영역별 카드 4개(격차 측정 1/4~4/4, DRAFT-28~31)로 나눴다. 이 카드는 보관.
+<!-- SECTION:NOTES:END -->
