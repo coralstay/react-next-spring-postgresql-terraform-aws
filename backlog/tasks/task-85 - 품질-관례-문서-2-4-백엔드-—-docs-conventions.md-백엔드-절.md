@@ -4,10 +4,11 @@ title: '[품질] 관례 문서 (2/4 백엔드) — docs/conventions.md 백엔드
 status: To Do
 assignee: []
 created_date: '2026-12-25T03:03:00Z'
-updated_date: '2026-12-25T04:07:00Z'
+updated_date: '2026-12-25T09:12:00Z'
 labels:
   - quality
-dependencies: []
+dependencies:
+  - TASK-84
 documentation:
   - backlog/docs/doc-5 - 관례-범위-정의-—-기술마다-관례가-무엇을-뜻하는가-2026-12-25.md
 ---
