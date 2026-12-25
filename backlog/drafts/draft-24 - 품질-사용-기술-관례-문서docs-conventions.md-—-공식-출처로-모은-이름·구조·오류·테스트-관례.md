@@ -4,6 +4,7 @@ title: '[품질] 사용 기술 관례 문서(docs/conventions.md) — 공식 출
 status: Draft
 assignee: []
 created_date: '2026-12-24T15:51:00Z'
+updated_date: '2026-12-25T01:46:00Z'
 labels:
   - quality
 dependencies: []
@@ -34,3 +35,34 @@ dependencies: []
 3. 규칙마다 자동 검사 도구(있으면) 또는 "사람 판단"이 표시돼 있다.
 4. 저장소 결정과 부딪히는 관례가 목록으로 정리돼 있고 각각 결정 문서를 가리킨다.
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 빌드·설정 파일에서 뽑은 대상 기술마다 docs/conventions.md 에 절이 있고, 목록과 절이 맞는지 테스트가 확인한다
+- [ ] #2 모든 규칙에 공식 출처 링크와 확인한 날짜·문서 버전이 있다
+- [ ] #3 규칙마다 자동 검사 도구 이름 또는 '사람 판단'이 표시돼 있다
+- [ ] #4 저장소 결정과 부딪히는 관례가 목록으로 있고 각각 실제 있는 결정·문서를 가리킨다
+<!-- AC:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 make test(VM) all tests passed 기록이 노트에 있다
+- [ ] #2 독립 리뷰 서브에이전트(출처·규칙 정확성) 지적 반영 기록이 노트에 있다
+<!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Subjective
+2026-12-25 유저가 "사용한 기술들의 관례를 찾아 문서로 가져온 다음 그 기준대로 리팩토링해 가독성을 높이자"고 했고, 1)관례 문서 → 2)격차 측정 → 3)영역별 리팩토링 순서를 승인했다. 이 카드는 1). 유저가 승격 승인(2026-12-25).
+### Objective
+2026-12-25 저장소: java 391 · tsx 95 · ts 53 · tf 54(+hcl 17) · sh 43 · sql 16 · yml/yaml 19 파일. 백엔드 Java 25 + Spring Boot 4.1.1(Gradle Kotlin DSL), 프론트 Next.js 16.4.3 · React 19.3 · TypeScript 5 · Tailwind 4 · vitest 5 · ESLint 9(frontend/eslint.config.mjs 하나뿐), Terraform(infra/bootstrap·main(모듈 7개)·platform), Bash(scripts/·deploy/), Makefile, k8s 매니페스트, Flyway SQL. 린터 설정은 ESLint 말고 없다(checkstyle·tflint·.editorconfig·.shellcheckrc 없음 — shellcheck 는 테스트에서 기본 설정으로 돈다). 코드 모양 기준 문서도 없다. 이미 정한 것: backlog/decisions(1~11), source-header 주석 규칙(TASK-68·78), docs/test-boundaries.md.
+### Assessment
+기준 없이 리팩토링하면 "읽기 좋다"가 취향이 된다. 공식 출처(언어·프레임워크 공식 문서, 공식 스타일 가이드)만 근거로 삼고, 규칙마다 기계로 잴 수 있는지를 적어 두면 2)단계 격차 측정이 바로 도구 명령이 된다. 문서가 끝없이 커지지 않도록 "이 저장소에서 실제로 쓰는 것"에 대한 규칙만 담는다(쓰지 않는 기능의 관례는 뺀다). 저장소 결정과 부딪히면 저장소 결정이 우선이고 문서에 근거를 단다.
+### Plan
+1. 검사부터: 빌드·설정 파일(backend/build.gradle.kts, frontend/package.json, infra/**/*.tf, scripts·deploy 의 *.sh, Makefile, deploy/k8s, Flyway)에서 대상 기술 목록을 뽑아 docs/conventions.md 의 절과 맞는지, 규칙마다 출처 URL·확인 날짜/버전·검사 방법(도구 이름 또는 "사람 판단") 칸이 비지 않았는지, "저장소 결정 우선" 항목이 존재하는 decision/문서를 가리키는지 보는 테스트를 repo_test 쪽에 만든다(표식 AC 번호).
+2. 기술마다 공식 출처를 웹에서 확인해 규칙을 모은다: 이름 짓기, 파일·패키지 구조, 오류 처리, 테스트 모양, 포맷. 확인한 날짜와 문서 버전을 적는다.
+3. 저장소 결정과 부딪히는 관례를 표로 모아 결정 문서를 링크한다.
+4. docs/conventions.md 에 source-header 머리를 단다. make test(VM) 녹색, 독립 리뷰 서브에이전트로 출처·규칙 정확성 검토 후 반영.
+범위 밖: 코드 변경, 새 린터 도입(다음 카드에서 제안), 주석 형식(source-header 몫).
+<!-- SECTION:PLAN:END -->

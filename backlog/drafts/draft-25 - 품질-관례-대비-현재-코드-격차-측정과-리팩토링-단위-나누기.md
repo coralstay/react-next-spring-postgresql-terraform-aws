@@ -4,6 +4,7 @@ title: '[품질] 관례 대비 현재 코드 격차 측정과 리팩토링 단�
 status: Draft
 assignee: []
 created_date: '2026-12-24T15:58:00Z'
+updated_date: '2026-12-25T01:46:00Z'
 labels:
   - quality
 dependencies: []
@@ -29,3 +30,35 @@ dependencies: []
 
 (앞 카드: DRAFT-24 관례 문서 — 승격 뒤 의존으로 잇는다)
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 docs/conventions.md 규칙마다 격차 수(또는 격차 없음)와 잰 방법(명령 또는 표본 목록)이 있고, 두 문서의 규칙이 1:1인지 테스트가 확인한다
+- [ ] #2 도구로 잰 수치는 다시 돌릴 수 있는 명령과 함께 기록돼 있다
+- [ ] #3 리팩토링 후보가 영역별 단위로 나뉘고 단위마다 예상 파일 수·지킬 테스트·위험·우선순위가 있다
+- [ ] #4 새 도구 도입 제안이 있으면 Why·How·Verify·Limit 비교와 함께 있고, 저장소에 도구 설정 파일은 추가되지 않았다
+<!-- AC:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 make test(VM) all tests passed 기록이 노트에 있다
+- [ ] #2 독립 리뷰 서브에이전트 지적 반영 기록이 노트에 있다
+<!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Subjective
+리팩토링 순서(2026-12-25 유저 승인)의 2)단계. 유저가 승격 승인(2026-12-25). 앞 카드(관례 문서)가 Done 이어야 시작한다.
+### Objective
+저장소는 java 391 · tsx/ts 148 · tf 54 · sh 43 파일. 커밋마다 make test(VM, 약 5~10분)가 돌고, push 는 enclave 예산(커밋당 사람 수정 파일 3~5개 버킷)을 받는다 — 큰 일괄 리팩토링은 리뷰·푸시 모두 어렵다. 지금 자동 검사는 ESLint(프론트)·shellcheck(스크립트, 테스트 안)뿐.
+### Assessment
+관례 문서의 규칙마다 "지금 어디서 몇 번 어긋나는지"를 다시 돌릴 수 있는 명령으로 재야, 3)단계를 한 PR 크기로 나누고 우선순위를 정할 수 있다. 도구가 없는 규칙은 영역별 표본 검토로 잰다. 새 도구가 필요하면 제안만 하고 도입은 유저가 정한다.
+### Plan
+1. 검사부터: docs/refactor-gap.md(가칭)의 규칙 행이 docs/conventions.md 규칙과 1:1인지, 행마다 격차 수·잰 명령(또는 표본 목록)·영역이 있는지, 후보 단위마다 예상 파일 수·지킬 테스트·위험이 있는지 보는 테스트를 만든다.
+2. 도구로 잴 수 있는 규칙은 기존 도구(ESLint, shellcheck, terraform fmt -check, javac -Xlint 등)를 저장소를 바꾸지 않고 VM 에서 돌려 센다. 설치가 필요한 도구(예: tflint, checkstyle)는 임시 실행으로만 재고 설정 파일을 남기지 않는다.
+3. 사람 판단 규칙은 영역마다 표본 파일을 정해 읽고 기록한다.
+4. 영역별 표와 리팩토링 후보 단위(한 PR = 한 영역, 커밋 버킷 3~5파일)·우선순위(가독성 이득 대비 위험)를 쓴다. 새 도구 제안은 Why·How·Verify·Limit 비교로.
+5. make test(VM) 녹색, 독립 리뷰 반영. 리팩토링 카드는 유저 승인 뒤 따로 만든다.
+범위 밖: 코드 변경, 도구 설정 파일 추가.
+<!-- SECTION:PLAN:END -->
