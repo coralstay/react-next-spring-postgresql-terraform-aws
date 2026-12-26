@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-25T03:03:00Z'
-updated_date: '2026-12-26T09:52:00Z'
+updated_date: '2026-12-26T10:10:00Z'
 labels:
   - quality
 dependencies:
@@ -25,15 +25,15 @@ documentation:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 docs/refactor-gap.md 셸·Make 절의 행이 conventions.md 셸·Make 규칙과 1:1이고, 행마다 격차 수(또는 격차 없음)와 다시 돌릴 수 있는 명령 또는 표본 목록이 있다(테스트가 확인)
-- [ ] #2 셸·Make 리팩토링 후보가 한 PR 크기 단위로 나뉘고 단위마다 예상 파일 수·지킬 테스트·위험·우선순위가 있다
-- [ ] #3 새 도구 제안이 있으면 Why·How·Verify·Limit 비교가 있고, 저장소에 도구 설정 파일이 추가되지 않았다
+- [x] #1 docs/refactor-gap.md 셸·Make 절의 행이 conventions.md 셸·Make 규칙과 1:1이고, 행마다 격차 수(또는 격차 없음)와 다시 돌릴 수 있는 명령 또는 표본 목록이 있다(테스트가 확인)
+- [x] #2 셸·Make 리팩토링 후보가 한 PR 크기 단위로 나뉘고 단위마다 예상 파일 수·지킬 테스트·위험·우선순위가 있다
+- [x] #3 새 도구 제안이 있으면 Why·How·Verify·Limit 비교가 있고, 저장소에 도구 설정 파일이 추가되지 않았다
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 make test(VM) all tests passed 기록이 노트에 있다
-- [ ] #2 독립 리뷰 서브에이전트 지적 반영 기록이 노트에 있다
+- [x] #1 make test(VM) all tests passed 기록이 노트에 있다
+- [x] #2 독립 리뷰 서브에이전트 지적 반영 기록이 노트에 있다
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -65,3 +65,9 @@ documentation:
 - make test(VM) all tests passed — 45fc655 트리, rc=0, 1348s: repo 243, source-header 20, deploy 157, tools 42, k8s 103, vm 146, platform 107, cost 68, sonar 92, conventions 44, test-layers 96 passed·0 failed, BUILD SUCCESSFUL, Test Files 62 passed.
 - 독립 리뷰 서브에이전트 지적 반영 — 13건(중간 6·낮음 7)을 45fc655 에 반영: SH-23 가짜 격차(히어독·문자열·이은 줄)를 빼 격차 없음으로, MK-5 정규식, SH-9 변수 쪽 격차, SH-7 단위 누락(S4 에 넣음), S7 위험에 sh -c·원격 문자열, gap_lint 가짜 녹색 6가지(0 격차·빈 명령·테스트 아닌 파일·'없음' 건너뛰기·가리키지 않는 M-n 등), 잰 커밋 고정, PIPESTATUS·카드 번호 사실 오류, ShellCheck 0.12 를 S9 로 분리, 지킬 테스트 보강. 리뷰의 SH-7 분포(실행 6·라이브러리 2·테스트 12)는 다시 세 보니 8·2·10 이라 그 값으로 적음.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+셸·Make 관례(conventions.md SH-1~24·MK-1~6) 대비 지금 코드의 격차를 docs/refactor-gap.md 에 쟀다. 규칙 30개 중 16개 격차 없음, 14개 격차(큰 것: SH-14 [ ] 806줄, SH-24 80자 초과 3527줄, SH-6 설명 없는 함수 443, SH-8 main 없는 파일 36). 각 행은 잰 커밋 3b4b6a2 에서 다시 돌릴 수 있는 명령·표본을 가진다. 리팩토링 후보 15단위(파일 10개 이하): 우선순위 1 = S1 shellcheck 범위 넓히기·S2 라이브러리 실행 권한·S3/S4 저장소 결정. 도구 제안: ShellCheck 0.12(S9로 도입 추천), shfmt(지금은 들이지 않음). conventions_test.sh 에 gap_lint 와 뒤집기 25개(합계 44). 검증: make test(VM) rc=0, 독립 리뷰 13건 반영. 한계: 검사기는 형식만 보고 수가 맞는지는 리뷰 몫. 다음: 단위별 리팩토링 카드는 유저 승인 뒤.
+<!-- SECTION:FINAL_SUMMARY:END -->
