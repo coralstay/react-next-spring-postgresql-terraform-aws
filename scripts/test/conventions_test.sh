@@ -247,16 +247,26 @@ if [i for i in gids if i in rule_ids] != [i for i in rule_ids if i in gids]:
 
 cmds = section(garea, 3, "잰 명령") or ""
 used_units = {}
+used_blocks = set()
+# 잰 명령은 저장소를 바꾸지 않는 읽기 도구로 시작한다(`true` 같은 빈 명령을 막는다)
+CMD_STARTS = ("git ", "grep ", "make ", "python3 ", "bash ", "shellcheck ")
 for r in grows:
     rid, amount, how, cand = r
     none = amount.startswith("격차 없음")
     if amount and not (none or re.match(r"\d+ \S", amount)):
         errors.append(f"{rid}: 격차 칸은 '<수> <단위>' 나 '격차 없음' 으로 시작해야 한다: '{amount}'")
+    if re.match(r"0+ ", amount):
+        errors.append(f"{rid}: 격차가 0 이면 '격차 없음' 으로 적는다: '{amount}'")
     if how.startswith("`"):
-        if not re.fullmatch(r"`[^`]+`(; `[^`]+`)*|`[^`]+`", how):
+        if not re.fullmatch(r"`[^`]+`(; `[^`]+`)*", how):
             errors.append(f"{rid}: 잰 방법의 명령은 백틱으로만 감싼다: '{how}'")
+        for c in re.findall(r"`([^`]+)`", how):
+            if not c.startswith(CMD_STARTS):
+                errors.append(f"{rid}: 잰 명령은 {'·'.join(s.strip() for s in CMD_STARTS)} 로 시작해야 한다: '{c}'")
     elif how.startswith("명령 "):
         m = re.fullmatch(r"명령 (M-\d+)", how)
+        if m:
+            used_blocks.add(m.group(1))
         blk = section(cmds, 4, m.group(1)) if m else None
         if not blk or not re.search(r"^```bash\n.+?^```", blk, re.S | re.M):
             errors.append(f"{rid}: '{how}' 에 맞는 '#### M-n' 소절과 bash 코드 블록이 없다")
@@ -302,7 +312,9 @@ for r in urows:
     if tests and not ts:
         errors.append(f"단위 {uid}: 지킬 테스트에 백틱으로 감싼 테스트 파일이 없다")
     for p in ts:
-        if not os.path.isfile(p):
+        if not re.fullmatch(r"scripts/test/[a-z0-9_]+_test\.sh", p):
+            errors.append(f"단위 {uid}: 지킬 테스트는 scripts/test/*_test.sh 여야 한다: {p}")
+        elif not os.path.isfile(p):
             errors.append(f"단위 {uid}: 지킬 테스트 파일이 없다: {p}")
     if risk and risk not in ("낮음", "중간", "높음"):
         errors.append(f"단위 {uid}: 위험은 낮음·중간·높음 중 하나여야 한다: '{risk}'")
@@ -318,12 +330,19 @@ for u, rs in sorted(used_units.items()):
 for u in uids:
     if u not in used_units:
         errors.append(f"단위 {u}: 어느 격차 행도 가리키지 않는다")
+for b in re.findall(r"^#### (M-\d+)[ \t]*$", cmds, re.M):
+    if b not in used_blocks:
+        errors.append(f"{b}: 어느 격차 행도 가리키지 않는 잰 명령이다")
 
 # 3) 새 도구 제안: 없음, 또는 Why·How·Verify·Limit 표
 tbody = section(garea, 3, "새 도구 제안")
 if tbody is None:
     errors.append("'### 새 도구 제안' 소절이 없다")
-elif not re.search(r"^없음\b", tbody.strip(), re.M):
+elif not any(l.strip().startswith("|") for l in tbody.splitlines()):
+    # 표가 없을 때만 '없음' 을 본다 — 표가 있으면 '없음' 줄이 있어도 표를 검사한다
+    if not re.search(r"^없음\b", tbody.strip(), re.M):
+        errors.append("새 도구 제안: 표 행도 '없음' 도 없다")
+else:
     THEAD = ["도구", "왜 (Why)", "어떻게 (How)", "확인 (Verify)", "한계 (Limit)", "규칙"]
     trows = table(tbody, THEAD, "새 도구 제안")
     if not trows:
@@ -438,12 +457,19 @@ check "TASK-88#2 격차가 있는데 후보가 없으면 실패한다" t88_bites
 check "TASK-88#2 단위 표에 없는 후보를 가리키면 실패한다" t88_bites '^(\| SH-3 \|.*\| )S2 \|$' '\1S99 |' "후보 단위 S99 가 단위 표에 없다"
 check "TASK-88#2 예상 파일 수가 한 PR 크기(10)를 넘으면 실패한다" t88_bites '^(\| S1 \|[^|]*\|[^|]*\| )2 \|' '\g<1>11 |' "예상 파일 수는 1~10"
 # shellcheck disable=SC2016 # 백틱은 마크다운 글자다 — 펼치지 않는다
-check "TASK-88#2 지킬 테스트 파일이 없으면 실패한다" t88_bites '^(\| S2 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`scripts/test/없는_test.sh`' "지킬 테스트 파일이 없다"
+check "TASK-88#2 지킬 테스트 파일이 없으면 실패한다" t88_bites '^(\| S2 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`scripts/test/nothere_test.sh`' "지킬 테스트 파일이 없다"
 check "TASK-88#2 위험이 정해진 값이 아니면 실패한다" t88_bites '^(\| S1 \|.*\| )낮음 \| 1 \|$' '\1모름 | 1 |' "위험은 낮음·중간·높음"
 check "TASK-88#2 우선순위가 정해진 값이 아니면 실패한다" t88_bites '^(\| S1 \|.*\| 낮음 \| )1 \|$' '\1급함 |' "우선순위는 1·2·3"
 check "TASK-88#2 단위 규칙 칸과 격차 행 후보 칸이 어긋나면 실패한다" t88_bites '^(\| S2 \|[^|]*\| )SH-3' '\1SH-4' "후보 칸에 S2 가 없다"
 check "TASK-88#3 도구 제안의 한계 칸을 비우면 실패한다" t88_bites '^(\| shfmt \|[^|]*\|[^|]*\|[^|]*\| )[^|]+\|' '\1 |' "'한계 (Limit)' 칸이 비었다"
 check "TASK-88#3 도구 제안 표 머리가 Why·How·Verify·Limit 가 아니면 실패한다" t88_bites '\| 한계 \(Limit\) \|' '| 비고 |' "새 도구 제안: 표 머리가"
+check "TASK-88#1 격차가 0 인데 수로 적으면 실패한다" t88_bites '^\| SH-3 \| 3 파일' '| SH-3 | 0 파일' "격차가 0 이면 '격차 없음' 으로 적는다"
+# shellcheck disable=SC2016 # 백틱은 마크다운 글자다 — 펼치지 않는다
+check "TASK-88#1 잰 명령이 읽기 도구로 시작하지 않으면(예: true) 실패한다" t88_bites '^(\| SH-3 \|[^|]*\| )`[^`]*`' '\1`true`' "잰 명령은"
+check "TASK-88#1 어느 행도 가리키지 않는 잰 명령 블록이 있으면 실패한다" t88_bites '^(\| SH-6 \|[^|]*\| )명령 M-1' '\1명령 M-2' "M-1: 어느 격차 행도 가리키지 않는 잰 명령이다"
+# shellcheck disable=SC2016 # 백틱은 마크다운 글자다 — 펼치지 않는다
+check "TASK-88#2 지킬 테스트가 테스트 파일이 아니면(README.md) 실패한다" t88_bites '^(\| S2 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`README.md`' "지킬 테스트는 scripts/test/*_test.sh 여야 한다"
+check "TASK-88#3 도구 소절에 '없음' 줄이 있어도 표는 검사한다" t88_bites '^(\| 도구 \|.*\n\|---.*\n)(\| ShellCheck[^|]*\|[^|]*\|[^|]*\|[^|]*\| )[^|]+\|' '없음\n\1\2 |' "'한계 (Limit)' 칸이 비었다"
 check "TASK-88#3 셸 도구 설정 파일(.shellcheckrc·.editorconfig)이 저장소에 없다" t88_no_tool_config
 check "TASK-88#3 도구 설정 파일 검사는 .shellcheckrc 를 잡고 비슷한 이름은 넘긴다" t88_no_tool_config_bites
 
@@ -461,7 +487,8 @@ echo "conventions: $passes passed, $failures failed"
 #   설명: 격차 문서(docs/refactor-gap.md)의 셸·Make 절을 본다 — 격차 행이 관례 문서 규칙과 같은 ID·같은 순서로 1:1 인지, 격차 칸이
 #   '<수> <단위>' 나 '격차 없음' 인지, 잰 방법이 백틱 명령·'명령 M-n'(그 소절과 bash 블록이 있어야)·'표본:'(파일이 있어야)인지,
 #   후보 칸과 단위 표의 규칙 칸이 서로를 가리키는지, 단위마다 파일 수 1~10·있는 테스트 파일·위험·우선순위가 있는지,
-#   도구 제안이 Why·How·Verify·Limit 표인지. 명령을 돌려 수가 맞는지는 보지 않는다(도구 판이 달라 make test 에서 재현되지 않는 것이 있다) — 독립 리뷰의 몫.
+#   도구 제안이 Why·How·Verify·Limit 표인지(표가 있으면 '없음' 줄이 있어도 표를 본다), 잰 명령이 읽기 도구로 시작하는지, 가리키지 않는 M-n 블록이 없는지.
+#   한계: 명령을 돌려 수가 맞는지(도구 판이 달라 make test 에서 재현되지 않는 것이 있다), 칸 글에 알맹이가 있는지는 보지 않는다 — 독립 리뷰의 몫.
 # 4 t84_bites
 #   설명: 검사기가 늘 통과하는 가짜 녹색이 아닌지, 진짜 문서를 sed 로 한 군데 망가뜨린 사본에 돌려 기대한 오류가 나오는지 본다.
 #   사본은 임시 디렉터리의 docs/ 에 두고 그 옆에 backlog 심볼릭 링크를 둬 상대 링크(../backlog/…)의 기준을 맞춘다.
