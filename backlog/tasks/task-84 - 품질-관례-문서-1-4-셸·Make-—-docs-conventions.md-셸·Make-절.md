@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-25T03:03:00Z'
-updated_date: '2026-12-26T06:37:00Z'
+updated_date: '2026-12-26T06:53:00Z'
 labels:
   - quality
 dependencies: []
@@ -25,16 +25,16 @@ documentation:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 scripts/test/conventions_test.sh 가 make test 에서 돌고, 규칙 행의 빈 칸·없는 링크를 실패로 잡는다(뒤집기 확인 포함)
-- [ ] #2 docs/conventions.md 에 셸·Make 절이 있고, 빌드·설정 파일에서 뽑은 이 영역 기술마다 소절이 있는지 테스트가 확인한다
-- [ ] #3 셸·Make 절의 모든 규칙에 공식 출처 링크·확인 날짜·문서 버전과 검사 방법(도구 이름 또는 '사람 판단')이 있다
-- [ ] #4 셸·Make 절에서 저장소 결정과 부딪히는 관례가 목록으로 있고 각각 실제 있는 결정·문서를 가리킨다(없으면 '없음'으로 적는다)
+- [x] #1 scripts/test/conventions_test.sh 가 make test 에서 돌고, 규칙 행의 빈 칸·없는 링크를 실패로 잡는다(뒤집기 확인 포함)
+- [x] #2 docs/conventions.md 에 셸·Make 절이 있고, 빌드·설정 파일에서 뽑은 이 영역 기술마다 소절이 있는지 테스트가 확인한다
+- [x] #3 셸·Make 절의 모든 규칙에 공식 출처 링크·확인 날짜·문서 버전과 검사 방법(도구 이름 또는 '사람 판단')이 있다
+- [x] #4 셸·Make 절에서 저장소 결정과 부딪히는 관례가 목록으로 있고 각각 실제 있는 결정·문서를 가리킨다(없으면 '없음'으로 적는다)
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 make test(VM) all tests passed 기록이 노트에 있다
-- [ ] #2 독립 리뷰 서브에이전트 지적 반영 기록이 노트에 있다
+- [x] #1 make test(VM) all tests passed 기록이 노트에 있다
+- [x] #2 독립 리뷰 서브에이전트 지적 반영 기록이 노트에 있다
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -75,3 +75,9 @@ SH-6(함수 설명은 함수 위) ↔ TASK-68 AC#4(줄 끝 '---- N' 표식 + 파
 ### DoD #1 make test(VM)
 make test(VM) all tests passed — 2026-12-26, 7628f86 트리, 468초. repo 243·source-header 20·deploy 157·tools 42·k8s 103·vm 146·platform 107·cost 68·sonar 92·conventions 19·test-layers 94 passed, 0 failed, 백엔드 BUILD SUCCESSFUL, 프론트 Test Files 통과, '==> all tests passed'.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+docs/conventions.md 를 새로 만들고 첫 영역 '셸·Make' 절을 채웠다: Bash 24개(SH-1~24)·Makefile 6개(MK-1~6) 규칙, 규칙마다 갈래·출처(등급별 허용 주소)·등급(공식=GNU 매뉴얼, 준공식=Google Shell Style Guide·ShellCheck 위키)·확인 날짜와 판·검사 방법. 저장소 결정과 부딪히는 관례 1개(SH-6 ↔ TASK-68 번호 노트)와, 결정 문서 없이 코드가 다른 6곳(격차 측정 TASK-88 몫)을 적었다. scripts/test/conventions_test.sh(make test 연결)가 기술 목록을 저장소에서 뽑아 절·표 형식·출처 주소·검사 칸·근거 링크를 검사하고, 망가뜨린 사본 16개로 가짜 녹색이 아님을 확인한다(19 passed). 독립 리뷰 15개 지적을 반영했다. make test(VM) all tests passed(468초). 남은 한계: gnu.org 가 접속되지 않아 GNU 규칙은 VM 설치 매뉴얼로 읽었다 — 웹판 링크 5개 중 2개만 직접 열어 확인. SH-22(pipefail+grep -q)는 VM 의 ShellCheck 0.11 이 못 잡는다(0.12 로 올리는 제안은 TASK-88). 내용 검증은 사람 판단이라 검사기는 형식만 본다. 다음 영역 카드(TASK-85~87)는 area_techs·SOURCES 허용 목록을 넓힌다.
+<!-- SECTION:FINAL_SUMMARY:END -->
