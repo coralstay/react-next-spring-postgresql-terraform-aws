@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-25T03:03:00Z'
-updated_date: '2026-12-26T16:52:00Z'
+updated_date: '2026-12-26T17:06:00Z'
 labels:
   - quality
 dependencies:
@@ -26,15 +26,15 @@ documentation:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 docs/conventions.md 에 백엔드 절이 있고, 빌드·설정 파일에서 뽑은 이 영역 기술마다 소절이 있는지 테스트가 확인한다
-- [ ] #2 백엔드 절의 모든 규칙에 공식 출처 링크·확인 날짜·문서 버전과 검사 방법(도구 이름 또는 '사람 판단')이 있다
-- [ ] #3 백엔드 절에서 저장소 결정과 부딪히는 관례가 목록으로 있고 각각 실제 있는 결정·문서를 가리킨다(없으면 '없음'으로 적는다)
+- [x] #1 docs/conventions.md 에 백엔드 절이 있고, 빌드·설정 파일에서 뽑은 이 영역 기술마다 소절이 있는지 테스트가 확인한다
+- [x] #2 백엔드 절의 모든 규칙에 공식 출처 링크·확인 날짜·문서 버전과 검사 방법(도구 이름 또는 '사람 판단')이 있다
+- [x] #3 백엔드 절에서 저장소 결정과 부딪히는 관례가 목록으로 있고 각각 실제 있는 결정·문서를 가리킨다(없으면 '없음'으로 적는다)
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 make test(VM) all tests passed 기록이 노트에 있다
-- [ ] #2 독립 리뷰 서브에이전트 지적 반영 기록이 노트에 있다
+- [x] #1 make test(VM) all tests passed 기록이 노트에 있다
+- [x] #2 독립 리뷰 서브에이전트 지적 반영 기록이 노트에 있다
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -67,3 +67,9 @@ documentation:
 - 독립 리뷰 서브에이전트 지적 반영 — 18건(must 2·should 8·nit 8)을 65cad5b 에 반영: 기술 목록을 선언 줄 전수에서 뽑기(Spring Security·Bean Validation 소절 추가, 미분류면 실패), JV-10 부딪힘 행을 사실대로(멤버 Javadoc 유지·TASK-78 링크), JU-2 를 AssertJ 허용으로(출처 과장), TC-2 출처를 Boot Spring Beans 로 바꾸고 test-boundaries 와의 부딪힘 행 추가, '결정 없이 다른 곳'을 눈에 띈 예로 표시하고 SB-3·GR-7·JV-5 추가, JV-3 저장소 모양, JPA-3 선언 쿼리 트랜잭션, JV-10 망가뜨림 식 대상, 기술별 허용 출처(TECH_SOURCES), Testcontainers·SB-6 확인 판, JV-1·5·SB-2·4·5·GR-5 문구, area_techs 주석 줄 오인. #18(t84_bites 동적 범위)은 동작이 맞아 노트(# 7)에 한계로만 적음.
 - 정정: (1/3) 커밋 메시지의 '규칙 31개'는 틀린 수로, 그때 34개였다(지금 40개).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+docs/conventions.md 에 '## 백엔드' 절을 더했다: backend/build.gradle.kts 의 선언 줄 전수에서 뽑은 기술 9개(Java·Spring Boot·Spring Data JPA·Spring Security·Bean Validation·Gradle Kotlin DSL·Flyway·JUnit·Testcontainers) 소절, 규칙 40개(저장소와 같은 줄의 공식·준공식 판 출처, 확인 날짜·판, 검사 방법), 저장소 결정과 부딪히는 관례 2행(JV-10 ↔ TASK-68·78 source-header, SB-5·TC-2 ↔ test-boundaries). conventions_test 가 선언 줄 미분류·소절·칸·등급/기술별 허용 출처·근거 링크를 검사하고 망가뜨림 검사로 가짜 녹색을 막는다(59 passed). make test(VM) 녹색, 독립 리뷰 18건 반영. 남은 일: 코드와의 격차는 TASK-89 가 잰다(문서의 '결정 없이 다른 곳'은 눈에 띈 예일 뿐). 위험: 버전 카탈로그로 옮기면 be_decls 를 같이 고쳐야 한다.
+<!-- SECTION:FINAL_SUMMARY:END -->
