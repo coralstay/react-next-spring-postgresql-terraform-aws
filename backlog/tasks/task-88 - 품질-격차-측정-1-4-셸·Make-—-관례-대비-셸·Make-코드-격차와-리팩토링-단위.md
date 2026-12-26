@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-25T03:03:00Z'
-updated_date: '2026-12-26T08:45:00Z'
+updated_date: '2026-12-26T09:52:00Z'
 labels:
   - quality
 dependencies:
@@ -53,3 +53,15 @@ documentation:
 5. make test(VM) 녹색, 독립 리뷰 반영. 리팩토링 카드는 유저 승인 뒤 따로.
 범위 밖: 코드 변경, 도구 설정 파일 추가.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+## AC 증거
+- AC #1: docs/refactor-gap.md '### 격차' 표가 conventions.md 셸·Make 규칙 30개(SH-1~24, MK-1~6)와 같은 ID·같은 순서로 1:1. 행마다 격차 수 또는 '격차 없음' + 백틱 명령·'명령 M-n'(M-1~8 bash 블록)·'표본:'. 수는 잰 커밋 3b4b6a2 의 git worktree 에서 bash 로 모든 명령을 다시 돌려 문서 수와 같음을 확인. 검사: conventions_test.sh gap_lint + 뒤집기(TASK-88#1).
+- AC #2: 후보 단위 15개(S1~S6, S7-1~6, S8-1~2, S9), 단위마다 예상 파일 수(1~10)·지킬 테스트(scripts/test/*_test.sh, 있는 파일)·위험·우선순위. 격차 행 후보 칸 ↔ 단위 규칙 칸이 서로 가리키는지 검사(TASK-88#2).
+- AC #3: 새 도구 제안 2개(ShellCheck 0.12 고정판, shfmt)를 Why·How·Verify·Limit 표로. 셸 도구 설정 파일(.shellcheckrc·.editorconfig) 추적 0 을 검사(TASK-88#3). 측정은 맥 shellcheck 0.12·shfmt 3.14 를 설정 없이 임시 실행.
+## DoD 증거
+- make test(VM) all tests passed — 45fc655 트리, rc=0, 1348s: repo 243, source-header 20, deploy 157, tools 42, k8s 103, vm 146, platform 107, cost 68, sonar 92, conventions 44, test-layers 96 passed·0 failed, BUILD SUCCESSFUL, Test Files 62 passed.
+- 독립 리뷰 서브에이전트 지적 반영 — 13건(중간 6·낮음 7)을 45fc655 에 반영: SH-23 가짜 격차(히어독·문자열·이은 줄)를 빼 격차 없음으로, MK-5 정규식, SH-9 변수 쪽 격차, SH-7 단위 누락(S4 에 넣음), S7 위험에 sh -c·원격 문자열, gap_lint 가짜 녹색 6가지(0 격차·빈 명령·테스트 아닌 파일·'없음' 건너뛰기·가리키지 않는 M-n 등), 잰 커밋 고정, PIPESTATUS·카드 번호 사실 오류, ShellCheck 0.12 를 S9 로 분리, 지킬 테스트 보강. 리뷰의 SH-7 분포(실행 6·라이브러리 2·테스트 12)는 다시 세 보니 8·2·10 이라 그 값으로 적음.
+<!-- SECTION:NOTES:END -->

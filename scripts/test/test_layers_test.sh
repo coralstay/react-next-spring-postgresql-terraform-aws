@@ -5,7 +5,7 @@
 # authors: [coralstay]
 # license: AGPL-3.0-only
 # status: draft
-# task: TASK-71, TASK-72, TASK-73, TASK-74, TASK-81, TASK-84
+# task: TASK-71, TASK-72, TASK-73, TASK-74, TASK-81, TASK-84, TASK-88
 # created_date: '2026-12-08'
 # updated_date: '2026-12-26'
 # ---
@@ -616,6 +616,8 @@ check "TASK-80#D1 make vm-status·make test(VM) 녹색 기록이 노트에 있�
 check "TASK-80#D2 독립 리뷰 지적 반영 기록이 노트에 있다" card_notes 80 "독립 리뷰 서브에이전트 지적 반영"
 check "TASK-84#D1 make test(VM) 녹색 기록이 노트에 있다" card_notes 84 "make test(VM) all tests passed"
 check "TASK-84#D2 독립 리뷰 지적 반영 기록이 노트에 있다" card_notes 84 "독립 리뷰 서브에이전트 지적 반영"
+check "TASK-88#D1 make test(VM) 녹색 기록이 노트에 있다" card_notes 88 "make test(VM) all tests passed"
+check "TASK-88#D2 독립 리뷰 지적 반영 기록이 노트에 있다" card_notes 88 "독립 리뷰 서브에이전트 지적 반영"
 
 echo "test-layers: $passes passed, $failures failed"
 [ "$failures" -eq 0 ]
