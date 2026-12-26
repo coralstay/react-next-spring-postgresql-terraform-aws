@@ -35,6 +35,7 @@ make frontend-dev                     # 터미널 2: http://localhost:3000
 | [docs/api.md](docs/api.md) | 백엔드 API 레퍼런스(인증·게시판·댓글·검색·첨부·관리자) |
 | [docs/frontend.md](docs/frontend.md) | 프론트 라우트·상태·`data-testid` |
 | [docs/conventions.md](docs/conventions.md) | 코드 관례: 기술마다 이름·구조·관용구·오류 처리·테스트 모양·포맷 규칙과 공식 출처(지금은 셸·Make, TASK-84) |
+| [docs/refactor-gap.md](docs/refactor-gap.md) | 관례 대비 격차: 규칙마다 어긋난 곳의 수와 잰 명령, 한 PR 크기 리팩토링 후보 단위, 도구 제안(지금은 셸·Make, TASK-88) |
 | [diagrams/](diagrams/) | 다이어그램 원본(DOT) |
 
 ## 구성
