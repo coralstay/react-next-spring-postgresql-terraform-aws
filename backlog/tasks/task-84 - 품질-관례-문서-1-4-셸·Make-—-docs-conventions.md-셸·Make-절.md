@@ -1,10 +1,11 @@
 ---
 id: TASK-84
 title: '[품질] 관례 문서 (1/4 셸·Make) — docs/conventions.md 셸·Make 절'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-25T03:03:00Z'
-updated_date: '2026-12-25T04:07:00Z'
+updated_date: '2026-12-26T05:46:00Z'
 labels:
   - quality
 dependencies: []
