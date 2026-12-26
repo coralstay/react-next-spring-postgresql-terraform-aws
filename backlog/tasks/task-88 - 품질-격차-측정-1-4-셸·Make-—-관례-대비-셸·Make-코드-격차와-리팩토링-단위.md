@@ -1,7 +1,7 @@
 ---
 id: TASK-88
 title: '[품질] 격차 측정 (1/4 셸·Make) — 관례 대비 셸·Make 코드 격차와 리팩토링 단위'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-25T03:03:00Z'
