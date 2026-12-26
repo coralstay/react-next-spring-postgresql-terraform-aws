@@ -1,7 +1,7 @@
 ---
 id: TASK-85
 title: '[품질] 관례 문서 (2/4 백엔드) — docs/conventions.md 백엔드 절'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-25T03:03:00Z'
