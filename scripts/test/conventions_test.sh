@@ -44,20 +44,45 @@ area_techs() {
       [ -n "$(git ls-files Makefile '*/Makefile' '*.mk')" ] && echo "Makefile"
       ;;
     백엔드)
-      local build=backend/build.gradle.kts
-      [ -n "$(git ls-files 'backend/*.java')" ] && echo "Java"
-      grep -qF 'id("org.springframework.boot")' "$build" && echo "Spring Boot"
-      grep -qF 'spring-boot-starter-data-jpa' "$build" && echo "Spring Data JPA"
-      [ -n "$(git ls-files 'backend/*.gradle.kts')" ] && echo "Gradle Kotlin DSL"
-      grep -qF 'flyway' "$build" && [ -n "$(git ls-files 'backend/src/main/resources/db/migration/*.sql')" ] && echo "Flyway"
-      grep -qF 'useJUnitPlatform' "$build" && echo "JUnit"
-      grep -qF 'org.testcontainers:' "$build" && echo "Testcontainers"
+      local coord
+      {
+        [ -n "$(git ls-files 'backend/*.java')" ] && echo "Java"
+        [ -n "$(git ls-files 'backend/*.gradle.kts')" ] && echo "Gradle Kotlin DSL"
+        while IFS= read -r coord; do be_classify "$coord"; done < <(be_decls backend/build.gradle.kts)
+      } | grep -v '^제외 ' | awk '!seen[$0]++'
       ;;
     *) echo "알 수 없는 영역: $1" >&2; return 2 ;;
   esac
 }
 
-# 문서 검사기. 인자: 문서 경로, 영역 이름, 기술 이름들. 실패하면 이유를 모두 찍고 1.  # ---- 2
+# 빌드 스크립트의 플러그인·의존성 선언 줄(주석 아닌 줄)에서 좌표만 뽑는다. 출력: plugin:<id> 또는 <group>:<artifact>.  # ---- 2
+be_decls() {
+  sed -nE \
+    -e 's/^[[:space:]]*id\("([^"]+)"\).*/plugin:\1/p' \
+    -e 's/^[[:space:]]*(java|jacoco)[[:space:]]*$/plugin:\1/p' \
+    -e 's/^[[:space:]]*(implementation|runtimeOnly|compileOnly|testImplementation|testRuntimeOnly)\((platform\()?"([^":]+:[^":]+).*/\3/p' \
+    "$1"
+}
+
+# 좌표 하나를 관례 문서의 기술 소절 이름으로 옮긴다. 소절 없이 두는 것은 '제외 <이유>', 모르는 것은 '미분류 <좌표>'(검사가 실패한다).
+be_classify() {
+  case "$1" in
+    plugin:java) echo "Java" ;;
+    plugin:org.springframework.boot | plugin:io.spring.dependency-management) echo "Spring Boot" ;;
+    org.springframework.boot:spring-boot-starter-data-jpa*) echo "Spring Data JPA" ;;
+    org.springframework.boot:spring-boot-starter-flyway* | org.flywaydb:*) echo "Flyway" ;;
+    org.springframework.boot:spring-boot-starter-security*) echo "Spring Security" ;;
+    org.springframework.boot:spring-boot-starter-validation*) echo "Bean Validation" ;;
+    org.springframework.boot:spring-boot-testcontainers | org.testcontainers:*) echo "Testcontainers" ;;
+    org.springframework.boot:spring-boot-starter-*) echo "Spring Boot" ;;
+    org.junit.platform:* | org.junit.jupiter:*) echo "JUnit" ;;
+    plugin:jacoco | plugin:org.sonarqube | plugin:info.solidsoft.pitest) echo "제외 품질 도구" ;;
+    com.googlecode.libphonenumber:* | software.amazon.awssdk:* | net.javacrumbs.shedlock:* | org.postgresql:* | io.swagger.core.v3:* | org.wiremock:* | org.springdoc:* | com.networknt:*) echo "제외 라이브러리" ;;
+    *) echo "미분류 $1" ;;
+  esac
+}
+
+# 문서 검사기. 인자: 문서 경로, 영역 이름, 기술 이름들. 실패하면 이유를 모두 찍고 1.  # ---- 3
 conv_lint() {
   local doc="$1" area="$2"; shift 2
   python3 - "$doc" "$area" "$@" <<'PY'
@@ -101,9 +126,27 @@ SOURCES = {
     "공식": ["https://www.gnu.org/software/bash/manual/", "https://www.gnu.org/software/make/manual/",
            "https://docs.oracle.com/javase/specs/jls/", "https://docs.oracle.com/en/java/javase/",
            "https://docs.spring.io/spring-boot/", "https://docs.spring.io/spring-framework/reference/",
-           "https://docs.spring.io/spring-data/jpa/reference/", "https://docs.gradle.org/",
+           "https://docs.spring.io/spring-data/jpa/reference/", "https://docs.spring.io/spring-security/reference/",
+           "https://jakarta.ee/specifications/bean-validation/", "https://docs.gradle.org/",
            "https://documentation.red-gate.com/flyway/", "https://docs.junit.org/", "https://java.testcontainers.org/"],
     "준공식": ["https://google.github.io/styleguide/", "https://github.com/koalaman/shellcheck/wiki/"],
+}
+# 기술마다 출처로 쓸 수 있는 주소 앞부분(등급 검사와 따로 본다 — Java 규칙에 셸 가이드를 달면 잡는다). 목록에 없는 기술은 등급 검사만 한다.
+BOOT, SF = "https://docs.spring.io/spring-boot/", "https://docs.spring.io/spring-framework/reference/"
+TECH_SOURCES = {
+    "Bash": ["https://www.gnu.org/software/bash/manual/", "https://google.github.io/styleguide/shellguide.html",
+             "https://github.com/koalaman/shellcheck/wiki/"],
+    "Makefile": ["https://www.gnu.org/software/make/manual/"],
+    "Java": ["https://docs.oracle.com/javase/specs/jls/", "https://docs.oracle.com/en/java/javase/",
+             "https://google.github.io/styleguide/javaguide.html"],
+    "Spring Boot": [BOOT, SF],
+    "Spring Data JPA": ["https://docs.spring.io/spring-data/jpa/reference/"],
+    "Spring Security": ["https://docs.spring.io/spring-security/reference/"],
+    "Bean Validation": [BOOT, SF, "https://jakarta.ee/specifications/bean-validation/"],
+    "Gradle Kotlin DSL": ["https://docs.gradle.org/"],
+    "Flyway": ["https://documentation.red-gate.com/flyway/"],
+    "JUnit": ["https://docs.junit.org/"],
+    "Testcontainers": ["https://java.testcontainers.org/", BOOT],
 }
 # 검사 칸은 이 중 하나로 시작한다: 사람 판단, 저장소에 없는 도구 제안, 아는 도구, 백틱으로 감싼 명령
 CHECK_STARTS = ("사람 판단", "(제안) ", "shellcheck", "source-header lint", "grep", "`")
@@ -142,6 +185,9 @@ for tech in techs:
             for t in links:
                 if not t.startswith(tuple(SOURCES[r[4]])):
                     errors.append(f"{tech} {rid}: 출처 {t} 는 등급 '{r[4]}' 의 허용 주소가 아니다")
+        for t in links:
+            if tech in TECH_SOURCES and not t.startswith(tuple(TECH_SOURCES[tech])):
+                errors.append(f"{tech} {rid}: 출처 {t} 는 기술 '{tech}' 의 허용 주소가 아니다")
         if r[6] and not r[6].startswith(CHECK_STARTS):
             errors.append(f"{tech} {rid}: 검사 칸 '{r[6]}' 는 사람 판단·(제안)·도구 이름·`명령` 이 아니다")
         if r[5] and not re.fullmatch(r"\d{4}-\d{2}-\d{2} · \S.*", r[5]):
@@ -174,7 +220,7 @@ sys.exit(1 if errors else 0)
 PY
 }
 
-# 격차 문서 검사기. 인자: 관례 문서, 격차 문서, 영역 이름. 경로 칸은 저장소 루트(현재 디렉터리) 기준. 실패하면 이유를 모두 찍고 1.  # ---- 3
+# 격차 문서 검사기. 인자: 관례 문서, 격차 문서, 영역 이름. 경로 칸은 저장소 루트(현재 디렉터리) 기준. 실패하면 이유를 모두 찍고 1.  # ---- 4
 gap_lint() {
   local conv="$1" gap="$2" area="$3"
   python3 - "$conv" "$gap" "$area" <<'PY'
@@ -391,7 +437,7 @@ t84_tech_list() {
 
 t84_doc_ok() { conv_lint "$DOC" "$AREA" "${TECHS[@]}"; }
 
-# 망가진 표본 문서로 검사기가 정말 잡는지 본다. 인자: 파이썬 정규식, 바꿀 글, 기대 오류 조각(첫 일치 하나만 바꾼다).  # ---- 4
+# 망가진 표본 문서로 검사기가 정말 잡는지 본다. 인자: 파이썬 정규식, 바꿀 글, 기대 오류 조각(첫 일치 하나만 바꾼다).  # ---- 5
 t84_bites() {
   local pat="$1" repl="$2" want="$3" out
   mkdir -p "$TMP/docs"; [ -e "$TMP/backlog" ] || ln -s "$ROOT/backlog" "$TMP/backlog"
@@ -409,7 +455,7 @@ SHELL_TOOL_CONFIGS='(^|/)(\.shellcheckrc|shellcheckrc|\.editorconfig)$'
 
 t88_gap_ok() { gap_lint "$DOC" "$GAP_DOC" "$AREA"; }
 
-# 망가진 격차 문서 사본으로 검사기가 정말 잡는지 본다. 인자: 파이썬 정규식, 바꿀 글, 기대 오류 조각.  # ---- 5
+# 망가진 격차 문서 사본으로 검사기가 정말 잡는지 본다. 인자: 파이썬 정규식, 바꿀 글, 기대 오류 조각.  # ---- 6
 t88_bites() {
   local pat="$1" repl="$2" want="$3" out
   PAT="$pat" REPL="$repl" python3 -c 'import os, re, sys; sys.stdout.write(re.sub(os.environ["PAT"], os.environ["REPL"], sys.stdin.read(), count=1, flags=re.M))' <"$GAP_DOC" >"$TMP/gap-bad.md"
@@ -422,12 +468,30 @@ t88_bites() {
 
 BE_AREA="백엔드"
 mapfile -t BE_TECHS < <(area_techs "$BE_AREA")
-BE_WANT=("Java" "Spring Boot" "Spring Data JPA" "Gradle Kotlin DSL" "Flyway" "JUnit" "Testcontainers")
+BE_WANT=("Bean Validation" "Flyway" "Gradle Kotlin DSL" "JUnit" "Java" "Spring Boot" "Spring Data JPA" "Spring Security" "Testcontainers")
 t85_tech_list() {
-  [ "${BE_TECHS[*]}" = "${BE_WANT[*]}" ] || { echo "백엔드 기술 목록이 기대와 다르다: [${BE_TECHS[*]}] (기대 [${BE_WANT[*]}])"; return 1; }
+  local got want
+  got="$(printf '%s\n' "${BE_TECHS[@]}" | LC_ALL=C sort)"; want="$(printf '%s\n' "${BE_WANT[@]}" | LC_ALL=C sort)"
+  [ "$got" = "$want" ] || { echo "백엔드 기술 목록이 기대와 다르다:"; diff <(echo "$want") <(echo "$got"); return 1; }
+}
+# 선언 줄을 하나도 빠뜨리지 않는다: 미분류 좌표가 있으면 실패(새 의존성을 더하면 소절이나 제외 이유를 정해야 한다).
+t85_all_classified() {
+  local coord out n=0
+  while IFS= read -r coord; do
+    n=$((n + 1)); out="$(be_classify "$coord")"
+    [[ "$out" != 미분류* ]] || { echo "$out — be_classify 에 소절이나 제외를 정한다"; return 1; }
+  done < <(be_decls backend/build.gradle.kts)
+  [ "$n" -ge 30 ] || { echo "선언 줄이 $n 개뿐이다(뽑는 식이 빗나갔다)"; return 1; }
+}
+t85_classify_bites() {
+  local f="$TMP/build.gradle.kts" got
+  printf '%s\n' 'plugins {' '	id("org.springframework.boot") version "4.1.1"' '}' \
+    '	// implementation("org.flywaydb:flyway-core")' '	implementation("com.example:new-lib:1.0")' >"$f"
+  got="$(be_decls "$f" | while IFS= read -r c; do be_classify "$c"; done)"
+  [ "$got" = "$(printf 'Spring Boot\n미분류 com.example:new-lib')" ] || { echo "주석 줄을 뽑았거나 모르는 좌표를 넘겼다: $got"; return 1; }
 }
 t85_doc_ok() { conv_lint "$DOC" "$BE_AREA" "${BE_TECHS[@]}"; }
-# 백엔드 절을 망가뜨린 사본으로 검사기가 잡는지 본다. t84_bites 가 읽는 AREA·TECHS 를 이 함수 안에서만 백엔드로 바꾼다.  # ---- 6
+# 백엔드 절을 망가뜨린 사본으로 검사기가 잡는지 본다. t84_bites 가 읽는 AREA·TECHS 를 이 함수 안에서만 백엔드로 바꾼다.  # ---- 7
 t85_bites() {
   local AREA="$BE_AREA"
   local -a TECHS=("${BE_TECHS[@]}")
@@ -470,7 +534,9 @@ check "TASK-84#4 근거 링크가 #만 있거나 디렉터리면 실패한다" t
 check "TASK-84#4 부딪히는 관례 소절을 지우면 실패한다" t84_bites '^### 저장소 결정과 부딪히는 관례$' '### 기타' "부딪히는 관례' 소절이 없다"
 
 echo "# conventions 백엔드 (TASK-85)"
-check "TASK-85#1 빌드 파일에서 백엔드 기술 7개를 뽑는다" t85_tech_list
+check "TASK-85#1 빌드 파일에서 백엔드 기술 9개를 뽑는다" t85_tech_list
+check "TASK-85#1 빌드 파일의 플러그인·의존성 선언 줄이 모두 기술이나 제외로 나뉜다" t85_all_classified
+check "TASK-85#1 주석 줄은 뽑지 않고 모르는 의존성은 미분류로 잡는다" t85_classify_bites
 check "TASK-85#1 백엔드 절과 기술마다 소절이 있다(TASK-85#2·#3 형식 검사 포함)" t85_doc_ok
 check "TASK-85#1 백엔드 절을 지우면 실패한다" t85_bites '^## 백엔드$' '## 서버' "'## 백엔드' 절이 없다"
 check "TASK-85#1 기술 소절을 지우면 실패한다" t85_bites '^### Flyway$' '### 플라이웨이' "'### Flyway' 소절이 없다"
@@ -479,7 +545,8 @@ check "TASK-85#2 확인 칸에 버전이 없으면 실패한다" t85_bites '^(\|
 check "TASK-85#2 검사 칸을 비우면 실패한다" t85_bites '^(\| GR-1 \|.*)\|[^|]+\|\s*$' '\1| |' "'검사' 칸이 비었다"
 check "TASK-85#2 공식 출처를 준공식이라 하면 실패한다" t85_bites '^(\| SB-1 \|.*)\| 공식 \|' '\1| 준공식 |' "의 허용 주소가 아니다"
 check "TASK-85#2 출처가 등급의 허용 주소가 아니면 실패한다" t85_bites '^(\| FW-1 \|.*?)\]\(https://[^)]*\)' '\1](https://www.baeldung.com/x)' "의 허용 주소가 아니다"
-check "TASK-85#3 부딪히는 관례가 없는 규칙 ID 를 가리키면 실패한다" t85_bites '^\| JV-10 ' '| JV-99 ' "있는 규칙 ID 로 시작하지 않는다"
+check "TASK-85#2 출처가 그 기술의 허용 주소가 아니면(Java 규칙에 Bash 매뉴얼) 실패한다" t85_bites '^(\| JV-1 \|.*?)\]\(https://[^)]*\)' '\1](https://www.gnu.org/software/bash/manual/x.html)' "는 기술 'Java' 의 허용 주소가 아니다"
+check "TASK-85#3 부딪히는 관례가 없는 규칙 ID 를 가리키면 실패한다" t85_bites '^\| JV-10 밖' '| JV-99 밖' "있는 규칙 ID 로 시작하지 않는다"
 check "TASK-85#3 근거 칸에 링크가 없으면 실패한다" t85_bites '^(\| JV-10 .*\| )\[TASK-68.*\|\s*$' '\1근거 없음 |' "근거 칸에 링크가 없다"
 check "TASK-85#3 백엔드의 부딪히는 관례 소절을 지우면 실패한다" t85_bites '(^## 백엔드$[\s\S]*?)^### 저장소 결정과 부딪히는 관례$' '\1### 기타' "부딪히는 관례' 소절이 없다"
 
@@ -521,23 +588,28 @@ echo "conventions: $passes passed, $failures failed"
 # ======== 노트 ========
 # 1 area_techs
 #   설명: 문서가 다룰 기술을 사람이 적지 않고 저장소에서 뽑는다 — 추적 파일에 *.sh 가 있으면 Bash, Makefile 이 있으면 Makefile.
-#   백엔드(TASK-85)는 backend/build.gradle.kts 의 플러그인·의존성 줄과 추적 파일(*.java·*.gradle.kts·db/migration/*.sql)로 뽑는다.
+#   백엔드(TASK-85)는 추적 파일(*.java·*.gradle.kts)과, be_decls 가 backend/build.gradle.kts 에서 뽑은 선언 좌표를 be_classify 로 옮긴 이름이다.
+# 2 be_decls
+#   설명: plugins 블록의 id("…")·java·jacoco 와 implementation 같은 의존성 줄만, 줄 첫머리(빈칸 뒤)에서 맞춰 뽑는다 — 주석 줄은 // 로 시작해 걸리지 않는다.
+#   be_classify 는 좌표를 소절 이름으로 옮기고, 소절 없이 두는 품질 도구(jacoco·sonarqube·pitest)와 라이브러리 API(AWS SDK·shedlock 등)는
+#   '제외' 로 적는다. 모르는 좌표는 '미분류' 라 t85_all_classified 가 실패한다 — 새 의존성을 더한 사람이 소절을 쓰거나 제외 이유를 정한다.
+#   한계: 버전 카탈로그(alias(libs…))로 옮기면 좌표가 이 파일에 없으니 이 함수를 같이 고친다(t85_all_classified 의 줄 수 하한이 그때 깨진다).
 #   프론트·인프라 카드(TASK-86·87)가 case 갈래를 더한다.
-# 2 conv_lint
+# 3 conv_lint
 #   설명: doc-5 의 표 형식(ID·갈래·규칙·출처·등급·확인·검사)을 기계로 본다. 규칙 내용이 맞는지는 독립 리뷰(DoD)의 몫이고, 여기서는 빈 칸·
-#   https 출처·등급·'날짜 · 버전'·갈래 이름·ID 중복·근거 링크가 저장소 안 실제 파일인지만 본다.
-# 3 gap_lint
+#   https 출처·등급과 기술별 허용 주소(TECH_SOURCES)·'날짜 · 버전'·갈래 이름·ID 중복·근거 링크가 저장소 안 실제 파일인지만 본다.
+# 4 gap_lint
 #   설명: 격차 문서(docs/refactor-gap.md)의 셸·Make 절을 본다 — 격차 행이 관례 문서 규칙과 같은 ID·같은 순서로 1:1 인지, 격차 칸이
 #   '<수> <단위>' 나 '격차 없음' 인지, 잰 방법이 백틱 명령·'명령 M-n'(그 소절과 bash 블록이 있어야)·'표본:'(파일이 있어야)인지,
 #   후보 칸과 단위 표의 규칙 칸이 서로를 가리키는지, 단위마다 파일 수 1~10·있는 테스트 파일·위험·우선순위가 있는지,
 #   도구 제안이 Why·How·Verify·Limit 표인지(표가 있으면 '없음' 줄이 있어도 표를 본다), 잰 명령이 읽기 도구로 시작하는지, 가리키지 않는 M-n 블록이 없는지.
 #   한계: 명령을 돌려 수가 맞는지(도구 판이 달라 make test 에서 재현되지 않는 것이 있다), 칸 글에 알맹이가 있는지는 보지 않는다 — 독립 리뷰의 몫.
-# 4 t84_bites
+# 5 t84_bites
 #   설명: 검사기가 늘 통과하는 가짜 녹색이 아닌지, 진짜 문서를 sed 로 한 군데 망가뜨린 사본에 돌려 기대한 오류가 나오는지 본다.
 #   사본은 임시 디렉터리의 docs/ 에 두고 그 옆에 backlog 심볼릭 링크를 둬 상대 링크(../backlog/…)의 기준을 맞춘다.
 #   sed 식이 아무것도 바꾸지 못하면(문서 모양이 바뀌어 표본이 빗나가면) 그것도 실패로 친다.
-# 5 t88_bites
+# 6 t88_bites
 #   설명: t84_bites 와 같은 방식으로 격차 문서 사본을 한 군데 망가뜨려 기대한 오류가 나오는지 본다. 관례 문서는 진짜를 쓴다.
-# 6 t85_bites
+# 7 t85_bites
 #   설명: t84_bites 를 그대로 쓰되 영역·기술 목록만 백엔드로 바꾼다. bash 의 local 은 부른 함수에도 보이므로(동적 범위) t84_bites 가 이 값을 읽는다.
 #   셸·Make 절에도 같은 이름의 소절('저장소 결정과 부딪히는 관례')이 있어, 그 소절을 지우는 식은 '## 백엔드' 뒤의 것만 겨눈다.
