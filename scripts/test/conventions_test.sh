@@ -86,6 +86,13 @@ if area_body is None:
 
 # 기술마다 소절과 규칙 행
 RULE_HEAD = ["ID", "갈래", "규칙", "출처", "등급", "확인", "검사"]
+# 등급별 출처 주소 앞부분(영역 카드가 늘린다). 공식 = 기술을 만든 쪽, 준공식 = 공개 스타일 가이드·공식 도구 규칙 문서(doc-5)
+SOURCES = {
+    "공식": ["https://www.gnu.org/software/bash/manual/", "https://www.gnu.org/software/make/manual/"],
+    "준공식": ["https://google.github.io/styleguide/", "https://github.com/koalaman/shellcheck/wiki/"],
+}
+# 검사 칸은 이 중 하나로 시작한다: 사람 판단, 저장소에 없는 도구 제안, 아는 도구, 백틱으로 감싼 명령
+CHECK_STARTS = ("사람 판단", "(제안) ", "shellcheck", "source-header lint", "grep", "`")
 KINDS = {"이름", "구조", "관용구", "오류 처리", "테스트 모양", "포맷"}
 seen_ids = set()
 for tech in techs:
@@ -95,6 +102,8 @@ for tech in techs:
     lines = [l for l in body.splitlines() if l.strip().startswith("|")]
     if not lines or cells(lines[0]) != RULE_HEAD:
         errors.append(f"{tech}: 규칙 표 머리가 {RULE_HEAD} 가 아니다"); continue
+    if len(lines) < 2 or not all(re.fullmatch(r":?-{3,}:?", c) for c in cells(lines[1])):
+        errors.append(f"{tech}: 규칙 표 둘째 줄이 구분선(|---|)이 아니다"); continue
     rows = [cells(l) for l in lines[2:]]
     if not rows:
         errors.append(f"{tech}: 규칙 행이 없다")
@@ -110,10 +119,17 @@ for tech in techs:
         seen_ids.add(rid)
         if r[1] and r[1] not in KINDS:
             errors.append(f"{tech} {rid}: 갈래 '{r[1]}' 는 doc-5 의 여섯 갈래가 아니다")
-        if r[3] and not any(t.startswith("https://") for t in link_targets(r[3])):
+        links = [t for t in link_targets(r[3]) if t.startswith("https://")]
+        if r[3] and not links:
             errors.append(f"{tech} {rid}: 출처에 https 링크가 없다")
-        if r[4] and r[4] not in ("공식", "준공식"):
+        if r[4] and r[4] not in SOURCES:
             errors.append(f"{tech} {rid}: 등급 '{r[4]}' 는 공식·준공식이 아니다")
+        elif r[4]:
+            for t in links:
+                if not t.startswith(tuple(SOURCES[r[4]])):
+                    errors.append(f"{tech} {rid}: 출처 {t} 는 등급 '{r[4]}' 의 허용 주소가 아니다")
+        if r[6] and not r[6].startswith(CHECK_STARTS):
+            errors.append(f"{tech} {rid}: 검사 칸 '{r[6]}' 는 사람 판단·(제안)·도구 이름·`명령` 이 아니다")
         if r[5] and not re.fullmatch(r"\d{4}-\d{2}-\d{2} · \S.*", r[5]):
             errors.append(f"{tech} {rid}: 확인 칸은 'YYYY-MM-DD · 버전' 이어야 한다: '{r[5]}'")
 
@@ -126,13 +142,17 @@ else:
     if not rows and not re.search(r"^없음\b", conf.strip(), re.M):
         errors.append("부딪히는 관례: 표도 '없음' 도 없다")
     for r in rows:
+        m = re.match(r"([A-Z]+-\d+)\b", r[0]) if r else None
+        if not m or m.group(1) not in seen_ids:
+            errors.append(f"부딪히는 관례 '{r[0] if r else ''}': 첫 칸이 이 절에 있는 규칙 ID 로 시작하지 않는다")
         targets = link_targets(r[-1]) if r else []
         if not targets:
             errors.append(f"부딪히는 관례 '{r[0]}': 근거 칸에 링크가 없다")
         for t in targets:
-            path = os.path.normpath(os.path.join(base, t.split("#")[0]))
-            if t.startswith("http") or not os.path.exists(path):
-                errors.append(f"부딪히는 관례 '{r[0]}': 저장소 안 문서가 아니거나 없다: {t}")
+            rel = t.split("#")[0]
+            path = os.path.normpath(os.path.join(base, rel))
+            if t.startswith("http") or not rel or not os.path.isfile(path):
+                errors.append(f"부딪히는 관례 '{r[0]}': 저장소 안 문서 파일이 아니거나 없다: {t}")
 
 for e in errors:
     print(e)
@@ -145,7 +165,8 @@ AREA="셸·Make"
 mapfile -t TECHS < <(area_techs "$AREA")
 
 t84_in_make_test() {
-  grep -qF 'scripts/test/conventions_test.sh' scripts/test.sh || { echo "scripts/test.sh 가 conventions_test.sh 를 부르지 않는다"; return 1; }
+  # shellcheck disable=SC2016 # scripts/test.sh 의 줄 글자 그대로("$ROOT/…")를 찾는다 — 펼치지 않는다
+  grep -qx '"$ROOT/scripts/test/conventions_test.sh"' scripts/test.sh || { echo "scripts/test.sh 가 conventions_test.sh 를 부르는 줄이 없다"; return 1; }
 }
 
 t84_tech_list() {
@@ -174,13 +195,21 @@ echo "# conventions (TASK-84)"
 check "TASK-84#1 make test 가 conventions_test.sh 를 부른다" t84_in_make_test
 check "TASK-84#1 출처 칸의 링크를 지우면 실패한다" t84_bites '^(\| SH-1 \|.*?)\]\(https://[^)]*\)' '\1]' "출처에 https 링크가 없다"
 check "TASK-84#1 검사 칸을 비우면 실패한다" t84_bites '^(\| SH-1 \|.*)\|[^|]+\|\s*$' '\1| |' "'검사' 칸이 비었다"
-check "TASK-84#1 근거 링크가 없는 문서를 가리키면 실패한다" t84_bites '\(<\.\./backlog/[^>]*>\)' '(../backlog/없는-문서.md)' "저장소 안 문서가 아니거나 없다"
+check "TASK-84#1 근거 링크가 없는 문서를 가리키면 실패한다" t84_bites '\(<\.\./backlog/[^>]*>\)' '(../backlog/없는-문서.md)' "저장소 안 문서 파일이 아니거나 없다"
 check "TASK-84#2 빌드·설정 파일에서 셸·Make 기술(Bash·Makefile)을 뽑는다" t84_tech_list
 check "TASK-84#2 셸·Make 절과 기술마다 소절이 있다(TASK-84#3·#4 형식 검사 포함)" t84_doc_ok
 check "TASK-84#2 기술 소절을 지우면 실패한다" t84_bites '^### Makefile$' '### 메이크' "'### Makefile' 소절이 없다"
 check "TASK-84#3 등급이 공식·준공식이 아니면 실패한다" t84_bites '^(\| SH-1 \|.*)\| 준공식 \|' '\1| 블로그 |' "는 공식·준공식이 아니다"
 check "TASK-84#3 확인 칸에 버전이 없으면 실패한다" t84_bites '^(\| SH-1 \|.*)\| (\d{4}-\d{2}-\d{2}) · [^|]*\|' '\1| \2 |' "확인 칸은 'YYYY-MM-DD · 버전'"
 check "TASK-84#3 갈래가 doc-5 의 여섯 갈래가 아니면 실패한다" t84_bites '^\| SH-1 \| 구조 \|' '| SH-1 | 기타 |' "는 doc-5 의 여섯 갈래가 아니다"
+check "TASK-84#3 출처가 등급의 허용 주소가 아니면 실패한다" t84_bites '^(\| SH-1 \|.*?)\]\(https://[^)]*\)' '\1](https://example.com/x)' "의 허용 주소가 아니다"
+check "TASK-84#3 공식 출처를 준공식이라 하면 실패한다" t84_bites '^(\| MK-1 \|.*)\| 공식 \|' '\1| 준공식 |' "의 허용 주소가 아니다"
+check "TASK-84#3 검사 칸이 정해진 꼴이 아니면 실패한다" t84_bites '^(\| SH-1 \|.*)\|[^|]+\|\s*$' '\1| - |' "는 사람 판단·(제안)·도구 이름"
+check "TASK-84#3 규칙 ID 가 겹치면 실패한다" t84_bites '^\| SH-2 \|' '| SH-1 |' "ID 가 겹친다"
+check "TASK-84#3 규칙 표 구분선이 없으면 실패한다" t84_bites '^\|---\|---\|---\|---\|---\|---\|---\|\n(\| SH-1)' '\1' "구분선"
+check "TASK-84#4 부딪히는 관례가 없는 규칙 ID 를 가리키면 실패한다" t84_bites '^\| SH-6 함수' '| SH-99 함수' "있는 규칙 ID 로 시작하지 않는다"
+check "TASK-84#4 근거 칸에 링크가 없으면 실패한다" t84_bites '^(\| SH-6 함수.*\| )\[TASK-68.*\|\s*$' '\1근거 없음 |' "근거 칸에 링크가 없다"
+check "TASK-84#4 근거 링크가 #만 있거나 디렉터리면 실패한다" t84_bites '\(<\.\./backlog/[^>]*>\)' '(../backlog)' "문서 파일이 아니거나 없다"
 check "TASK-84#4 부딪히는 관례 소절을 지우면 실패한다" t84_bites '^### 저장소 결정과 부딪히는 관례$' '### 기타' "부딪히는 관례' 소절이 없다"
 
 echo "conventions: $passes passed, $failures failed"
