@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-25T03:03:00Z'
-updated_date: '2026-12-26T15:42:00Z'
+updated_date: '2026-12-26T16:52:00Z'
 labels:
   - quality
 dependencies:
@@ -53,3 +53,17 @@ documentation:
 4. make test(VM) 녹색, 독립 리뷰 서브에이전트(출처·규칙 정확성) 반영.
 범위 밖: 코드 변경, 새 도구 도입, 다른 영역.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+## AC 증거
+- AC #1: docs/conventions.md '## 백엔드' 절에 기술 9개 소절(Java·Spring Boot·Spring Data JPA·Spring Security·Bean Validation·Gradle Kotlin DSL·Flyway·JUnit·Testcontainers). 목록은 conventions_test 의 be_decls 가 backend/build.gradle.kts 의 플러그인·의존성 선언 줄을 모두 뽑고 be_classify 가 소절·제외(품질 도구·라이브러리, 문서에 이유)로 나눈다 — 미분류가 있으면 실패(TASK-85#1). 판은 VM 의 ./gradlew dependencies 로 확인: Boot 4.1.1, Framework 7.0.9, Data JPA 4.1.1, Security 7.1.1, Hibernate 7.4.5, Validator 9.1.3, Flyway 12.4.0, JUnit 6.0.3, Testcontainers 2.0.5, Gradle 9.7.1(래퍼).
+- AC #2: 규칙 40개(JV-1~10, SB-1~6, JPA-1~3, SS-1~4, BV-1~2, GR-1~7, FW-1~3, JU-1~2, TC-1~3) 모두 https 출처·등급·'2026-12-27 · 판'·검사 칸. 출처는 저장소와 같은 줄의 판 주소(Spring 4.1·7.0·7.1, Gradle 9.7.1, JUnit 6.0.3)이고 앵커는 curl 로 받은 HTML 의 id 속성으로 확인(웹 요약 도구가 지어낸 앵커는 쓰지 않음). 등급별·기술별 허용 주소(TECH_SOURCES)를 검사(TASK-85#2).
+- AC #3: 부딪히는 관례 2행 — JV-10 ↔ TASK-68·TASK-78 source-header(클래스 설명은 YAML 머리·노트, 멤버 Javadoc 유지), SB-5·TC-2 ↔ docs/test-boundaries.md(@DataJpaTest 통합 층, 클래스마다 컨텍스트·컨테이너 닫기). 근거 링크가 저장소 안 실제 파일인지 검사(TASK-85#3). 결정 없이 다른 곳(JV-3·4·5, SB-3, GR-4·5·7)은 눈에 띈 예로 적고 전수는 TASK-89.
+
+## DoD 증거
+- make test(VM) all tests passed — 65cad5b 트리, rc=0: repo 243, source-header 20, deploy 157, tools 42, vm 146, platform 107, cost 68, sonar 92, conventions 59, test-layers 98 passed·0 failed, BUILD SUCCESSFUL, Test Files 62 passed. (1/3) d96d794 트리도 rc=0(1758s, conventions 56).
+- 독립 리뷰 서브에이전트 지적 반영 — 18건(must 2·should 8·nit 8)을 65cad5b 에 반영: 기술 목록을 선언 줄 전수에서 뽑기(Spring Security·Bean Validation 소절 추가, 미분류면 실패), JV-10 부딪힘 행을 사실대로(멤버 Javadoc 유지·TASK-78 링크), JU-2 를 AssertJ 허용으로(출처 과장), TC-2 출처를 Boot Spring Beans 로 바꾸고 test-boundaries 와의 부딪힘 행 추가, '결정 없이 다른 곳'을 눈에 띈 예로 표시하고 SB-3·GR-7·JV-5 추가, JV-3 저장소 모양, JPA-3 선언 쿼리 트랜잭션, JV-10 망가뜨림 식 대상, 기술별 허용 출처(TECH_SOURCES), Testcontainers·SB-6 확인 판, JV-1·5·SB-2·4·5·GR-5 문구, area_techs 주석 줄 오인. #18(t84_bites 동적 범위)은 동작이 맞아 노트(# 7)에 한계로만 적음.
+- 정정: (1/3) 커밋 메시지의 '규칙 31개'는 틀린 수로, 그때 34개였다(지금 40개).
+<!-- SECTION:NOTES:END -->
