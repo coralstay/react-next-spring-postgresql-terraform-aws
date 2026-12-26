@@ -4,9 +4,9 @@ description: 이 저장소가 쓰는 기술의 코드 관례 — 영역(셸·Mak
 authors: [coralstay]
 license: AGPL-3.0-only
 status: draft
-task: TASK-84
+task: TASK-84, TASK-85
 created_date: '2026-12-26'
-updated_date: '2026-12-26'
+updated_date: '2026-12-27'
 ---
 # 코드 관례
 
@@ -75,3 +75,88 @@ GNU 매뉴얼은 2026-12-26 에 gnu.org 웹판이 열리지 않아, VM 에 설�
 | SH-6 함수 설명은 함수 바로 위 주석으로 | 머리는 source-header YAML 머리로, 긴 설명은 코드 줄 끝 `# ---- N` 표식과 짝지은 파일 끝 번호 노트(`# N 이름` / `#   설명:`)로 둔다 | [TASK-68 source-header 적용 AC #4](<../backlog/tasks/task-68 - source-header-적용-toy-project-react-next-spring-postgresql-terraform-aws.md>), [표식·노트 검사기](../scripts/test/source_header_check.py) |
 
 결정 문서 없이 지금 코드가 관례와 다른 곳(규칙은 그대로 두고 격차 측정 TASK-88 이 재고 다룬다): SH-1(모든 스크립트가 `#!/usr/bin/env bash` — 맥의 `/bin/bash` 는 3.2 라 `mapfile` 같은 Bash 4 기능이 없다), SH-2(1000줄이 넘는 테스트 스크립트), SH-3(`_` 로 시작하는 라이브러리에 실행 권한), SH-4(하이픈 이름), SH-16(`local-env.sh`·`tf-outputs.sh` 출력을 `eval` 하는 구조), MK-3(내부 변수 대문자).
+
+## 백엔드
+
+대상: `backend/` 의 Java 소스(main 181·test 198), `build.gradle.kts`·`settings.gradle.kts`, Flyway SQL 마이그레이션 16개(`src/main/resources/db/migration/`). 기술 목록은 `build.gradle.kts` 의 플러그인·의존성 줄에서 뽑는다(conventions_test). 판은 개발 VM 에서 `./gradlew dependencies` 로 확인한 값이다(2026-12-27): Java 25 툴체인, Gradle 9.7.1, Spring Boot 4.1.1, Spring Framework 7.0.9, Spring Data JPA 4.1.1, Hibernate ORM 7.4.5, Flyway 12.4.0, JUnit 6.0.3, Testcontainers 2.0.5.
+
+Spring·Spring Data 레퍼런스는 판마다 주소가 따로 있어 저장소와 같은 줄(4.1)의 주소를 링크했다. 웹판은 그 줄의 최신 패치판이라 저장소 판과 패치 번호가 다를 수 있어 확인 칸에 둘 다 적었다.
+
+### Java
+
+| ID | 갈래 | 규칙 | 출처 | 등급 | 확인 | 검사 |
+|---|---|---|---|---|---|---|
+| JV-1 | 이름 | 패키지는 뒤집은 인터넷 도메인으로 시작하는 소문자, 클래스·인터페이스는 대문자로 시작하는 낙타 표기의 명사(구), 메서드는 소문자로 시작하는 낙타 표기의 동사(구)(`getV`·`setV`·`isV`·`toF`), 상수는 대문자와 밑줄, 타입 변수는 대문자 한 글자(`T`·`E`·`K`·`V`)로 짓는다 | [JLS SE 25 6.1 Declarations — Naming Conventions](https://docs.oracle.com/javase/specs/jls/se25/html/jls-6.html#jls-6.1) | 공식 | 2026-12-27 · Java SE 25 판 JLS | 사람 판단 |
+| JV-2 | 구조 | 와일드카드(`import a.b.*;`) import 를 쓰지 않는다(static 포함) | [Google Java Style 3.3.1 No wildcard imports](https://google.github.io/styleguide/javaguide.html#s3.3.1-wildcard-imports) | 준공식 | 2026-12-27 · 개정 표시 없는 웹 최신판 | grep |
+| JV-3 | 구조 | import 는 static 묶음 하나, 그다음 non-static 묶음 하나로 두고, 두 묶음 사이에만 빈 줄 하나를 두며, 묶음 안은 ASCII 순으로 적는다 | [Google Java Style 3.3.3 Ordering and spacing](https://google.github.io/styleguide/javaguide.html#s3.3.3-import-ordering-and-spacing) | 준공식 | 2026-12-27 · 개정 표시 없는 웹 최신판 | (제안) checkstyle |
+| JV-4 | 포맷 | 블록이 열릴 때마다 들여쓰기를 빈칸 2칸 늘리고, 들여쓰기에 탭을 쓰지 않는다 | [Google Java Style 4.2 Block indentation](https://google.github.io/styleguide/javaguide.html#s4.2-block-indentation), [2.3.1 Whitespace characters](https://google.github.io/styleguide/javaguide.html#s2.3.1-whitespace-characters) | 준공식 | 2026-12-27 · 개정 표시 없는 웹 최신판 | grep |
+| JV-5 | 포맷 | 한 줄은 100자(유니코드 코드 포인트) 이하 — `package`·`import` 줄과 못 나누는 줄(긴 URL 등)은 예외 | [Google Java Style 4.4 Column limit: 100](https://google.github.io/styleguide/javaguide.html#s4.4-column-limit) | 준공식 | 2026-12-27 · 개정 표시 없는 웹 최신판 | `python3`(코드 포인트 수) |
+| JV-6 | 포맷 | `if`·`else`·`for`·`do`·`while` 은 몸통이 비었거나 한 문장이어도 중괄호를 쓴다 | [Google Java Style 4.1.1 Use of optional braces](https://google.github.io/styleguide/javaguide.html#s4.1.1-braces-always-used) | 준공식 | 2026-12-27 · 개정 표시 없는 웹 최신판 | (제안) checkstyle |
+| JV-7 | 관용구 | 재정의·구현 메서드(레코드 접근자를 직접 선언한 것 포함)에는 늘 `@Override` 를 단다 — 부모 메서드가 `@Deprecated` 면 빼도 된다 | [Google Java Style 6.1 @Override: always used](https://google.github.io/styleguide/javaguide.html#s6.1-override-annotation) | 준공식 | 2026-12-27 · 개정 표시 없는 웹 최신판 | (제안) error-prone MissingOverride |
+| JV-8 | 오류 처리 | 잡은 예외를 아무 일도 안 하고 넘기지 않는다(기록하거나, 일어날 수 없는 경우면 `AssertionError` 로 다시 던진다) — 정말 아무것도 안 해야 하면 그 이유를 주석으로 적는다 | [Google Java Style 6.2 Caught exceptions: not ignored](https://google.github.io/styleguide/javaguide.html#s6.2-caught-exceptions) | 준공식 | 2026-12-27 · 개정 표시 없는 웹 최신판 | grep |
+| JV-9 | 관용구 | `Optional` 은 주로 "결과 없음"을 나타내야 하는 메서드 반환형에 쓰고, `Optional` 타입 변수 자체가 `null` 이 되지 않게 한다 | [Java SE 25 API java.util.Optional — API Note](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Optional.html) | 공식 | 2026-12-27 · Java SE 25 API 문서 | 사람 판단 |
+| JV-10 | 구조 | 밖에서 보이는 클래스·멤버·레코드 구성 요소에는 Javadoc 을 단다 — 뻔한 멤버와 재정의 메서드는 빼도 된다 | [Google Java Style 7.3 Where Javadoc is used](https://google.github.io/styleguide/javaguide.html#s7.3-javadoc-where-required) | 준공식 | 2026-12-27 · 개정 표시 없는 웹 최신판 | 사람 판단 |
+
+### Spring Boot
+
+| ID | 갈래 | 규칙 | 출처 | 등급 | 확인 | 검사 |
+|---|---|---|---|---|---|---|
+| SB-1 | 구조 | 패키지 선언 없는 "기본 패키지"를 쓰지 않고, `@SpringBootApplication` 이 붙은 main 클래스는 다른 클래스보다 위인 루트 패키지에 둔다(그 패키지가 컴포넌트·엔티티 검색의 기준이 된다) | [Structuring Your Code — Using the "default" Package](<https://docs.spring.io/spring-boot/4.1/reference/using/structuring-your-code.html#using.structuring-your-code.using-the-default-package>), [Locating the Main Application Class](https://docs.spring.io/spring-boot/4.1/reference/using/structuring-your-code.html#using.structuring-your-code.locating-the-main-class) | 공식 | 2026-12-27 · Spring Boot 4.1 레퍼런스 웹판 4.1.3(저장소는 4.1.1) | `git ls-files` |
+| SB-2 | 구조 | 의존성은 생성자 주입으로 받는다 — 생성자가 여럿일 때만 쓸 생성자에 `@Autowired` 를 단다 | [Spring Beans and Dependency Injection](https://docs.spring.io/spring-boot/4.1/reference/using/spring-beans-and-dependency-injection.html) | 공식 | 2026-12-27 · Spring Boot 4.1 레퍼런스 웹판 4.1.3(저장소는 4.1.1) | grep |
+| SB-3 | 구조 | 자기 컴포넌트의 설정 키 묶음은 `@ConfigurationProperties` 를 단 타입으로 모아 주입한다(`@Value` 로 하나씩 받지 않는다) | [Externalized Configuration — @ConfigurationProperties vs. @Value](https://docs.spring.io/spring-boot/4.1/reference/features/external-config.html#features.external-config.typesafe-configuration-properties.vs-value-annotation) | 공식 | 2026-12-27 · Spring Boot 4.1 레퍼런스 웹판 4.1.3(저장소는 4.1.1) | grep |
+| SB-4 | 관용구 | JPA 를 쓰면 웹 요청 동안 `EntityManager` 를 열어 두는 Open EntityManager in View 가 기본으로 켜진다 — 뷰에서 지연 로딩이 필요 없으면 `spring.jpa.open-in-view=false` 로 끈다 | [SQL Databases — Open EntityManager in View](https://docs.spring.io/spring-boot/4.1/reference/data/sql.html#data.sql.jpa-and-spring-data.open-entity-manager-in-view) | 공식 | 2026-12-27 · Spring Boot 4.1 레퍼런스 웹판 4.1.3(저장소는 4.1.1) | grep |
+| SB-5 | 테스트 모양 | 애플리케이션의 한 조각(MVC 매핑, JPA 저장소 등)만 보는 테스트는 전체 자동 설정 대신 그 조각만 올리는 자동 설정 테스트(테스트 슬라이스)로 짠다 | [Testing Spring Boot Applications — Auto-configured Tests](https://docs.spring.io/spring-boot/4.1/reference/testing/spring-boot-applications.html#testing.spring-boot-applications.autoconfigured-tests) | 공식 | 2026-12-27 · Spring Boot 4.1 레퍼런스 웹판 4.1.3(저장소는 4.1.1) | 사람 판단 |
+| SB-6 | 오류 처리 | 여러 컨트롤러에 걸친 예외 처리는 `@ControllerAdvice`·`@RestControllerAdvice` 클래스의 `@ExceptionHandler` 메서드로 모은다(컨트롤러 안에 둔 것은 그 컨트롤러에만 걸린다) | [Spring Framework 7.0 Web MVC — Controller Advice](https://docs.spring.io/spring-framework/reference/7.0/web/webmvc/mvc-controller/ann-advice.html) | 공식 | 2026-12-27 · Spring Framework 7.0 레퍼런스 웹판(저장소는 7.0.9) | grep |
+
+### Spring Data JPA
+
+| ID | 갈래 | 규칙 | 출처 | 등급 | 확인 | 검사 |
+|---|---|---|---|---|---|---|
+| JPA-1 | 구조 | 저장소는 도메인 클래스마다 `Repository` 계열 인터페이스를 확장한 인터페이스로 둔다 — CRUD 메서드를 다 열지 않으려면 `Repository` 를 확장해 필요한 것만 선언한다 | [Defining Repository Interfaces — Fine-tuning Repository Definition](https://docs.spring.io/spring-data/jpa/reference/4.1/repositories/definition.html#repositories.definition-tuning) | 공식 | 2026-12-27 · Spring Data JPA 4.1 레퍼런스 웹판 4.1.4(저장소는 4.1.1) | 사람 판단 |
+| JPA-2 | 이름 | 조회는 메서드 이름에서 파생하고(`findBy…And…`), 이름 파서가 지원하지 않거나 이름이 쓸데없이 길어지면 `@Query`(또는 이름 붙은 쿼리)로 선언한다 | [JPA Query Methods — Declared Queries](https://docs.spring.io/spring-data/jpa/reference/4.1/jpa/query-methods.html#jpa.query-methods.declared-queries) | 공식 | 2026-12-27 · Spring Data JPA 4.1 레퍼런스 웹판 4.1.4(저장소는 4.1.1) | 사람 판단 |
+| JPA-3 | 구조 | 저장소가 물려받은 CRUD 메서드는 읽기면 `readOnly` 트랜잭션, 나머지는 기본 `@Transactional` 로 돈다 — 저장소 여러 개를 묶는 CRUD 밖 작업의 트랜잭션 경계는 서비스(파사드)의 `@Transactional` 로 정한다 | [Transactionality](https://docs.spring.io/spring-data/jpa/reference/4.1/jpa/transactions.html) | 공식 | 2026-12-27 · Spring Data JPA 4.1 레퍼런스 웹판 4.1.4(저장소는 4.1.1) | grep |
+
+### Gradle Kotlin DSL
+
+| ID | 갈래 | 규칙 | 출처 | 등급 | 확인 | 검사 |
+|---|---|---|---|---|---|---|
+| GR-1 | 구조 | 빌드 스크립트는 Groovy DSL(`build.gradle`)보다 Kotlin DSL(`build.gradle.kts`)로 쓴다 | [General Best Practices — Use Kotlin DSL](https://docs.gradle.org/9.7.1/userguide/best_practices_general.html#use_kotlin_dsl) | 공식 | 2026-12-27 · Gradle 9.7.1 사용자 안내서(저장소 래퍼와 같은 판) | `git ls-files` |
+| GR-2 | 구조 | 플러그인은 늘 `plugins { }` 블록으로 적용한다(`buildscript` 클래스패스 + `apply` 대신) | [General Best Practices — Apply Plugins Using the plugins Block](https://docs.gradle.org/9.7.1/userguide/best_practices_general.html#use_the_plugins_block) | 공식 | 2026-12-27 · Gradle 9.7.1 사용자 안내서(저장소 래퍼와 같은 판) | grep |
+| GR-3 | 관용구 | 쓰는 메이저 판의 최신 마이너 판 Gradle 에 머물고, 플러그인도 맞는 최신 판으로 꾸준히 올린다 | [General Best Practices — Use the Latest Minor Version of Gradle](https://docs.gradle.org/9.7.1/userguide/best_practices_general.html#use_latest_minor_versions) | 공식 | 2026-12-27 · Gradle 9.7.1 사용자 안내서(저장소 래퍼와 같은 판) | 사람 판단 |
+| GR-4 | 구조 | 의존성 판은 버전 카탈로그(`gradle/libs.versions.toml`)에 모아 한곳에서 관리한다 | [Best Practices for Dependencies — Use Version Catalogs](https://docs.gradle.org/9.7.1/userguide/best_practices_dependencies.html#use_version_catalogs) | 공식 | 2026-12-27 · Gradle 9.7.1 사용자 안내서(저장소 래퍼와 같은 판) | `git ls-files` |
+| GR-5 | 구조 | 플러그인·의존성 저장소(`repositories`)는 `settings.gradle.kts` 에 선언한다 | [Best Practices for Dependencies — Set up your Dependency Repositories in the Settings file](https://docs.gradle.org/9.7.1/userguide/best_practices_dependencies.html#set_up_repositories_in_settings) | 공식 | 2026-12-27 · Gradle 9.7.1 사용자 안내서(저장소 래퍼와 같은 판) | grep |
+| GR-6 | 관용구 | 이행 의존성을 뺄 때는(`exclude`) 되도록 좁게 건다 | [Best Practices for Dependencies — Apply Exclusions Narrowly](https://docs.gradle.org/9.7.1/userguide/best_practices_dependencies.html#apply_exclusions_narrowly) | 공식 | 2026-12-27 · Gradle 9.7.1 사용자 안내서(저장소 래퍼와 같은 판) | 사람 판단 |
+| GR-7 | 관용구 | 태스크·확장을 설정할 때 `Provider` 에 `get()` 을 부르지 않고 `map()`·`flatMap()` 으로 잇는다(값은 태스크 실행 때 늦게 꺼낸다) | [Best Practices for Tasks — Do not call get() on a Provider outside a Task action](https://docs.gradle.org/9.7.1/userguide/best_practices_tasks.html#avoid_provider_get_outside_task_action) | 공식 | 2026-12-27 · Gradle 9.7.1 사용자 안내서(저장소 래퍼와 같은 판) | 사람 판단 |
+
+### Flyway
+
+| ID | 갈래 | 규칙 | 출처 | 등급 | 확인 | 검사 |
+|---|---|---|---|---|---|---|
+| FW-1 | 이름 | 버전 마이그레이션 파일 이름은 `접두어 버전 구분자 설명 접미어` 꼴이고 기본값으로는 `V1.1__My_description.sql` 이다 — 버전은 마이그레이션마다 달라야 한다 | [Flyway SQL Migration Prefix Setting](https://documentation.red-gate.com/flyway/reference/configuration/flyway-namespace/flyway-sql-migration-prefix-setting), [Versioned migrations — Naming](https://documentation.red-gate.com/flyway/flyway-concepts/migrations/versioned-migrations) | 공식 | 2026-12-27 · Redgate Flyway 문서 웹판(페이지 갱신 2026-12-16·2024-12-23, 저장소는 12.4.0) | `git ls-files` |
+| FW-2 | 이름 | 버전은 점이나 밑줄로 나눈 숫자이고 숫자 순으로 적용된다 — 대부분은 0을 앞에 채운 증가 정수면 충분하다 | [Versioned migrations — Naming](https://documentation.red-gate.com/flyway/flyway-concepts/migrations/versioned-migrations) | 공식 | 2026-12-27 · Redgate Flyway 문서 웹판(페이지 갱신 2024-12-23, 저장소는 12.4.0) | `git ls-files` |
+| FW-3 | 구조 | 계속 쓰는 환경에 이미 적용된 버전 마이그레이션은 고치지 않는다(체크섬으로 바뀜을 잡는다) — 바꿀 것은 새 버전 마이그레이션으로 앞으로 고친다 | [Versioned migrations](https://documentation.red-gate.com/flyway/flyway-concepts/migrations/versioned-migrations) | 공식 | 2026-12-27 · Redgate Flyway 문서 웹판(페이지 갱신 2024-12-23, 저장소는 12.4.0) | `git log` |
+
+### JUnit
+
+| ID | 갈래 | 규칙 | 출처 | 등급 | 확인 | 검사 |
+|---|---|---|---|---|---|---|
+| JU-1 | 테스트 모양 | 테스트 클래스·테스트 메서드·생명주기 메서드는 `private` 이면 안 되고, 다른 패키지의 테스트 클래스가 상속하는 등 기술적 이유가 없으면 `public` 을 붙이지 않는다 | [Test Classes and Methods — Class and method visibility](https://docs.junit.org/6.0.3/writing-tests/test-classes-and-methods.html) | 공식 | 2026-12-27 · JUnit 6.0.3 사용자 안내서(저장소가 쓰는 판) | grep |
+| JU-2 | 테스트 모양 | 특정 예외가 나야 하는 조건은 `assertThrows()`·`assertThrowsExactly()` 로 검사한다(돌려받은 예외로 메시지 같은 것을 더 본다) | [Exception Handling — Using assertThrows()](https://docs.junit.org/6.0.3/writing-tests/exception-handling.html#expected-assertThrows) | 공식 | 2026-12-27 · JUnit 6.0.3 사용자 안내서(저장소가 쓰는 판) | grep |
+
+### Testcontainers
+
+| ID | 갈래 | 규칙 | 출처 | 등급 | 확인 | 검사 |
+|---|---|---|---|---|---|---|
+| TC-1 | 관용구 | 컨테이너는 `DockerImageName` 을 받는 생성자로 만들고, 이미지 이름은 운영에서 쓰는 판과 맞춘 상수처럼 다룬다(인자 없는 생성자·문자열 생성자는 1.15.0 부터 폐기 예정) | [Creating a container — Specifying an image](https://java.testcontainers.org/features/creating_container/#specifying-an-image) | 공식 | 2026-12-27 · Testcontainers for Java 웹판 2.0.5(저장소가 쓰는 판) | grep |
+| TC-2 | 구조 | 여러 테스트 클래스가 컨테이너 하나를 같이 쓰려면 한 번만 띄우는 싱글턴 컨테이너로 두고, 끝난 뒤 정리는 Testcontainers 의 Ryuk 컨테이너에 맡긴다 | [Manual container lifecycle control — Singleton containers](https://java.testcontainers.org/test_framework_integration/manual_lifecycle_control/#singleton-containers) | 공식 | 2026-12-27 · Testcontainers for Java 웹판 2.0.5(저장소가 쓰는 판) | 사람 판단 |
+| TC-3 | 관용구 | Spring Boot 테스트에서 컨테이너 연결 정보는 `@ServiceConnection` 으로 잇는다 — `@DynamicPropertySource` 는 더 길지만 더 유연한 대안이다 | [Spring Boot Testcontainers — Service Connections](https://docs.spring.io/spring-boot/4.1/reference/testing/testcontainers.html#testing.testcontainers.service-connections), [Dynamic Properties](https://docs.spring.io/spring-boot/4.1/reference/testing/testcontainers.html#testing.testcontainers.dynamic-properties) | 공식 | 2026-12-27 · Spring Boot 4.1 레퍼런스 웹판 4.1.3(저장소는 4.1.1) | grep |
+
+적용 범위 밖: Oracle 의 "Code Conventions for the Java Programming Language"(1997, 더 고치지 않는 보관 문서)는 넣지 않았다 — 이름 규칙은 같은 내용을 현재 판으로 싣는 JLS 6.1 을, 포맷은 지금도 고치는 Google Java Style 을 따랐다. Spring Framework 의 자체 코드 스타일(탭 들여쓰기 등)은 Spring 프로젝트 기여자용 규칙이라 사용자 코드 관례로 넣지 않았다.
+
+### 저장소 결정과 부딪히는 관례
+
+| 관례 | 저장소 결정 | 근거 |
+|---|---|---|
+| JV-10 공개 클래스·멤버마다 Javadoc | 파일 머리는 source-header YAML 머리(`// ---`)로, 긴 설명은 줄 끝 `// ---- N` 표식과 짝지은 파일 끝 번호 노트로 둔다. Javadoc 안의 `{@code}`·`{@link}` 같은 인라인 태그는 백틱으로 바꿨다(진짜 `/** */` 블록은 남김) | [TASK-68 source-header 적용 AC #4](<../backlog/tasks/task-68 - source-header-적용-toy-project-react-next-spring-postgresql-terraform-aws.md>), [표식·노트 검사기](../scripts/test/source_header_check.py) |
+
+결정 문서 없이 지금 코드가 관례와 다른 곳(규칙은 그대로 두고 격차 측정 TASK-89 가 재고 다룬다): JV-4(들여쓰는 줄이 있는 Java 파일은 모두 탭으로 들여쓴다 — Spring Initializr 가 만든 모양을 따랐다), JV-3(import 를 `java.*` 와 나머지로 나눠 빈 줄을 둔다), GR-4(버전 카탈로그 없이 `build.gradle.kts` 에 판을 직접 적는다), GR-5(`repositories` 가 `build.gradle.kts` 에 있다).
