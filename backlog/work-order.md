@@ -1,4 +1,4 @@
-<!-- work-order-hash: e119e29f0f72d6c0f8f88f0b97095fc4a02cfdc963c61a7a4ddce78ae8a85bb4 -->
+<!-- work-order-hash: 065f5bb86b9cd1c6b767ff646538663eecda3fb7db53e1e543a9f9bcd62bfb11 -->
 # 작업 순서
 
 `work_order.py`가 backlog/tasks의 의존(`dependencies`)으로 만든 파일이다 — 직접 고치지 말고 다시 생성한다. 같은 단계의 태스크는 병렬로, 단계는 위에서 아래로 순차로 진행한다. Done 태스크와 없는 태스크에 대한 의존은 충족된 것으로 본다.
@@ -14,7 +14,6 @@
 | 1 | TASK-78 | [품질] source-header Q001 4절([왜][동작][확인][한계]) 적용 |
 | 1 | TASK-86 | [품질] 관례 문서 (3/4 프론트) — docs/conventions.md 프론트 절 |
 | 1 | TASK-87 | [품질] 관례 문서 (4/4 인프라) — docs/conventions.md 인프라 절 |
-| 1 | TASK-89 | [품질] 격차 측정 (2/4 백엔드) — 관례 대비 백엔드 코드 격차와 리팩토링 단위 |
 | 2 | TASK-38 | [보안] 백엔드 하드닝: CORS·헤더·인증·세션·로그 |
 | 2 | TASK-39 | [보안] 프론트 하드닝: CSP·헤더·SSR 방어 |
 | 2 | TASK-40 | [보안] 공급망·CI 보안 |
