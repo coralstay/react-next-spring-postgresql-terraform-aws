@@ -4,9 +4,9 @@ description: 이 저장소가 쓰는 기술의 코드 관례 — 영역(셸·Mak
 authors: [coralstay]
 license: AGPL-3.0-only
 status: draft
-task: TASK-84, TASK-85, TASK-89, TASK-86
+task: TASK-84, TASK-85, TASK-89, TASK-86, TASK-87
 created_date: '2026-12-26'
-updated_date: '2026-12-27'
+updated_date: '2026-12-28'
 ---
 # 코드 관례
 
@@ -279,3 +279,80 @@ Next.js·React·Tailwind·TanStack Query·Vitest·Testing Library·Playwright �
 | PW-3 테스트마다 격리 | E2E 는 가입→글쓰기→…→삭제 한 흐름을 직렬 시나리오(`mode: "serial"`, `workers: 1`)로 돌며 앞 테스트가 만든 글·세션을 이어 쓴다 | [테스트 경계 지도 — B9](test-boundaries.md), [smoke.spec.ts](../frontend/e2e/smoke.spec.ts) |
 
 결정 문서 없이 지금 코드가 관례와 다른 곳 — 눈에 띈 예만 적고, 전수와 수는 격차 측정 TASK-90 이 잰다: ES-2(`@next/next/no-img-element` 를 끄는 줄 2 곳에 `--` 이유가 없다 — 정적 export 라 이미지 최적화를 끈 것(`images.unoptimized`)과 이어진다), TL-1(`getByTestId` 를 많이 쓴다 — 위 부딪힘 행), TL-2(`fireEvent` 를 쓰는 테스트 파일이 있다), VT-3(`restoreMocks` 같은 설정이 없어 되돌리기는 파일마다 손으로 한다), RE-5(순번 `key` 가 있다).
+
+## 인프라
+
+대상: Terraform 루트 모듈 셋(`infra/bootstrap`·`infra/main`·`infra/platform`)과 그 자식 모듈 9 개(`*.tf` 54·`*.tftest.hcl` 12·`envs/*.hcl`·`*.tfvars`), Kubernetes 매니페스트(`deploy/k8s` 의 Kustomize `base`·`profiles/core`, YAML 7), Compose 파일 4 개(`docker-compose.yml`·`deploy/docker-compose.prod.yml`·`deploy/sonar/compose.yaml`·`frontend/e2e/docker-compose.e2e.yml`), 컨테이너 빌드 파일 2 개(`backend/Dockerfile`·`deploy/sonar/scanner/Containerfile`), GitHub Actions 워크플로 4 개(`.github/workflows`). 기술 목록은 추적 파일 경로를 하나씩 소절이나 '제외'로 나눠 뽑는다(conventions_test 의 `infra_files`·`infra_classify` — 모르는 YAML 이 생기면 검사가 실패한다). Dockerfile·GitHub Actions 는 카드가 적은 셋(Terraform·Kubernetes·Compose) 밖이지만 저장소에 있는 설정 파일이라 유저 결정(2026-12-28)으로 넣었다. 셸 스크립트(`deploy/*.sh`·`scripts/*.sh`)는 셸·Make 절이 다룬다.
+
+소절 없이 두는 것(제외): Infracost 설정(`infracost*.yml` — 비용 측정 도구 설정, [비용 테스트](../scripts/test/cost_test.sh)가 본다), AWS 프로바이더의 리소스별 인자(쓰는 법은 프로바이더 문서의 몫이고 doc-5 의 여섯 갈래에 드는 공식 관례가 없다), Kustomize(따로 관례 문서가 없어 Kubernetes 소절이 매니페스트 쪽으로 다룬다).
+
+Terraform 문서만 판마다 주소가 있고(웹 최신 v1.17.x), Kubernetes 는 판마다 다른 호스트(`v1-36.docs.kubernetes.io`)라 웹 최신판을 링크했다. Docker·GitHub 문서는 판 표시가 없다. 검사 칸의 `terraform fmt`·`terraform validate`·`terraform test`·kubeconform 은 `make test` 가 이미 돈다(`scripts/test`·`scripts/k8s-validate.sh`).
+
+### Terraform
+
+| ID | 갈래 | 규칙 | 출처 | 등급 | 확인 | 검사 |
+|---|---|---|---|---|---|---|
+| TF-1 | 포맷 | 들여쓰기는 단계마다 두 칸, 같은 단계에 한 줄 값 인자가 이어지면 `=` 를 맞춘다. 블록 안에서는 인자를 위에, 중첩 블록을 아래에 두고 그 사이를 빈 줄 하나로 나누며, 메타 인자(`count`·`for_each`)는 맨 앞, 메타 인자 블록(`lifecycle`)은 맨 뒤 — `terraform fmt` 가 그 일부를 맞춘다 | [Style Guide — Code formatting](https://developer.hashicorp.com/terraform/language/style#code-formatting) | 공식 | 2026-12-28 · Terraform 웹 문서 v1.17.x(저장소 CLI 1.16.0, `required_version >= 1.10`) | `terraform fmt -check -recursive infra` |
+| TF-2 | 이름 | 리소스 이름은 밑줄로 잇는 설명적인 명사로 짓고, 주소에 이미 있는 리소스 종류를 이름에 넣지 않으며, 종류와 이름을 큰따옴표로 감싼다 — 변수·출력 이름도 같은 꼴 | [Style Guide — Resource naming](https://developer.hashicorp.com/terraform/language/style#resource-naming), [Outputs](https://developer.hashicorp.com/terraform/language/style#outputs) | 공식 | 2026-12-28 · Terraform 웹 문서 v1.17.x(저장소 CLI 1.16.0, `required_version >= 1.10`) | grep |
+| TF-3 | 구조 | 파일은 `backend.tf`(백엔드)·`main.tf`(리소스·데이터 소스)·`outputs.tf`(출력, 알파벳 순)·`providers.tf`·`terraform.tf`(`required_version`·`required_providers` 를 담은 `terraform` 블록 하나)·`variables.tf`(변수, 알파벳 순)·`locals.tf` 로 나눈다 — 커지면 `network.tf` 처럼 논리 묶음 파일로 더 나눈다 | [Style Guide — File names](https://developer.hashicorp.com/terraform/language/style#file-names) | 공식 | 2026-12-28 · Terraform 웹 문서 v1.17.x(저장소 CLI 1.16.0, `required_version >= 1.10`) | `git ls-files` |
+| TF-4 | 관용구 | 변수마다 `type` 과 `description` 을 주고, 선택 변수는 알맞은 `default` 를, 비밀번호·개인 키 같은 민감한 변수는 `sensitive = true` 를 준다(그래도 상태 파일에는 평문으로 남는다) | [Style Guide — Variables](https://developer.hashicorp.com/terraform/language/style#variables) | 공식 | 2026-12-28 · Terraform 웹 문서 v1.17.x(저장소 CLI 1.16.0, `required_version >= 1.10`) | grep |
+| TF-5 | 관용구 | 출력마다 `description` 을 주고 민감한 값은 `sensitive` 를 단다 | [Style Guide — Outputs](https://developer.hashicorp.com/terraform/language/style#outputs) | 공식 | 2026-12-28 · Terraform 웹 문서 v1.17.x(저장소 CLI 1.16.0, `required_version >= 1.10`) | grep |
+| TF-6 | 관용구 | 프로바이더 판은 `required_providers` 의 판 제약으로, Terraform 판은 `terraform` 블록의 `required_version` 최소 판으로 고정한다 — 레지스트리 모듈은 `version` 으로 | [Style Guide — Version pinning](https://developer.hashicorp.com/terraform/language/style#version-pinning) | 공식 | 2026-12-28 · Terraform 웹 문서 v1.17.x(저장소 CLI 1.16.0, `required_version >= 1.10`) | grep |
+| TF-7 | 구조 | 로컬 자식 모듈은 `./modules/<모듈 이름>` 에 둔다 | [Style Guide — Local modules](https://developer.hashicorp.com/terraform/language/style#local-modules) | 공식 | 2026-12-28 · Terraform 웹 문서 v1.17.x(저장소 CLI 1.16.0, `required_version >= 1.10`) | `git ls-files` |
+| TF-8 | 포맷 | 주석은 한 줄·여러 줄 모두 `#` 로 쓴다 — `//`·`/* */` 는 관용이 아니다. 주석은 복잡함을 풀어야 할 때만 | [Style Guide — Comments](https://developer.hashicorp.com/terraform/language/style#comments) | 공식 | 2026-12-28 · Terraform 웹 문서 v1.17.x(저장소 CLI 1.16.0, `required_version >= 1.10`) | grep |
+| TF-9 | 구조 | 상태 파일(`terraform.tfstate*`)·`.terraform/`·`-out` 계획 파일·민감한 `.tfvars` 는 커밋하지 않고, 코드·`.terraform.lock.hcl`·`.gitignore`·README 는 커밋한다 | [Style Guide — .gitignore](https://developer.hashicorp.com/terraform/language/style#gitignore) | 공식 | 2026-12-28 · Terraform 웹 문서 v1.17.x(저장소 CLI 1.16.0, `required_version >= 1.10`) | `git ls-files` |
+| TF-10 | 오류 처리 | `terraform validate` 로 구문·내부 일관성을 자주 자동으로 본다(편집기 저장 뒤·커밋 전 훅·CI) | [Style Guide — Code validation](https://developer.hashicorp.com/terraform/language/style#code-validation) | 공식 | 2026-12-28 · Terraform 웹 문서 v1.17.x(저장소 CLI 1.16.0, `required_version >= 1.10`) | `terraform validate` |
+| TF-11 | 테스트 모양 | 모듈마다 `terraform test`(`*.tftest.hcl` 의 `run` 블록과 `assert`)로 테스트를 쓰고, 앱 테스트처럼 병합 전 검사·CI 에서 돌린다 | [Style Guide — Integration and unit testing](https://developer.hashicorp.com/terraform/language/style#integration-and-unit-testing), [Tests — Run blocks](https://developer.hashicorp.com/terraform/language/tests#run-blocks) | 공식 | 2026-12-28 · Terraform 웹 문서 v1.17.x(저장소 CLI 1.16.0, `required_version >= 1.10`) | `terraform test` |
+
+### Kubernetes
+
+| ID | 갈래 | 규칙 | 출처 | 등급 | 확인 | 검사 |
+|---|---|---|---|---|---|---|
+| K8-1 | 관용구 | 리소스는 그 종류의 최신 안정 API 판(`apiVersion`)으로 적는다 — 옛 API 는 폐기되고 결국 동작하지 않는다 | [Configuration Good Practices — Use the latest stable API version](https://kubernetes.io/docs/concepts/configuration/overview/#use-the-latest-stable-api-version) | 공식 | 2026-12-28 · Kubernetes 웹 문서 v1.38(저장소 k3s v1.36.4·kubectl 1.37.1) | kubeconform(스키마 검증) |
+| K8-2 | 구조 | 설정은 JSON 이 아니라 YAML 로 쓰고 버전 관리에 둔다 | [Write configs in YAML not JSON](https://kubernetes.io/docs/concepts/configuration/overview/#write-configs-in-yaml-not-json), [Store configuration in version control](https://kubernetes.io/docs/concepts/configuration/overview/#store-configuration-in-version-control) | 공식 | 2026-12-28 · Kubernetes 웹 문서 v1.38(저장소 k3s v1.36.4·kubectl 1.37.1) | `git ls-files` |
+| K8-3 | 관용구 | Kubernetes 가 이미 정하는 기본값은 다시 적지 않아 매니페스트를 작게 둔다 | [Keep configuration simple and minimal](https://kubernetes.io/docs/concepts/configuration/overview/#keep-configuration-simple-and-minimal) | 공식 | 2026-12-28 · Kubernetes 웹 문서 v1.38(저장소 k3s v1.36.4·kubectl 1.37.1) | 사람 판단 |
+| K8-4 | 구조 | 한 앱에 속하는 객체(Deployment·Service·ConfigMap 등)는 한 매니페스트 파일에 모은다 | [Group related objects together](https://kubernetes.io/docs/concepts/configuration/overview/#group-related-objects-together) | 공식 | 2026-12-28 · Kubernetes 웹 문서 v1.38(저장소 k3s v1.36.4·kubectl 1.37.1) | 사람 판단 |
+| K8-5 | 이름 | 공통 레이블 `app.kubernetes.io/name`·`instance`·`version`·`component`·`part-of`·`managed-by` 를 모든 리소스 객체에 단다 | [Use common Kubernetes labels](https://kubernetes.io/docs/concepts/configuration/overview/#use-common-kubernetes-labels), [Recommended Labels](https://kubernetes.io/docs/concepts/overview/working-with-objects/common-labels/#labels) | 공식 | 2026-12-28 · Kubernetes 웹 문서 v1.38(저장소 k3s v1.36.4·kubectl 1.37.1) | grep |
+| K8-6 | 관용구 | 객체가 왜 있는지·무엇을 하는지는 주석 대신 `kubernetes.io/description` 주석(annotation)으로 적는다 — API 에 들어가 배포 뒤에도 보인다 | [Add helpful annotations](https://kubernetes.io/docs/concepts/configuration/overview/#add-helpful-annotations) | 공식 | 2026-12-28 · Kubernetes 웹 문서 v1.38(저장소 k3s v1.36.4·kubectl 1.37.1) | grep |
+| K8-7 | 관용구 | DB 마이그레이션처럼 한 번 돌고 끝나는 일은 Job 으로, 늘 떠 있어야 하는 앱은 Deployment 로 돌린다 | [Use Jobs for tasks that should finish](https://kubernetes.io/docs/concepts/configuration/overview/#use-jobs-for-tasks-that-should-finish), [Use Deployments for apps that should always be running](https://kubernetes.io/docs/concepts/configuration/overview/#use-deployments-for-apps-that-should-always-be-running) | 공식 | 2026-12-28 · Kubernetes 웹 문서 v1.38(저장소 k3s v1.36.4·kubectl 1.37.1) | 사람 판단 |
+| K8-8 | 관용구 | 운영 배포에서는 이미지 `:latest` 태그를 피하고 의미 있는 태그(`v1.42.0`)나 다이제스트로 적는다 — 어떤 판이 도는지 알기 어렵고 되돌리기 힘들다 | [Images — Updating images](https://kubernetes.io/docs/concepts/containers/images/#updating-images) | 공식 | 2026-12-28 · Kubernetes 웹 문서 v1.38(저장소 k3s v1.36.4·kubectl 1.37.1) | grep |
+
+### Compose
+
+| ID | 갈래 | 규칙 | 출처 | 등급 | 확인 | 검사 |
+|---|---|---|---|---|---|---|
+| CO-1 | 이름 | Compose 파일 이름은 `compose.yaml`(권장)이나 `compose.yml` — `docker-compose.yaml`·`docker-compose.yml` 은 옛 판과의 호환으로만 받는다 | [Compose application model — The Compose file](https://docs.docker.com/compose/intro/compose-application-model/#the-compose-file) | 공식 | 2026-12-28 · 판 표시 없는 Docker 웹 문서·Compose Specification(저장소는 podman compose 의 Docker Compose v5.6.1 공급자) | `git ls-files` |
+| CO-2 | 구조 | 최상위 `version` 은 쓰지 않는다 — 정보일 뿐이고 Compose 는 늘 최신 스키마로 검증하며, 적으면 폐기 경고가 난다 | [Version and name — Version top-level element (obsolete)](https://docs.docker.com/reference/compose-file/version-and-name/#version-top-level-element-obsolete) | 공식 | 2026-12-28 · 판 표시 없는 Docker 웹 문서·Compose Specification(저장소는 podman compose 의 Docker Compose v5.6.1 공급자) | grep |
+| CO-3 | 관용구 | Compose 는 의존 서비스가 '떠 있는지' 만 기다린다 — 준비를 기다려야 하면 의존 서비스에 `healthcheck` 를 두고 `depends_on` 의 `condition: service_healthy` 로 건다 | [Control startup order — Control startup](https://docs.docker.com/compose/how-tos/startup-order/#control-startup) | 공식 | 2026-12-28 · 판 표시 없는 Docker 웹 문서·Compose Specification(저장소는 podman compose 의 Docker Compose v5.6.1 공급자) | grep |
+| CO-4 | 구조 | 운영에서 바뀌는 설정(코드 바인드 볼륨 빼기·호스트 포트·환경 변수·재시작 정책 등)은 운영용 Compose 파일을 따로 두는 것을 고려한다 | [Use Compose in production — Modify your Compose file for production](https://docs.docker.com/compose/how-tos/production/#modify-your-compose-file-for-production) | 공식 | 2026-12-28 · 판 표시 없는 Docker 웹 문서·Compose Specification(저장소는 podman compose 의 Docker Compose v5.6.1 공급자) | 사람 판단 |
+| CO-5 | 관용구 | 민감한 값을 환경 변수에 넣는 데 조심하고, 비밀은 Compose `secrets` 를 고려한다 | [Environment variables best practices — Handle sensitive information securely](https://docs.docker.com/compose/how-tos/environment-variables/best-practices/#handle-sensitive-information-securely) | 공식 | 2026-12-28 · 판 표시 없는 Docker 웹 문서·Compose Specification(저장소는 podman compose 의 Docker Compose v5.6.1 공급자) | 사람 판단 |
+
+### Dockerfile
+
+| ID | 갈래 | 규칙 | 출처 | 등급 | 확인 | 검사 |
+|---|---|---|---|---|---|---|
+| DF-1 | 구조 | 빌드와 실행 이미지를 다단계 빌드(`FROM … AS build` → 최종 스테이지)로 나눠 최종 이미지에는 실행에 필요한 파일만 남긴다 | [Building best practices — Use multi-stage builds](https://docs.docker.com/build/building/best-practices/#use-multi-stage-builds) | 공식 | 2026-12-28 · 판 표시 없는 Docker 웹 문서(저장소 `# syntax=docker/dockerfile:1`) | grep |
+| DF-2 | 구조 | 빌드에 상관없는 파일은 `.dockerignore` 로 빌드 컨텍스트에서 뺀다 | [Exclude with .dockerignore](https://docs.docker.com/build/building/best-practices/#exclude-with-dockerignore) | 공식 | 2026-12-28 · 판 표시 없는 Docker 웹 문서(저장소 `# syntax=docker/dockerfile:1`) | `git ls-files` |
+| DF-3 | 관용구 | 기반 이미지 태그는 바뀔 수 있다 — 같은 이미지를 보장하려면 `FROM 이미지:태그@sha256:…` 처럼 다이제스트로 고정한다(고정하면 보안 갱신은 스스로 올려야 한다) | [Pin base image versions](https://docs.docker.com/build/building/best-practices/#pin-base-image-versions) | 공식 | 2026-12-28 · 판 표시 없는 Docker 웹 문서(저장소 `# syntax=docker/dockerfile:1`) | grep |
+| DF-4 | 관용구 | 권한이 필요 없는 서비스는 `USER` 로 root 아닌 사용자로 바꾸고, UID·GID 가 중요하면 명시한다 | [Dockerfile instructions — USER](https://docs.docker.com/build/building/best-practices/#user) | 공식 | 2026-12-28 · 판 표시 없는 Docker 웹 문서(저장소 `# syntax=docker/dockerfile:1`) | grep |
+| DF-5 | 관용구 | 파일 복사는 대개 `COPY` 로 한다 — `ADD` 는 원격 URL 받기·tar 풀기가 필요할 때만 | [Dockerfile instructions — ADD or COPY](https://docs.docker.com/build/building/best-practices/#add-or-copy) | 공식 | 2026-12-28 · 판 표시 없는 Docker 웹 문서(저장소 `# syntax=docker/dockerfile:1`) | grep |
+| DF-6 | 관용구 | 서비스 이미지의 `CMD`(와 `ENTRYPOINT`)는 exec 꼴 `["실행 파일", "인자"]` 로 쓴다 | [Dockerfile instructions — CMD](https://docs.docker.com/build/building/best-practices/#cmd), [ENTRYPOINT](https://docs.docker.com/build/building/best-practices/#entrypoint) | 공식 | 2026-12-28 · 판 표시 없는 Docker 웹 문서(저장소 `# syntax=docker/dockerfile:1`) | grep |
+| DF-7 | 포맷 | 여러 줄 인자(설치 패키지 목록 등)는 알파벳 순으로 줄을 맞추고 `\` 앞에 빈칸을 둔다 | [Sort multi-line arguments](https://docs.docker.com/build/building/best-practices/#sort-multi-line-arguments) | 공식 | 2026-12-28 · 판 표시 없는 Docker 웹 문서(저장소 `# syntax=docker/dockerfile:1`) | 사람 판단 |
+
+### GitHub Actions
+
+| ID | 갈래 | 규칙 | 출처 | 등급 | 확인 | 검사 |
+|---|---|---|---|---|---|---|
+| GA-1 | 관용구 | `GITHUB_TOKEN` 은 필요한 최소 권한만 받게 `permissions` 를 워크플로 맨 위나 잡에 적는다 — 기본은 읽기만 | [Workflow syntax — permissions](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#permissions), [Secure use — Use secrets for sensitive information](https://docs.github.com/en/actions/reference/security/secure-use#use-secrets-for-sensitive-information) | 공식 | 2026-12-28 · 판 표시 없는 GitHub Docs(github.com) | grep |
+| GA-2 | 관용구 | 남이 만든 액션은 의존 잠금 파일로 묶거나, 그럴 수 없으면 전체 길이 커밋 SHA 로 고정한다 — 태그로 고정하는 것은 만든 이를 믿을 때만 | [Secure use — Using third-party actions](https://docs.github.com/en/actions/reference/security/secure-use#using-third-party-actions) | 공식 | 2026-12-28 · 판 표시 없는 GitHub Docs(github.com) | grep |
+| GA-3 | 오류 처리 | 인라인 스크립트(`run`)에 믿을 수 없는 입력(`${{{{ github.event… }}}}`)을 바로 넣지 않고 중간 환경 변수(`env:`)로 넘긴다 — 스크립트 주입을 막는다 | [Secure use — Use an intermediate environment variable](https://docs.github.com/en/actions/reference/security/secure-use#use-an-intermediate-environment-variable) | 공식 | 2026-12-28 · 판 표시 없는 GitHub Docs(github.com) | grep |
+| GA-4 | 관용구 | 클라우드 자원에는 오래가는 비밀 대신 OpenID Connect(OIDC)로 직접 인증한다 | [Secure use — Using OpenID Connect to access cloud resources](https://docs.github.com/en/actions/reference/security/secure-use#using-openid-connect-to-access-cloud-resources) | 공식 | 2026-12-28 · 판 표시 없는 GitHub Docs(github.com) | grep |
+| GA-5 | 오류 처리 | `pull_request_target`·`workflow_run` 트리거에서 믿을 수 없는 PR 코드를 체크아웃해 돌리지 않는다 — 이 워크플로는 쓰기 권한·비밀을 가질 수 있다 | [Secure use — Mitigating the risks of untrusted code checkout](https://docs.github.com/en/actions/reference/security/secure-use#mitigating-the-risks-of-untrusted-code-checkout) | 공식 | 2026-12-28 · 판 표시 없는 GitHub Docs(github.com) | grep |
+
+### 저장소 결정과 부딪히는 관례
+
+| 관례 | 저장소 결정 | 근거 |
+|---|---|---|
+| GA-2 남의 액션은 전체 커밋 SHA 로 | 액션은 공식·검증된 배포자 것만 쓰고 메이저 판 태그(`@v7` 등)로 고정한다 — 공급망을 더 조이려면 커밋 SHA 고정과 Dependabot(github-actions)으로 함께 바꾼다(관례의 '믿는 만든 이면 태그' 갈래를 고른 것) | [README — CI](../README.md), [ci.yml 머리말](../.github/workflows/ci.yml) |
+
+결정 문서 없이 지금 코드가 관례와 다른 곳 — 눈에 띈 예만 적고, 전수와 수는 격차 측정 TASK-91 이 잰다: TF-3(`terraform` 블록을 `terraform.tf` 가 아니라 `versions.tf` 에 둔다, 12 곳), TF-8(`//`·`/* */` 꼴 줄이 있다 — 여러 줄 문자열 안인지는 TASK-91 이 가른다), TF-9(자식 모듈 9 개 중 README 가 있는 것은 2 개), K8-6(`kubernetes.io/description` 주석 0), CO-1(Compose 파일 4 개 중 3 개가 `docker-compose.*` 이름), DF-3(`backend/Dockerfile` 의 `eclipse-temurin` 기반 이미지는 태그만 — sonar 스캐너는 다이제스트로 고정).
