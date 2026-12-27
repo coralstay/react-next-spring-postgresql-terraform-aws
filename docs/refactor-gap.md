@@ -4,7 +4,7 @@ description: 관례 대비 격차 측정 — docs/conventions.md 규칙마다 �
 authors: [coralstay]
 license: AGPL-3.0-only
 status: draft
-task: TASK-88, TASK-89
+task: TASK-88, TASK-89, TASK-90
 created_date: '2026-12-26'
 updated_date: '2026-12-27'
 ---
@@ -15,7 +15,7 @@ updated_date: '2026-12-27'
 - **격차**: 규칙에 어긋나는 곳의 수(단위는 칸에 적는다). 어긋나는 곳이 없으면 `격차 없음`.
 - **잰 방법**: 저장소 루트에서 다시 돌릴 수 있는 명령(백틱), 긴 명령은 아래 "잰 명령" 소절의 `명령 M-n`, 도구로 잴 수 없는 규칙은 `표본:` 과 읽은 파일 목록.
 - **후보**: 격차를 다루는 리팩토링 후보 단위 ID. 격차가 없으면 `없음`.
-- **단위 크기**: 한 단위는 PR 하나, 예상 파일 10개 이하(enclave 승인 창에서 코드를 볼 수 있는 크기). 큰 일은 `S8-1`·`S8-2` 처럼 나눈다. 단위 ID 머리글은 영역마다 다르다(셸·Make `S`, 백엔드 `B`).
+- **단위 크기**: 한 단위는 PR 하나, 예상 파일 10개 이하(enclave 승인 창에서 코드를 볼 수 있는 크기). 큰 일은 `S8-1`·`S8-2` 처럼 나눈다. 단위 ID 머리글은 영역마다 다르다(셸·Make `S`, 백엔드 `B`, 프론트 `F`).
 - 형식은 `scripts/test/conventions_test.sh` 가 검사한다(행이 관례 규칙과 1:1 인지, 칸이 정해진 꼴인지, 후보 단위가 서로 맞는지, 도구 설정 파일이 추가되지 않았는지). 명령을 돌려 수가 맞는지, 칸 글이 알맹이 있는지는 검사하지 않는다 — 독립 리뷰가 다시 돌려 본다.
 
 ## 셸·Make
@@ -696,3 +696,184 @@ PY
 | Error Prone(`MissingOverride` 만) | `@Override` 빠짐(JV-7)은 `equals`·`hashCode`·`toString` 만 어림으로 봤다 — 인터페이스 구현 메서드는 컴파일러가 아는 정보가 있어야 잰다 | javac 플러그인으로 `-XepDisableAllChecks -Xep:MissingOverride:WARN` 만 켠 임시 컴파일(VM, 빌드 파일은 그대로 — 옵션은 `/tmp` 의 init 스크립트로). In: main·test 소스 → Out: 경고 목록 | 일부러 `@Override` 를 뺀 표본 클래스를 잡는지, 경고 수 | JDK 25 와 맞는 판을 골라야 하고 `--add-exports` 옵션이 길다 · 한 번 도는 컴파일 시간이 는다 · 내려받기는 유저 승인 | JV-7 |
 
 추천: 지금은 들이지 않는다. Checkstyle 은 B5 포맷 결정 뒤, 관례대로 바꾸기로 했을 때 고른 규칙만 켜서 다시 본다. Error Prone 은 JV-7 을 실제로 재야 할 때 임시 실행 한 번(내려받기 유저 승인)으로 충분하다.
+
+## 프론트
+
+잰 날: 2026-12-27, 커밋 `0d73969`(TASK-90 In Progress) 위. 대상: 추적 `frontend/src` 의 `*.tsx` 95·`*.ts` 53(만든 파일 `api-schema.gen.ts` 는 뺐다)과 `frontend/e2e`, 설정 파일(`eslint.config.mjs`·`tsconfig.json`·`vitest.config.mts`·`globals.css`). 도구는 새로 설치하지 않고 저장소에 있는 ESLint(저장소 설정 그대로, `npx --no-install`)·TypeScript 컴파일러 API(`frontend/node_modules/typescript` 로 구문 트리를 읽는 어림 스크립트)·`git grep` 으로 쟀다 — 그래서 `frontend/node_modules` 가 있어야 한다(`make test` 가 `npm ci` 로 만든다). ESLint 는 이 규칙들 밖에서 경고 5(`a11y-axe.test.tsx` 의 일부러 틀린 `<img>`)만 낸다. 결정 문서(관례 문서의 "저장소 결정과 부딪히는 관례" 행)가 있는 어긋남은 격차로 세지 않고 칸에 적어만 둔다(NX-3·PW-3, TL-1 의 E2E 쪽). 사람 판단 규칙은 표본을 읽었다(RE-6) — 도구로 셀 수 있는 꼴(TS-5·TL-2·VT-3)은 센 뒤 하나씩 읽어 갈랐다.
+
+### 격차
+
+| ID | 격차 | 잰 방법 | 후보 |
+|---|---|---|---|
+| NX-1 | 격차 없음(`app/` 의 파일은 경로 파일(`page`·`layout`·`error`·`global-error`·`not-found`)과 같은 폴더에 둔 화면(`*-view.tsx`)·테스트·`globals.css`·`favicon.ico` 뿐 — `route` 파일 없음) | `git ls-files frontend/src/app` | 없음 |
+| NX-2 | 격차 없음(저장소 방식은 한 가지다 — 경로마다 화면 `*-view.tsx` 만 `app/<경로>/` 에 같이 두고, 조각은 `src/components/<영역>`(board·admin·auth·ui)·`src/lib`·`src/hooks` 에 둔다. `app/` 에 화면·경로 파일 아닌 조각 0, 밑줄 폴더 0) | `git ls-files frontend/src/app \| grep -vE '\.test\.\|/page\.tsx$\|-view\.tsx$\|/(layout\|error\|global-error\|not-found)\.tsx$\|globals\.css\|favicon'` | 없음 |
+| NX-3 | 격차 없음(대괄호 폴더 0 — 쿼리 파라미터 라우팅은 저장소 결정 decision-10, 관례 문서 NX-3 부딪힘 행) | `git ls-files frontend/src/app \| grep -c '\['` | 없음 |
+| NX-4 | 4 파일(`'use client'` 39 파일 중 Hook·이벤트 핸들러가 없는 것 — 모두 shadcn 이 만든 `components/ui` 의 `alert-dialog`·`label`·`separator`·`tabs`. 셋은 Base UI 부품을 감싸는데 Base UI 파일이 스스로 `'use client'` 를 달고 있어 감싸는 쪽엔 없어도 되고, `label` 은 `<label>` 만 그린다) | 명령 M-1 | F4 |
+| NX-5 | 격차 없음(`process.env` 는 빌드 설정 `next.config.ts`(`BACKEND_URL`, 서버 쪽)와 테스트 도우미에만 — 브라우저 코드는 환경 변수를 읽지 않는다) | `git grep -n 'process\.env' -- frontend/src frontend/next.config.ts` | 없음 |
+| NX-6 | 격차 없음(`app/error.tsx`·`app/global-error.tsx` 가 있다 — 경로 조각마다 따로 두지 않고 루트 하나가 받는다) | `git ls-files frontend/src/app \| grep -E '(global-)?error\.tsx$'` | 없음 |
+| NX-7 | 격차 없음(`@next/next/no-html-link-for-pages` 위반 0 — 앱 안 경로는 `<Link>`, `<a>` 는 첨부·백엔드 OAuth 처럼 페이지째 옮기는 곳뿐) | 명령 M-2 | 없음 |
+| NX-8 | 격차 없음(`useSearchParams` 를 쓰는 화면 8 개와 `useCurrentPath` 를 쓰는 배너가 모두 `<Suspense>` 안 — 9 개 `page.tsx` 가 화면을, `layout.tsx` 가 `SessionExpiredBanner` 를 감싼다) | `git grep -c '<Suspense' -- 'frontend/src/app/*page.tsx' frontend/src/app/layout.tsx` | 없음 |
+| RE-1 | 격차 없음(Hook 을 부르고 JSX 를 돌려주는 소문자 함수 0 — 어림: JSX 없는 컴포넌트는 못 본다) | 명령 M-1 | 없음 |
+| RE-2 | 격차 없음(`react-hooks/rules-of-hooks` 위반 0) | 명령 M-2 | 없음 |
+| RE-3 | 격차 없음(`react-hooks/purity`·`immutability`·`globals` 위반 0 — 이 규칙들이 못 보는 꼴은 재지 않았다) | 명령 M-2 | 없음 |
+| RE-4 | 격차 없음(대문자 함수를 직접 부르는 곳 0 — `layout.tsx` 의 `Geist(…)` 는 next/font 로더라 뺐다) | 명령 M-1 | 없음 |
+| RE-5 | 1 곳(`components/board/post-editor.tsx:724` `<li key={index}>` — 저장 오류 메시지 목록) | `git grep -nE 'key=\{(i\|idx\|index\|n)\}\|key=\{Math' -- frontend/src` | F1 |
+| RE-6 | 1 곳(표본 5 파일의 Effect 7 개 중 `pager.tsx:41` — 렌더에서 아는 '쪽 범위 밖' 을 Effect 에서 부모 `onChange(last)` 로 알린다. 나머지는 URL 바꾸기·캐시 세기·업로드 끊기·포커스처럼 바깥 시스템과 맞추는 것. `react-hooks/set-state-in-effect` 위반 0, 화면 코드 Effect 는 모두 17 개) | 표본: `frontend/src/components/admin/pager.tsx`, `frontend/src/app/post-list-view.tsx`, `frontend/src/components/guards.tsx`, `frontend/src/components/board/post-editor.tsx`, `frontend/src/components/auth/phone-otp-form.tsx` | F2 |
+| RE-7 | 격차 없음(`use` 로 시작하는데 Hook 을 안 부르는 함수 0, Hook 을 부르는 소문자 함수가 `use` 로 시작하지 않는 곳 0) | 명령 M-1 | 없음 |
+| TS-1 | 격차 없음(`frontend/tsconfig.json` 에 `"strict": true`) | `grep -n '"strict"' frontend/tsconfig.json` | 없음 |
+| TS-2 | 격차 없음(`@typescript-eslint/no-explicit-any` 위반 0 — 만든 파일 `api-schema.gen.ts` 는 린트에서 빠져 있어 세지 않았다) | 명령 M-2 | 없음 |
+| TS-3 | 격차 없음(`@typescript-eslint/no-wrapper-object-types` 위반 0) | 명령 M-2 | 없음 |
+| TS-4 | 격차 없음(`=> any` 0) | `git grep -nE '=>[[:space:]]*any\b' -- frontend/src` | 없음 |
+| TS-5 | 격차 없음(`!` 21 곳 — 화면·lib 3 곳(`post-editor.tsx:696` 확인 대기 항목의 `confirmId`, `board-query.ts:51` 한 글자의 `codePointAt(0)`, `uploads.ts:156` `signal` 이 있을 때만 거는 abort 처리기)은 읽어서 값이 있는 자리임을 확인했고, 테스트 18 곳은 방금 찾은 요소·응답) | 명령 M-1 | 없음 |
+| TW-1 | 격차 없음(`className` 템플릿 글자에서 클래스 이름을 잇는 곳 0 — 조건은 `cn(…)` 에 완전한 이름으로 넘긴다) | 명령 M-1 | 없음 |
+| TW-2 | 15 묶음(클래스 넷 이상의 같은 `className` 글자가 두 파일 이상에 — 화면 틀 셋(`page.tsx` 9 개의 바깥 틀 세 꼴, 오류 화면 3 개 `error`·`global-error`·`not-found`, 배너 3 개의 안쪽 틀)과 관리 탭 4 개의 빈 목록 글이 컴포넌트 후보, 나머지 `flex …` 조합 11 은 모양이 아니라 배치라 그대로 둔다) | 명령 M-3 | F3-1, F3-2, F3-3 |
+| TW-3 | 격차 없음(`globals.css` 에 `@theme` 이 있고, 임의 색 값(`bg-[#…]` 등) 0) | `git grep -nE '(bg\|text\|border\|ring\|fill\|stroke)-\[(#\|rgb\|hsl\|oklch)' -- frontend/src` | 없음 |
+| TW-4 | 격차 없음(inline `style` 0 — 동적 출처에서 오는 모양 값이 없다) | `git grep -n 'style={{' -- frontend/src` | 없음 |
+| TW-5 | 292 곳(화면 코드의 `className="…"` 글자 수 — 정렬 도구가 없어 순서가 맞는지는 재지 못해 모두 후보로 센다, 아래 새 도구 제안) | `git grep -hoE 'className="[^"]+"' -- 'frontend/src/*.tsx' ':!*.test.tsx' \| wc -l` | F6 |
+| ES-1 | 격차 없음(`frontend/eslint.config.mjs` 하나, 옛 `.eslintrc*` 0) | `git ls-files frontend \| grep -E 'eslint\.config\.\|\.eslintrc'` | 없음 |
+| ES-2 | 2 곳(`@next/next/no-img-element` 를 끄는 줄에 `--` 이유가 없다 — `posts/view/post-detail-view.tsx:118`·`board/post-editor.tsx:669`, 정적 export 라 `next/image` 최적화를 못 쓰는 것이 이유) | `git grep -n 'eslint-disable' -- frontend/src frontend/e2e` | F1 |
+| TQ-1 | 격차 없음(쿼리 키는 모두 `lib/query.ts` 의 `queryKeys`·`SESSION_LOST_NOTICES_KEY` 배열을 쓴다 — 바로 적은 배열 아닌 키 0) | 명령 M-1 | 없음 |
+| TQ-2 | 격차 없음(`useQuery` 11 곳의 `queryFn` 이 쓰는 바뀌는 값(`query`·`id`·`page`·`postId`)이 모두 키에 있다 — `tags("")` 는 고정 `limit: 20` 만 쓴다) | `git grep -n -B1 -A1 'queryFn' -- frontend/src/lib frontend/src/components ':!*.test.*'` | 없음 |
+| VT-1 | 격차 없음(vitest·Playwright 를 import 하는 파일 중 `*.test.*`·`*.spec.*` 가 아닌 것은 도우미 5 개(`src/test/*` 4·`e2e/helpers.ts`)뿐 — 프로젝트별 `include` 는 [테스트 경계 지도](test-boundaries.md)가 정한다) | `bash -c 'git ls-files frontend/src frontend/e2e \| grep -E "\.tsx?$" \| xargs grep -lE "from .(vitest\|@playwright/test)." \| grep -vE "\.(test\|spec)\.tsx?$"'` | 없음 |
+| VT-2 | 격차 없음(`describe`·`it` 를 쓰는데 `vitest` 를 import 하지 않는 테스트 파일 0 — `globals: false` 라 없으면 돌지도 않는다) | `grep -n 'globals' frontend/vitest.config.mts` | 없음 |
+| VT-3 | 1 곳(`vi.spyOn` 을 쓰는 16 파일 중 되돌리지 않는 3 파일의 6 곳 가운데 전역을 바꾸는 것 — `app/posts/post-prg.test.tsx:214` `window.confirm`. 나머지 5 곳은 테스트마다 새로 만든 `QueryClient`·`AbortController` 에 건다. 설정에 `restoreMocks` 없음) | 명령 M-4 | F1 |
+| TL-1 | 539 곳(vitest 테스트 30 파일의 `getByTestId`·`queryByTestId`·`findByTestId` — `ByRole` 은 281 곳. E2E 의 61 곳은 저장소 결정(관례 문서 TL-1 부딪힘 행)이라 세지 않았다) | `git grep -hoE '(get\|query\|find)(All)?ByTestId\(' -- 'frontend/src/*.test.*' \| wc -l` | F5 |
+| TL-2 | 격차 없음(`fireEvent` 14 곳(4 파일)은 모두 `user-event` 로 못 하는 경우 — 같은 틱 연타·중복 제출(`post-prg`·`signup-session`), 막힌 버튼을 지나 폼 제출(`step-up`), 이벤트 반환값 확인(`leave-guard`)) | `git grep -n 'fireEvent\.' -- frontend/src` | 없음 |
+| PW-1 | 격차 없음(`locator(…)`·CSS·XPath 선택자 0 — `getByRole`·`getByLabel` 과 결정된 `getByTestId` 만) | `git grep -nE '\.locator\(\|waitForSelector\|page\.\$' -- frontend/e2e` | 없음 |
+| PW-2 | 격차 없음(`expect(await ….isVisible())` 처럼 손으로 견주는 단언 0) | `git grep -nE 'expect\(await [^)]*\.(isVisible\|isHidden\|textContent\|innerText\|count)\(' -- frontend/e2e` | 없음 |
+| PW-3 | 격차 없음(직렬 시나리오 한 흐름은 저장소 결정 — 관례 문서 PW-3 부딪힘 행, `test-boundaries.md` B9) | `grep -n 'serial' frontend/e2e/smoke.spec.ts` | 없음 |
+
+### 잰 명령
+
+저장소 루트에서 돈다. 수는 잰 커밋 `0d73969` 의 것이다. 표 안 명령의 `\|` 는 `|` 로 읽는다. M-1 은 구문 트리를 읽는 어림이라(이름·모양으로 가른다) 놓치는 꼴이 있을 수 있다.
+
+#### M-1
+
+```bash
+node - <<'JS'
+const ts = require(process.cwd() + "/frontend/node_modules/typescript");
+const { execSync } = require("child_process");
+const fs = require("fs");
+const files = execSync("git ls-files 'frontend/src/*.ts' 'frontend/src/*.tsx'").toString().split("\n").filter((f) => f && !f.endsWith("api-schema.gen.ts"));
+const hit = {};
+const add = (k, v) => (hit[k] = hit[k] || []).push(v);
+for (const f of files) {
+  const text = fs.readFileSync(f, "utf8");
+  const sf = ts.createSourceFile(f, text, ts.ScriptTarget.Latest, true, f.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const test = /\.test\.|\/test\//.test(f);
+  const at = (n) => `${f}:${sf.getLineAndCharacterOfPosition(n.getStart()).line + 1}`;
+  let hooks = 0, handlers = 0;
+  const visit = (n, fn) => {
+    if (n.kind === ts.SyntaxKind.NonNullExpression) add(test ? "TS-5 테스트" : "TS-5 화면·lib", at(n));
+    if (ts.isCallExpression(n)) {
+      const e = n.expression, name = ts.isIdentifier(e) ? e.text : ts.isPropertyAccessExpression(e) ? e.name.text : "";
+      if (/^use([A-Z0-9]|$)/.test(name)) { hooks++; if (fn) fn.hook = true; }
+      // 대문자 함수를 직접 부른다 — 내장 생성자·next/font 로더(Geist)는 컴포넌트가 아니다
+      if (ts.isIdentifier(e) && /^[A-Z][a-z]/.test(name) && !/^(Error|Object|Array|Number|String|Boolean|Promise|Date|Math|JSON|Set|Map|URL|URLSearchParams|Response|Headers|FormData|Blob|File|RegExp|Geist|Geist_Mono)$/.test(name)) add("RE-4", `${at(n)} ${name}(`);
+    }
+    if (!test && ts.isPropertyAssignment(n) && n.name.getText() === "queryKey" && !ts.isArrayLiteralExpression(n.initializer) && !/^(queryKeys\.|SESSION_LOST_NOTICES_KEY$|key$)/.test(n.initializer.getText())) add("TQ-1", at(n));
+    if (ts.isJsxAttribute(n)) {
+      if (/^on[A-Z]/.test(n.name.getText())) handlers++;
+      if (n.name.getText() === "className" && n.initializer && ts.isJsxExpression(n.initializer)) {
+        const walk = (x) => {
+          if (ts.isTemplateExpression(x)) {
+            const parts = [x.head.text, ...x.templateSpans.map((s) => s.literal.text)];
+            if (parts.some((p, i) => (i < parts.length - 1 && /[\w-]$/.test(p)) || (i > 0 && /^[\w-]/.test(p)))) add("TW-1", at(x));
+          }
+          ts.forEachChild(x, walk);
+        };
+        walk(n.initializer);
+      }
+    }
+    if ((ts.isFunctionDeclaration(n) || ts.isVariableDeclaration(n)) && n.name && ts.isIdentifier(n.name)) {
+      const isFn = ts.isFunctionDeclaration(n) || (n.initializer && (ts.isArrowFunction(n.initializer) || ts.isFunctionExpression(n.initializer)));
+      if (isFn) {
+        const me = { hook: false, jsx: false };
+        ts.forEachChild(n, (c) => visit(c, me));
+        const name = n.name.text;
+        if (!test && /^use[A-Z]/.test(name) && !me.hook) add("RE-7 use 인데 Hook 을 안 부른다", at(n));
+        if (!test && /^[a-z]/.test(name) && !/^use[A-Z]/.test(name) && me.hook && !me.jsx && !(fn && fn.jsx)) add("RE-7 Hook 을 부르는데 use 가 아니다", `${at(n)} ${name}`);
+        if (!test && /^[a-z]/.test(name) && me.jsx && me.hook) add("RE-1 소문자 컴포넌트", `${at(n)} ${name}`);
+        if (fn) { fn.hook ||= me.hook; fn.jsx ||= me.jsx; }
+        return;
+      }
+    }
+    if (fn && (ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n) || ts.isJsxFragment(n))) fn.jsx = true;
+    ts.forEachChild(n, (c) => visit(c, fn));
+  };
+  visit(sf, null);
+  if (!test && /^["']use client["'];?\s*$/m.test(text)) { add("NX-4 'use client' 파일", f); if (!hooks && !handlers) add("NX-4 Hook·이벤트 핸들러가 없는 'use client'", f); }
+}
+for (const k of ["NX-4 'use client' 파일", "NX-4 Hook·이벤트 핸들러가 없는 'use client'", "RE-1 소문자 컴포넌트", "RE-4", "RE-7 use 인데 Hook 을 안 부른다", "RE-7 Hook 을 부르는데 use 가 아니다", "TS-5 화면·lib", "TS-5 테스트", "TW-1", "TQ-1"]) {
+  const v = hit[k] || [];
+  console.log(`${k}: ${v.length}`);
+  if (v.length && v.length <= 5) console.log("  " + v.join("\n  "));
+}
+JS
+```
+
+#### M-2
+
+```bash
+bash -c 'cd frontend && npx --no-install eslint src e2e -f json' | python3 -c '
+import json, sys, collections
+rules = ["@next/next/no-html-link-for-pages", "react-hooks/rules-of-hooks", "react-hooks/purity", "react-hooks/immutability", "react-hooks/globals",
+         "react-hooks/set-state-in-effect", "react/jsx-key", "@typescript-eslint/no-explicit-any", "@typescript-eslint/no-wrapper-object-types"]
+c = collections.Counter(m.get("ruleId") for f in json.load(sys.stdin) for m in f["messages"])
+for r in rules: print(r, c.get(r, 0))
+print("그 밖의 규칙:", {k: v for k, v in c.items() if k not in rules})'
+```
+
+#### M-3
+
+```bash
+python3 - <<'PY'
+import re, subprocess, collections
+fs = [f for f in subprocess.run(["git", "ls-files", "frontend/src/*.tsx"], capture_output=True, text=True).stdout.split() if ".test." not in f and "/test/" not in f]
+seen = collections.defaultdict(set)
+for f in fs:
+    for m in re.finditer(r'className="([^"]+)"', open(f, encoding="utf-8").read()):
+        if len(m.group(1).split()) >= 4: seen[m.group(1).strip()].add(f)  # 클래스 넷 이상인 같은 글자
+dup = {c: s for c, s in seen.items() if len(s) >= 2}
+print(len(dup))
+for c, s in sorted(dup.items(), key=lambda x: -len(x[1])): print(len(s), c, "|", " ".join(sorted(s)))
+PY
+```
+
+#### M-4
+
+```bash
+bash -c 'for f in $(git grep -l "vi\.spyOn" -- frontend/src); do grep -qE "restoreAllMocks|mockRestore|restoreMocks" "$f" || grep -n "vi\.spyOn" "$f" | sed "s#^#$f:#"; done'
+```
+
+### 리팩토링 후보 단위
+
+우선순위는 셸·Make 절과 같다(1 = 먼저, 3 = 나중). 프론트 단위 ID 는 `F` 로 시작한다. 결정 단위(F4·F5·F6)는 코드를 바꾸지 않고 저장소 결정을 남겨 관례 문서의 "저장소 결정과 부딪히는 관례"에 올린다 — 결정이 관례를 따르기로 하면 그때 리팩토링 단위를 새로 연다.
+
+| 단위 | 하는 일 | 규칙 | 예상 파일 수 | 지킬 테스트 | 위험 | 우선순위 |
+|---|---|---|---|---|---|---|
+| F1 | 작은 손질 셋: 오류 목록 `key` 를 메시지로(RE-5), 이미지 규칙을 끄는 줄 2 곳에 `-- 정적 export 라 next/image 최적화 없음` 이유(ES-2), `window.confirm` 모의를 `afterEach` 에서 되돌림(VT-3) | RE-5, ES-2, VT-3 | 3 | `frontend/src/app/posts/post-editor.test.tsx`, `frontend/src/app/posts/view/post-detail.test.tsx`, `frontend/src/app/posts/post-prg.test.tsx` | 낮음 | 1 |
+| F2 | 관리 페이저의 '쪽 범위 밖' 을 Effect 대신 부모가 렌더에서 맞추게(쪽 상태를 가진 탭 셋이 `Math.min` 으로 자르거나 페이저가 자른 쪽을 그린다) | RE-6 | 4 | `frontend/src/app/admin/admin.test.tsx`, `frontend/src/app/admin/admin-edges.test.tsx` | 중간 | 2 |
+| F3-1 | 화면 바깥 틀 컴포넌트: `page.tsx` 9 개의 세 꼴(`max-w-5xl … py-12`·`max-w-3xl … py-8`·`max-w-5xl … py-8`)을 `PageShell` 같은 컴포넌트 하나(폭·여백 props)로 | TW-2 | 10 | `frontend/src/app/page.test.tsx`, `frontend/src/components/a11y-roles.test.tsx`, `frontend/src/components/a11y-axe.test.tsx` | 낮음 | 3 |
+| F3-2 | 오류 화면 3 개(`error`·`global-error`·`not-found`)의 틀·링크와 배너 3 개(오프라인·세션 만료·step-up)의 안쪽 틀을 컴포넌트 둘로 | TW-2 | 8 | `frontend/src/app/error-pages.test.tsx`, `frontend/src/components/offline.test.tsx`, `frontend/src/components/session-expiry.test.tsx`, `frontend/src/components/step-up.test.tsx` | 낮음 | 3 |
+| F3-3 | 관리 탭 4 개의 빈 목록 글(`text-muted-foreground py-8 text-center text-sm`)을 컴포넌트 하나로 | TW-2 | 5 | `frontend/src/app/admin/admin.test.tsx` | 낮음 | 3 |
+| F4 | 결정: shadcn 생성 파일 — `components/ui` 는 생성기 출력 그대로 두고(다시 만들면 `'use client'` 가 돌아온다) 관례 문서 NX-4 부딪힘 행에 올릴지, 손으로 지울지 | NX-4 | 2 | `scripts/test/conventions_test.sh` | 낮음 | 3 |
+| F5 | 결정: 화면 테스트의 찾기 — `data-testid` 이름 문서(docs/frontend.md)를 vitest 에도 기준으로 정할지(539 곳 그대로), `getByRole` 쪽으로 옮길지(그러면 파일 30 개라 화면 묶음별로 단위를 새로 연다) | TL-1 | 2 | `scripts/test/conventions_test.sh` | 낮음 | 1 |
+| F6 | 결정: Tailwind 클래스 순서 — 아래 도구 제안(prettier-plugin-tailwindcss)을 들여 한 번에 정렬할지, 순서를 관례에서 빼고 사람 판단으로 둘지 | TW-5 | 2 | `scripts/test/conventions_test.sh` | 낮음 | 3 |
+
+위험 `중간` 인 단위는 동작이 바뀔 수 있는 곳이 있다.
+- F2: 처리·재조회로 결과가 줄어 지금 쪽이 범위 밖이 되면 마지막 쪽으로 옮기는 동작(TASK-33#3·#4, FE-33)과, `keepPreviousData` 로 이전 쪽 데이터를 보이는 동안은 옮기지 않는 조건을 그대로 지켜야 한다 — 렌더에서 자르면 URL·상태가 한 박자 늦게 바뀌는지, 빈 목록(0건)에서 첫 쪽으로 가는지 테스트로 본다.
+
+단위마다 지킬 테스트에 더해 make test(VM) 전체가 녹색이어야 한다.
+
+### 새 도구 제안
+
+관례 문서가 `(제안)` 으로 적은 검사를 기계로 재는 도구 셋이다. 저장소에는 도구 설정 파일도, `package.json` 의 패키지도 더하지 않았다(conventions_test 가 본다). 도입은 유저가 정한다 — 모두 npm 패키지라 임시 실행에도 내려받기(유저 승인)가 든다.
+
+| 도구 | 왜 (Why) | 어떻게 (How) | 확인 (Verify) | 한계 (Limit) | 규칙 |
+|---|---|---|---|---|---|
+| prettier-plugin-tailwindcss | 클래스 순서(TW-5)는 도구 없이 잴 수 없어 지금은 292 곳을 모두 후보로 센다 | Prettier 와 이 플러그인을 판을 고정해 VM 의 `/tmp` 에 받고 `prettier --check --plugin prettier-plugin-tailwindcss 'frontend/src/**/*.tsx'` 로 임시 실행(설정 파일 없이 명령줄로). In: `*.tsx` → Out: 순서가 다른 파일 목록 | 순서를 일부러 섞은 표본 파일 하나가 목록에 나오고, 플러그인이 정렬한 파일은 다시 돌려도 안 나온다 | Prettier 의 다른 포맷 규칙(따옴표·줄 바꿈)도 같이 보므로 순서만 보려면 그 차이를 걸러야 한다 — 저장소는 Prettier 를 안 써서 처음엔 거의 모든 파일이 나온다. `cn(…)` 안 글자는 설정(`tailwindFunctions`) 없이는 안 본다 | TW-5 |
+| @tanstack/eslint-plugin-query | 쿼리 함수가 쓰는 값이 키에 있는지(TQ-2)를 지금은 11 곳을 눈으로 봤다 — 쿼리가 늘면 놓친다 | 저장소 설정은 그대로 두고 `npx eslint --no-config-lookup` 에 `--plugin`·`--rule '@tanstack/query/exhaustive-deps: error'` 를 명령줄로 줘 임시 실행. In: `src/lib`·`src/components` → Out: 위반 목록 | 키에서 `id` 를 뺀 표본에 위반이 나오고, 지금 코드는 0 이 나온다 | 키를 `queryKeys.post(id)` 같은 함수로 만드는 저장소 꼴에서는 함수 인자를 따라가지 못해 놓치거나 잘못 잡을 수 있다(먼저 표본으로 본다) | TQ-2 |
+| eslint-plugin-testing-library | `getByTestId`(TL-1)·`fireEvent`(TL-2)·`screen` 쓰기를 지금은 `git grep` 으로 센다 — 이유 있는 예외를 줄마다 가를 수 없다 | 같은 방식으로 `prefer-user-event`·`prefer-screen-queries`·`no-node-access` 규칙만 명령줄로 켜 임시 실행. In: `src/**/*.test.tsx` → Out: 위반 목록 | 표본 테스트 하나에 `fireEvent.click` 을 넣으면 나오고, 빼면 0 | F5 결정 전에는 `getByTestId` 를 막는 규칙이 없다(우선순위는 권고) — TL-1 은 결정 문제라 도구가 답을 주지 않는다 | TL-1, TL-2 |
+
+추천: 지금은 들이지 않는다. prettier-plugin-tailwindcss 는 F6 에서 순서를 관례대로 맞추기로 했을 때, Prettier 를 들일지와 함께 정한다. 나머지 둘은 지금 격차가 없거나(TQ-2·TL-2) 결정 문제라(TL-1) 임시 실행 한 번이면 충분하다.

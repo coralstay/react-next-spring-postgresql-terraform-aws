@@ -5,7 +5,7 @@
 # authors: [coralstay]
 # license: AGPL-3.0-only
 # status: draft
-# task: TASK-84, TASK-88, TASK-85, TASK-89, TASK-86
+# task: TASK-84, TASK-88, TASK-85, TASK-89, TASK-86, TASK-90
 # created_date: '2026-12-26'
 # updated_date: '2026-12-27'
 # ---
@@ -397,7 +397,8 @@ if ubody is None:
 # 영역마다 단위 ID 머리글과 지킬 테스트로 받는 경로가 다르다(셸 절 단위가 B1 이나 Java 테스트를 적으면 실패)
 SH_TEST = (r"scripts/test/[a-z0-9_]+_test\.sh", "scripts/test/*_test.sh")
 JAVA_TEST = (r"backend/src/test/java/[A-Za-z0-9_/]+Test\.java", "backend/src/test/java/**/*Test.java")
-AREA_UNITS = {"셸·Make": ("S", [SH_TEST]), "백엔드": ("B", [SH_TEST, JAVA_TEST])}
+FE_TEST = (r"frontend/(src/[A-Za-z0-9_/.-]+\.test\.tsx?|e2e/[a-z0-9_-]+\.spec\.ts)", "frontend/src/**/*.test.ts(x)·frontend/e2e/*.spec.ts")
+AREA_UNITS = {"셸·Make": ("S", [SH_TEST]), "백엔드": ("B", [SH_TEST, JAVA_TEST]), "프론트": ("F", [SH_TEST, FE_TEST])}
 if area not in AREA_UNITS:
     print(f"영역 '{area}' 의 단위 머리글·테스트 경로가 정해지지 않았다(AREA_UNITS)"); sys.exit(1)
 prefix, test_kinds = AREA_UNITS[area]
@@ -651,6 +652,37 @@ t89_no_quality_plugin_bites() {
   printf '%s\n' 'plugins {' '	java' '	// checkstyle 은 TASK-89 제안만' '	// errorprone("…:error_prone_core") 도 제안만' '}' >"$f"
   no_quality_plugin "$f"
 }
+FE_TOOL_CONFIGS='(^|/)(\.prettierrc[^/]*|prettier\.config\.[cm]?[jt]s|\.prettierignore|\.eslintrc[^/]*)$'
+t90_gap_ok() { gap_lint "$DOC" "$GAP_DOC" "$FE_AREA"; }
+# 격차 문서의 프론트 절을 망가뜨린 사본으로 본다(t89_bites 와 같은 방식).
+t90_bites() {
+  local AREA="$FE_AREA"
+  t88_bites "$@"
+}
+t90_no_tool_config() { no_tool_config "$FE_TOOL_CONFIGS" < <(git ls-files); }
+t90_no_tool_config_bites() {
+  local f
+  for f in frontend/.prettierrc frontend/.prettierrc.json frontend/prettier.config.mjs frontend/.eslintrc.json; do
+    if printf 'frontend/package.json\n%s\n' "$f" | no_tool_config "$FE_TOOL_CONFIGS" >/dev/null; then echo "$f 를 통과시켰다"; return 1; fi
+  done
+  printf 'frontend/eslint.config.mjs\ndocs/prettier-notes.md\n' | no_tool_config "$FE_TOOL_CONFIGS"
+}
+# package.json 에 제안만 한 프론트 도구 패키지가 없으면 0. 인자: package.json 경로.  # ---- 9
+no_fe_tool_dep() {
+  local hits
+  hits="$(fe_decls "$1" | grep -xE 'prettier|prettier-plugin-tailwindcss|@tanstack/eslint-plugin-query|eslint-plugin-testing-library')"
+  [ -z "$hits" ] || { echo "제안만 한 도구 패키지가 package.json 에 있다: $hits"; return 1; }
+}
+t90_no_fe_tool_dep() { no_fe_tool_dep frontend/package.json; }
+t90_no_fe_tool_dep_bites() {
+  local f="$TMP/fe-package.json" d
+  for d in prettier-plugin-tailwindcss @tanstack/eslint-plugin-query eslint-plugin-testing-library; do
+    printf '{"devDependencies": {"eslint": "9", "%s": "1"}}\n' "$d" >"$f"
+    if no_fe_tool_dep "$f" >/dev/null; then echo "$d 를 통과시켰다"; return 1; fi
+  done
+  printf '%s\n' '{"scripts": {"prettier": "x"}, "devDependencies": {"eslint-config-next": "16"}}' >"$f"
+  no_fe_tool_dep "$f"
+}
 
 echo "# conventions (TASK-84)"
 check "TASK-84#1 make test 가 conventions_test.sh 를 부른다" t84_in_make_test
@@ -764,6 +796,29 @@ check "TASK-89#3 백엔드 도구 설정 파일 검사는 checkstyle.xml 을 잡
 check "TASK-89#3 build.gradle.kts 에 품질 도구 플러그인이 없다" t89_no_quality_plugin
 check "TASK-89#3 품질 도구 플러그인 검사는 checkstyle·errorprone 을 잡고 주석 줄은 넘긴다" t89_no_quality_plugin_bites
 
+echo "# refactor-gap 프론트 (TASK-90)"
+check "TASK-90#1 격차 문서 프론트 절이 관례 규칙과 1:1 이고 칸이 정해진 꼴이다(TASK-90#2·#3 형식 포함)" t90_gap_ok
+check "TASK-90#1 프론트 격차 행을 지우면 실패한다" t90_bites '^\| NX-2 \|.*\n' '' "NX-2: 관례 규칙인데 격차 행이 없다"
+check "TASK-90#1 프론트 격차 행 순서가 바뀌면 실패한다" t90_bites '^(\| RE-1 \|.*\n)(\| RE-2 \|.*\n)' '\2\1' "순서가 관례 문서 규칙 순서와 다르다"
+check "TASK-90#1 프론트 명령 M-n 의 코드 블록이 없으면 실패한다" t90_bites '^(\| NX-4 \|[^|]*\| )명령 M-1' '\1명령 M-99' "'#### M-n' 소절과 bash 코드 블록이 없다"
+# shellcheck disable=SC2016 # 백틱은 마크다운 글자다 — 펼치지 않는다
+check "TASK-90#1 프론트 표본 파일이 없으면 실패한다" t90_bites '표본: `frontend/src/components/admin/pager.tsx`' '표본: `frontend/src/없는.tsx`' "표본 파일이 없다"
+check "TASK-90#1 프론트 격차 칸이 수나 '격차 없음' 이 아니면 실패한다" t90_bites '^\| ES-2 \| 2 곳' '| ES-2 | 두 곳' "격차 칸은"
+check "TASK-90#2 프론트 단위 ID 가 영역 머리글 꼴이 아니면 실패한다" t90_bites '^\| F1 \|' '| B1 |' "ID 는 F<n>"
+check "TASK-90#2 프론트 예상 파일 수가 한 PR 크기(10)를 넘으면 실패한다" t90_bites '^(\| F3-1 \|[^|]*\|[^|]*\| )10 \|' '\g<1>11 |' "예상 파일 수는 1~10"
+# shellcheck disable=SC2016 # 백틱은 마크다운 글자다 — 펼치지 않는다
+check "TASK-90#2 지킬 프론트 테스트 파일이 없으면 실패한다" t90_bites '^(\| F1 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`frontend/src/app/nothere.test.tsx`' "지킬 테스트 파일이 없다"
+# shellcheck disable=SC2016 # 백틱은 마크다운 글자다 — 펼치지 않는다
+check "TASK-90#2 지킬 테스트가 화면 코드면 실패한다" t90_bites '^(\| F1 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`frontend/src/components/board/post-editor.tsx`' "지킬 테스트는 scripts/test/*_test.sh 나 frontend/src/**/*.test.ts(x)·frontend/e2e/*.spec.ts 여야 한다"
+# shellcheck disable=SC2016 # 백틱은 마크다운 글자다 — 펼치지 않는다
+check "TASK-90#2 셸·Make 절 단위는 프론트 테스트를 지킬 테스트로 받지 않는다" t88_bites '^(\| S1 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`frontend/src/app/page.test.tsx`' "지킬 테스트는 scripts/test/*_test.sh 여야 한다"
+check "TASK-90#2 프론트 격차 행이 단위 표에 없는 후보를 가리키면 실패한다" t90_bites '^(\| RE-5 \|.*\| )F1 \|$' '\1F99 |' "후보 단위 F99 가 단위 표에 없다"
+check "TASK-90#3 프론트 도구 제안의 한계 칸을 비우면 실패한다" t90_bites '^(\| prettier-plugin-tailwindcss[^|]*\|[^|]*\|[^|]*\|[^|]*\| )[^|]+\|' '\1 |' "'한계 (Limit)' 칸이 비었다"
+check "TASK-90#3 프론트 도구 설정 파일(prettier·옛 eslintrc)이 저장소에 없다" t90_no_tool_config
+check "TASK-90#3 프론트 도구 설정 파일 검사는 .prettierrc 를 잡고 비슷한 이름은 넘긴다" t90_no_tool_config_bites
+check "TASK-90#3 package.json 에 제안만 한 도구 패키지가 없다" t90_no_fe_tool_dep
+check "TASK-90#3 도구 패키지 검사는 제안 패키지를 잡고 scripts 이름·비슷한 패키지는 넘긴다" t90_no_fe_tool_dep_bites
+
 echo "conventions: $passes passed, $failures failed"
 [ "$failures" -eq 0 ]
 
@@ -784,10 +839,10 @@ echo "conventions: $passes passed, $failures failed"
 #   https 출처·등급과 기술별 허용 주소(TECH_SOURCES)·'날짜 · 버전'·갈래 이름·ID 중복·근거 링크가 저장소 안 실제 파일인지만 본다.
 #   검사 칸 첫머리(CHECK_STARTS)는 영역을 가리지 않는다 — 'ESLint ' 는 프론트(TASK-86)를 위해 더했고, 다른 영역 행에 적어도 형식으로는 통과한다.
 # 4 gap_lint
-#   설명: 격차 문서(docs/refactor-gap.md)의 영역 절(셸·Make TASK-88, 백엔드 TASK-89)을 본다 — 격차 행이 관례 문서 규칙과 같은 ID·같은 순서로 1:1 인지, 격차 칸이
+#   설명: 격차 문서(docs/refactor-gap.md)의 영역 절(셸·Make TASK-88, 백엔드 TASK-89, 프론트 TASK-90)을 본다 — 격차 행이 관례 문서 규칙과 같은 ID·같은 순서로 1:1 인지, 격차 칸이
 #   '<수> <단위>' 나 '격차 없음' 인지, 잰 방법이 백틱 명령·'명령 M-n'(그 소절과 bash 블록이 있어야)·'표본:'(파일이 있어야)인지,
-#   후보 칸과 단위 표의 규칙 칸이 서로를 가리키는지, 단위 ID 가 그 영역 머리글(AREA_UNITS: 셸·Make S, 백엔드 B) + 수인지, 단위마다
-#   파일 수 1~10·그 영역이 받는 경로의 있는 테스트 파일(셸·Make 는 scripts/test/*_test.sh 만, 백엔드는 Java 테스트도)·위험·우선순위가 있는지,
+#   후보 칸과 단위 표의 규칙 칸이 서로를 가리키는지, 단위 ID 가 그 영역 머리글(AREA_UNITS: 셸·Make S, 백엔드 B, 프론트 F) + 수인지, 단위마다
+#   파일 수 1~10·그 영역이 받는 경로의 있는 테스트 파일(셸·Make 는 scripts/test/*_test.sh 만, 백엔드는 Java 테스트도, 프론트는 vitest·Playwright 테스트도)·위험·우선순위가 있는지,
 #   도구 제안이 Why·How·Verify·Limit 표인지(표가 있으면 '없음' 줄이 있어도 표를 본다), 잰 명령이 읽기 도구로 시작하는지, 가리키지 않는 M-n 블록이 없는지.
 #   한계: 명령을 돌려 수가 맞는지(도구 판이 달라 make test 에서 재현되지 않는 것이 있다), 칸 글에 알맹이가 있는지는 보지 않는다 — 독립 리뷰의 몫.
 # 5 t84_bites
@@ -805,3 +860,7 @@ echo "conventions: $passes passed, $failures failed"
 #   (맨 이름·백틱 이름·id("…") 줄, 줄 끝 주석이나 설정 블록이 붙어도)·SpotBugs·Error Prone·Spotless 플러그인 id·error_prone_core 의존성이 없는지 본다.
 #   주석 줄(// …)은 뺀다. 설정 파일 이름에는 Checkstyle 내장 설정을 꺼내 둔 것(google_checks.xml 등)·PMD ruleset·init 스크립트도 든다.
 #   한계: 다른 빌드 파일이나 init 스크립트로 들인 도구는 보지 않는다.
+# 9 no_fe_tool_dep
+#   설명: TASK-90#3 도 도구를 제안만 한다 — 설정 파일 이름(FE_TOOL_CONFIGS: prettier 설정·옛 .eslintrc)과 함께, package.json 의 dependencies·devDependencies
+#   (fe_decls — scripts 이름은 보지 않는다)에 제안한 패키지(prettier·prettier-plugin-tailwindcss·@tanstack/eslint-plugin-query·eslint-plugin-testing-library)가
+#   이름 그대로(-x) 없는지 본다. 한계: npx 로 임시 실행한 흔적이나 전역 설치는 보지 않는다.
