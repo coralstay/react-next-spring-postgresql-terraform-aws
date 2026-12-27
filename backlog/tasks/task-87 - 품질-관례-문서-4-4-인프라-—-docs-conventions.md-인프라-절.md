@@ -1,10 +1,10 @@
 ---
 id: TASK-87
 title: '[품질] 관례 문서 (4/4 인프라) — docs/conventions.md 인프라 절'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-25T03:03:00Z'
-updated_date: '2026-12-27T16:19:00Z'
+updated_date: '2026-12-27T16:29:00Z'
 labels:
   - quality
 dependencies:
