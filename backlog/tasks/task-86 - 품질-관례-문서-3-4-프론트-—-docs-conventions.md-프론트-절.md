@@ -4,7 +4,7 @@ title: '[품질] 관례 문서 (3/4 프론트) — docs/conventions.md 프론트
 status: In Progress
 assignee: []
 created_date: '2026-12-25T03:03:00Z'
-updated_date: '2026-12-27T10:25:00Z'
+updated_date: '2026-12-27T10:39:00Z'
 labels:
   - quality
 dependencies:
@@ -25,15 +25,15 @@ documentation:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 docs/conventions.md 에 프론트 절이 있고, 빌드·설정 파일에서 뽑은 이 영역 기술마다 소절이 있는지 테스트가 확인한다
-- [ ] #2 프론트 절의 모든 규칙에 공식 출처 링크·확인 날짜·문서 버전과 검사 방법(도구 이름 또는 '사람 판단')이 있다
-- [ ] #3 프론트 절에서 저장소 결정과 부딪히는 관례가 목록으로 있고 각각 실제 있는 결정·문서를 가리킨다(없으면 '없음'으로 적는다)
+- [x] #1 docs/conventions.md 에 프론트 절이 있고, 빌드·설정 파일에서 뽑은 이 영역 기술마다 소절이 있는지 테스트가 확인한다
+- [x] #2 프론트 절의 모든 규칙에 공식 출처 링크·확인 날짜·문서 버전과 검사 방법(도구 이름 또는 '사람 판단')이 있다
+- [x] #3 프론트 절에서 저장소 결정과 부딪히는 관례가 목록으로 있고 각각 실제 있는 결정·문서를 가리킨다(없으면 '없음'으로 적는다)
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 make test(VM) all tests passed 기록이 노트에 있다
-- [ ] #2 독립 리뷰 서브에이전트 지적 반영 기록이 노트에 있다
+- [x] #1 make test(VM) all tests passed 기록이 노트에 있다
+- [x] #2 독립 리뷰 서브에이전트 지적 반영 기록이 노트에 있다
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -63,3 +63,9 @@ AC #3: 부딪히는 관례 3행 — NX-3 ↔ decision-10(쿼리 파라미터 라
 범위 메모: 사본 검사 대조군 수정은 같은 검사 파일의 TASK-84·85 검사에도 걸치지만, 이 카드 검사(TASK-86#3 근거 링크)가 그것 없이 의미가 없어 함께 고쳤다. (1/3) 제목의 '규칙 33개'는 32개였다.
 make test(VM) all tests passed — b1b430f, rc=0(2060 s, VM 잠금 대기 포함): repo 243·source-header 20·deploy 157·tools 42·vm 146·platform 107·cost 68·sonar 92·conventions 93·test-layers 102 passed, Gradle BUILD SUCCESSFUL, vitest Test Files 62·Tests 826 passed.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+docs/conventions.md 에 ## 프론트 절을 더했다: package.json 에서 뽑은 기술 9개 소절, 공식 출처·확인 날짜와 판·검사 방법이 있는 규칙 37개, 저장소 결정과 부딪히는 관례 3행(decision-10 쿼리 파라미터 라우팅, frontend.md E2E data-testid, test-boundaries B9 직렬 E2E). conventions_test 에 프론트 기술 추출·분류·형식·망가뜨린 사본 검사와, 사본 검사가 손대지 않은 문서를 통과시키는지 보는 대조군을 더했다. 독립 리뷰 15건 반영, make test(VM) 녹색. 코드 변경 없음 — 격차 측정은 TASK-90.
+<!-- SECTION:FINAL_SUMMARY:END -->
