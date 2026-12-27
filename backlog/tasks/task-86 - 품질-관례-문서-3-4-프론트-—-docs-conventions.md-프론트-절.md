@@ -1,10 +1,10 @@
 ---
 id: TASK-86
 title: '[품질] 관례 문서 (3/4 프론트) — docs/conventions.md 프론트 절'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-25T03:03:00Z'
-updated_date: '2026-12-27T10:39:00Z'
+updated_date: '2026-12-27T10:46:00Z'
 labels:
   - quality
 dependencies:
