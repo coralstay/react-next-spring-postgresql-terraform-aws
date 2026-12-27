@@ -103,14 +103,19 @@ infra_files() {
 }
 # 경로를 인프라 소절 이름이나 '제외 …' 로 옮긴다. 모르는 YAML 은 '미분류'(t87_all_classified 가 실패한다).
 infra_classify() {
+  local base="${1##*/}"
   case "$1" in
     *.tf | *.tftest.hcl | *.terraform.lock.hcl | infra/*.hcl | *.tfvars) echo "Terraform" ;;
     deploy/k8s/*.yaml | deploy/k8s/*.yml) echo "Kubernetes" ;;
     .github/workflows/*.yml | .github/workflows/*.yaml) echo "GitHub Actions" ;;
-    *compose*.yml | *compose*.yaml) echo "Compose" ;;
-    Dockerfile* | */Dockerfile* | Containerfile* | */Containerfile*) echo "Dockerfile" ;;
     infracost*.yml) echo "제외 비용 도구" ;;
-    *) echo "미분류 $1" ;;
+    *)
+      case "$base" in # Compose·컨테이너 빌드 파일은 디렉터리 이름이 아니라 파일 이름으로 본다
+        compose.y*ml | compose.*.y*ml | docker-compose.y*ml | docker-compose.*.y*ml) echo "Compose" ;;
+        Dockerfile* | Containerfile*) echo "Dockerfile" ;;
+        *) echo "미분류 $1" ;;
+      esac
+      ;;
   esac
 }
 # 패키지 이름을 프론트 소절 이름이나 '제외 …' 로 옮긴다. 모르는 이름은 '미분류'(t86_all_classified 가 실패한다).
@@ -216,7 +221,7 @@ TECH_SOURCES = {
     "GitHub Actions": ["https://docs.github.com/en/actions/"],
 }
 # 검사 칸은 이 중 하나로 시작한다: 사람 판단, 저장소에 없는 도구 제안, 아는 도구, 백틱으로 감싼 명령
-CHECK_STARTS = ("사람 판단", "(제안) ", "shellcheck", "source-header lint", "grep", "ESLint ", "terraform ", "kubeconform", "`")
+CHECK_STARTS = ("사람 판단", "(제안) ", "shellcheck", "source-header lint", "grep", "ESLint ", "terraform ", "kubeconform", "actionlint", "`")
 KINDS = {"이름", "구조", "관용구", "오류 처리", "테스트 모양", "포맷"}
 seen_ids = set()
 for tech in techs:
@@ -698,8 +703,11 @@ t87_all_classified() {
 }
 t87_classify_bites() {
   local got
-  got="$(printf '%s\n' infra/main/x.tf deploy/k8s/base/a.yaml .github/workflows/ci.yml deploy/x/compose.yaml backend/Dockerfile infracost.yml config/app.yml | while IFS= read -r f; do infra_classify "$f"; done)"
-  [ "$got" = "$(printf 'Terraform\nKubernetes\nGitHub Actions\nCompose\nDockerfile\n제외 비용 도구\n미분류 config/app.yml')" ] || { echo "분류가 틀렸다: $got"; return 1; }
+  got="$(printf '%s\n' infra/main/x.tf infra/main/tests/a.tftest.hcl deploy/k8s/base/a.yaml deploy/k8s/x/compose.yaml .github/workflows/ci.yml \
+    deploy/x/compose.yaml frontend/e2e/docker-compose.e2e.yml backend/Dockerfile deploy/sonar/scanner/Containerfile infracost.yml \
+    config/app.yml deploy/compose/app.yml x/decompose.yaml | while IFS= read -r f; do infra_classify "$f"; done)"
+  [ "$got" = "$(printf 'Terraform\nTerraform\nKubernetes\nKubernetes\nGitHub Actions\nCompose\nCompose\nDockerfile\nDockerfile\n제외 비용 도구\n미분류 config/app.yml\n미분류 deploy/compose/app.yml\n미분류 x/decompose.yaml')" ] ||
+    { echo "분류가 틀렸다: $got"; return 1; }
 }
 t87_doc_ok() { conv_lint "$DOC" "$IN_AREA" "${IN_TECHS[@]}"; }
 # 인프라 절을 망가뜨린 사본으로 본다 — t85_bites 와 같은 방식.
@@ -816,6 +824,8 @@ check "TASK-87#2 확인 칸에 버전이 없으면 실패한다" t87_bites '^(\|
 check "TASK-87#2 검사 칸을 비우면 실패한다" t87_bites '^(\| CO-1 \|.*)\|[^|]+\|\s*$' '\1| |' "'검사' 칸이 비었다"
 check "TASK-87#2 검사 칸이 정해진 꼴이 아니면 실패한다" t87_bites '^(\| DF-1 \|.*)\|[^|]+\|\s*$' '\1| 린트 |' "는 사람 판단·(제안)·도구 이름"
 check "TASK-87#2 출처가 그 기술의 허용 주소가 아니면(Compose 규칙에 Kubernetes 문서) 실패한다" t87_bites '^(\| CO-1 \|.*?)\]\(https://[^)]*\)' '\1](https://kubernetes.io/docs/concepts/)' "는 기술 'Compose' 의 허용 주소가 아니다"
+# shellcheck disable=SC2016
+check "TASK-87#2 출처가 그 기술의 허용 주소가 아니면(Dockerfile 규칙에 Compose 문서) 실패한다" t87_bites '^(\| DF-1 \|.*?)\]\(https://[^)]*\)' '\1](https://docs.docker.com/compose/how-tos/production/)' "는 기술 'Dockerfile' 의 허용 주소가 아니다"
 check "TASK-87#3 부딪히는 관례가 없는 규칙 ID 를 가리키면 실패한다" t87_bites '^\| GA-2 ' '| GA-99 ' "있는 규칙 ID 로 시작하지 않는다"
 check "TASK-87#3 인프라의 부딪히는 관례 소절을 지우면 실패한다" t87_bites '(^## 인프라$[\s\S]*?)^### 저장소 결정과 부딪히는 관례$' '\1### 기타' "부딪히는 관례' 소절이 없다"
 
@@ -915,13 +925,13 @@ echo "conventions: $passes passed, $failures failed"
 #   한계: 버전 카탈로그(alias(libs…))로 옮기면 좌표가 이 파일에 없으니 이 함수를 같이 고친다(t85_all_classified 의 줄 수 하한이 그때 깨진다).
 #   프론트(TASK-86)는 fe_decls 가 frontend/package.json 의 dependencies·devDependencies 이름을 뽑고 fe_classify 가 소절·제외로 옮긴다
 #   (scripts 의 이름은 뽑지 않는다). 모르는 패키지는 '미분류' 라 t86_all_classified 가 실패한다. 인프라(TASK-87)는 infra_files 가 추적한
-#   Terraform·HCL·tfvars·YAML(backlog/ 빼고)·Dockerfile·Containerfile 경로를 뽑고 infra_classify 가 경로 꼴로 소절·제외를 정한다 — 모르는 YAML 은
+#   Terraform·HCL·tfvars·YAML(backlog/ 빼고)·Dockerfile·Containerfile 경로를 뽑고 infra_classify 가 경로 꼴로(Compose·Dockerfile 은 디렉터리가 아니라 파일 이름으로) 소절·제외를 정한다 — 모르는 YAML 은
 #   '미분류' 라 t87_all_classified 가 실패한다(새 설정 파일을 더한 사람이 소절이나 제외를 정한다). @tailwindcss/*·@testing-library/*·@stryker-mutator/*·
 #   @vitest/coverage-* 는 묶음 이름으로 받는다(백엔드 org.testcontainers:* 와 같은 정책) — 같은 묶음의 새 패키지는 실패 없이 그 소절로 가니, 다른 기술이면 갈래를 따로 둔다. 인프라 카드(TASK-87)가 case 갈래를 더한다.
 # 3 conv_lint
 #   설명: doc-5 의 표 형식(ID·갈래·규칙·출처·등급·확인·검사)을 기계로 본다. 규칙 내용이 맞는지는 독립 리뷰(DoD)의 몫이고, 여기서는 빈 칸·
 #   https 출처·등급과 기술별 허용 주소(TECH_SOURCES)·'날짜 · 버전'·갈래 이름·ID 중복·근거 링크가 저장소 안 실제 파일인지만 본다.
-#   검사 칸 첫머리(CHECK_STARTS)는 영역을 가리지 않는다 — 'ESLint ' 는 프론트(TASK-86), 'terraform '·'kubeconform' 은 인프라(TASK-87)를 위해 더했고,
+#   검사 칸 첫머리(CHECK_STARTS)는 영역을 가리지 않는다 — 'ESLint ' 는 프론트(TASK-86), 'terraform '·'kubeconform'·'actionlint' 는 인프라(TASK-87)를 위해 더했고,
 #   다른 영역 행에 적어도 형식으로는 통과한다.
 # 4 gap_lint
 #   설명: 격차 문서(docs/refactor-gap.md)의 영역 절(셸·Make TASK-88, 백엔드 TASK-89, 프론트 TASK-90)을 본다 — 격차 행이 관례 문서 규칙과 같은 ID·같은 순서로 1:1 인지, 격차 칸이
