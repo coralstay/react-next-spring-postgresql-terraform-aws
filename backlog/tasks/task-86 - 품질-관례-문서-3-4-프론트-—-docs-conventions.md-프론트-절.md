@@ -4,7 +4,7 @@ title: '[품질] 관례 문서 (3/4 프론트) — docs/conventions.md 프론트
 status: In Progress
 assignee: []
 created_date: '2026-12-25T03:03:00Z'
-updated_date: '2026-12-27T08:59:00Z'
+updated_date: '2026-12-27T10:25:00Z'
 labels:
   - quality
 dependencies:
@@ -52,3 +52,14 @@ documentation:
 4. make test(VM) 녹색, 독립 리뷰 서브에이전트(출처·규칙 정확성) 반영.
 범위 밖: 코드 변경, 새 도구 도입, 다른 영역.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+AC #1: docs/conventions.md ## 프론트 — 기술 9개(Next.js·React·TypeScript·Tailwind CSS·ESLint·TanStack Query·Vitest·Testing Library·Playwright) 소절. 목록은 conventions_test 의 fe_decls(frontend/package.json dependencies·devDependencies)·fe_classify 로 뽑고, 모르는 패키지면 실패(TASK-86#1 검사).
+AC #2: 규칙 37개 모두 공식 출처(원본 HTML 에서 id 앵커 확인)·확인 칸 '2026-12-27 · 웹판(저장소 판)'·검사 칸(ESLint 규칙은 저장소 설정에서 켜진 것만 — npx eslint --print-config 로 확인, 사람 판단, (제안) 도구). conv_lint 가 형식을 본다(TASK-86#2 검사).
+AC #3: 부딪히는 관례 3행 — NX-3 ↔ decision-10(쿼리 파라미터 라우팅), TL-1 ↔ docs/frontend.md(E2E data-testid), PW-3 ↔ docs/test-boundaries.md B9(직렬 E2E). 근거 링크는 저장소 안 실제 파일인지 conv_lint 가 본다(TASK-86#3 검사). 결정 없는 어긋남 예(ES-2·TL-1·TL-2·VT-3·RE-5)는 따로 적고 수는 TASK-90 몫.
+독립 리뷰 서브에이전트 지적 반영: 15건 모두 b1b430f(2/3) — NX-7 예 틀림(지움), PW-3 부딪힘 빠짐(더함), NX-6 서버 함수 맥락(잡히지 않은 예외·error 경계로 좁힘, notFound 는 규칙에서 빠져 부딪힘 행 불필요), NX-4 부딪힘 아님(지움), NX-2 선택지를 규칙처럼(고침), TanStack Query 제외 이유 틀림(소절 TQ-1·2 더함), 사본 검사 대조군이 깨짐(bad_copy_dir·copy_passes 로 고침 — TASK-84·85 사본에도 해당), RE-3 검사 칸·VT-3·TW-2·TW-4·TL-1 문구, 빠진 관례 NX-8·RE-7·TW-5 더함, 묶음 분류·'ESLint ' 정책은 노트·[한계]에 적음. VT-3 은 리뷰 제안과 달리 clearMocks 가 Vitest 웹판 기본 켜짐이라 그대로 적었다.
+범위 메모: 사본 검사 대조군 수정은 같은 검사 파일의 TASK-84·85 검사에도 걸치지만, 이 카드 검사(TASK-86#3 근거 링크)가 그것 없이 의미가 없어 함께 고쳤다. (1/3) 제목의 '규칙 33개'는 32개였다.
+make test(VM) all tests passed — b1b430f, rc=0(2060 s, VM 잠금 대기 포함): repo 243·source-header 20·deploy 157·tools 42·vm 146·platform 107·cost 68·sonar 92·conventions 93·test-layers 102 passed, Gradle BUILD SUCCESSFUL, vitest Test Files 62·Tests 826 passed.
+<!-- SECTION:NOTES:END -->
