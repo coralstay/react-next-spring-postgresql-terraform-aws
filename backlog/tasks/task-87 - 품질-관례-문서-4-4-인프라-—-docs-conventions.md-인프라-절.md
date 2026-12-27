@@ -4,7 +4,7 @@ title: '[품질] 관례 문서 (4/4 인프라) — docs/conventions.md 인프라
 status: In Progress
 assignee: []
 created_date: '2026-12-25T03:03:00Z'
-updated_date: '2026-12-27T16:08:00Z'
+updated_date: '2026-12-27T16:19:00Z'
 labels:
   - quality
 dependencies:
@@ -25,15 +25,15 @@ documentation:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 docs/conventions.md 에 인프라 절이 있고, 빌드·설정 파일에서 뽑은 이 영역 기술마다 소절이 있는지 테스트가 확인한다
-- [ ] #2 인프라 절의 모든 규칙에 공식 출처 링크·확인 날짜·문서 버전과 검사 방법(도구 이름 또는 '사람 판단')이 있다
-- [ ] #3 인프라 절에서 저장소 결정과 부딪히는 관례가 목록으로 있고 각각 실제 있는 결정·문서를 가리킨다(없으면 '없음'으로 적는다)
+- [x] #1 docs/conventions.md 에 인프라 절이 있고, 빌드·설정 파일에서 뽑은 이 영역 기술마다 소절이 있는지 테스트가 확인한다
+- [x] #2 인프라 절의 모든 규칙에 공식 출처 링크·확인 날짜·문서 버전과 검사 방법(도구 이름 또는 '사람 판단')이 있다
+- [x] #3 인프라 절에서 저장소 결정과 부딪히는 관례가 목록으로 있고 각각 실제 있는 결정·문서를 가리킨다(없으면 '없음'으로 적는다)
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 make test(VM) all tests passed 기록이 노트에 있다
-- [ ] #2 독립 리뷰 서브에이전트 지적 반영 기록이 노트에 있다
+- [x] #1 make test(VM) all tests passed 기록이 노트에 있다
+- [x] #2 독립 리뷰 서브에이전트 지적 반영 기록이 노트에 있다
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -63,3 +63,9 @@ AC #3: 부딪히는 관례 1행 — GA-2(남의 액션은 커밋 SHA) ↔ README
 범위 메모: doc-5 §2 는 Terraform 구조를 versions.tf 로 적어 공식(terraform.tf)과 다르다 — doc-5 는 이 카드 범위 밖이라 고치지 않았다(유저에게 알림). 사본 둘레 링크에 .github 같은 점 항목을 더했다(GA-2 근거 링크 때문).
 make test(VM) all tests passed — 4b2ed5d, rc=0(926 s): repo 243·source-header 20·deploy 157·tools 42·vm 146·platform 107·cost 68·sonar 92·conventions 125·test-layers 106 passed, Gradle BUILD SUCCESSFUL, vitest Test Files 62·Tests 826 passed.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+docs/conventions.md 에 ## 인프라 절을 더했다: 추적 파일에서 뽑은 기술 5개(Terraform·Kubernetes·Compose·Dockerfile·GitHub Actions — 뒤 둘은 유저 결정으로 추가) 소절, 규칙 42개마다 공식 출처·확인 날짜와 판·검사 방법, 부딪히는 관례 GA-2 ↔ README·ci.yml(메이저 판 태그), 결정 문서 없는 차이는 눈에 띈 예(TF-3·TF-5·K8-6·CO-1·CO-4·DF-3). conventions_test 에 인프라 분류·형식 검사·망가뜨린 사본 검사 14개, test_layers 에 D1·D2. 독립 리뷰 12건 반영, make test(VM) 녹색(4b2ed5d). 남은 결정: TF-5 출력 type 을 위한 Terraform 최소 판(1.10 → 1.15) 여부, doc-5 의 versions.tf 문구.
+<!-- SECTION:FINAL_SUMMARY:END -->
