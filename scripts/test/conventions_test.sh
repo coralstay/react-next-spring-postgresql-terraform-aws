@@ -397,7 +397,7 @@ if ubody is None:
 # 영역마다 단위 ID 머리글과 지킬 테스트로 받는 경로가 다르다(셸 절 단위가 B1 이나 Java 테스트를 적으면 실패)
 SH_TEST = (r"scripts/test/[a-z0-9_]+_test\.sh", "scripts/test/*_test.sh")
 JAVA_TEST = (r"backend/src/test/java/[A-Za-z0-9_/]+Test\.java", "backend/src/test/java/**/*Test.java")
-FE_TEST = (r"frontend/(src/[A-Za-z0-9_/.-]+\.test\.tsx?|e2e/[a-z0-9_-]+\.spec\.ts)", "frontend/src/**/*.test.ts(x)·frontend/e2e/*.spec.ts")
+FE_TEST = (r"frontend/(?!.*\.\.)(src/[A-Za-z0-9_/.-]+\.test\.tsx?|e2e/[a-z0-9_-]+\.spec\.ts)", "frontend/src/**/*.test.ts(x)·frontend/e2e/*.spec.ts")
 AREA_UNITS = {"셸·Make": ("S", [SH_TEST]), "백엔드": ("B", [SH_TEST, JAVA_TEST]), "프론트": ("F", [SH_TEST, FE_TEST])}
 if area not in AREA_UNITS:
     print(f"영역 '{area}' 의 단위 머리글·테스트 경로가 정해지지 않았다(AREA_UNITS)"); sys.exit(1)
@@ -672,13 +672,20 @@ no_fe_tool_dep() {
   local hits
   hits="$(fe_decls "$1" | grep -xE 'prettier|prettier-plugin-tailwindcss|@tanstack/eslint-plugin-query|eslint-plugin-testing-library')"
   [ -z "$hits" ] || { echo "제안만 한 도구 패키지가 package.json 에 있다: $hits"; return 1; }
+  # Prettier·옛 ESLint 는 package.json 의 최상위 키도 설정으로 읽는다
+  hits="$(python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); [print(k) for k in ("prettier", "eslintConfig") if k in d]' "$1")"
+  [ -z "$hits" ] || { echo "도구 설정 키가 package.json 에 있다: $hits"; return 1; }
 }
 t90_no_fe_tool_dep() { no_fe_tool_dep frontend/package.json; }
 t90_no_fe_tool_dep_bites() {
   local f="$TMP/fe-package.json" d
-  for d in prettier-plugin-tailwindcss @tanstack/eslint-plugin-query eslint-plugin-testing-library; do
+  for d in prettier prettier-plugin-tailwindcss @tanstack/eslint-plugin-query eslint-plugin-testing-library; do
     printf '{"devDependencies": {"eslint": "9", "%s": "1"}}\n' "$d" >"$f"
     if no_fe_tool_dep "$f" >/dev/null; then echo "$d 를 통과시켰다"; return 1; fi
+  done
+  for d in '"prettier": {"semi": false}' '"eslintConfig": {}'; do
+    printf '{"devDependencies": {"eslint": "9"}, %s}\n' "$d" >"$f"
+    if no_fe_tool_dep "$f" >/dev/null; then echo "설정 키 $d 를 통과시켰다"; return 1; fi
   done
   printf '%s\n' '{"scripts": {"prettier": "x"}, "devDependencies": {"eslint-config-next": "16"}}' >"$f"
   no_fe_tool_dep "$f"
@@ -811,6 +818,9 @@ check "TASK-90#2 지킬 프론트 테스트 파일이 없으면 실패한다" t9
 # shellcheck disable=SC2016 # 백틱은 마크다운 글자다 — 펼치지 않는다
 check "TASK-90#2 지킬 테스트가 화면 코드면 실패한다" t90_bites '^(\| F1 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`frontend/src/components/board/post-editor.tsx`' "지킬 테스트는 scripts/test/*_test.sh 나 frontend/src/**/*.test.ts(x)·frontend/e2e/*.spec.ts 여야 한다"
 # shellcheck disable=SC2016 # 백틱은 마크다운 글자다 — 펼치지 않는다
+# shellcheck disable=SC2016 # 백틱은 마크다운 글자다 — 펼치지 않는다
+check "TASK-90#2 지킬 테스트 경로에 .. 가 있으면 실패한다" t90_bites '^(\| F1 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`frontend/src/../src/app/page.test.tsx`' "지킬 테스트는 scripts/test/*_test.sh 나 frontend/src/**/*.test.ts(x)·frontend/e2e/*.spec.ts 여야 한다"
+# shellcheck disable=SC2016 # 백틱은 마크다운 글자다 — 펼치지 않는다
 check "TASK-90#2 셸·Make 절 단위는 프론트 테스트를 지킬 테스트로 받지 않는다" t88_bites '^(\| S1 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`frontend/src/app/page.test.tsx`' "지킬 테스트는 scripts/test/*_test.sh 여야 한다"
 check "TASK-90#2 프론트 격차 행이 단위 표에 없는 후보를 가리키면 실패한다" t90_bites '^(\| RE-5 \|.*\| )F1 \|$' '\1F99 |' "후보 단위 F99 가 단위 표에 없다"
 check "TASK-90#3 프론트 도구 제안의 한계 칸을 비우면 실패한다" t90_bites '^(\| prettier-plugin-tailwindcss[^|]*\|[^|]*\|[^|]*\|[^|]*\| )[^|]+\|' '\1 |' "'한계 (Limit)' 칸이 비었다"
@@ -863,4 +873,5 @@ echo "conventions: $passes passed, $failures failed"
 # 9 no_fe_tool_dep
 #   설명: TASK-90#3 도 도구를 제안만 한다 — 설정 파일 이름(FE_TOOL_CONFIGS: prettier 설정·옛 .eslintrc)과 함께, package.json 의 dependencies·devDependencies
 #   (fe_decls — scripts 이름은 보지 않는다)에 제안한 패키지(prettier·prettier-plugin-tailwindcss·@tanstack/eslint-plugin-query·eslint-plugin-testing-library)가
-#   이름 그대로(-x) 없는지 본다. 한계: npx 로 임시 실행한 흔적이나 전역 설치는 보지 않는다.
+#   이름 그대로(-x) 없는지, Prettier·옛 ESLint 가 설정으로 읽는 최상위 키(prettier·eslintConfig)가 없는지 본다.
+#   한계: npx 로 임시 실행한 흔적이나 전역 설치, eslint.config.mjs 안에서 더한 플러그인은 보지 않는다(플러그인을 쓰려면 의존성이 들어 이 검사가 대신 잡는다).
