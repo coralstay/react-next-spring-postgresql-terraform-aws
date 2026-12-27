@@ -354,11 +354,20 @@ UHEAD = ["단위", "하는 일", "규칙", "예상 파일 수", "지킬 테스�
 urows = table(ubody, UHEAD, "후보 단위") if ubody is not None else []
 if ubody is None:
     errors.append("'### 리팩토링 후보 단위' 소절이 없다")
+# 영역마다 단위 ID 머리글과 지킬 테스트로 받는 경로가 다르다(셸 절 단위가 B1 이나 Java 테스트를 적으면 실패)
+SH_TEST = (r"scripts/test/[a-z0-9_]+_test\.sh", "scripts/test/*_test.sh")
+JAVA_TEST = (r"backend/src/test/java/[A-Za-z0-9_/]+Test\.java", "backend/src/test/java/**/*Test.java")
+AREA_UNITS = {"셸·Make": ("S", [SH_TEST]), "백엔드": ("B", [SH_TEST, JAVA_TEST])}
+if area not in AREA_UNITS:
+    print(f"영역 '{area}' 의 단위 머리글·테스트 경로가 정해지지 않았다(AREA_UNITS)"); sys.exit(1)
+prefix, test_kinds = AREA_UNITS[area]
+test_re = "|".join(k[0] for k in test_kinds)
+test_desc = " 나 ".join(k[1] for k in test_kinds)
 uids = [r[0] for r in urows]
 for r in urows:
     uid, _, rules, files, tests, risk, prio = r
-    if not re.fullmatch(r"[A-Z]\d+(-\d+)?", uid):
-        errors.append(f"단위 '{uid}': ID 는 <영역 머리글><n> 이나 <영역 머리글><n>-<k> 여야 한다(예: S1, B2-1)")
+    if not re.fullmatch(rf"{prefix}\d+(-\d+)?", uid):
+        errors.append(f"단위 '{uid}': ID 는 {prefix}<n> 이나 {prefix}<n>-<k> 여야 한다(이 영역의 머리글 {prefix})")
     if uids.count(uid) > 1:
         errors.append(f"단위 {uid}: ID 가 겹친다")
     for rid in ids(rules):
@@ -372,8 +381,8 @@ for r in urows:
     if tests and not ts:
         errors.append(f"단위 {uid}: 지킬 테스트에 백틱으로 감싼 테스트 파일이 없다")
     for p in ts:
-        if not re.fullmatch(r"scripts/test/[a-z0-9_]+_test\.sh|backend/src/test/java/[A-Za-z0-9_/]+Test\.java", p):
-            errors.append(f"단위 {uid}: 지킬 테스트는 scripts/test/*_test.sh 나 backend/src/test/java/**/*Test.java 여야 한다: {p}")
+        if not re.fullmatch(test_re, p):
+            errors.append(f"단위 {uid}: 지킬 테스트는 {test_desc} 여야 한다: {p}")
         elif not os.path.isfile(p):
             errors.append(f"단위 {uid}: 지킬 테스트 파일이 없다: {p}")
     if risk and risk not in ("낮음", "중간", "높음"):
@@ -513,7 +522,7 @@ t88_no_tool_config_bites() {
 }
 
 # 백엔드 품질 도구(제안만 했다 — TASK-89#3)의 설정 파일 이름과 Gradle 플러그인
-BE_TOOL_CONFIGS='(^|/)(checkstyle[^/]*\.xml|suppressions[^/]*\.xml|pmd[^/]*\.xml|spotbugs[^/]*\.xml|\.?errorprone[^/]*)$|^backend/config/'
+BE_TOOL_CONFIGS='(^|/)(checkstyle[^/]*\.xml|google_checks\.xml|sun_checks\.xml|[^/]*ruleset[^/]*\.xml|suppressions[^/]*\.xml|pmd[^/]*\.xml|spotbugs[^/]*\.xml|\.?errorprone[^/]*|([^/]+\.)?init\.gradle(\.kts)?)$|^backend/config/'
 t89_gap_ok() { gap_lint "$DOC" "$GAP_DOC" "$BE_AREA"; }
 # 격차 문서의 백엔드 절을 망가뜨린 사본으로 본다. t88_bites 가 읽는 AREA 를 이 함수 안에서만 백엔드로 바꾼다(t85_bites 와 같은 방식).
 t89_bites() {
@@ -525,12 +534,18 @@ t89_no_tool_config_bites() {
   if printf 'backend/build.gradle.kts\nbackend/config/checkstyle/checkstyle.xml\n' | no_tool_config "$BE_TOOL_CONFIGS" >/dev/null; then
     echo "checkstyle.xml 을 통과시켰다"; return 1
   fi
+  local f
+  for f in google_checks.xml backend/pmd-ruleset.xml quality.init.gradle.kts; do
+    if printf 'backend/build.gradle.kts\n%s\n' "$f" | no_tool_config "$BE_TOOL_CONFIGS" >/dev/null; then echo "$f 를 통과시켰다"; return 1; fi
+  done
   printf 'backend/build.gradle.kts\ndocs/checkstyle-notes.md\n' | no_tool_config "$BE_TOOL_CONFIGS"
 }
 # 빌드 파일에 품질 도구 플러그인(Checkstyle·PMD·SpotBugs·Error Prone·Spotless)이 없으면 0. 인자: 빌드 파일.  # ---- 8
 no_quality_plugin() {
   local hits
-  hits="$(grep -nE '^[[:space:]]*(checkstyle|pmd)[[:space:]]*$|id\("(com\.github\.spotbugs|net\.ltgt\.errorprone|com\.diffplug\.spotless)"\)' "$1")"
+  # 주석 줄(// …)은 뺀다. 코어 플러그인은 맨 이름·`이름`·id("이름") 꼴, 뒤에 줄 끝 주석이나 설정 블록({)이 와도 잡는다
+  # shellcheck disable=SC2016 # 백틱은 Kotlin 백틱 이름 글자다 — 펼치지 않는다
+  hits="$(grep -nE '^[[:space:]]*(`?(checkstyle|pmd)`?|id\("(checkstyle|pmd)"\))[[:space:]]*(//.*|\{.*)?$|id\("(com\.github\.spotbugs|net\.ltgt\.errorprone|com\.diffplug\.spotless)"\)|error_prone_core|errorprone\(' "$1" | grep -vE '^[0-9]+:[[:space:]]*//')"
   [ -z "$hits" ] || { echo "품질 도구 플러그인이 빌드 파일에 있다: $hits"; return 1; }
 }
 t89_no_quality_plugin() { no_quality_plugin backend/build.gradle.kts; }
@@ -540,7 +555,13 @@ t89_no_quality_plugin_bites() {
   if no_quality_plugin "$f" >/dev/null; then echo "checkstyle 플러그인을 통과시켰다"; return 1; fi
   printf '%s\n' 'plugins {' '	id("net.ltgt.errorprone") version "4.0.0"' '}' >"$f"
   if no_quality_plugin "$f" >/dev/null; then echo "errorprone 플러그인을 통과시켰다"; return 1; fi
-  printf '%s\n' 'plugins {' '	java' '	// checkstyle 은 TASK-89 제안만' '}' >"$f"
+  local line
+  # shellcheck disable=SC2016 # 백틱은 Kotlin 백틱 이름 글자다 — 펼치지 않는다
+  for line in '	id("checkstyle")' '	checkstyle  // 품질' '	`checkstyle`' 'checkstyle {' '	errorprone("com.google.errorprone:error_prone_core:2.36.0")'; do
+    printf '%s\n' 'plugins {' '	java' "$line" '}' >"$f"
+    if no_quality_plugin "$f" >/dev/null; then echo "통과시켰다: $line"; return 1; fi
+  done
+  printf '%s\n' 'plugins {' '	java' '	// checkstyle 은 TASK-89 제안만' '	// errorprone("…:error_prone_core") 도 제안만' '}' >"$f"
   no_quality_plugin "$f"
 }
 
@@ -609,8 +630,11 @@ check "TASK-88#1 격차가 0 인데 수로 적으면 실패한다" t88_bites '^\
 check "TASK-88#1 잰 명령이 읽기 도구로 시작하지 않으면(예: true) 실패한다" t88_bites '^(\| SH-3 \|[^|]*\| )`[^`]*`' '\1`true`' "잰 명령은"
 check "TASK-88#1 어느 행도 가리키지 않는 잰 명령 블록이 있으면 실패한다" t88_bites '^(\| SH-6 \|[^|]*\| )명령 M-1' '\1명령 M-2' "M-1: 어느 격차 행도 가리키지 않는 잰 명령이다"
 # shellcheck disable=SC2016 # 백틱은 마크다운 글자다 — 펼치지 않는다
-check "TASK-88#2 지킬 테스트가 테스트 파일이 아니면(README.md) 실패한다" t88_bites '^(\| S2 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`README.md`' "지킬 테스트는 scripts/test/*_test.sh 나"
+check "TASK-88#2 지킬 테스트가 테스트 파일이 아니면(README.md) 실패한다" t88_bites '^(\| S2 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`README.md`' "지킬 테스트는 scripts/test/*_test.sh 여야 한다"
 check "TASK-88#3 도구 소절에 '없음' 줄이 있어도 표는 검사한다" t88_bites '^(\| 도구 \|.*\n\|---.*\n)(\| ShellCheck[^|]*\|[^|]*\|[^|]*\|[^|]*\| )[^|]+\|' '없음\n\1\2 |' "'한계 (Limit)' 칸이 비었다"
+check "TASK-89#2 셸·Make 절 단위가 다른 영역 머리글(B1)이면 실패한다" t88_bites '^\| S1 \|' '| B1 |' "ID 는 S<n>"
+# shellcheck disable=SC2016 # 백틱은 마크다운 글자다 — 펼치지 않는다
+check "TASK-89#2 셸·Make 절 단위가 Java 테스트를 지킬 테스트로 적으면 실패한다" t88_bites '^(\| S2 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`backend/src/test/java/com/example/board/HealthEndpointTest.java`' "지킬 테스트는 scripts/test/*_test.sh 여야 한다"
 check "TASK-88#3 셸 도구 설정 파일(.shellcheckrc·.editorconfig)이 저장소에 없다" t88_no_tool_config
 check "TASK-88#3 도구 설정 파일 검사는 .shellcheckrc 를 잡고 비슷한 이름은 넘긴다" t88_no_tool_config_bites
 
@@ -622,12 +646,12 @@ check "TASK-89#1 백엔드 명령 M-n 의 코드 블록이 없으면 실패한�
 # shellcheck disable=SC2016 # 백틱은 마크다운 글자다 — 펼치지 않는다
 check "TASK-89#1 백엔드 표본 파일이 없으면 실패한다" t89_bites '표본: `backend/src/test/java/com/example/board/common/ParameterErrorTest.java`' '표본: `backend/src/test/java/없는Test.java`' "표본 파일이 없다"
 check "TASK-89#1 백엔드 격차 칸이 수나 '격차 없음' 이 아니면 실패한다" t89_bites '^\| SB-3 \| 7 곳' '| SB-3 | 몇 곳' "격차 칸은"
-check "TASK-89#2 백엔드 단위 ID 가 영역 머리글 꼴이 아니면 실패한다" t89_bites '^\| B3 \|' '| b3 |' "ID 는 <영역 머리글>"
-check "TASK-89#2 백엔드 예상 파일 수가 한 PR 크기(10)를 넘으면 실패한다" t89_bites '^(\| B1 \|[^|]*\|[^|]*\| )8 \|' '\g<1>11 |' "예상 파일 수는 1~10"
+check "TASK-89#2 백엔드 단위 ID 가 영역 머리글 꼴이 아니면 실패한다" t89_bites '^\| B3 \|' '| b3 |' "ID 는 B<n>"
+check "TASK-89#2 백엔드 예상 파일 수가 한 PR 크기(10)를 넘으면 실패한다" t89_bites '^(\| B1 \|[^|]*\|[^|]*\| )10 \|' '\g<1>11 |' "예상 파일 수는 1~10"
 # shellcheck disable=SC2016 # 백틱은 마크다운 글자다 — 펼치지 않는다
 check "TASK-89#2 지킬 Java 테스트 파일이 없으면 실패한다" t89_bites '^(\| B3 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`backend/src/test/java/com/example/board/NothereTest.java`' "지킬 테스트 파일이 없다"
 # shellcheck disable=SC2016 # 백틱은 마크다운 글자다 — 펼치지 않는다
-check "TASK-89#2 지킬 테스트가 main 코드면 실패한다" t89_bites '^(\| B3 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`backend/src/main/java/com/example/board/BoardApplication.java`' "지킬 테스트는 scripts/test/*_test.sh 나"
+check "TASK-89#2 지킬 테스트가 main 코드면 실패한다" t89_bites '^(\| B3 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`backend/src/main/java/com/example/board/BoardApplication.java`' "지킬 테스트는 scripts/test/*_test.sh 나 backend/src/test/java/**/*Test.java 여야 한다"
 check "TASK-89#2 백엔드 격차 행이 단위 표에 없는 후보를 가리키면 실패한다" t89_bites '^(\| TC-1 \|.*\| )B3 \|$' '\1B99 |' "후보 단위 B99 가 단위 표에 없다"
 check "TASK-89#3 백엔드 도구 제안의 한계 칸을 비우면 실패한다" t89_bites '^(\| Error Prone[^|]*\|[^|]*\|[^|]*\|[^|]*\| )[^|]+\|' '\1 |' "'한계 (Limit)' 칸이 비었다"
 check "TASK-89#3 백엔드 도구 설정 파일(checkstyle·pmd·spotbugs·errorprone)이 저장소에 없다" t89_no_tool_config
@@ -654,8 +678,8 @@ echo "conventions: $passes passed, $failures failed"
 # 4 gap_lint
 #   설명: 격차 문서(docs/refactor-gap.md)의 영역 절(셸·Make TASK-88, 백엔드 TASK-89)을 본다 — 격차 행이 관례 문서 규칙과 같은 ID·같은 순서로 1:1 인지, 격차 칸이
 #   '<수> <단위>' 나 '격차 없음' 인지, 잰 방법이 백틱 명령·'명령 M-n'(그 소절과 bash 블록이 있어야)·'표본:'(파일이 있어야)인지,
-#   후보 칸과 단위 표의 규칙 칸이 서로를 가리키는지, 단위 ID 가 영역 머리글(S·B 등) + 수인지, 단위마다 파일 수 1~10·있는 테스트 파일
-#   (scripts/test/*_test.sh 나 backend/src/test/java/**/*Test.java)·위험·우선순위가 있는지,
+#   후보 칸과 단위 표의 규칙 칸이 서로를 가리키는지, 단위 ID 가 그 영역 머리글(AREA_UNITS: 셸·Make S, 백엔드 B) + 수인지, 단위마다
+#   파일 수 1~10·그 영역이 받는 경로의 있는 테스트 파일(셸·Make 는 scripts/test/*_test.sh 만, 백엔드는 Java 테스트도)·위험·우선순위가 있는지,
 #   도구 제안이 Why·How·Verify·Limit 표인지(표가 있으면 '없음' 줄이 있어도 표를 본다), 잰 명령이 읽기 도구로 시작하는지, 가리키지 않는 M-n 블록이 없는지.
 #   한계: 명령을 돌려 수가 맞는지(도구 판이 달라 make test 에서 재현되지 않는 것이 있다), 칸 글에 알맹이가 있는지는 보지 않는다 — 독립 리뷰의 몫.
 # 5 t84_bites
@@ -669,5 +693,6 @@ echo "conventions: $passes passed, $failures failed"
 #   셸·Make 절에도 같은 이름의 소절('저장소 결정과 부딪히는 관례')이 있어, 그 소절을 지우는 식은 '## 백엔드' 뒤의 것만 겨눈다.
 # 8 no_quality_plugin
 #   설명: TASK-89#3 은 새 도구를 제안만 하고 저장소에 들이지 않는다 — 설정 파일 이름(BE_TOOL_CONFIGS)과 함께, 빌드 파일에 Checkstyle·PMD 코어 플러그인
-#   (plugins 블록의 맨 이름 줄)이나 SpotBugs·Error Prone·Spotless 플러그인 id 가 없는지 본다. 주석 줄(// …)은 줄 첫머리가 이름이 아니라 걸리지 않는다.
+#   (맨 이름·백틱 이름·id("…") 줄, 줄 끝 주석이나 설정 블록이 붙어도)·SpotBugs·Error Prone·Spotless 플러그인 id·error_prone_core 의존성이 없는지 본다.
+#   주석 줄(// …)은 뺀다. 설정 파일 이름에는 Checkstyle 내장 설정을 꺼내 둔 것(google_checks.xml 등)·PMD ruleset·init 스크립트도 든다.
 #   한계: 다른 빌드 파일이나 init 스크립트로 들인 도구는 보지 않는다.

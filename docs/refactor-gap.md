@@ -234,7 +234,7 @@ PY
 
 ## 백엔드
 
-잰 날: 2026-12-27, 커밋 `d0158fd`(TASK-89 In Progress) 위. 대상: 추적 `backend/*.java` 379개(main 181 · test 198 — 카드의 391 은 만들 때 센 값), `build.gradle.kts`·`settings.gradle.kts`, Flyway SQL 16개. 도구는 설치하지 않고 `git grep`·`python3` 어림 스크립트로 쟀다(주석·문자열 글자는 지우고 센다) — 어림이라 놓치는 꼴이 있을 수 있다(아래 새 도구 제안). GR-3 만 Gradle 판 목록·플러그인 포털을 네트워크로 읽는다.
+잰 날: 2026-12-27, 커밋 `d0158fd`(TASK-89 In Progress) 위. 대상: 추적 `backend/*.java` 379개(main 181 · test 198 — 카드의 391 은 만들 때 센 값), `build.gradle.kts`·`settings.gradle.kts`, Flyway SQL 16개. 도구는 설치하지 않고 `git grep`·`python3` 어림 스크립트로 쟀다(주석·문자열 글자는 지우고 센다) — 어림이라 놓치는 꼴이 있을 수 있다(아래 새 도구 제안). GR-3 만 Gradle 판 목록·플러그인 포털을 네트워크로 읽는다. 결정 문서(관례 문서의 "저장소 결정과 부딪히는 관례" 행)가 있는 어긋남은 격차로 세지 않고 칸에 적어만 둔다 — 결정 문서 없이 "눈에 띈 예"로만 적힌 것(JV-3·JV-4·JV-5·GR-4·GR-5·GR-7 등)은 센다.
 
 ### 격차
 
@@ -246,22 +246,22 @@ PY
 | JV-4 | 27947 줄(374 파일이 탭으로 들여쓴다 — Spring 쪽 모양) | `git grep -hP '^\t' -- 'backend/*.java' \| wc -l` | B5 |
 | JV-5 | 2824 줄(100자 넘음, 331 파일 · 그중 주석 683 줄 — 탭 하나를 2칸으로 센 길이, `package`·`import`·텍스트 블록·긴 URL 줄은 뺐다) | 명령 M-3 | B5 |
 | JV-6 | 격차 없음(중괄호 없는 `if`·`else`·`for`·`while`·`do` 0 — 조건이 여러 줄인 것은 어림 검사가 넘긴다) | 명령 M-4 | 없음 |
-| JV-7 | 격차 없음(어림: `equals`·`hashCode`·`toString` 재정의 모두 `@Override` — 인터페이스 구현 메서드는 컴파일러 정보 없이 못 잰다, 아래 도구 제안) | 명령 M-5 | 없음 |
+| JV-7 | 격차 없음(어림: `equals`·`hashCode`·`toString`, 같은 저장소에 선언된 인터페이스의 구현 메서드, 레코드 접근자 재정의 모두 `@Override` — JDK·Spring 인터페이스 구현은 컴파일러 정보 없이 못 잰다, 아래 도구 제안) | 명령 M-5 | 없음 |
 | JV-8 | 격차 없음(빈 `catch` 0 · 몸통이 주석뿐인 2 곳은 이유를 적었다 — 규칙이 허용) | 명령 M-6 | 없음 |
 | JV-9 | 격차 없음(`Optional` 필드 0 · 인자 0 · `Optional` 을 돌려주는 메서드의 `return null` 0) | 명령 M-7 | 없음 |
-| JV-10 | 379 곳(main 의 public 최상위 타입 175 중 172 · public 메서드(재정의 뺌) 313 중 207, 72 파일에 Javadoc 이 없다 — 타입 설명은 저장소 결정(YAML 머리·설계 메모, 관례 문서 JV-10 행)이지만 그 결정은 멤버 Javadoc 은 남긴다고 했다) | 명령 M-8 | B6 |
+| JV-10 | 207 메서드(main 의 public 메서드(재정의 뺌) 313 중, 72 파일 — 저장소 결정은 멤버 Javadoc 을 남긴다고 했다 · 그중 `get`·`is` 접근자 93 은 규칙이 빼도 된다는 "뻔한 멤버"일 수 있다 · public 생성자 70 중 69 도 없지만 규칙이 따로 말하지 않아 세지 않았다 · 최상위 타입 172/175 는 저장소 결정(YAML 머리·설계 메모, 관례 문서 JV-10 행)이라 세지 않았다) | 명령 M-8 | B6 |
 | SB-1 | 격차 없음(`@SpringBootApplication` 은 루트 패키지 `com.example.board` 의 `BoardApplication` 하나 · 패키지 없는 파일 0) | `git grep -l '@SpringBootApplication' -- 'backend/src/main/*.java'`; `git grep -L '^package ' -- 'backend/*.java' \| wc -l` | 없음 |
 | SB-2 | 격차 없음(main 의 `@Autowired` 2 곳은 생성자 · 테스트 클래스의 필드 주입 305 곳은 Spring TestContext 가 테스트 클래스에 허용하는 방식이라 뺐다) | `git grep -n -A1 '@Autowired' -- 'backend/src/main/*.java'` | 없음 |
-| SB-3 | 7 곳(자기 설정 키 `app.*` 를 `@Value` 로 하나씩 받는다, 7 파일 · `@ConfigurationProperties` 타입은 이미 8 개 — `server.error.path` 는 Boot 키라 뺐다) | `git grep -nE '@Value\("\$\{app\.' -- 'backend/src/main/*.java' \| wc -l` | B2-1, B2-2 |
+| SB-3 | 7 곳(자기 설정 키 `app.*` 를 `@Value` 로 하나씩 받는다, 7 파일 · `@ConfigurationProperties` 타입은 이미 8 개 — `server.error.path` 는 Boot 키라 뺐고, `ProductionMode`·`ProductionSafetyCheck` 의 `Environment.getProperty("app.…")` 는 바인딩 전 단계(빈 팩토리 후처리·기동 검사)라 뺐다) | `git grep -nE '@Value\("\$\{app\.' -- 'backend/src/main/*.java' \| wc -l` | B2-1, B2-2 |
 | SB-4 | 격차 없음(`spring.jpa.open-in-view=false`) | `git grep -n 'spring.jpa.open-in-view' -- backend/src/main/resources` | 없음 |
 | SB-5 | 격차 없음(통합 테스트 91 개가 `@IntegrationTest` 로 컨텍스트 하나를 같이 쓴다(TASK-2) · 표본 5 개 모두 MVC 한 조각이 아니라 보안 필터·DB·픽스처·시계 빈을 같이 본다 — 슬라이스로 바꿀 만한 것이 표본에 없다 · 슬라이스 14 개(`@WebMvcTest` 8 · `@DataJpaTest` 6)는 따로 있다) | 표본: `backend/src/test/java/com/example/board/common/ParameterErrorTest.java`, `backend/src/test/java/com/example/board/common/PagingLimitTest.java`, `backend/src/test/java/com/example/board/common/RequestBodyStrictnessTest.java`, `backend/src/test/java/com/example/board/common/ClockBeanTest.java`, `backend/src/test/java/com/example/board/HealthEndpointTest.java` | 없음 |
 | SB-6 | 격차 없음(`@ExceptionHandler` 는 `@RestControllerAdvice` 인 `ApiExceptionHandler` 한 곳에만) | `git grep -l '@ExceptionHandler' -- 'backend/src/main/*.java'` | 없음 |
 | JPA-1 | 격차 없음(저장소 11 개 모두 `JpaRepository` 를 확장한 인터페이스 — 규칙은 CRUD 를 줄이고 싶을 때 `Repository` 를 고르라는 것이고, 표본에서 지우면 안 된다고 정한 엔티티(감사 로그 등)의 결정 문서는 없다) | 표본: `backend/src/main/java/com/example/board/admin/AdminActionRepository.java`, `backend/src/main/java/com/example/board/attachment/AttachmentRepository.java`, `backend/src/main/java/com/example/board/user/UserRepository.java` | 없음 |
-| JPA-2 | 격차 없음(파생 조회 28 개 · `@Query` 26 개 — 낱말 9 개 넘는 이름 3 개는 `…OrderByCreatedAtDescIdDesc` 같은 정렬 조건이라 읽을 만하다) | 명령 M-9 | 없음 |
-| JPA-3 | 23 메서드(`@Query` 26 개 중 트랜잭션 설정이 없다 — 읽기 20 · `@Modifying` 쓰기 3(`OtpChallengeRepository.release`, `RefreshTokenRepository.revokeFamily`·`revokeAllOfUser`) · 모두 부르는 서비스의 `@Transactional` 에 기댄다(부르는 곳은 확인하지 않았다), 트랜잭션 밖에서 부르면 쓰기는 `TransactionRequiredException`) | 명령 M-10 | B1 |
+| JPA-2 | 격차 없음(파생 조회 15 개 · `@Query` 26 개 — 낱말 9 개 넘는 파생 이름 3 개는 `…OrderByCreatedAtDescIdDesc` 같은 정렬 조건이라 읽을 만하다) | 명령 M-9 | 없음 |
+| JPA-3 | 38 메서드(저장소 인터페이스에 선언한 41 개(`@Query` 26 · 파생 15) 중 트랜잭션 설정이 없다, 10 파일 — 읽기 29 · 잠금 조회(`FOR UPDATE`·`FOR SHARE`) 6 · `@Modifying` 쓰기 3 · 잠금·쓰기를 부르는 곳은 모두 `@Transactional`(`MANDATORY` 포함)·`TransactionTemplate` 안이라 지금은 돈다(부르는 곳을 확인했다) — 트랜잭션 밖에서 부르면 쓰기는 `TransactionRequiredException`) | 명령 M-10 | B1 |
 | SS-1 | 격차 없음(`SecurityConfig` 의 필터 체인 하나가 `authorizeHttpRequests` 로 좁은 경로부터 적고 `anyRequest().authenticated()` 로 끝낸다) | 표본: `backend/src/main/java/com/example/board/security/SecurityConfig.java` | 없음 |
 | SS-2 | 격차 없음(`ignoring()` 0) | `git grep -n 'ignoring()' -- 'backend/src/main/*.java' \| wc -l` | 없음 |
-| SS-3 | 격차 없음(`csrf.spa()` 로 켜 두고, 빼는 것은 Bearer 요청·본문에 refresh 토큰을 싣는 갱신·`token=jwt` 모드 로그인뿐 — 브라우저 쿠키 인증 요청은 모두 보호) | 표본: `backend/src/main/java/com/example/board/security/SecurityConfig.java` | 없음 |
+| SS-3 | 격차 없음(`csrf.spa()` 로 켜 두고, 빼는 것은 Bearer 요청·본문에 refresh 토큰을 싣는 갱신·`token=jwt` 모드 로그인·로그인 모드의 `token=jwt` 휴대폰 확인뿐 — 브라우저 쿠키 인증 요청은 모두 보호) | 표본: `backend/src/main/java/com/example/board/security/SecurityConfig.java` | 없음 |
 | SS-4 | 격차 없음(`PasswordEncoderFactories.createDelegatingPasswordEncoder()` 하나만 쓴다) | `git grep -nE 'PasswordEncoder\(\|createDelegatingPasswordEncoder' -- 'backend/src/main/*.java'` | 없음 |
 | BV-1 | 1 곳(`AuthController.logout` 의 선택 본문 `@RequestBody(required = false) RefreshRequest` 에 `@Valid` 가 없다 — 달면 빈 토큰을 보낸 로그아웃이 400 이 돼 동작이 바뀐다 · 나머지 18 개는 `@Valid`) | 명령 M-11 | B6 |
 | BV-2 | 격차 없음(컨트롤러 밖 빈의 메서드 인자에 제약 애너테이션 0) | 명령 M-12 | 없음 |
@@ -271,14 +271,14 @@ PY
 | GR-4 | 1 파일(버전 카탈로그 `gradle/libs.versions.toml` 이 없고 판 12 줄이 `build.gradle.kts` 에 흩어져 있다) | `git ls-files '*libs.versions.toml' \| wc -l`; `grep -cE 'version "\|:[0-9][^"]*"\)' backend/build.gradle.kts` | B7 |
 | GR-5 | 1 곳(`repositories { mavenCentral() }` 가 `build.gradle.kts` 에 있다 — 프로젝트가 하나라 실제 차이는 없다) | `grep -n '^repositories' backend/build.gradle.kts` | B7 |
 | GR-6 | 격차 없음(`exclude` 4 개 모두 AWS SDK 두 의존성에만 `group`·`module` 을 함께 걸었다) | `grep -n 'exclude(' backend/build.gradle.kts` | 없음 |
-| GR-7 | 격차 없음(`.get()` 0) | `grep -c '\.get()' backend/build.gradle.kts` | 없음 |
+| GR-7 | 4 곳(설정 단계에서 `Provider` 의 값을 `getOrElse`·`orNull` 로 꺼낸다: 최상위 `val` 3 · `jacoco` 확장의 `isEnabled` 1 — `isEnabled` 는 `Provider` 를 받지 않는 boolean 이라 늦게 꺼낼 수 없다, 관례 문서도 눈에 띈 예로 적었다) | `grep -nE '\.(get\|getOrElse\|orNull)\b' backend/build.gradle.kts` | B7 |
 | FW-1 | 격차 없음(16 파일 모두 `V<n>__<설명>.sql`) | `git ls-files 'backend/src/main/resources/db/migration/*' \| grep -vcE '/V[0-9]+__[a-z0-9_]+\.sql$'` | 없음 |
 | FW-2 | 격차 없음(V1~V16 빠짐·겹침 없이 1씩 는다 — 0 을 앞에 채우지 않았지만 Flyway 는 숫자 순으로 적용한다) | 명령 M-14 | 없음 |
 | FW-3 | 격차 없음(마이그레이션 파일을 고친 커밋 0 — 운영에 적용됐는지와 무관하게 한 번도 안 고쳤다) | `git log --oneline --diff-filter=M -- backend/src/main/resources/db/migration \| wc -l` | 없음 |
 | JU-1 | 격차 없음(`public` 테스트 클래스·메서드 0, `private` 생명주기·테스트 메서드 0) | 명령 M-15 | 없음 |
 | JU-2 | 격차 없음(`try { … fail() } catch` 꼴 0 · `@Test(expected)` 0 — 예외 단언 139 개가 AssertJ·`assertThrows`) | 명령 M-15 | 없음 |
 | TC-1 | 5 곳(모두 `DockerImageName` 생성자이고 운영 판과 같은 `postgres:18-alpine` 이지만, 그 글자를 5 파일이 따로 적는다 — 상수 하나가 아니다) | `git grep -n '"postgres:18-alpine"' -- 'backend/src/test/*.java' \| wc -l` | B3 |
-| TC-2 | 4 파일(JPA 슬라이스 테스트가 컨테이너 `@Bean` 을 따로 둬 컨텍스트마다 컨테이너가 뜬다 — 저장소 결정, 관례 문서 SB-5(TC-2) 행·테스트 경계 지도) | `git grep -l 'new PostgreSQLContainer' -- 'backend/src/test/*.java' \| grep -vc TestcontainersConfiguration` | B6 |
+| TC-2 | 격차 없음(저장소 결정: JPA 슬라이스 테스트 4 파일이 컨테이너 `@Bean` 을 따로 둬 컨텍스트마다 컨테이너가 뜬다 — 관례 문서 SB-5(TC-2) 행·테스트 경계 지도가 근거, 결정이 있는 어긋남이라 세지 않는다) | `git grep -l 'new PostgreSQLContainer' -- 'backend/src/test/*.java' \| grep -vc TestcontainersConfiguration` | 없음 |
 | TC-3 | 격차 없음(`@ServiceConnection` 5 곳, `@DynamicPropertySource` 0) | `git grep -l '@DynamicPropertySource' -- 'backend/src/test/*.java' \| wc -l` | 없음 |
 
 ### 잰 명령
@@ -327,8 +327,9 @@ for f in files("backend/*.java"):
     if not at: continue
     n += 1
     groups = [g.split("\n") for g in "\n".join(lines[at[0]:at[-1] + 1]).split("\n\n")]
-    st = sorted(l for l in lines if l.startswith("import static "))
-    ns = sorted(l for l in lines if l.startswith("import ") and not l.startswith("import static "))
+    key = lambda l: l.rstrip(";")
+    st = sorted((l for l in lines if l.startswith("import static ")), key=key)
+    ns = sorted((l for l in lines if l.startswith("import ") and not l.startswith("import static ")), key=key)
     if groups != [g for g in (st, ns) if g]: bad.append(f)  # static 한 묶음 + non-static 한 묶음, 묶음 안 ASCII 순
 print(len(bad), "of", n)
 PY
@@ -389,6 +390,8 @@ PY
 
 #### M-5
 
+어림: implements·extends 가 있는 타입과 레코드에서, 부모 쪽 메서드 이름(Object 셋 + 같은 패키지·JDK·Spring 의 흔한 것은 모른다)을 알 수 없으니 "같은 파일에 선언된 인터페이스 메서드"와 Object·레코드 구성 요소 이름으로 재정의를 판정한다.
+
 ```bash
 python3 - <<'PY'
 import re, subprocess
@@ -398,10 +401,22 @@ def code(f):  # 주석·문자열 글자를 지우고 줄 번호는 남긴다
 def files(p):
     return subprocess.run(["git", "ls-files", p], capture_output=True, text=True).stdout.split()
 bad = []
+iface = {}
+for f in files("backend/src/main/*.java"):
+    t = code(f)
+    for m in re.finditer(r"\binterface\s+(\w+)[^{]*\{", t):
+        iface[m.group(1)] = set(re.findall(r"^\t+(?:default\s+)?[\w<>\[\], ?]+\s+(\w+)\s*\([^)]*\)\s*(?:;|\{)", t[m.end():], re.M))
 for f in files("backend/*.java"):
-    lines = open(f, encoding="utf-8").read().splitlines()
+    lines = open(f, encoding="utf-8").read().splitlines(); t = code(f)
+    supers = set(re.findall(r"\b(?:implements|extends)\s+([\w<>, .]+?)\s*\{", t))
+    names = {"equals", "hashCode", "toString"}
+    for s in supers:
+        for n in re.findall(r"\b([A-Z]\w*)", s): names |= iface.get(n, set())
+    rec = re.search(r"\brecord\s+\w+\s*\(([^)]*)\)", t)
+    if rec: names |= set(re.findall(r"(\w+)\s*(?:,|$)", rec.group(1).strip()))
     for i, l in enumerate(lines):
-        if re.match(r"\s*public\s+(boolean equals\(Object|int hashCode\(\)|String toString\(\))", l) and "@Override" not in "\n".join(lines[max(0, i - 3):i]):
+        m = re.match(r"\s+public\s+(?!static|class|record|interface|enum)[\w<>\[\], ?]+\s+(\w+)\s*\(", l)
+        if m and m.group(1) in names and "@Override" not in "\n".join(lines[max(0, i - 3):i]):
             bad.append(f"{f}:{i + 1}")
 print(len(bad)); print("\n".join(bad))
 PY
@@ -456,6 +471,8 @@ PY
 
 #### M-8
 
+최상위 타입 설명은 저장소 결정(YAML 머리·설계 메모)이라 세지 않고 참고로만 찍는다. 재정의 메서드는 규칙이 뺀다.
+
 ```bash
 python3 - <<'PY'
 import re, subprocess
@@ -464,21 +481,24 @@ def code(f):  # 주석·문자열 글자를 지우고 줄 번호는 남긴다
     return T.sub(lambda m: ("" if m.group(0)[0] == "/" else '""') + "\n" * m.group(0).count("\n"), open(f, encoding="utf-8").read())
 def files(p):
     return subprocess.run(["git", "ls-files", p], capture_output=True, text=True).stdout.split()
-nt = tt = nm = tm = 0; mf = set()
+nt = tt = nm = tm = acc = nc = tc = 0; mf = set()
 for f in files("backend/src/main/*.java"):
     lines = open(f, encoding="utf-8").read().splitlines()
     for i, l in enumerate(lines):
         top = re.match(r"public\s+(?:final\s+|abstract\s+|sealed\s+)*(class|interface|enum|record)\b", l)
-        meth = re.match(r"\s+public\s+(?!class|interface|enum|record)[\w<>\[\], ?]+\s+\w+\s*\(", l)
-        if not (top or meth) or (meth and "@Override" in "\n".join(lines[max(0, i - 3):i])): continue
+        meth = re.match(r"\s+public\s+(?!class|interface|enum|record)[\w<>\[\], ?]+\s+(\w+)\s*\(", l)
+        ctor = re.match(r"\s+public\s+([A-Z]\w*)\s*\(", l)
+        if not (top or meth or ctor) or (meth and "@Override" in "\n".join(lines[max(0, i - 3):i])): continue
         j = i - 1
         while j >= 0 and (lines[j].strip().startswith("@") or not lines[j].strip()): j -= 1
         doc = j >= 0 and lines[j].strip().endswith("*/") and "/**" in "\n".join(lines[max(0, j - 40):j + 1])
         if top: tt += 1; nt += not doc
+        elif ctor: tc += 1; nc += not doc
         else:
-            tm += 1; nm += not doc
-            if not doc: mf.add(f)
-print("types", nt, "of", tt, "methods", nm, "of", tm, "in", len(mf), "files")
+            tm += 1
+            if not doc:
+                nm += 1; mf.add(f); acc += bool(re.fullmatch(r"(get|is)[A-Z]\w*", meth.group(1)))
+print("methods", nm, "of", tm, "in", len(mf), "files", "accessors", acc, "| ctors", nc, "of", tc, "| types(결정)", nt, "of", tt)
 PY
 ```
 
@@ -492,14 +512,22 @@ def code(f):  # 주석·문자열 글자를 지우고 줄 번호는 남긴다
     return T.sub(lambda m: ("" if m.group(0)[0] == "/" else '""') + "\n" * m.group(0).count("\n"), open(f, encoding="utf-8").read())
 def files(p):
     return subprocess.run(["git", "ls-files", p], capture_output=True, text=True).stdout.split()
-names = [m.group(1) for f in files("backend/src/main/*Repository.java")
-         for m in re.finditer(r"\b((?:find|exists|count|delete|read|get|query|search|stream|remove)\w*?By\w+)\s*\(", code(f))]
+names = []
+for f in files("backend/src/main/*Repository.java"):
+    L = code(f).splitlines()
+    for i, l in enumerate(L):
+        m = re.match(r"\s+[\w<>\[\], ?]+\s+((?:find|exists|count|delete|read|get|query|search|stream|remove)\w*?By\w+)\s*\(", l)
+        j = i
+        while j > 0 and L[j - 1].strip().startswith(("@", '"', "+", ")")): j -= 1
+        if m and not any(x.strip().startswith("@Query") for x in L[j:i]): names.append(m.group(1))  # @Query 가 붙은 것은 파생이 아니다
 long = [n for n in names if len(re.findall(r"[A-Z]", n)) > 8]  # 낱말 9개 넘는 이름
 print(len(names), "derived", len(long), "long", long)
 PY
 ```
 
 #### M-10
+
+인터페이스에 선언한 메서드(@Query·파생·default) 가운데 트랜잭션 설정이 없는 것. 물려받은 CRUD 는 SimpleJpaRepository 설정을 쓰니 세지 않는다.
 
 ```bash
 python3 - <<'PY'
@@ -509,21 +537,23 @@ def code(f):  # 주석·문자열 글자를 지우고 줄 번호는 남긴다
     return T.sub(lambda m: ("" if m.group(0)[0] == "/" else '""') + "\n" * m.group(0).count("\n"), open(f, encoding="utf-8").read())
 def files(p):
     return subprocess.run(["git", "ls-files", p], capture_output=True, text=True).stdout.split()
-rd = []; wr = []; tot = 0
+rd = []; wr = []; lk = []; tot = 0; fs = set()
 for f in files("backend/src/main/*Repository.java"):
-    L = open(f, encoding="utf-8").read().splitlines()
+    L = code(f).splitlines()
+    if not re.search(r"\binterface\s+\w+\s+extends\s+[^{]*Repository\b", "\n".join(L)): continue  # Spring Data 저장소만
     if any(l.startswith("@Transactional") for l in L): continue  # 인터페이스 전체에 걸었다
     for i, l in enumerate(L):
-        if not l.strip().startswith("@Query"): continue
+        if not re.match(r"\t(?:default\s+)?[\w<>\[\], ?]+\s+\w+\s*\(", l) or re.match(r"\t(record|class|enum|interface)\s", l): continue
         j = i
-        while j > 0 and L[j - 1].strip().startswith("@"): j -= 1
-        k = i
-        while k + 1 < len(L) and L[k + 1].strip().startswith(("@", '"', "+")): k += 1
-        ann = [x.strip() for x in L[j:k + 1]]
+        while j > 0 and L[j - 1].strip().startswith(("@", '"', "+", ")")) or (j > 0 and L[j - 1].strip() == '""'): j -= 1
+        ann = [x.strip() for x in L[j:i]]
         tot += 1
-        if not any(a.startswith("@Transactional") for a in ann):
-            (wr if any(a.startswith("@Modifying") for a in ann) else rd).append(f"{f}:{i + 1}")
-print("no-tx read", len(rd), "write", len(wr), "of", tot); print("\n".join(rd + wr))
+        if any(a.startswith("@Transactional") for a in ann): continue
+        at = f"{f}:{i + 1}"; fs.add(f)
+        if any(a.startswith("@Modifying") for a in ann): wr.append(at)
+        elif any(a.startswith("@Lock") for a in ann) or re.search(r"For(Update|Share)", l): lk.append(at)
+        else: rd.append(at)
+print("no-tx read", len(rd), "lock", len(lk), "write", len(wr), "of", tot, "declared, files", len(fs)); print("\n".join(rd + lk + wr))
 PY
 ```
 
@@ -563,7 +593,13 @@ bad = []
 for f in files("backend/src/main/*.java"):
     t = code(f)
     if re.search(r"@(Rest)?Controller\b", t) or re.search(r"^@Validated", t, re.M): continue
-    if any(re.search(CON, m.group(1)) for m in re.finditer(r"\b\w+\s*\(([^()]*)\)\s*(?:throws [\w., ]+)?\{", t)): bad.append(f)
+    for m in re.finditer(r"\b\w+\s*\(", t):  # 괄호 깊이를 따라가 인자 목록 전체를 본다(@Size(max = …) 같은 괄호 포함), 레코드 머리는 뺀다
+        d = 0
+        for k in range(m.end() - 1, len(t)):
+            d += (t[k] == "(") - (t[k] == ")")
+            if d == 0: break
+        if not re.search(r"\brecord\s+$", t[max(0, m.start() - 8):m.start()]) and re.match(r"\s*(?:throws [\w., ]+)?\{", t[k + 1:]) and re.search(CON, t[m.end():k]):
+            bad.append(f); break
 print(len(bad), bad)
 PY
 ```
@@ -634,19 +670,19 @@ PY
 
 | 단위 | 하는 일 | 규칙 | 예상 파일 수 | 지킬 테스트 | 위험 | 우선순위 |
 |---|---|---|---|---|---|---|
-| B1 | 선언 쿼리의 트랜잭션: `@Query` 가 있는 저장소 8 개에 읽기 기본 `@Transactional(readOnly = true)` 를 걸고, `@Modifying` 쓰기 3 곳에 `@Transactional` 을 단다 | JPA-3 | 8 | `backend/src/test/java/com/example/board/admin/AdminRepositoryJpaTest.java`, `backend/src/test/java/com/example/board/attachment/AttachmentRepositoryJpaTest.java`, `backend/src/test/java/com/example/board/auth/RefreshTest.java`, `backend/src/test/java/com/example/board/auth/phone/OtpChallengeLifecycleTest.java` | 중간 | 1 |
-| B2-1 | 보안 쪽 자기 키(`app.security.cookie-secure` 2 곳·`app.client-ip.header`)를 `@ConfigurationProperties` 레코드 하나로 모아 주입한다 | SB-3 | 5 | `backend/src/test/java/com/example/board/post/ViewerKeysTest.java`, `backend/src/test/java/com/example/board/security/ClientIpResolverTest.java`, `backend/src/test/java/com/example/board/security/CsrfTest.java` | 중간 | 2 |
+| B1 | 선언 메서드의 트랜잭션: 선언 메서드가 있는 저장소 10 개에 읽기 기본 `@Transactional(readOnly = true)` 를 걸고, 잠금 조회 6·`@Modifying` 쓰기 3 에는 읽기-쓰기 `@Transactional` 을 메서드에 단다 | JPA-3 | 10 | `backend/src/test/java/com/example/board/admin/AdminRepositoryJpaTest.java`, `backend/src/test/java/com/example/board/attachment/AttachmentRepositoryJpaTest.java`, `backend/src/test/java/com/example/board/post/PostRepositoryJpaTest.java`, `backend/src/test/java/com/example/board/comment/CommentRepositoryJpaTest.java`, `backend/src/test/java/com/example/board/category/CategoryRepositoryJpaTest.java`, `backend/src/test/java/com/example/board/user/AccountRepositoriesJpaTest.java`, `backend/src/test/java/com/example/board/auth/RefreshTest.java`, `backend/src/test/java/com/example/board/auth/phone/OtpChallengeLifecycleTest.java`, `backend/src/test/java/com/example/board/auth/LoginSuspensionRaceTest.java`, `backend/src/test/java/com/example/board/post/PostLikeVisibilityLockTest.java`, `backend/src/test/java/com/example/board/post/PostConcurrentModificationTest.java`, `backend/src/test/java/com/example/board/attachment/OrphanAttachmentCleanupRaceTest.java` | 중간 | 1 |
+| B2-1 | 보안 쪽 자기 키(`app.security.cookie-secure` 2 곳·`app.client-ip.header`)를 `@ConfigurationProperties` 로 모아 주입한다 — 접두어가 달라 레코드 둘이거나 `app` 아래 중첩 레코드 | SB-3 | 6 | `backend/src/test/java/com/example/board/post/ViewerKeysTest.java`, `backend/src/test/java/com/example/board/security/ClientIpResolverTest.java`, `backend/src/test/java/com/example/board/security/CsrfTest.java` | 중간 | 2 |
 | B2-2 | 나머지 자기 키(`app.admin.email`·`app.public-base-url`·`app.request.max-body-size`·`app.db.lock-timeout`)를 같은 방식으로 | SB-3 | 6 | `backend/src/test/java/com/example/board/auth/AdminBootstrapTest.java`, `backend/src/test/java/com/example/board/common/RequestBodyLimitTest.java`, `backend/src/test/java/com/example/board/auth/oauth/OAuth2LoginTest.java`, `backend/src/test/java/com/example/board/common/MigrationJobTest.java` | 중간 | 2 |
-| B3 | PostgreSQL 이미지 이름을 `TestcontainersConfiguration` 의 상수 하나로 모으고 JPA 테스트 4 곳이 그것을 쓴다 | TC-1 | 5 | `backend/src/test/java/com/example/board/admin/AdminRepositoryJpaTest.java`, `backend/src/test/java/com/example/board/attachment/AttachmentRepositoryJpaTest.java`, `backend/src/test/java/com/example/board/user/AccountRepositoriesJpaTest.java`, `backend/src/test/java/com/example/board/post/PostRepositoryJpaTest.java` | 낮음 | 1 |
-| B4 | Gradle 9.7.1 → 9.9.x(래퍼), Boot 플러그인 4.1.1 → 4.1 줄 최신, sonarqube 플러그인 7.5 → 7.6 | GR-3 | 4 | `scripts/test/sonar_test.sh`, `scripts/test/repo_test.sh`, `backend/src/test/java/com/example/board/HealthEndpointTest.java` | 중간 | 2 |
+| B3 | PostgreSQL 이미지 이름을 `TestcontainersConfiguration` 의 상수 하나로 모으고 JPA 테스트 3 개와 슬라이스 설정 `BoardJpaSliceConfiguration` 이 그것을 쓴다 | TC-1 | 5 | `backend/src/test/java/com/example/board/admin/AdminRepositoryJpaTest.java`, `backend/src/test/java/com/example/board/attachment/AttachmentRepositoryJpaTest.java`, `backend/src/test/java/com/example/board/user/AccountRepositoriesJpaTest.java`, `backend/src/test/java/com/example/board/post/PostRepositoryJpaTest.java`, `backend/src/test/java/com/example/board/category/CategoryRepositoryJpaTest.java`, `backend/src/test/java/com/example/board/comment/CommentRepositoryJpaTest.java`, `backend/src/test/java/com/example/board/support/IntegrationTestSupportTest.java` | 낮음 | 1 |
+| B4 | Gradle 9.7.1 → 9.9.x(래퍼 4 파일), Boot 플러그인 4.1.1 → 4.1 줄 최신, sonarqube 플러그인 7.5 → 7.6, 관례 문서의 판 목록·`docs.gradle.org/9.7.1` 링크 | GR-3 | 6 | `scripts/test/sonar_test.sh`, `scripts/test/repo_test.sh`, `scripts/test/conventions_test.sh`, `backend/src/test/java/com/example/board/HealthEndpointTest.java` | 중간 | 2 |
 | B5 | 결정: 포맷 — 탭 들여쓰기·여러 import 묶음·100자 줄을 관례(Google)대로 바꿀지(거의 모든 파일), Spring 쪽 모양을 저장소 결정으로 남길지 | JV-3, JV-4, JV-5 | 2 | `scripts/test/conventions_test.sh` | 낮음 | 1 |
-| B6 | 결정: 예외 범위 — public 메서드 Javadoc 을 어디까지 요구할지(207 개), JPA 슬라이스의 따로 띄우는 컨테이너를 결정으로 굳힐지(지금은 부딪히는 관례 행만), `logout` 의 선택 본문을 검증할지 | JV-10, BV-1, TC-2 | 2 | `scripts/test/conventions_test.sh` | 낮음 | 1 |
-| B7 | 결정: 빌드 구성 — 버전 카탈로그를 들일지(파일 하나 더, 판 12 줄을 옮긴다), `repositories` 를 settings 로 옮길지(그 API 는 incubating) | GR-4, GR-5 | 2 | `scripts/test/conventions_test.sh` | 낮음 | 3 |
+| B6 | 결정: 예외 범위 — public 메서드 Javadoc 을 어디까지 요구할지(207 개, 접근자 93 과 생성자 69 를 뺄지), `logout` 의 선택 본문을 검증할지 | JV-10, BV-1 | 2 | `scripts/test/conventions_test.sh` | 낮음 | 1 |
+| B7 | 결정: 빌드 구성 — 버전 카탈로그를 들일지(파일 하나 더, 판 12 줄을 옮긴다), `repositories` 를 settings 로 옮길지(그 API 는 incubating), 설정 단계의 `getOrElse`·`orNull` 4 곳을 `Provider` 로 이을지(`isEnabled` 처럼 못 잇는 곳은 결정으로) | GR-4, GR-5, GR-7 | 2 | `scripts/test/conventions_test.sh` | 낮음 | 3 |
 
 위험 `중간` 인 단위는 동작이 바뀔 수 있는 곳이 있다.
-- B1: 인터페이스에 건 `readOnly` 가 물려받은 `save`·`delete` 에도 걸리는지 먼저 확인한다(걸린다면 읽기 메서드마다 단다). `readOnly` 트랜잭션은 Hibernate 가 플러시하지 않으니, 읽기 메서드 안에서 엔티티를 바꾸는 곳이 있으면 저장되지 않는다. 비관 잠금(`@Lock`) 조회는 이미 바깥 트랜잭션 안에서만 의미가 있다.
-- B2: 키 이름은 그대로 두고 받는 쪽만 바꾼다 — `@IntegrationTest` 의 속성 덮어쓰기(`app.admin.email` 등)가 같은 키로 계속 먹는지 본다. 기본값(`:false`·`:64KB` 등)은 레코드 기본값으로 옮겨야 한다.
-- B4: Gradle 마이너 판은 폐기 경고가 오류로 바뀔 수 있고 래퍼 jar 가 바뀐다. Boot 패치 판은 의존성 판 묶음(BOM)이 같이 오른다 — 계약 테스트(`contract/openapi.json`)와 springdoc 3.2.0 의 Boot 4.1 줄 맞춤(`build.gradle.kts` 주석)을 다시 본다.
+- B1: 인터페이스에 건 `readOnly` 가 물려받은 `save`·`delete` 에도 걸리는지 먼저 확인한다(걸린다면 읽기 메서드마다 단다). 잠금 조회(`findForUpdate…`·`findForShareById`·네이티브 `lockStatusForShare`)가 `readOnly` 를 물려받으면, 트랜잭션 밖에서 불렸을 때 연결이 읽기 전용이 되고 PostgreSQL 은 읽기 전용 트랜잭션의 `SELECT … FOR UPDATE/SHARE` 를 거절한다 — 그래서 잠금 조회에는 읽기-쓰기 `@Transactional` 을 따로 단다(지금은 부르는 곳이 모두 트랜잭션 안이라 안전하다). `readOnly` 트랜잭션은 Hibernate 가 플러시하지 않으니, 읽기 메서드 안에서 엔티티를 바꾸는 곳이 있으면 저장되지 않는다.
+- B2: 키 이름은 그대로 두고 받는 쪽만 바꾼다 — `@IntegrationTest` 의 속성 덮어쓰기(`app.admin.email` 등)가 같은 키로 계속 먹는지 본다. 레코드는 필드 기본값을 못 가지니 기본값(`:false`·`:64KB` 등)은 생성자 바인딩의 `@DefaultValue` 로 옮긴다. 지금 기본값 없는 `${app.public-base-url}`·`${app.db.lock-timeout}` 은 값이 없으면 기동이 실패하는데, 레코드는 조용히 `null` 로 묶으니 `@Validated` + `@NotBlank` 로 같은 동작을 지킨다.
+- B4: Gradle 마이너 판은 폐기 경고가 오류로 바뀔 수 있고 래퍼 jar 가 바뀐다. make test 에 걸리지 않는 pitest(`make test-mutation`)·jacoco(`make test-coverage`) 플러그인 호환도 따로 돌려 본다. Boot 패치 판은 의존성 판 묶음(BOM)이 같이 오른다 — 계약 테스트(`contract/openapi.json`)와 springdoc 3.2.0 의 Boot 4.1 줄 맞춤(`build.gradle.kts` 주석)을 다시 본다.
 
 단위마다 지킬 테스트에 더해 make test(VM) 전체가 녹색이어야 한다.
 
@@ -656,7 +692,7 @@ PY
 
 | 도구 | 왜 (Why) | 어떻게 (How) | 확인 (Verify) | 한계 (Limit) | 규칙 |
 |---|---|---|---|---|---|
-| Checkstyle(내장 `google_checks.xml`) | import 순서(JV-3)·중괄호(JV-6)·줄 길이(JV-5)를 지금은 어림 파이썬으로만 잰다 — 여러 줄 조건·텍스트 블록에서 놓칠 수 있다 | Gradle 플러그인을 더하지 않고, 판을 고정한 `checkstyle-<판>-all.jar` 를 VM 에서 `java -jar … -c /google_checks.xml backend/src` 로 임시 실행(설정은 jar 안 내장 파일). In: `*.java` → Out: 위반 목록 | 어림 스크립트(M-2·M-3·M-4)와 수가 맞는지, 일부러 넣은 중괄호 없는 `if` 표본을 잡는지 | 내장 설정은 탭·import 묶음에서 거의 모든 파일에 경고를 낸다 — B5 결정 뒤 고른 규칙만 켜야 하는데, 설정 파일을 저장소에 두지 않으려면 임시 파일로 넘겨야 한다 · jar 내려받기는 유저 승인 | JV-3, JV-5, JV-6 |
+| Checkstyle(내장 `google_checks.xml`) | import 순서(JV-3)·중괄호(JV-6)·줄 길이(JV-5)를 지금은 어림 파이썬으로만 잰다 — 여러 줄 조건·텍스트 블록에서 놓칠 수 있다 | Gradle 플러그인을 더하지 않고, 판을 고정한 `checkstyle-<판>-all.jar` 를 VM 에서 `java -jar … -c /google_checks.xml backend/src` 로 임시 실행(설정은 jar 안 내장 파일). In: `*.java` → Out: 위반 목록 | 일부러 넣은 표본(중괄호 없는 `if`·순서가 어긋난 import·100자 넘는 줄)을 잡는지 — 어림 스크립트와 수를 견주려면 제외 조건(탭 폭·URL 줄)을 먼저 맞춘다 · 내장 설정의 심각도는 경고라 위반이 있어도 종료 코드가 0 일 수 있어, 종료 코드가 아니라 `[WARN]` 줄 수로 본다 | 내장 설정은 탭·import 묶음에서 거의 모든 파일에 경고를 낸다 — B5 결정 뒤 고른 규칙만 켜야 하는데, 설정 파일을 저장소에 두지 않으려면 임시 파일로 넘겨야 한다 · jar 내려받기는 유저 승인 | JV-3, JV-5, JV-6 |
 | Error Prone(`MissingOverride` 만) | `@Override` 빠짐(JV-7)은 `equals`·`hashCode`·`toString` 만 어림으로 봤다 — 인터페이스 구현 메서드는 컴파일러가 아는 정보가 있어야 잰다 | javac 플러그인으로 `-XepDisableAllChecks -Xep:MissingOverride:WARN` 만 켠 임시 컴파일(VM, 빌드 파일은 그대로 — 옵션은 `/tmp` 의 init 스크립트로). In: main·test 소스 → Out: 경고 목록 | 일부러 `@Override` 를 뺀 표본 클래스를 잡는지, 경고 수 | JDK 25 와 맞는 판을 골라야 하고 `--add-exports` 옵션이 길다 · 한 번 도는 컴파일 시간이 는다 · 내려받기는 유저 승인 | JV-7 |
 
 추천: 지금은 들이지 않는다. Checkstyle 은 B5 포맷 결정 뒤, 관례대로 바꾸기로 했을 때 고른 규칙만 켜서 다시 본다. Error Prone 은 JV-7 을 실제로 재야 할 때 임시 실행 한 번(내려받기 유저 승인)으로 충분하다.

@@ -4,7 +4,7 @@ description: 이 저장소가 쓰는 기술의 코드 관례 — 영역(셸·Mak
 authors: [coralstay]
 license: AGPL-3.0-only
 status: draft
-task: TASK-84, TASK-85
+task: TASK-84, TASK-85, TASK-89
 created_date: '2026-12-26'
 updated_date: '2026-12-27'
 ---
@@ -116,7 +116,7 @@ Spring·Spring Data 레퍼런스는 판마다 주소가 따로 있어 저장소�
 |---|---|---|---|---|---|---|
 | JPA-1 | 구조 | 저장소는 도메인 클래스마다 `Repository` 계열 인터페이스를 확장한 인터페이스로 둔다 — CRUD 메서드를 다 열지 않으려면 `Repository` 를 확장해 필요한 것만 선언한다 | [Defining Repository Interfaces — Fine-tuning Repository Definition](https://docs.spring.io/spring-data/jpa/reference/4.1/repositories/definition.html#repositories.definition-tuning) | 공식 | 2026-12-27 · Spring Data JPA 4.1 레퍼런스 웹판 4.1.4(저장소는 4.1.1) | 사람 판단 |
 | JPA-2 | 이름 | 조회는 메서드 이름에서 파생하고(`findBy…And…`), 이름 파서가 지원하지 않거나 이름이 쓸데없이 길어지면 `@Query`(또는 이름 붙은 쿼리)로 선언한다 | [JPA Query Methods — Declared Queries](https://docs.spring.io/spring-data/jpa/reference/4.1/jpa/query-methods.html#jpa.query-methods.declared-queries) | 공식 | 2026-12-27 · Spring Data JPA 4.1 레퍼런스 웹판 4.1.4(저장소는 4.1.1) | 사람 판단 |
-| JPA-3 | 구조 | 저장소가 물려받은 CRUD 메서드는 읽기면 `readOnly` 트랜잭션, 나머지는 기본 `@Transactional` 로 돈다 — 선언한 쿼리 메서드(`@Query`·default 메서드)에는 트랜잭션 설정이 붙지 않으니 저장소 인터페이스나 그 메서드에 `@Transactional` 을 단다. 저장소 여러 개를 묶는 CRUD 밖 작업의 트랜잭션 경계는 서비스(파사드)의 `@Transactional` 로 정한다 | [Transactionality](https://docs.spring.io/spring-data/jpa/reference/4.1/jpa/transactions.html), [Transactional query methods](https://docs.spring.io/spring-data/jpa/reference/4.1/jpa/transactions.html#transactional-query-methods) | 공식 | 2026-12-27 · Spring Data JPA 4.1 레퍼런스 웹판 4.1.4(저장소는 4.1.1) | grep |
+| JPA-3 | 구조 | 저장소가 물려받은 CRUD 메서드는 읽기면 `readOnly` 트랜잭션, 나머지는 기본 `@Transactional` 로 돈다 — 선언한 쿼리 메서드(파생 `findBy…`·`@Query`·default 메서드)에는 트랜잭션 설정이 붙지 않으니 저장소 인터페이스나 그 메서드에 `@Transactional` 을 단다. 저장소 여러 개를 묶는 CRUD 밖 작업의 트랜잭션 경계는 서비스(파사드)의 `@Transactional` 로 정한다 | [Transactionality](https://docs.spring.io/spring-data/jpa/reference/4.1/jpa/transactions.html), [Transactional query methods](https://docs.spring.io/spring-data/jpa/reference/4.1/jpa/transactions.html#transactional-query-methods) | 공식 | 2026-12-27 · Spring Data JPA 4.1 레퍼런스 웹판 4.1.4(저장소는 4.1.1) | grep |
 
 ### Spring Security
 
