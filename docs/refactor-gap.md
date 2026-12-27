@@ -4,9 +4,9 @@ description: 관례 대비 격차 측정 — docs/conventions.md 규칙마다 �
 authors: [coralstay]
 license: AGPL-3.0-only
 status: draft
-task: TASK-88
+task: TASK-88, TASK-89
 created_date: '2026-12-26'
-updated_date: '2026-12-26'
+updated_date: '2026-12-27'
 ---
 # 관례 대비 격차
 
@@ -15,7 +15,7 @@ updated_date: '2026-12-26'
 - **격차**: 규칙에 어긋나는 곳의 수(단위는 칸에 적는다). 어긋나는 곳이 없으면 `격차 없음`.
 - **잰 방법**: 저장소 루트에서 다시 돌릴 수 있는 명령(백틱), 긴 명령은 아래 "잰 명령" 소절의 `명령 M-n`, 도구로 잴 수 없는 규칙은 `표본:` 과 읽은 파일 목록.
 - **후보**: 격차를 다루는 리팩토링 후보 단위 ID. 격차가 없으면 `없음`.
-- **단위 크기**: 한 단위는 PR 하나, 예상 파일 10개 이하(enclave 승인 창에서 코드를 볼 수 있는 크기). 큰 일은 `S8-1`·`S8-2` 처럼 나눈다.
+- **단위 크기**: 한 단위는 PR 하나, 예상 파일 10개 이하(enclave 승인 창에서 코드를 볼 수 있는 크기). 큰 일은 `S8-1`·`S8-2` 처럼 나눈다. 단위 ID 머리글은 영역마다 다르다(셸·Make `S`, 백엔드 `B`).
 - 형식은 `scripts/test/conventions_test.sh` 가 검사한다(행이 관례 규칙과 1:1 인지, 칸이 정해진 꼴인지, 후보 단위가 서로 맞는지, 도구 설정 파일이 추가되지 않았는지). 명령을 돌려 수가 맞는지, 칸 글이 알맹이 있는지는 검사하지 않는다 — 독립 리뷰가 다시 돌려 본다.
 
 ## 셸·Make
@@ -231,3 +231,432 @@ PY
 | shfmt | 들여쓰기(SH-23)는 지금 격차가 없지만 사람 눈으로만 지킨다 — 새 코드에서 어긋나는 것을 기계로 막으려고 | `shfmt -i 2 -d <파일>` 로 차이만 보인다(검사). In: `*.sh` → Out: 차이(diff). 설정은 명령 인자로 줘 `.editorconfig` 를 더하지 않는다 | 들여쓰기만 보는 옵션이 없어 지금 41 파일에 차이가 난다(`case` 정렬·리다이렉션 빈칸 등 diff 1948 줄) — 도입하려면 그 모양 차이를 먼저 받아들일지 정해야 한다 | 저장소 모양을 shfmt 기본 모양으로 통째로 바꾸는 일이다 · VM 에 shfmt 가 없어 설치판 고정이 필요하다 | SH-23 |
 
 추천: ShellCheck 0.12 는 S1 다음 단위 S9 로 도입한다(경고 8 곳, 파일 3 개). shfmt 는 들여쓰기 격차가 없어 지금은 들이지 않는다 — 다른 모양 규칙(SH-24 줄 길이 등)을 정하는 S3 결정 때 다시 본다.
+
+## 백엔드
+
+잰 날: 2026-12-27, 커밋 `d0158fd`(TASK-89 In Progress) 위. 대상: 추적 `backend/*.java` 379개(main 181 · test 198 — 카드의 391 은 만들 때 센 값), `build.gradle.kts`·`settings.gradle.kts`, Flyway SQL 16개. 도구는 설치하지 않고 `git grep`·`python3` 어림 스크립트로 쟀다(주석·문자열 글자는 지우고 센다) — 어림이라 놓치는 꼴이 있을 수 있다(아래 새 도구 제안). GR-3 만 Gradle 판 목록·플러그인 포털을 네트워크로 읽는다.
+
+### 격차
+
+| ID | 격차 | 잰 방법 | 후보 |
+|---|---|---|---|
+| JV-1 | 격차 없음(패키지·타입·메서드·상수 이름이 모두 맞다 — 어긋나 보이는 `serialVersionUID` 11 곳은 JDK 가 정한 이름, `static final Logger log` 는 Google 스타일이 상수로 치지 않아 뺐다) | 명령 M-1 | 없음 |
+| JV-2 | 격차 없음(와일드카드 import 0) | `git grep -nE '^import (static )?[A-Za-z0-9_.]+\.\*;' -- 'backend/*.java' \| wc -l` | 없음 |
+| JV-3 | 329 파일(import 가 있는 368 파일 중 — `java`·`jakarta`·`org` 처럼 여러 묶음으로 나눈다, Spring 쪽 모양) | 명령 M-2 | B5 |
+| JV-4 | 27947 줄(374 파일이 탭으로 들여쓴다 — Spring 쪽 모양) | `git grep -hP '^\t' -- 'backend/*.java' \| wc -l` | B5 |
+| JV-5 | 2824 줄(100자 넘음, 331 파일 · 그중 주석 683 줄 — 탭 하나를 2칸으로 센 길이, `package`·`import`·텍스트 블록·긴 URL 줄은 뺐다) | 명령 M-3 | B5 |
+| JV-6 | 격차 없음(중괄호 없는 `if`·`else`·`for`·`while`·`do` 0 — 조건이 여러 줄인 것은 어림 검사가 넘긴다) | 명령 M-4 | 없음 |
+| JV-7 | 격차 없음(어림: `equals`·`hashCode`·`toString` 재정의 모두 `@Override` — 인터페이스 구현 메서드는 컴파일러 정보 없이 못 잰다, 아래 도구 제안) | 명령 M-5 | 없음 |
+| JV-8 | 격차 없음(빈 `catch` 0 · 몸통이 주석뿐인 2 곳은 이유를 적었다 — 규칙이 허용) | 명령 M-6 | 없음 |
+| JV-9 | 격차 없음(`Optional` 필드 0 · 인자 0 · `Optional` 을 돌려주는 메서드의 `return null` 0) | 명령 M-7 | 없음 |
+| JV-10 | 379 곳(main 의 public 최상위 타입 175 중 172 · public 메서드(재정의 뺌) 313 중 207, 72 파일에 Javadoc 이 없다 — 타입 설명은 저장소 결정(YAML 머리·설계 메모, 관례 문서 JV-10 행)이지만 그 결정은 멤버 Javadoc 은 남긴다고 했다) | 명령 M-8 | B6 |
+| SB-1 | 격차 없음(`@SpringBootApplication` 은 루트 패키지 `com.example.board` 의 `BoardApplication` 하나 · 패키지 없는 파일 0) | `git grep -l '@SpringBootApplication' -- 'backend/src/main/*.java'`; `git grep -L '^package ' -- 'backend/*.java' \| wc -l` | 없음 |
+| SB-2 | 격차 없음(main 의 `@Autowired` 2 곳은 생성자 · 테스트 클래스의 필드 주입 305 곳은 Spring TestContext 가 테스트 클래스에 허용하는 방식이라 뺐다) | `git grep -n -A1 '@Autowired' -- 'backend/src/main/*.java'` | 없음 |
+| SB-3 | 7 곳(자기 설정 키 `app.*` 를 `@Value` 로 하나씩 받는다, 7 파일 · `@ConfigurationProperties` 타입은 이미 8 개 — `server.error.path` 는 Boot 키라 뺐다) | `git grep -nE '@Value\("\$\{app\.' -- 'backend/src/main/*.java' \| wc -l` | B2-1, B2-2 |
+| SB-4 | 격차 없음(`spring.jpa.open-in-view=false`) | `git grep -n 'spring.jpa.open-in-view' -- backend/src/main/resources` | 없음 |
+| SB-5 | 격차 없음(통합 테스트 91 개가 `@IntegrationTest` 로 컨텍스트 하나를 같이 쓴다(TASK-2) · 표본 5 개 모두 MVC 한 조각이 아니라 보안 필터·DB·픽스처·시계 빈을 같이 본다 — 슬라이스로 바꿀 만한 것이 표본에 없다 · 슬라이스 14 개(`@WebMvcTest` 8 · `@DataJpaTest` 6)는 따로 있다) | 표본: `backend/src/test/java/com/example/board/common/ParameterErrorTest.java`, `backend/src/test/java/com/example/board/common/PagingLimitTest.java`, `backend/src/test/java/com/example/board/common/RequestBodyStrictnessTest.java`, `backend/src/test/java/com/example/board/common/ClockBeanTest.java`, `backend/src/test/java/com/example/board/HealthEndpointTest.java` | 없음 |
+| SB-6 | 격차 없음(`@ExceptionHandler` 는 `@RestControllerAdvice` 인 `ApiExceptionHandler` 한 곳에만) | `git grep -l '@ExceptionHandler' -- 'backend/src/main/*.java'` | 없음 |
+| JPA-1 | 격차 없음(저장소 11 개 모두 `JpaRepository` 를 확장한 인터페이스 — 규칙은 CRUD 를 줄이고 싶을 때 `Repository` 를 고르라는 것이고, 표본에서 지우면 안 된다고 정한 엔티티(감사 로그 등)의 결정 문서는 없다) | 표본: `backend/src/main/java/com/example/board/admin/AdminActionRepository.java`, `backend/src/main/java/com/example/board/attachment/AttachmentRepository.java`, `backend/src/main/java/com/example/board/user/UserRepository.java` | 없음 |
+| JPA-2 | 격차 없음(파생 조회 28 개 · `@Query` 26 개 — 낱말 9 개 넘는 이름 3 개는 `…OrderByCreatedAtDescIdDesc` 같은 정렬 조건이라 읽을 만하다) | 명령 M-9 | 없음 |
+| JPA-3 | 23 메서드(`@Query` 26 개 중 트랜잭션 설정이 없다 — 읽기 20 · `@Modifying` 쓰기 3(`OtpChallengeRepository.release`, `RefreshTokenRepository.revokeFamily`·`revokeAllOfUser`) · 모두 부르는 서비스의 `@Transactional` 에 기댄다(부르는 곳은 확인하지 않았다), 트랜잭션 밖에서 부르면 쓰기는 `TransactionRequiredException`) | 명령 M-10 | B1 |
+| SS-1 | 격차 없음(`SecurityConfig` 의 필터 체인 하나가 `authorizeHttpRequests` 로 좁은 경로부터 적고 `anyRequest().authenticated()` 로 끝낸다) | 표본: `backend/src/main/java/com/example/board/security/SecurityConfig.java` | 없음 |
+| SS-2 | 격차 없음(`ignoring()` 0) | `git grep -n 'ignoring()' -- 'backend/src/main/*.java' \| wc -l` | 없음 |
+| SS-3 | 격차 없음(`csrf.spa()` 로 켜 두고, 빼는 것은 Bearer 요청·본문에 refresh 토큰을 싣는 갱신·`token=jwt` 모드 로그인뿐 — 브라우저 쿠키 인증 요청은 모두 보호) | 표본: `backend/src/main/java/com/example/board/security/SecurityConfig.java` | 없음 |
+| SS-4 | 격차 없음(`PasswordEncoderFactories.createDelegatingPasswordEncoder()` 하나만 쓴다) | `git grep -nE 'PasswordEncoder\(\|createDelegatingPasswordEncoder' -- 'backend/src/main/*.java'` | 없음 |
+| BV-1 | 1 곳(`AuthController.logout` 의 선택 본문 `@RequestBody(required = false) RefreshRequest` 에 `@Valid` 가 없다 — 달면 빈 토큰을 보낸 로그아웃이 400 이 돼 동작이 바뀐다 · 나머지 18 개는 `@Valid`) | 명령 M-11 | B6 |
+| BV-2 | 격차 없음(컨트롤러 밖 빈의 메서드 인자에 제약 애너테이션 0) | 명령 M-12 | 없음 |
+| GR-1 | 격차 없음(Groovy `*.gradle` 0 — `build.gradle.kts`·`settings.gradle.kts`) | `git ls-files '*.gradle' \| wc -l` | 없음 |
+| GR-2 | 격차 없음(`buildscript`·`apply(plugin…)` 0) | `grep -cE 'buildscript\|apply\(plugin' backend/build.gradle.kts backend/settings.gradle.kts` | 없음 |
+| GR-3 | 3 개(2026-12-27 기준 — Gradle 9.7.1 → 9.x 최신 9.9.4 · Boot 플러그인 4.1.1 → 4.1 줄 최신 4.1.4 · sonarqube 7.5.0.8588 → 7.6.0.18749, dependency-management 1.1.7·pitest 1.19.0 은 최신 · Boot 4.2 는 메이저 판 결정이라 세지 않았다) | 명령 M-13 | B4 |
+| GR-4 | 1 파일(버전 카탈로그 `gradle/libs.versions.toml` 이 없고 판 12 줄이 `build.gradle.kts` 에 흩어져 있다) | `git ls-files '*libs.versions.toml' \| wc -l`; `grep -cE 'version "\|:[0-9][^"]*"\)' backend/build.gradle.kts` | B7 |
+| GR-5 | 1 곳(`repositories { mavenCentral() }` 가 `build.gradle.kts` 에 있다 — 프로젝트가 하나라 실제 차이는 없다) | `grep -n '^repositories' backend/build.gradle.kts` | B7 |
+| GR-6 | 격차 없음(`exclude` 4 개 모두 AWS SDK 두 의존성에만 `group`·`module` 을 함께 걸었다) | `grep -n 'exclude(' backend/build.gradle.kts` | 없음 |
+| GR-7 | 격차 없음(`.get()` 0) | `grep -c '\.get()' backend/build.gradle.kts` | 없음 |
+| FW-1 | 격차 없음(16 파일 모두 `V<n>__<설명>.sql`) | `git ls-files 'backend/src/main/resources/db/migration/*' \| grep -vcE '/V[0-9]+__[a-z0-9_]+\.sql$'` | 없음 |
+| FW-2 | 격차 없음(V1~V16 빠짐·겹침 없이 1씩 는다 — 0 을 앞에 채우지 않았지만 Flyway 는 숫자 순으로 적용한다) | 명령 M-14 | 없음 |
+| FW-3 | 격차 없음(마이그레이션 파일을 고친 커밋 0 — 운영에 적용됐는지와 무관하게 한 번도 안 고쳤다) | `git log --oneline --diff-filter=M -- backend/src/main/resources/db/migration \| wc -l` | 없음 |
+| JU-1 | 격차 없음(`public` 테스트 클래스·메서드 0, `private` 생명주기·테스트 메서드 0) | 명령 M-15 | 없음 |
+| JU-2 | 격차 없음(`try { … fail() } catch` 꼴 0 · `@Test(expected)` 0 — 예외 단언 139 개가 AssertJ·`assertThrows`) | 명령 M-15 | 없음 |
+| TC-1 | 5 곳(모두 `DockerImageName` 생성자이고 운영 판과 같은 `postgres:18-alpine` 이지만, 그 글자를 5 파일이 따로 적는다 — 상수 하나가 아니다) | `git grep -n '"postgres:18-alpine"' -- 'backend/src/test/*.java' \| wc -l` | B3 |
+| TC-2 | 4 파일(JPA 슬라이스 테스트가 컨테이너 `@Bean` 을 따로 둬 컨텍스트마다 컨테이너가 뜬다 — 저장소 결정, 관례 문서 SB-5(TC-2) 행·테스트 경계 지도) | `git grep -l 'new PostgreSQLContainer' -- 'backend/src/test/*.java' \| grep -vc TestcontainersConfiguration` | B6 |
+| TC-3 | 격차 없음(`@ServiceConnection` 5 곳, `@DynamicPropertySource` 0) | `git grep -l '@DynamicPropertySource' -- 'backend/src/test/*.java' \| wc -l` | 없음 |
+
+### 잰 명령
+
+저장소 루트에서 돈다. 수는 잰 커밋 `d0158fd` 의 것이다 — 같은 수를 보려면 `git worktree add --detach /tmp/gap d0158fd && cd /tmp/gap` 에서 돌린다. 표 안 명령의 `\|` 는 `|` 로 읽는다. 블록마다 앞 여섯 줄(`code`·`files`)은 같다: 주석·문자열을 지우고 줄 번호는 남기는 도우미다.
+
+#### M-1
+
+```bash
+python3 - <<'PY'
+import re, subprocess
+T = re.compile(r'"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])+\'|/\*[\s\S]*?\*/|//[^\n]*')
+def code(f):  # 주석·문자열 글자를 지우고 줄 번호는 남긴다
+    return T.sub(lambda m: ("" if m.group(0)[0] == "/" else '""') + "\n" * m.group(0).count("\n"), open(f, encoding="utf-8").read())
+def files(p):
+    return subprocess.run(["git", "ls-files", p], capture_output=True, text=True).stdout.split()
+bad = []
+for f in files("backend/*.java"):
+    t = code(f)
+    if not re.search(r"^package com\.example\.[a-z.]+;", t, re.M): bad.append(f"package {f}")
+    bad += [f"type {f}:{n}" for n in re.findall(r"\b(?:class|interface|enum|record)\s+(\w+)", t) if not re.fullmatch(r"[A-Z][A-Za-z0-9]*", n)]
+    for m in re.finditer(r"static\s+final\s+([\w<>\[\], ?]+?)\s+(\w+)\s*=", t):
+        if m.group(1) not in ("Logger", "Log") and m.group(2) != "serialVersionUID" and not re.fullmatch(r"[A-Z][A-Z0-9_]*", m.group(2)):  # 로거는 상수가 아니다(Google 5.2.4), serialVersionUID 는 JDK 가 정한 이름
+            bad.append(f"const {f}:{m.group(2)}")
+    for m in re.finditer(r"^\s*(?:(?:public|protected|private|static|final|synchronized|abstract|default)\s+)*([\w<>\[\], ?]+?)\s+(\w+)\s*\([^;{]*\)\s*(?:throws [\w., ]+)?\{", t, re.M):
+        if m.group(1).split()[-1] in ("public", "protected", "private", "new", "return", "else", "record", "class", "interface", "enum"): continue
+        if not re.fullmatch(r"[a-z][A-Za-z0-9]*" if "/main/" in f else r"[a-z][A-Za-z0-9_]*", m.group(2)): bad.append(f"method {f}:{m.group(2)}")
+print(len(bad)); print("\n".join(bad))
+PY
+```
+
+#### M-2
+
+```bash
+python3 - <<'PY'
+import re, subprocess
+T = re.compile(r'"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])+\'|/\*[\s\S]*?\*/|//[^\n]*')
+def code(f):  # 주석·문자열 글자를 지우고 줄 번호는 남긴다
+    return T.sub(lambda m: ("" if m.group(0)[0] == "/" else '""') + "\n" * m.group(0).count("\n"), open(f, encoding="utf-8").read())
+def files(p):
+    return subprocess.run(["git", "ls-files", p], capture_output=True, text=True).stdout.split()
+bad = []; n = 0
+for f in files("backend/*.java"):
+    lines = open(f, encoding="utf-8").read().splitlines()
+    at = [i for i, l in enumerate(lines) if l.startswith("import ")]
+    if not at: continue
+    n += 1
+    groups = [g.split("\n") for g in "\n".join(lines[at[0]:at[-1] + 1]).split("\n\n")]
+    st = sorted(l for l in lines if l.startswith("import static "))
+    ns = sorted(l for l in lines if l.startswith("import ") and not l.startswith("import static "))
+    if groups != [g for g in (st, ns) if g]: bad.append(f)  # static 한 묶음 + non-static 한 묶음, 묶음 안 ASCII 순
+print(len(bad), "of", n)
+PY
+```
+
+#### M-3
+
+```bash
+python3 - <<'PY'
+import re, subprocess
+T = re.compile(r'"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])+\'|/\*[\s\S]*?\*/|//[^\n]*')
+def code(f):  # 주석·문자열 글자를 지우고 줄 번호는 남긴다
+    return T.sub(lambda m: ("" if m.group(0)[0] == "/" else '""') + "\n" * m.group(0).count("\n"), open(f, encoding="utf-8").read())
+def files(p):
+    return subprocess.run(["git", "ls-files", p], capture_output=True, text=True).stdout.split()
+n = 0; com = 0; fs = set()
+for f in files("backend/*.java"):
+    block = False
+    for l in open(f, encoding="utf-8").read().splitlines():
+        if l.count('"""') % 2: block = not block; continue
+        s = l.replace("\t", "  ")  # 탭 하나 = 들여쓰기 2칸(JV-4 로 바꾼 뒤의 길이)
+        if block or len(s) <= 100 or re.match(r"(package|import) ", l) or re.search(r"https?://\S{40,}", l): continue
+        n += 1; fs.add(f); com += l.lstrip().startswith(("//", "*", "/*"))
+print(n, "lines", len(fs), "files", com, "comment")
+PY
+```
+
+#### M-4
+
+```bash
+python3 - <<'PY'
+import re, subprocess
+T = re.compile(r'"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])+\'|/\*[\s\S]*?\*/|//[^\n]*')
+def code(f):  # 주석·문자열 글자를 지우고 줄 번호는 남긴다
+    return T.sub(lambda m: ("" if m.group(0)[0] == "/" else '""') + "\n" * m.group(0).count("\n"), open(f, encoding="utf-8").read())
+def files(p):
+    return subprocess.run(["git", "ls-files", p], capture_output=True, text=True).stdout.split()
+bad = []
+for f in files("backend/*.java"):
+    t = code(f).splitlines()
+    for i, l in enumerate(t):
+        s = l.strip()
+        m = re.match(r"(?:\}\s*)?(if|for|while)\s*\(", s)
+        if m:
+            d = 0
+            for k in range(s.index("("), len(s)):
+                d += (s[k] == "(") - (s[k] == ")")
+                if d == 0: break
+            if d: continue  # 조건이 여러 줄 — 어림 검사라 넘긴다
+            rest = s[k + 1:].strip()
+            if (m.group(1) == "while" and rest == ";") or rest.startswith("{") or (rest == "" and i + 1 < len(t) and t[i + 1].strip().startswith("{")): continue
+            bad.append(f"{f}:{i + 1}")
+        elif re.match(r"(?:\}\s*)?else\b(?!\s*(\{|if\b))", s) or s == "do":
+            bad.append(f"{f}:{i + 1}")
+print(len(bad)); print("\n".join(bad))
+PY
+```
+
+#### M-5
+
+```bash
+python3 - <<'PY'
+import re, subprocess
+T = re.compile(r'"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])+\'|/\*[\s\S]*?\*/|//[^\n]*')
+def code(f):  # 주석·문자열 글자를 지우고 줄 번호는 남긴다
+    return T.sub(lambda m: ("" if m.group(0)[0] == "/" else '""') + "\n" * m.group(0).count("\n"), open(f, encoding="utf-8").read())
+def files(p):
+    return subprocess.run(["git", "ls-files", p], capture_output=True, text=True).stdout.split()
+bad = []
+for f in files("backend/*.java"):
+    lines = open(f, encoding="utf-8").read().splitlines()
+    for i, l in enumerate(lines):
+        if re.match(r"\s*public\s+(boolean equals\(Object|int hashCode\(\)|String toString\(\))", l) and "@Override" not in "\n".join(lines[max(0, i - 3):i]):
+            bad.append(f"{f}:{i + 1}")
+print(len(bad)); print("\n".join(bad))
+PY
+```
+
+#### M-6
+
+```bash
+python3 - <<'PY'
+import re, subprocess
+T = re.compile(r'"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])+\'|/\*[\s\S]*?\*/|//[^\n]*')
+def code(f):  # 주석·문자열 글자를 지우고 줄 번호는 남긴다
+    return T.sub(lambda m: ("" if m.group(0)[0] == "/" else '""') + "\n" * m.group(0).count("\n"), open(f, encoding="utf-8").read())
+def files(p):
+    return subprocess.run(["git", "ls-files", p], capture_output=True, text=True).stdout.split()
+empty = []; noted = []
+for f in files("backend/*.java"):
+    t = open(f, encoding="utf-8").read()
+    for m in re.finditer(r"catch\s*\([^)]*\)\s*\{([^{}]*)\}", t):
+        at = f"{f}:{t[:m.start()].count(chr(10)) + 1}"
+        if not m.group(1).strip(): empty.append(at)
+        elif not T.sub("", m.group(1)).strip(): noted.append(at)  # 주석으로 이유만 적은 것 — 규칙이 허용
+print("empty", len(empty), empty, "comment-only", len(noted), noted)
+PY
+```
+
+#### M-7
+
+```bash
+python3 - <<'PY'
+import re, subprocess
+T = re.compile(r'"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])+\'|/\*[\s\S]*?\*/|//[^\n]*')
+def code(f):  # 주석·문자열 글자를 지우고 줄 번호는 남긴다
+    return T.sub(lambda m: ("" if m.group(0)[0] == "/" else '""') + "\n" * m.group(0).count("\n"), open(f, encoding="utf-8").read())
+def files(p):
+    return subprocess.run(["git", "ls-files", p], capture_output=True, text=True).stdout.split()
+fld = []; par = []; nul = []
+for f in files("backend/*.java"):
+    t = code(f)
+    at = lambda m: f"{f}:{t[:m.start()].count(chr(10)) + 1}"
+    fld += [at(m) for m in re.finditer(r"^\t(?:private|protected|public)\s+(?:static\s+)?(?:final\s+)?Optional<[^;()]*>\s+\w+\s*(=[^;]*)?;", t, re.M)]
+    par += [at(m) for m in re.finditer(r"\(([^()]*\bOptional<[^()]*)\)\s*(?:throws [\w., ]+)?\{", t)]
+    for m in re.finditer(r"Optional<[^>]*(?:<[^>]*>)?>\s+\w+\s*\([^)]*\)\s*\{", t):
+        d = 0
+        for k in range(m.end() - 1, len(t)):
+            d += (t[k] == "{") - (t[k] == "}")
+            if d == 0: break
+        if re.search(r"return\s+null\s*;", t[m.end():k]): nul.append(at(m))
+print("field", len(fld), "param", len(par), "return-null", len(nul)); print(fld, par, nul)
+PY
+```
+
+#### M-8
+
+```bash
+python3 - <<'PY'
+import re, subprocess
+T = re.compile(r'"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])+\'|/\*[\s\S]*?\*/|//[^\n]*')
+def code(f):  # 주석·문자열 글자를 지우고 줄 번호는 남긴다
+    return T.sub(lambda m: ("" if m.group(0)[0] == "/" else '""') + "\n" * m.group(0).count("\n"), open(f, encoding="utf-8").read())
+def files(p):
+    return subprocess.run(["git", "ls-files", p], capture_output=True, text=True).stdout.split()
+nt = tt = nm = tm = 0; mf = set()
+for f in files("backend/src/main/*.java"):
+    lines = open(f, encoding="utf-8").read().splitlines()
+    for i, l in enumerate(lines):
+        top = re.match(r"public\s+(?:final\s+|abstract\s+|sealed\s+)*(class|interface|enum|record)\b", l)
+        meth = re.match(r"\s+public\s+(?!class|interface|enum|record)[\w<>\[\], ?]+\s+\w+\s*\(", l)
+        if not (top or meth) or (meth and "@Override" in "\n".join(lines[max(0, i - 3):i])): continue
+        j = i - 1
+        while j >= 0 and (lines[j].strip().startswith("@") or not lines[j].strip()): j -= 1
+        doc = j >= 0 and lines[j].strip().endswith("*/") and "/**" in "\n".join(lines[max(0, j - 40):j + 1])
+        if top: tt += 1; nt += not doc
+        else:
+            tm += 1; nm += not doc
+            if not doc: mf.add(f)
+print("types", nt, "of", tt, "methods", nm, "of", tm, "in", len(mf), "files")
+PY
+```
+
+#### M-9
+
+```bash
+python3 - <<'PY'
+import re, subprocess
+T = re.compile(r'"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])+\'|/\*[\s\S]*?\*/|//[^\n]*')
+def code(f):  # 주석·문자열 글자를 지우고 줄 번호는 남긴다
+    return T.sub(lambda m: ("" if m.group(0)[0] == "/" else '""') + "\n" * m.group(0).count("\n"), open(f, encoding="utf-8").read())
+def files(p):
+    return subprocess.run(["git", "ls-files", p], capture_output=True, text=True).stdout.split()
+names = [m.group(1) for f in files("backend/src/main/*Repository.java")
+         for m in re.finditer(r"\b((?:find|exists|count|delete|read|get|query|search|stream|remove)\w*?By\w+)\s*\(", code(f))]
+long = [n for n in names if len(re.findall(r"[A-Z]", n)) > 8]  # 낱말 9개 넘는 이름
+print(len(names), "derived", len(long), "long", long)
+PY
+```
+
+#### M-10
+
+```bash
+python3 - <<'PY'
+import re, subprocess
+T = re.compile(r'"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])+\'|/\*[\s\S]*?\*/|//[^\n]*')
+def code(f):  # 주석·문자열 글자를 지우고 줄 번호는 남긴다
+    return T.sub(lambda m: ("" if m.group(0)[0] == "/" else '""') + "\n" * m.group(0).count("\n"), open(f, encoding="utf-8").read())
+def files(p):
+    return subprocess.run(["git", "ls-files", p], capture_output=True, text=True).stdout.split()
+rd = []; wr = []; tot = 0
+for f in files("backend/src/main/*Repository.java"):
+    L = open(f, encoding="utf-8").read().splitlines()
+    if any(l.startswith("@Transactional") for l in L): continue  # 인터페이스 전체에 걸었다
+    for i, l in enumerate(L):
+        if not l.strip().startswith("@Query"): continue
+        j = i
+        while j > 0 and L[j - 1].strip().startswith("@"): j -= 1
+        k = i
+        while k + 1 < len(L) and L[k + 1].strip().startswith(("@", '"', "+")): k += 1
+        ann = [x.strip() for x in L[j:k + 1]]
+        tot += 1
+        if not any(a.startswith("@Transactional") for a in ann):
+            (wr if any(a.startswith("@Modifying") for a in ann) else rd).append(f"{f}:{i + 1}")
+print("no-tx read", len(rd), "write", len(wr), "of", tot); print("\n".join(rd + wr))
+PY
+```
+
+#### M-11
+
+```bash
+python3 - <<'PY'
+import re, subprocess
+T = re.compile(r'"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])+\'|/\*[\s\S]*?\*/|//[^\n]*')
+def code(f):  # 주석·문자열 글자를 지우고 줄 번호는 남긴다
+    return T.sub(lambda m: ("" if m.group(0)[0] == "/" else '""') + "\n" * m.group(0).count("\n"), open(f, encoding="utf-8").read())
+def files(p):
+    return subprocess.run(["git", "ls-files", p], capture_output=True, text=True).stdout.split()
+bad = []; tot = 0
+for f in files("backend/src/main/*.java"):
+    t = code(f)
+    if not re.search(r"@(Rest)?Controller\b", t): continue
+    for m in re.finditer(r"@(RequestBody|ModelAttribute|RequestPart)\b[^,)]*", t):
+        tot += 1
+        if not re.search(r"@(Valid|Validated)\b", t[max(0, m.start() - 60):m.end()]): bad.append(f"{f}:{t[:m.start()].count(chr(10)) + 1}")
+print(len(bad), "of", tot, bad)
+PY
+```
+
+#### M-12
+
+```bash
+python3 - <<'PY'
+import re, subprocess
+T = re.compile(r'"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])+\'|/\*[\s\S]*?\*/|//[^\n]*')
+def code(f):  # 주석·문자열 글자를 지우고 줄 번호는 남긴다
+    return T.sub(lambda m: ("" if m.group(0)[0] == "/" else '""') + "\n" * m.group(0).count("\n"), open(f, encoding="utf-8").read())
+def files(p):
+    return subprocess.run(["git", "ls-files", p], capture_output=True, text=True).stdout.split()
+CON = r"@(NotNull|NotBlank|NotEmpty|Size|Min|Max|Pattern|Email|Positive|PositiveOrZero|Negative|Past|Future|Valid|Digits|DecimalMin|DecimalMax)\b"
+bad = []
+for f in files("backend/src/main/*.java"):
+    t = code(f)
+    if re.search(r"@(Rest)?Controller\b", t) or re.search(r"^@Validated", t, re.M): continue
+    if any(re.search(CON, m.group(1)) for m in re.finditer(r"\b\w+\s*\(([^()]*)\)\s*(?:throws [\w., ]+)?\{", t)): bad.append(f)
+print(len(bad), bad)
+PY
+```
+
+#### M-13
+
+```bash
+python3 - <<'PY'
+import json, re, urllib.request
+get = lambda u: urllib.request.urlopen(u, timeout=20).read().decode()
+v = [x["version"] for x in json.loads(get("https://services.gradle.org/versions/all"))
+     if not (x["snapshot"] or x["nightly"] or x["broken"] or x["rcFor"] or x["milestoneFor"])]
+key = lambda s: [int(p) for p in re.findall(r"\d+", s)]
+print("gradle", re.search(r"gradle-([\d.]+)-bin", open("backend/gradle/wrapper/gradle-wrapper.properties").read()).group(1),
+      "latest 9.x", max((x for x in v if x.startswith("9.")), key=key))
+build = open("backend/build.gradle.kts").read()
+for pid, now in re.findall(r'id\("([\w.-]+)"\) version "([^"]+)"', build):
+    meta = get(f"https://plugins.gradle.org/m2/{pid.replace('.', '/')}/{pid}.gradle.plugin/maven-metadata.xml")
+    line = ".".join(now.split(".")[:2]) + "."  # 같은 메이저·마이너 줄의 최신
+    same = [x for x in re.findall(r"<version>([\d.]+)</version>", meta) if x.startswith(line)]
+    print(pid, now, "latest-in-line", max(same, key=key), "latest", re.search(r"<release>([^<]+)", meta).group(1))
+PY
+```
+
+#### M-14
+
+```bash
+python3 - <<'PY'
+import re, subprocess
+T = re.compile(r'"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])+\'|/\*[\s\S]*?\*/|//[^\n]*')
+def code(f):  # 주석·문자열 글자를 지우고 줄 번호는 남긴다
+    return T.sub(lambda m: ("" if m.group(0)[0] == "/" else '""') + "\n" * m.group(0).count("\n"), open(f, encoding="utf-8").read())
+def files(p):
+    return subprocess.run(["git", "ls-files", p], capture_output=True, text=True).stdout.split()
+vs = sorted(int(re.match(r"V(\d+)__", f.split("/")[-1]).group(1)) for f in files("backend/src/main/resources/db/migration/*.sql"))
+print(len(vs), "files", "gaps", sorted(set(range(1, vs[-1] + 1)) - set(vs)), "dups", len(vs) - len(set(vs)))
+PY
+```
+
+#### M-15
+
+```bash
+python3 - <<'PY'
+import re, subprocess
+T = re.compile(r'"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])+\'|/\*[\s\S]*?\*/|//[^\n]*')
+def code(f):  # 주석·문자열 글자를 지우고 줄 번호는 남긴다
+    return T.sub(lambda m: ("" if m.group(0)[0] == "/" else '""') + "\n" * m.group(0).count("\n"), open(f, encoding="utf-8").read())
+def files(p):
+    return subprocess.run(["git", "ls-files", p], capture_output=True, text=True).stdout.split()
+pub = []; priv = []; tryfail = []; expected = 0; aj = 0
+for f in files("backend/src/test/*.java"):
+    t = code(f)
+    if not re.search(r"@(Test|ParameterizedTest|RepeatedTest|TestFactory)\b", t): continue
+    at = lambda m: f"{f}:{t[:m.start()].count(chr(10)) + 1}"
+    pub += [at(m) for m in re.finditer(r"^public\s+(?:final\s+)?class", t, re.M)]
+    for m in re.finditer(r"@(Test|ParameterizedTest|RepeatedTest|TestFactory|BeforeEach|AfterEach|BeforeAll|AfterAll)\b[^\n]*\n(?:\s*@[^\n]*\n)*\s*(public|private)\s", t):
+        (pub if m.group(2) == "public" else priv).append(at(m))
+    tryfail += [at(m) for m in re.finditer(r"\btry\s*\{([^{}]*)\}\s*catch", t) if re.search(r"\bfail\s*\(", m.group(1))]
+    expected += len(re.findall(r"@Test\s*\(\s*expected", t))
+    aj += len(re.findall(r"\b(assertThrows\w*|assertThatThrownBy|assertThatExceptionOfType|catchThrowable\w*)\s*\(", t))
+print("JU-1 public", len(pub), "private", len(priv), "| JU-2 try-fail", len(tryfail), "expected", expected, "asserts", aj)
+PY
+```
+
+### 리팩토링 후보 단위
+
+우선순위는 셸·Make 절과 같다(1 = 먼저, 3 = 나중). 백엔드 단위 ID 는 `B` 로 시작한다. 결정 단위(B5·B6·B7)는 코드를 바꾸지 않고 저장소 결정을 남겨 관례 문서의 "저장소 결정과 부딪히는 관례"에 올린다 — 결정이 관례를 따르기로 하면 그때 리팩토링 단위를 새로 연다(B5 를 관례대로 정하면 파일 370 개 안팎이라 패키지별로 나눈다).
+
+| 단위 | 하는 일 | 규칙 | 예상 파일 수 | 지킬 테스트 | 위험 | 우선순위 |
+|---|---|---|---|---|---|---|
+| B1 | 선언 쿼리의 트랜잭션: `@Query` 가 있는 저장소 8 개에 읽기 기본 `@Transactional(readOnly = true)` 를 걸고, `@Modifying` 쓰기 3 곳에 `@Transactional` 을 단다 | JPA-3 | 8 | `backend/src/test/java/com/example/board/admin/AdminRepositoryJpaTest.java`, `backend/src/test/java/com/example/board/attachment/AttachmentRepositoryJpaTest.java`, `backend/src/test/java/com/example/board/auth/RefreshTest.java`, `backend/src/test/java/com/example/board/auth/phone/OtpChallengeLifecycleTest.java` | 중간 | 1 |
+| B2-1 | 보안 쪽 자기 키(`app.security.cookie-secure` 2 곳·`app.client-ip.header`)를 `@ConfigurationProperties` 레코드 하나로 모아 주입한다 | SB-3 | 5 | `backend/src/test/java/com/example/board/post/ViewerKeysTest.java`, `backend/src/test/java/com/example/board/security/ClientIpResolverTest.java`, `backend/src/test/java/com/example/board/security/CsrfTest.java` | 중간 | 2 |
+| B2-2 | 나머지 자기 키(`app.admin.email`·`app.public-base-url`·`app.request.max-body-size`·`app.db.lock-timeout`)를 같은 방식으로 | SB-3 | 6 | `backend/src/test/java/com/example/board/auth/AdminBootstrapTest.java`, `backend/src/test/java/com/example/board/common/RequestBodyLimitTest.java`, `backend/src/test/java/com/example/board/auth/oauth/OAuth2LoginTest.java`, `backend/src/test/java/com/example/board/common/MigrationJobTest.java` | 중간 | 2 |
+| B3 | PostgreSQL 이미지 이름을 `TestcontainersConfiguration` 의 상수 하나로 모으고 JPA 테스트 4 곳이 그것을 쓴다 | TC-1 | 5 | `backend/src/test/java/com/example/board/admin/AdminRepositoryJpaTest.java`, `backend/src/test/java/com/example/board/attachment/AttachmentRepositoryJpaTest.java`, `backend/src/test/java/com/example/board/user/AccountRepositoriesJpaTest.java`, `backend/src/test/java/com/example/board/post/PostRepositoryJpaTest.java` | 낮음 | 1 |
+| B4 | Gradle 9.7.1 → 9.9.x(래퍼), Boot 플러그인 4.1.1 → 4.1 줄 최신, sonarqube 플러그인 7.5 → 7.6 | GR-3 | 4 | `scripts/test/sonar_test.sh`, `scripts/test/repo_test.sh`, `backend/src/test/java/com/example/board/HealthEndpointTest.java` | 중간 | 2 |
+| B5 | 결정: 포맷 — 탭 들여쓰기·여러 import 묶음·100자 줄을 관례(Google)대로 바꿀지(거의 모든 파일), Spring 쪽 모양을 저장소 결정으로 남길지 | JV-3, JV-4, JV-5 | 2 | `scripts/test/conventions_test.sh` | 낮음 | 1 |
+| B6 | 결정: 예외 범위 — public 메서드 Javadoc 을 어디까지 요구할지(207 개), JPA 슬라이스의 따로 띄우는 컨테이너를 결정으로 굳힐지(지금은 부딪히는 관례 행만), `logout` 의 선택 본문을 검증할지 | JV-10, BV-1, TC-2 | 2 | `scripts/test/conventions_test.sh` | 낮음 | 1 |
+| B7 | 결정: 빌드 구성 — 버전 카탈로그를 들일지(파일 하나 더, 판 12 줄을 옮긴다), `repositories` 를 settings 로 옮길지(그 API 는 incubating) | GR-4, GR-5 | 2 | `scripts/test/conventions_test.sh` | 낮음 | 3 |
+
+위험 `중간` 인 단위는 동작이 바뀔 수 있는 곳이 있다.
+- B1: 인터페이스에 건 `readOnly` 가 물려받은 `save`·`delete` 에도 걸리는지 먼저 확인한다(걸린다면 읽기 메서드마다 단다). `readOnly` 트랜잭션은 Hibernate 가 플러시하지 않으니, 읽기 메서드 안에서 엔티티를 바꾸는 곳이 있으면 저장되지 않는다. 비관 잠금(`@Lock`) 조회는 이미 바깥 트랜잭션 안에서만 의미가 있다.
+- B2: 키 이름은 그대로 두고 받는 쪽만 바꾼다 — `@IntegrationTest` 의 속성 덮어쓰기(`app.admin.email` 등)가 같은 키로 계속 먹는지 본다. 기본값(`:false`·`:64KB` 등)은 레코드 기본값으로 옮겨야 한다.
+- B4: Gradle 마이너 판은 폐기 경고가 오류로 바뀔 수 있고 래퍼 jar 가 바뀐다. Boot 패치 판은 의존성 판 묶음(BOM)이 같이 오른다 — 계약 테스트(`contract/openapi.json`)와 springdoc 3.2.0 의 Boot 4.1 줄 맞춤(`build.gradle.kts` 주석)을 다시 본다.
+
+단위마다 지킬 테스트에 더해 make test(VM) 전체가 녹색이어야 한다.
+
+### 새 도구 제안
+
+백엔드 영역에서 어림 스크립트로만 잰 규칙을 기계로 재는 도구 둘이다. 저장소에는 도구 설정 파일도, `build.gradle.kts` 의 품질 도구 플러그인도 더하지 않았다(이번 측정은 도구 없이 스크립트로 쟀다). 도입은 유저가 정한다.
+
+| 도구 | 왜 (Why) | 어떻게 (How) | 확인 (Verify) | 한계 (Limit) | 규칙 |
+|---|---|---|---|---|---|
+| Checkstyle(내장 `google_checks.xml`) | import 순서(JV-3)·중괄호(JV-6)·줄 길이(JV-5)를 지금은 어림 파이썬으로만 잰다 — 여러 줄 조건·텍스트 블록에서 놓칠 수 있다 | Gradle 플러그인을 더하지 않고, 판을 고정한 `checkstyle-<판>-all.jar` 를 VM 에서 `java -jar … -c /google_checks.xml backend/src` 로 임시 실행(설정은 jar 안 내장 파일). In: `*.java` → Out: 위반 목록 | 어림 스크립트(M-2·M-3·M-4)와 수가 맞는지, 일부러 넣은 중괄호 없는 `if` 표본을 잡는지 | 내장 설정은 탭·import 묶음에서 거의 모든 파일에 경고를 낸다 — B5 결정 뒤 고른 규칙만 켜야 하는데, 설정 파일을 저장소에 두지 않으려면 임시 파일로 넘겨야 한다 · jar 내려받기는 유저 승인 | JV-3, JV-5, JV-6 |
+| Error Prone(`MissingOverride` 만) | `@Override` 빠짐(JV-7)은 `equals`·`hashCode`·`toString` 만 어림으로 봤다 — 인터페이스 구현 메서드는 컴파일러가 아는 정보가 있어야 잰다 | javac 플러그인으로 `-XepDisableAllChecks -Xep:MissingOverride:WARN` 만 켠 임시 컴파일(VM, 빌드 파일은 그대로 — 옵션은 `/tmp` 의 init 스크립트로). In: main·test 소스 → Out: 경고 목록 | 일부러 `@Override` 를 뺀 표본 클래스를 잡는지, 경고 수 | JDK 25 와 맞는 판을 골라야 하고 `--add-exports` 옵션이 길다 · 한 번 도는 컴파일 시간이 는다 · 내려받기는 유저 승인 | JV-7 |
+
+추천: 지금은 들이지 않는다. Checkstyle 은 B5 포맷 결정 뒤, 관례대로 바꾸기로 했을 때 고른 규칙만 켜서 다시 본다. Error Prone 은 JV-7 을 실제로 재야 할 때 임시 실행 한 번(내려받기 유저 승인)으로 충분하다.
