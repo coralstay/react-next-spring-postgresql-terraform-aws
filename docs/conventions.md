@@ -4,7 +4,7 @@ description: 이 저장소가 쓰는 기술의 코드 관례 — 영역(셸·Mak
 authors: [coralstay]
 license: AGPL-3.0-only
 status: draft
-task: TASK-84, TASK-85, TASK-89
+task: TASK-84, TASK-85, TASK-89, TASK-86
 created_date: '2026-12-26'
 updated_date: '2026-12-27'
 ---
@@ -179,3 +179,93 @@ Spring·Spring Data 레퍼런스는 판마다 주소가 따로 있어 저장소�
 | SB-5 조각만 보는 테스트는 슬라이스로 — 컨텍스트 캐시로 컨테이너를 같이 쓴다(TC-2) | `@DataJpaTest` 저장소 슬라이스는 통합 층으로 세고, 클래스마다 `@DirtiesContext(AFTER_CLASS)` 로 컨텍스트와 컨테이너를 닫는다(캐시에 남으면 5GB VM 에서 시간 민감 통합 테스트가 흔들렸다, TASK-72 실측) | [테스트 경계 지도 — 백엔드 층 나누기](test-boundaries.md) |
 
 결정 문서 없이 지금 코드가 관례와 다른 곳 — 눈에 띈 예만 적고, 전수와 수는 격차 측정 TASK-89 가 잰다: JV-4(들여쓰는 줄이 있는 Java 파일은 모두 탭으로 들여쓴다 — Spring Initializr 가 만든 모양을 따랐다), JV-3(import 를 static, java·javax, jakarta, org, com 처럼 최상위 이름별 여러 묶음으로 나누고 그 사이에 빈 줄을 둔다), JV-5(100자가 넘는 줄이 많다), SB-3(`@Value("${app.…}")` 로 설정을 하나씩 받는 곳이 있다), GR-4(버전 카탈로그 없이 `build.gradle.kts` 에 판을 직접 적는다), GR-5(`repositories` 가 `build.gradle.kts` 에 있다), GR-7(설정 단계에서 `Provider` 의 `getOrElse`·`orNull` 로 값을 꺼낸다). 예외 단언은 AssertJ `assertThatThrownBy` 를 쓰는데, 이는 JU-2 안이다.
+
+## 프론트
+
+대상: `frontend/` 의 TypeScript 소스(`*.tsx` 95·`*.ts` 53, 테스트 포함), `eslint.config.mjs`·`tsconfig.json`·`vitest.config.mts`·`playwright.config.ts`·`src/app/globals.css`. 기술 목록은 `package.json` 의 `dependencies`·`devDependencies` 이름을 하나씩 소절이나 '제외'로 나눠 뽑는다(conventions_test 의 `fe_classify` — 모르는 패키지가 생기면 검사가 실패한다). 판은 `package-lock.json` 에 잠긴 값이다(2026-12-27): Next.js 16.4.3, React 19.3.0, TypeScript 5.9.3, Tailwind CSS 4.3.3, ESLint 9.39.5(`eslint-config-next` 16.4.3), Vitest 5.0.3, React Testing Library 16.3.3·user-event 14, Playwright 1.64.0.
+
+소절 없이 두는 것(제외): 품질 도구 Stryker·`@vitest/coverage-v8`(측정 도구 — [테스트 경계 지도](test-boundaries.md)), 라이브러리 API(Base UI·TanStack Query·class-variance-authority·cn·lucide-react·shadcn·MSW·ajv·ajv-formats·axe-core·openapi-typescript — 쓰는 법은 각 라이브러리 문서의 몫이고 doc-5 의 여섯 갈래에 드는 공식 관례가 없다). `react-dom`·`@types/react*`·`@vitejs/plugin-react` 는 React, `@types/node` 는 TypeScript, `@tailwindcss/turbopack`·`tw-animate-css` 는 Tailwind CSS, `eslint-config-next` 는 ESLint, `jsdom` 은 Vitest 소절이 다룬다.
+
+Next.js·React·Tailwind·Vitest·Testing Library·Playwright 문서는 판마다 주소를 따로 두지 않아(ESLint 만 `v9.x`) 웹 최신판을 링크했다. 저장소 판과 웹판이 다르면 확인 칸에 둘 다 적었다. 검사 칸의 `ESLint <규칙>` 은 이 저장소 설정(`eslint-config-next` 의 core-web-vitals·typescript)에서 켜진 규칙이다(`npx eslint --print-config` 로 확인).
+
+### Next.js
+
+| ID | 갈래 | 규칙 | 출처 | 등급 | 확인 | 검사 |
+|---|---|---|---|---|---|---|
+| NX-1 | 구조 | `app/` 아래 폴더가 경로 조각이 되고, 조각을 공개하는 것은 `page`·`route` 파일뿐이다 — 틀은 `layout`, 로딩은 `loading`, 오류는 `error`, 없는 자원은 `not-found` 처럼 정해진 파일 이름으로 두고, 그 밖의 파일은 같은 폴더에 둬도(colocation) 라우팅되지 않는다 | [Project structure — Routing Files](https://nextjs.org/docs/app/getting-started/project-structure#routing-files), [Colocation](https://nextjs.org/docs/app/getting-started/project-structure#colocation) | 공식 | 2026-12-27 · Next.js 웹 문서 v16.5.3(저장소는 16.4.3) | `git ls-files` |
+| NX-2 | 구조 | 라우팅과 상관없는 내부 파일 묶음은 밑줄로 시작하는 비공개 폴더(`_components`)나 `app` 밖(`src/components` 등)에 둔다 | [Private folders](https://nextjs.org/docs/app/getting-started/project-structure#private-folders), [Store project files outside of app](https://nextjs.org/docs/app/getting-started/project-structure#store-project-files-outside-of-app) | 공식 | 2026-12-27 · Next.js 웹 문서 v16.5.3(저장소는 16.4.3) | 사람 판단 |
+| NX-3 | 구조 | 값이 바뀌는 경로 조각은 대괄호 폴더(`[slug]`, 모두 받기 `[...slug]`)로 만들고 값은 `params` 로 읽는다 | [Dynamic routes](https://nextjs.org/docs/app/getting-started/project-structure#dynamic-routes) | 공식 | 2026-12-27 · Next.js 웹 문서 v16.5.3(저장소는 16.4.3) | `git ls-files` |
+| NX-4 | 관용구 | 컴포넌트는 기본이 서버 컴포넌트다 — `'use client'` 는 상호작용하는 컴포넌트를 정의한 파일 맨 위에만 붙여, 큰 UI 를 통째로 클라이언트 컴포넌트로 만들지 않는다(클라이언트 JS 묶음을 줄인다) | [Server and Client Components — Reducing JS bundle size](https://nextjs.org/docs/app/getting-started/server-and-client-components#reducing-js-bundle-size) | 공식 | 2026-12-27 · Next.js 웹 문서 v16.5.3(저장소는 16.4.3) | grep |
+| NX-5 | 관용구 | 브라우저 묶음에는 `NEXT_PUBLIC_` 이 붙은 환경 변수만 빌드 때 값으로 박힌다 — 비밀 값은 접두어 없는 변수에만 두고, 서버 전용 모듈이 클라이언트에 섞여 들어가지 않게 한다 | [Environment variables — Bundling for the Browser](https://nextjs.org/docs/app/guides/environment-variables#bundling-environment-variables-for-the-browser), [Preventing environment poisoning](https://nextjs.org/docs/app/getting-started/server-and-client-components#preventing-environment-poisoning) | 공식 | 2026-12-27 · Next.js 웹 문서 v16.5.3(저장소는 16.4.3) | grep |
+| NX-6 | 오류 처리 | 예상한 오류(입력 검증 실패 등)는 예외 대신 값으로 돌려 화면에 보이고, 예상 못 한 예외는 던져 경로 조각의 `error` 파일(클라이언트 컴포넌트) 오류 경계가 받게 한다 — 없는 자원은 `notFound()`·`not-found` 파일로 | [Error Handling — Handling expected errors](https://nextjs.org/docs/app/getting-started/error-handling#handling-expected-errors), [Handling uncaught exceptions](https://nextjs.org/docs/app/getting-started/error-handling#handling-uncaught-exceptions) | 공식 | 2026-12-27 · Next.js 웹 문서 v16.5.3(저장소는 16.4.3) | 사람 판단 |
+| NX-7 | 관용구 | 앱 안의 경로 사이 이동은 `<Link>`(`next/link`)로 한다 — 화면에 들어온 링크의 경로를 미리 불러와 이동이 바로 된다 | [Linking and Navigating — Prefetching](https://nextjs.org/docs/app/getting-started/linking-and-navigating#prefetching) | 공식 | 2026-12-27 · Next.js 웹 문서 v16.5.3(저장소는 16.4.3) | ESLint `@next/next/no-html-link-for-pages` |
+
+### React
+
+| ID | 갈래 | 규칙 | 출처 | 등급 | 확인 | 검사 |
+|---|---|---|---|---|---|---|
+| RE-1 | 이름 | 컴포넌트 이름은 대문자로 시작한다(소문자면 HTML 태그로 읽혀 동작하지 않는다) | [Your First Component — Step 2: Define the function](https://react.dev/learn/your-first-component#step-2-define-the-function) | 공식 | 2026-12-27 · react.dev(React 19.3 줄, 저장소는 19.3.0) | 사람 판단 |
+| RE-2 | 관용구 | Hook(`use` 로 시작하는 함수)은 컴포넌트·사용자 Hook 몸통의 맨 위에서만 부른다 — 반복·조건·중첩 함수·`try`/`catch`/`finally` 안이나 이른 `return` 뒤에서 부르지 않는다 | [Rules of Hooks — Only call Hooks at the top level](https://react.dev/reference/rules/rules-of-hooks#only-call-hooks-at-the-top-level) | 공식 | 2026-12-27 · react.dev(React 19.3 줄, 저장소는 19.3.0) | ESLint `react-hooks/rules-of-hooks` |
+| RE-3 | 관용구 | 렌더는 순수하게 둔다 — 부수 효과는 렌더 밖(이벤트 핸들러·Effect)에서, props·state·Hook 에 넘긴 값과 JSX 에 넘긴 값은 바꾸지 않는다 | [Side effects must run outside of render](https://react.dev/reference/rules/components-and-hooks-must-be-pure#side-effects-must-run-outside-of-render), [Props and state are immutable](https://react.dev/reference/rules/components-and-hooks-must-be-pure#props-and-state-are-immutable) | 공식 | 2026-12-27 · react.dev(React 19.3 줄, 저장소는 19.3.0) | ESLint `react-hooks/purity` |
+| RE-4 | 관용구 | 컴포넌트 함수는 직접 부르지 않고 JSX 로만 쓰며, Hook 을 보통 값처럼 넘기거나 동적으로 바꾸지 않는다 | [Never call component functions directly](https://react.dev/reference/rules/react-calls-components-and-hooks#never-call-component-functions-directly), [Never pass around Hooks as regular values](https://react.dev/reference/rules/react-calls-components-and-hooks#never-pass-around-hooks-as-regular-values) | 공식 | 2026-12-27 · react.dev(React 19.3 줄, 저장소는 19.3.0) | 사람 판단 |
+| RE-5 | 관용구 | 목록의 `key` 는 형제 사이에 유일하고 바뀌지 않는 데이터의 ID 로 준다 — 배열 순번이나 렌더 중에 만든 값(`Math.random()` 등)은 쓰지 않는다 | [Rendering Lists — Rules of keys](https://react.dev/learn/rendering-lists#rules-of-keys), [Why does React need keys?](https://react.dev/learn/rendering-lists#why-does-react-need-keys) | 공식 | 2026-12-27 · react.dev(React 19.3 줄, 저장소는 19.3.0) | ESLint `react/jsx-key`(빠진 key 만), 순번 key 는 grep |
+| RE-6 | 관용구 | props·state 로 계산되는 값은 렌더 중에 계산하고, 사용자 동작에 따른 일은 이벤트 핸들러에서 한다 — Effect 는 바깥 시스템(네트워크·브라우저 API 등)과 맞출 때만 쓴다 | [You Might Not Need an Effect — How to remove unnecessary Effects](https://react.dev/learn/you-might-not-need-an-effect#how-to-remove-unnecessary-effects) | 공식 | 2026-12-27 · react.dev(React 19.3 줄, 저장소는 19.3.0) | ESLint `react-hooks/set-state-in-effect`(일부), 나머지는 사람 판단 |
+
+### TypeScript
+
+| ID | 갈래 | 규칙 | 출처 | 등급 | 확인 | 검사 |
+|---|---|---|---|---|---|---|
+| TS-1 | 관용구 | `tsconfig.json` 에 `strict` 를 켠다 — `noImplicitAny`·`strictNullChecks` 등 엄격 검사 묶음이 함께 켜진다 | [TSConfig Option: strict](https://www.typescriptlang.org/tsconfig/strict.html) | 공식 | 2026-12-27 · 판 표시 없는 웹 핸드북(웹 최신 TS 6.0, 저장소는 5.9.3) | grep |
+| TS-2 | 관용구 | `any` 를 타입으로 쓰지 않는다(그 값의 타입 검사를 끄는 것과 같다) — 무엇이 올지 모르면 `unknown` 을 쓴다 | [Do's and Don'ts — any](https://www.typescriptlang.org/docs/handbook/declaration-files/do-s-and-don-ts.html#any), [Everyday Types — any](https://www.typescriptlang.org/docs/handbook/2/everyday-types.html#any) | 공식 | 2026-12-27 · 판 표시 없는 웹 핸드북(웹 최신 TS 6.0, 저장소는 5.9.3) | ESLint `@typescript-eslint/no-explicit-any` |
+| TS-3 | 관용구 | 타입에 `Number`·`String`·`Boolean`·`Symbol`·`Object` 대신 `number`·`string`·`boolean`·`symbol`·`object` 를 쓴다 | [Do's and Don'ts — Number, String, Boolean, Symbol and Object](https://www.typescriptlang.org/docs/handbook/declaration-files/do-s-and-don-ts.html#number-string-boolean-symbol-and-object) | 공식 | 2026-12-27 · 판 표시 없는 웹 핸드북(웹 최신 TS 6.0, 저장소는 5.9.3) | ESLint `@typescript-eslint/no-wrapper-object-types` |
+| TS-4 | 관용구 | 반환값을 쓰지 않는 콜백의 반환 타입은 `any` 가 아니라 `void` 로 적는다 | [Do's and Don'ts — Return Types of Callbacks](https://www.typescriptlang.org/docs/handbook/declaration-files/do-s-and-don-ts.html#return-types-of-callbacks) | 공식 | 2026-12-27 · 판 표시 없는 웹 핸드북(웹 최신 TS 6.0, 저장소는 5.9.3) | 사람 판단 |
+| TS-5 | 오류 처리 | null 아님 단언 `!` 은 값이 `null`·`undefined` 일 수 없다고 아는 곳에서만 쓴다 — 실행 때 확인하지 않는 타입 단언이다 | [Everyday Types — Non-null Assertion Operator](https://www.typescriptlang.org/docs/handbook/2/everyday-types.html#non-null-assertion-operator-postfix-) | 공식 | 2026-12-27 · 판 표시 없는 웹 핸드북(웹 최신 TS 6.0, 저장소는 5.9.3) | grep |
+
+### Tailwind CSS
+
+| ID | 갈래 | 규칙 | 출처 | 등급 | 확인 | 검사 |
+|---|---|---|---|---|---|---|
+| TW-1 | 관용구 | 클래스 이름을 문자열 잇기·보간으로 만들지 않고 늘 완전한 이름으로 적는다 — props 로 조각을 받아 붙이지 말고 props 값을 완전한 클래스 이름에 대응시킨다(Tailwind 는 소스를 글자로 훑어 클래스를 찾는다) | [Detecting classes in source files — Dynamic class names](https://tailwindcss.com/docs/detecting-classes-in-source-files#dynamic-class-names) | 공식 | 2026-12-27 · Tailwind CSS v4 웹 문서(저장소는 4.3.3) | grep |
+| TW-2 | 구조 | 여러 파일에서 같은 모양을 다시 쓰면 React 에서는 CSS 클래스보다 컴포넌트로 뽑는다 — 컴포넌트가 무거운 아주 작은 것만 사용자 CSS 클래스로 | [Styling with utility classes — Using components](https://tailwindcss.com/docs/styling-with-utility-classes#using-components), [Using custom CSS](https://tailwindcss.com/docs/styling-with-utility-classes#using-custom-css) | 공식 | 2026-12-27 · Tailwind CSS v4 웹 문서(저장소는 4.3.3) | 사람 판단 |
+| TW-3 | 구조 | 색·글꼴·그림자 같은 디자인 값은 CSS 의 `@theme` 테마 변수로 정해 그 이름의 유틸리티를 만든다 | [Theme variables — Customizing your theme](https://tailwindcss.com/docs/theme#customizing-your-theme) | 공식 | 2026-12-27 · Tailwind CSS v4 웹 문서(저장소는 4.3.3) | grep |
+| TW-4 | 관용구 | 값이 DB·API 같은 동적 출처에서 오면 그 속성은 inline `style` 로 준다 | [Styling with utility classes — When to use inline styles](https://tailwindcss.com/docs/styling-with-utility-classes#when-to-use-inline-styles) | 공식 | 2026-12-27 · Tailwind CSS v4 웹 문서(저장소는 4.3.3) | 사람 판단 |
+
+### ESLint
+
+| ID | 갈래 | 규칙 | 출처 | 등급 | 확인 | 검사 |
+|---|---|---|---|---|---|---|
+| ES-1 | 구조 | 설정은 flat config 파일 하나(`eslint.config.js`·`.mjs`·`.cjs`, 또는 추가 설정으로 `.ts`)에 둔다 | [Configuration Files — Configuration File](https://eslint.org/docs/v9.x/use/configure/configuration-files#configuration-file) | 공식 | 2026-12-27 · ESLint v9.x 문서 v9.39.5(저장소는 9.39.5) | `git ls-files` |
+| ES-2 | 오류 처리 | 줄 안에서 규칙을 끄는 주석은 분명한 이유가 있을 때만 쓰고, 그 이유를 주석의 `--` 뒤에 적는다 — 임시로 껐다면 후속 작업을 만든다 | [Configure Rules — Disabling Rules: Using configuration comments](https://eslint.org/docs/v9.x/use/configure/rules#using-configuration-comments-1) | 공식 | 2026-12-27 · ESLint v9.x 문서 v9.39.5(저장소는 9.39.5) | grep |
+
+### Vitest
+
+| ID | 갈래 | 규칙 | 출처 | 등급 | 확인 | 검사 |
+|---|---|---|---|---|---|---|
+| VT-1 | 이름 | 테스트 파일 이름은 `*.test.*`·`*.spec.*` 로 짓는다(기본 `include` 가 `**/*.{test,spec}.?(c\|m)[jt]s?(x)`) | [Config — include](https://vitest.dev/config/include#include) | 공식 | 2026-12-27 · Vitest 웹 문서 v5.1.2(저장소는 5.0.3) | `git ls-files` |
+| VT-2 | 구조 | 테스트 API(`describe`·`it`·`expect`·`vi`)는 `vitest` 에서 import 한다 — 기본(`globals: false`)이 명시성을 위해 전역 API 를 주지 않는다 | [Config — globals](https://vitest.dev/config/globals#globals) | 공식 | 2026-12-27 · Vitest 웹 문서 v5.1.2(저장소는 5.0.3) | grep |
+| VT-3 | 테스트 모양 | 모의(`vi.fn`·`vi.spyOn`·`vi.mock`)로 바꾼 상태는 테스트마다 앞이나 뒤에서 지우거나 되돌린다 — `restoreMocks` 같은 설정이나 `vi.restoreAllMocks()` 로(기본은 되돌리지 않는다) | [Mocking](https://vitest.dev/guide/mocking#mocking), [Config — restoreMocks](https://vitest.dev/config/restoremocks#restoremocks) | 공식 | 2026-12-27 · Vitest 웹 문서 v5.1.2(저장소는 5.0.3) | grep |
+
+### Testing Library
+
+| ID | 갈래 | 규칙 | 출처 | 등급 | 확인 | 검사 |
+|---|---|---|---|---|---|---|
+| TL-1 | 테스트 모양 | 요소는 모두가 접근할 수 있는 쿼리부터 찾는다 — `getByRole`(이름 옵션과 함께)을 먼저, 그다음 `getByLabelText`·`getByPlaceholderText`·`getByText`·`getByDisplayValue`, `getByTestId` 는 마지막 | [About Queries — Priority](https://testing-library.com/docs/queries/about#priority) | 공식 | 2026-12-27 · 판 표시 없는 웹 문서(저장소 @testing-library/react 16.3.3·user-event 14) | grep |
+| TL-2 | 테스트 모양 | 사용자 상호작용은 대개 `fireEvent` 대신 `user-event` 로 흉내 낸다 — 실제 상호작용이 내는 여러 이벤트와 확인을 함께 일으킨다 | [user-event — Differences from fireEvent](https://testing-library.com/docs/user-event/intro#differences-from-fireevent), [Firing Events](https://testing-library.com/docs/dom-testing-library/api-events) | 공식 | 2026-12-27 · 판 표시 없는 웹 문서(저장소 @testing-library/react 16.3.3·user-event 14) | grep |
+
+### Playwright
+
+| ID | 갈래 | 규칙 | 출처 | 등급 | 확인 | 검사 |
+|---|---|---|---|---|---|---|
+| PW-1 | 테스트 모양 | 위치 지정은 사용자에게 보이는 속성(`getByRole` 등 로케이터)으로 하고, DOM 구조·CSS 클래스·XPath 에 기대지 않는다 | [Best Practices — Prefer user-facing attributes](https://playwright.dev/docs/best-practices#prefer-user-facing-attributes-to-xpath-or-css-selectors), [Use locators](https://playwright.dev/docs/best-practices#use-locators) | 공식 | 2026-12-27 · 판 표시 없는 웹 문서(저장소는 1.64.0) | grep |
+| PW-2 | 테스트 모양 | 단언은 조건이 맞을 때까지 기다렸다 다시 보는 web-first 단언(`await expect(locator).toBeVisible()`)으로 하고, `isVisible()` 결과를 손으로 견주지 않는다 | [Best Practices — Use web first assertions](https://playwright.dev/docs/best-practices#use-web-first-assertions) | 공식 | 2026-12-27 · 판 표시 없는 웹 문서(저장소는 1.64.0) | grep |
+| PW-3 | 테스트 모양 | 테스트는 서로 기대지 않고 저마다의 저장소·세션·데이터·쿠키로 돈다 — 겹치는 준비는 before 훅으로 | [Best Practices — Make tests as isolated as possible](https://playwright.dev/docs/best-practices#make-tests-as-isolated-as-possible) | 공식 | 2026-12-27 · 판 표시 없는 웹 문서(저장소는 1.64.0) | 사람 판단 |
+
+### 저장소 결정과 부딪히는 관례
+
+| 관례 | 저장소 결정 | 근거 |
+|---|---|---|
+| NX-3 동적 경로 조각은 대괄호 폴더로 | 정적 export(`output: 'export'`)로 S3 에서 서빙하므로 동적 라우트 대신 `/posts/view?id=` 같은 쿼리 파라미터 라우팅을 쓴다(`app/` 에 대괄호 폴더 0) | [decision-10 프론트: Next static export + 쿼리 파라미터 라우팅](<../backlog/decisions/decision-10 - 프론트-Next-static-export-Tailwind-shadcn-쿼리-파라미터-라우팅.md>) |
+| NX-4 기본은 서버 컴포넌트, `'use client'` 는 상호작용 파일에만 | 정적 export 라 요청 때 도는 서버가 없다 — 데이터는 브라우저에서 TanStack Query 로 받고 인증 가드도 클라이언트(`/api/auth/me`)에서 하므로, 데이터를 쓰는 화면 컴포넌트는 클라이언트 컴포넌트다 | [decision-10 프론트: Next static export + 쿼리 파라미터 라우팅](<../backlog/decisions/decision-10 - 프론트-Next-static-export-Tailwind-shadcn-쿼리-파라미터-라우팅.md>), [프론트엔드 화면](frontend.md) |
+| TL-1 `getByTestId` 는 마지막 | 화면 요소의 `data-testid` 이름을 문서로 정해 E2E·화면 테스트의 기준점으로 쓴다 | [프론트엔드 화면 — E2E용 data-testid](frontend.md) |
+
+결정 문서 없이 지금 코드가 관례와 다른 곳 — 눈에 띈 예만 적고, 전수와 수는 격차 측정 TASK-90 이 잰다: ES-2(`@next/next/no-img-element` 를 끄는 줄 2 곳에 `--` 이유가 없다 — 정적 export 라 이미지 최적화를 끈 것(`images.unoptimized`)과 이어진다), TL-1(`getByTestId` 를 많이 쓴다 — 위 부딪힘 행), TL-2(`fireEvent` 를 쓰는 테스트 파일이 있다), VT-3(`restoreMocks` 같은 설정이 없어 되돌리기는 파일마다 손으로 한다), RE-5(순번 `key` 가 있다), NX-7(앱 안 경로를 `<a href="/…">` 로 거는 곳이 있다).

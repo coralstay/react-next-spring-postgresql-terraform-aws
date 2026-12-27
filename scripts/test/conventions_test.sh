@@ -5,7 +5,7 @@
 # authors: [coralstay]
 # license: AGPL-3.0-only
 # status: draft
-# task: TASK-84, TASK-88, TASK-85, TASK-89
+# task: TASK-84, TASK-88, TASK-85, TASK-89, TASK-86
 # created_date: '2026-12-26'
 # updated_date: '2026-12-27'
 # ---
@@ -14,7 +14,7 @@
 # [동작] 입력: docs/conventions.md(CONV_DOC 로 바꿀 수 있다) → 영역별 기술 목록을 git ls-files 로 뽑고 → 파이썬 검사기가 영역 절·기술 소절·
 #   규칙 표 칸·부딪히는 관례 근거 링크를 본다 → 진짜 문서를 한 군데씩 망가뜨린 사본으로 검사기가 정말 잡는지 뒤집어 본다 → ok/FAIL 과 합계.
 # [확인] 이 파일 자체가 검사다. scripts/test.sh 가 make test 에서 부른다(TASK-84#1).
-# [한계] 형식만 본다 — 규칙 내용·출처, 격차 수가 맞는지는 독립 리뷰(TASK-84·85·88 DoD)의 몫. 지금은 셸·Make·백엔드 영역이 있고 프론트·인프라는 TASK-86·87 이 더한다.
+# [한계] 형식만 본다 — 규칙 내용·출처, 격차 수가 맞는지는 독립 리뷰(TASK-84·85·86·88·89 DoD)의 몫. 지금은 셸·Make·백엔드·프론트 영역이 있고 인프라는 TASK-87 이 더한다.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -51,6 +51,13 @@ area_techs() {
         while IFS= read -r coord; do be_classify "$coord"; done < <(be_decls backend/build.gradle.kts)
       } | grep -v '^제외 ' | awk '!seen[$0]++'
       ;;
+    프론트)
+      local pkg
+      {
+        [ -n "$(git ls-files 'frontend/*.ts' 'frontend/*.tsx')" ] && echo "TypeScript"
+        while IFS= read -r pkg; do fe_classify "$pkg"; done < <(fe_decls frontend/package.json)
+      } | grep -v '^제외 ' | awk '!seen[$0]++'
+      ;;
     *) echo "알 수 없는 영역: $1" >&2; return 2 ;;
   esac
 }
@@ -78,6 +85,26 @@ be_classify() {
     org.junit.platform:* | org.junit.jupiter:*) echo "JUnit" ;;
     plugin:jacoco | plugin:org.sonarqube | plugin:info.solidsoft.pitest) echo "제외 품질 도구" ;;
     com.googlecode.libphonenumber:* | software.amazon.awssdk:* | net.javacrumbs.shedlock:* | org.postgresql:* | io.swagger.core.v3:* | org.wiremock:* | org.springdoc:* | com.networknt:*) echo "제외 라이브러리" ;;
+    *) echo "미분류 $1" ;;
+  esac
+}
+# package.json 의 dependencies·devDependencies 이름을 한 줄에 하나씩(TASK-86). 인자: package.json 경로.
+fe_decls() {
+  python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); [print(n) for k in ("dependencies", "devDependencies") for n in d.get(k, {})]' "$1"
+}
+# 패키지 이름을 프론트 소절 이름이나 '제외 …' 로 옮긴다. 모르는 이름은 '미분류'(t86_all_classified 가 실패한다).
+fe_classify() {
+  case "$1" in
+    next) echo "Next.js" ;;
+    react | react-dom | @types/react | @types/react-dom | @vitejs/plugin-react) echo "React" ;;
+    typescript | @types/node) echo "TypeScript" ;;
+    tailwindcss | @tailwindcss/* | tw-animate-css) echo "Tailwind CSS" ;;
+    eslint | eslint-config-next) echo "ESLint" ;;
+    vitest | jsdom) echo "Vitest" ;;
+    @testing-library/*) echo "Testing Library" ;;
+    @playwright/test) echo "Playwright" ;;
+    @stryker-mutator/* | @vitest/coverage-*) echo "제외 품질 도구" ;;
+    @base-ui/react | @tanstack/react-query | class-variance-authority | cn | lucide-react | shadcn | msw | ajv | ajv-formats | axe-core | openapi-typescript) echo "제외 라이브러리" ;;
     *) echo "미분류 $1" ;;
   esac
 }
@@ -128,7 +155,9 @@ SOURCES = {
            "https://docs.spring.io/spring-boot/", "https://docs.spring.io/spring-framework/reference/",
            "https://docs.spring.io/spring-data/jpa/reference/", "https://docs.spring.io/spring-security/reference/",
            "https://jakarta.ee/specifications/bean-validation/", "https://docs.gradle.org/",
-           "https://documentation.red-gate.com/flyway/", "https://docs.junit.org/", "https://java.testcontainers.org/"],
+           "https://documentation.red-gate.com/flyway/", "https://docs.junit.org/", "https://java.testcontainers.org/",
+           "https://nextjs.org/docs/", "https://react.dev/", "https://www.typescriptlang.org/", "https://tailwindcss.com/docs/",
+           "https://eslint.org/docs/", "https://vitest.dev/", "https://testing-library.com/docs/", "https://playwright.dev/docs/"],
     "준공식": ["https://google.github.io/styleguide/", "https://github.com/koalaman/shellcheck/wiki/"],
 }
 # 기술마다 출처로 쓸 수 있는 주소 앞부분(등급 검사와 따로 본다 — Java 규칙에 셸 가이드를 달면 잡는다). 목록에 없는 기술은 등급 검사만 한다.
@@ -147,9 +176,17 @@ TECH_SOURCES = {
     "Flyway": ["https://documentation.red-gate.com/flyway/"],
     "JUnit": ["https://docs.junit.org/"],
     "Testcontainers": ["https://java.testcontainers.org/", BOOT],
+    "Next.js": ["https://nextjs.org/docs/"],
+    "React": ["https://react.dev/"],
+    "TypeScript": ["https://www.typescriptlang.org/"],
+    "Tailwind CSS": ["https://tailwindcss.com/docs/"],
+    "ESLint": ["https://eslint.org/docs/"],
+    "Vitest": ["https://vitest.dev/"],
+    "Testing Library": ["https://testing-library.com/docs/"],
+    "Playwright": ["https://playwright.dev/docs/"],
 }
 # 검사 칸은 이 중 하나로 시작한다: 사람 판단, 저장소에 없는 도구 제안, 아는 도구, 백틱으로 감싼 명령
-CHECK_STARTS = ("사람 판단", "(제안) ", "shellcheck", "source-header lint", "grep", "`")
+CHECK_STARTS = ("사람 판단", "(제안) ", "shellcheck", "source-header lint", "grep", "ESLint ", "`")
 KINDS = {"이름", "구조", "관용구", "오류 처리", "테스트 모양", "포맷"}
 seen_ids = set()
 for tech in techs:
@@ -507,6 +544,36 @@ t85_bites() {
   t84_bites "$@"
 }
 
+FE_AREA="프론트"
+mapfile -t FE_TECHS < <(area_techs "$FE_AREA")
+FE_WANT=("ESLint" "Next.js" "Playwright" "React" "Tailwind CSS" "Testing Library" "TypeScript" "Vitest")
+t86_tech_list() {
+  local got want
+  got="$(printf '%s\n' "${FE_TECHS[@]}" | LC_ALL=C sort)"; want="$(printf '%s\n' "${FE_WANT[@]}" | LC_ALL=C sort)"
+  [ "$got" = "$want" ] || { echo "프론트 기술 목록이 기대와 다르다:"; diff <(echo "$want") <(echo "$got"); return 1; }
+}
+t86_all_classified() {
+  local pkg out n=0
+  while IFS= read -r pkg; do
+    n=$((n + 1)); out="$(fe_classify "$pkg")"
+    [[ "$out" != 미분류* ]] || { echo "$out — fe_classify 에 소절이나 제외를 정한다"; return 1; }
+  done < <(fe_decls frontend/package.json)
+  [ "$n" -ge 30 ] || { echo "패키지가 $n 개뿐이다(뽑는 식이 빗나갔다)"; return 1; }
+}
+t86_classify_bites() {
+  local f="$TMP/package.json" got
+  printf '%s\n' '{"name": "x", "scripts": {"next": "next dev"}, "dependencies": {"next": "16.4.3", "left-pad": "1.0.0"}, "devDependencies": {"vitest": "^5"}}' >"$f"
+  got="$(fe_decls "$f" | while IFS= read -r c; do fe_classify "$c"; done)"
+  [ "$got" = "$(printf 'Next.js\n미분류 left-pad\nVitest')" ] || { echo "scripts 를 뽑았거나 모르는 패키지를 넘겼다: $got"; return 1; }
+}
+t86_doc_ok() { conv_lint "$DOC" "$FE_AREA" "${FE_TECHS[@]}"; }
+# 프론트 절을 망가뜨린 사본으로 본다 — t85_bites 와 같은 방식(동적 범위로 AREA·TECHS 를 바꾼다).
+t86_bites() {
+  local AREA="$FE_AREA"
+  local -a TECHS=("${FE_TECHS[@]}")
+  t84_bites "$@"
+}
+
 # 추적 파일 목록(표준 입력)에 도구 설정 파일이 없으면 0. 인자: 이름 패턴(기본은 셸 도구).
 no_tool_config() {
   local pat="${1:-$SHELL_TOOL_CONFIGS}" hits
@@ -603,6 +670,23 @@ check "TASK-85#3 부딪히는 관례가 없는 규칙 ID 를 가리키면 실패
 check "TASK-85#3 근거 칸에 링크가 없으면 실패한다" t85_bites '^(\| JV-10 .*\| )\[TASK-68.*\|\s*$' '\1근거 없음 |' "근거 칸에 링크가 없다"
 check "TASK-85#3 백엔드의 부딪히는 관례 소절을 지우면 실패한다" t85_bites '(^## 백엔드$[\s\S]*?)^### 저장소 결정과 부딪히는 관례$' '\1### 기타' "부딪히는 관례' 소절이 없다"
 
+echo "# conventions 프론트 (TASK-86)"
+check "TASK-86#1 package.json 에서 프론트 기술 8개를 뽑는다" t86_tech_list
+check "TASK-86#1 package.json 의 패키지가 모두 기술이나 제외로 나뉜다" t86_all_classified
+check "TASK-86#1 scripts 는 뽑지 않고 모르는 패키지는 미분류로 잡는다" t86_classify_bites
+check "TASK-86#1 프론트 절과 기술마다 소절이 있다(TASK-86#2·#3 형식 검사 포함)" t86_doc_ok
+check "TASK-86#1 프론트 절을 지우면 실패한다" t86_bites '^## 프론트$' '## 화면' "'## 프론트' 절이 없다"
+check "TASK-86#1 기술 소절을 지우면 실패한다" t86_bites '^### Testing Library$' '### 테스팅 라이브러리' "'### Testing Library' 소절이 없다"
+check "TASK-86#2 출처 칸의 링크를 지우면 실패한다" t86_bites '^(\| NX-3 \|.*?)\]\(https://[^)]*\)' '\1]' "출처에 https 링크가 없다"
+check "TASK-86#2 확인 칸에 버전이 없으면 실패한다" t86_bites '^(\| RE-1 \|.*)\| (\d{4}-\d{2}-\d{2}) · [^|]*\|' '\1| \2 |' "확인 칸은 'YYYY-MM-DD · 버전'"
+check "TASK-86#2 검사 칸을 비우면 실패한다" t86_bites '^(\| TS-1 \|.*)\|[^|]+\|\s*$' '\1| |' "'검사' 칸이 비었다"
+check "TASK-86#2 검사 칸이 정해진 꼴이 아니면 실패한다" t86_bites '^(\| RE-2 \|.*)\|[^|]+\|\s*$' '\1| 린트 |' "는 사람 판단·(제안)·도구 이름"
+check "TASK-86#2 출처가 등급의 허용 주소가 아니면 실패한다" t86_bites '^(\| TW-1 \|.*?)\]\(https://[^)]*\)' '\1](https://www.w3schools.com/x)' "의 허용 주소가 아니다"
+check "TASK-86#2 출처가 그 기술의 허용 주소가 아니면(React 규칙에 Next.js 문서) 실패한다" t86_bites '^(\| RE-1 \|.*?)\]\(https://[^)]*\)' '\1](https://nextjs.org/docs/app)' "는 기술 'React' 의 허용 주소가 아니다"
+check "TASK-86#3 부딪히는 관례가 없는 규칙 ID 를 가리키면 실패한다" t86_bites '^\| NX-3 동적' '| NX-99 동적' "있는 규칙 ID 로 시작하지 않는다"
+check "TASK-86#3 근거 칸에 링크가 없으면 실패한다" t86_bites '^(\| NX-3 동적.*\| )\[decision-10.*\|\s*$' '\1근거 없음 |' "근거 칸에 링크가 없다"
+check "TASK-86#3 프론트의 부딪히는 관례 소절을 지우면 실패한다" t86_bites '(^## 프론트$[\s\S]*?)^### 저장소 결정과 부딪히는 관례$' '\1### 기타' "부딪히는 관례' 소절이 없다"
+
 echo "# refactor-gap (TASK-88)"
 check "TASK-88#1 격차 문서가 관례 규칙과 1:1 이고 칸이 정해진 꼴이다(TASK-88#2·#3 형식 포함)" t88_gap_ok
 check "TASK-88#1 격차 행을 지우면 실패한다" t88_bites '^\| SH-5 \|.*\n' '' "SH-5: 관례 규칙인데 격차 행이 없다"
@@ -671,7 +755,8 @@ echo "conventions: $passes passed, $failures failed"
 #   be_classify 는 좌표를 소절 이름으로 옮기고, 소절 없이 두는 품질 도구(jacoco·sonarqube·pitest)와 라이브러리 API(AWS SDK·shedlock 등)는
 #   '제외' 로 적는다. 모르는 좌표는 '미분류' 라 t85_all_classified 가 실패한다 — 새 의존성을 더한 사람이 소절을 쓰거나 제외 이유를 정한다.
 #   한계: 버전 카탈로그(alias(libs…))로 옮기면 좌표가 이 파일에 없으니 이 함수를 같이 고친다(t85_all_classified 의 줄 수 하한이 그때 깨진다).
-#   프론트·인프라 카드(TASK-86·87)가 case 갈래를 더한다.
+#   프론트(TASK-86)는 fe_decls 가 frontend/package.json 의 dependencies·devDependencies 이름을 뽑고 fe_classify 가 소절·제외로 옮긴다
+#   (scripts 의 이름은 뽑지 않는다). 모르는 패키지는 '미분류' 라 t86_all_classified 가 실패한다. 인프라 카드(TASK-87)가 case 갈래를 더한다.
 # 3 conv_lint
 #   설명: doc-5 의 표 형식(ID·갈래·규칙·출처·등급·확인·검사)을 기계로 본다. 규칙 내용이 맞는지는 독립 리뷰(DoD)의 몫이고, 여기서는 빈 칸·
 #   https 출처·등급과 기술별 허용 주소(TECH_SOURCES)·'날짜 · 버전'·갈래 이름·ID 중복·근거 링크가 저장소 안 실제 파일인지만 본다.
