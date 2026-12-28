@@ -893,11 +893,11 @@ check "TASK-88#1 표본 파일이 없으면 실패한다" t88_bites '표본: `sc
 check "TASK-88#1 격차가 없는데 후보가 있으면 실패한다" t88_bites '^(\| SH-5 \|.*\| )없음 \|$' '\1S1 |' "격차가 없는데 후보가"
 check "TASK-88#2 격차가 있는데 후보가 없으면 실패한다" t88_bites '^(\| SH-3 \|.*\| )S2 \|$' '\1없음 |' "격차가 있는데 후보 단위가 없다"
 check "TASK-88#2 단위 표에 없는 후보를 가리키면 실패한다" t88_bites '^(\| SH-3 \|.*\| )S2 \|$' '\1S99 |' "후보 단위 S99 가 단위 표에 없다"
-check "TASK-88#2 예상 파일 수가 한 PR 크기(10)를 넘으면 실패한다" t88_bites '^(\| S1 \|[^|]*\|[^|]*\| )2 \|' '\g<1>11 |' "예상 파일 수는 1~10"
+check "TASK-88#2 예상 파일 수가 한 PR 크기(10)를 넘으면 실패한다" t88_bites '^(\| S2 \|[^|]*\|[^|]*\| )4 \|' '\g<1>11 |' "예상 파일 수는 1~10"
 # shellcheck disable=SC2016 # 백틱은 마크다운 글자다 — 펼치지 않는다
 check "TASK-88#2 지킬 테스트 파일이 없으면 실패한다" t88_bites '^(\| S2 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`scripts/test/nothere_test.sh`' "지킬 테스트 파일이 없다"
-check "TASK-88#2 위험이 정해진 값이 아니면 실패한다" t88_bites '^(\| S1 \|.*\| )낮음 \| 1 \|$' '\1모름 | 1 |' "위험은 낮음·중간·높음"
-check "TASK-88#2 우선순위가 정해진 값이 아니면 실패한다" t88_bites '^(\| S1 \|.*\| 낮음 \| )1 \|$' '\1급함 |' "우선순위는 1·2·3"
+check "TASK-88#2 위험이 정해진 값이 아니면 실패한다" t88_bites '^(\| S2 \|.*\| )낮음 \| 1 \|$' '\1모름 | 1 |' "위험은 낮음·중간·높음"
+check "TASK-88#2 우선순위가 정해진 값이 아니면 실패한다" t88_bites '^(\| S2 \|.*\| 낮음 \| )1 \|$' '\1급함 |' "우선순위는 1·2·3"
 check "TASK-88#2 단위 규칙 칸과 격차 행 후보 칸이 어긋나면 실패한다" t88_bites '^(\| S2 \|[^|]*\| )SH-3' '\1SH-4' "후보 칸에 S2 가 없다"
 check "TASK-88#3 도구 제안의 한계 칸을 비우면 실패한다" t88_bites '^(\| shfmt \|[^|]*\|[^|]*\|[^|]*\| )[^|]+\|' '\1 |' "'한계 (Limit)' 칸이 비었다"
 check "TASK-88#3 도구 제안 표 머리가 Why·How·Verify·Limit 가 아니면 실패한다" t88_bites '\| 한계 \(Limit\) \|' '| 비고 |' "새 도구 제안: 표 머리가"
@@ -908,7 +908,7 @@ check "TASK-88#1 어느 행도 가리키지 않는 잰 명령 블록이 있으�
 # shellcheck disable=SC2016 # 백틱은 마크다운 글자다 — 펼치지 않는다
 check "TASK-88#2 지킬 테스트가 테스트 파일이 아니면(README.md) 실패한다" t88_bites '^(\| S2 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`README.md`' "지킬 테스트는 scripts/test/*_test.sh 여야 한다"
 check "TASK-88#3 도구 소절에 '없음' 줄이 있어도 표는 검사한다" t88_bites '^(\| 도구 \|.*\n\|---.*\n)(\| ShellCheck[^|]*\|[^|]*\|[^|]*\|[^|]*\| )[^|]+\|' '없음\n\1\2 |' "'한계 (Limit)' 칸이 비었다"
-check "TASK-89#2 셸·Make 절 단위가 다른 영역 머리글(B1)이면 실패한다" t88_bites '^\| S1 \|' '| B1 |' "ID 는 S<n>"
+check "TASK-89#2 셸·Make 절 단위가 다른 영역 머리글(B1)이면 실패한다" t88_bites '^\| S2 \|' '| B1 |' "ID 는 S<n>"
 # shellcheck disable=SC2016 # 백틱은 마크다운 글자다 — 펼치지 않는다
 check "TASK-89#2 셸·Make 절 단위가 Java 테스트를 지킬 테스트로 적으면 실패한다" t88_bites '^(\| S2 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`backend/src/test/java/com/example/board/HealthEndpointTest.java`' "지킬 테스트는 scripts/test/*_test.sh 여야 한다"
 check "TASK-88#3 셸 도구 설정 파일(.shellcheckrc·.editorconfig)이 저장소에 없다" t88_no_tool_config
@@ -953,7 +953,7 @@ check "TASK-90#2 지킬 테스트가 화면 코드면 실패한다" t90_bites '^
 # shellcheck disable=SC2016 # 백틱은 마크다운 글자다 — 펼치지 않는다
 check "TASK-90#2 지킬 테스트 경로에 .. 가 있으면 실패한다" t90_bites '^(\| F1 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`frontend/src/../src/app/page.test.tsx`' "지킬 테스트는 scripts/test/*_test.sh 나 frontend/src/**/*.test.ts(x)·frontend/e2e/*.spec.ts 여야 한다"
 # shellcheck disable=SC2016 # 백틱은 마크다운 글자다 — 펼치지 않는다
-check "TASK-90#2 셸·Make 절 단위는 프론트 테스트를 지킬 테스트로 받지 않는다" t88_bites '^(\| S1 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`frontend/src/app/page.test.tsx`' "지킬 테스트는 scripts/test/*_test.sh 여야 한다"
+check "TASK-90#2 셸·Make 절 단위는 프론트 테스트를 지킬 테스트로 받지 않는다" t88_bites '^(\| S2 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`frontend/src/app/page.test.tsx`' "지킬 테스트는 scripts/test/*_test.sh 여야 한다"
 check "TASK-90#2 프론트 격차 행이 단위 표에 없는 후보를 가리키면 실패한다" t90_bites '^(\| RE-5 \|.*\| )F1 \|$' '\1F99 |' "후보 단위 F99 가 단위 표에 없다"
 check "TASK-90#3 프론트 도구 제안의 한계 칸을 비우면 실패한다" t90_bites '^(\| prettier-plugin-tailwindcss[^|]*\|[^|]*\|[^|]*\|[^|]*\| )[^|]+\|' '\1 |' "'한계 (Limit)' 칸이 비었다"
 check "TASK-90#3 프론트 도구 설정 파일(prettier·옛 eslintrc)이 저장소에 없다" t90_no_tool_config

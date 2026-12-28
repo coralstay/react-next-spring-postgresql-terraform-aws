@@ -42,12 +42,12 @@ updated_date: '2026-12-28'
 | SH-14 | 806 줄(40 파일이 `[ … ]` 를 쓴다 — 한 줄에 여럿이어도 1 · `[[ … ]]` 는 26 줄 · 그중 `sh -c`·ssh·원격 명령 문자열 안으로 보이는 47 줄은 POSIX `sh`(CI 의 dash)라 `[[` 로 못 바꾼다 · 명령 인자로 쓰는 `test …` 는 세지 않는다) | 명령 M-4 | S7-1, S7-2, S7-3, S7-4, S7-5, S7-6 |
 | SH-15 | 8 곳(빈칸으로 이은 문자열을 `for x in $VAR` 로 쪼갠다, 6 파일: `PASS_VARS`·`SHARE_OVERLAYS`·`VM_OVERLAY_DIRS` 등) | `git ls-files -z '*.sh' \| xargs -0 grep -nE 'for +[a-z_]+ +in +\$\{?[A-Za-z_]+\}? *(;\|$)' \| wc -l` | S5 |
 | SH-16 | 5 곳(`Makefile` 의 `LOCAL_ENV`·`DEV_HOST_ENV` 가 스크립트 출력을 `eval` — 2, 테스트 안 `eval` — 3) | 명령 M-5 | S4 |
-| SH-17 | 5 파일(make test 의 shellcheck 가 돌지 않는다: `deploy/rocky/*.sh` 2 · `scripts/ci/*.sh` 1 · `infra/platform/modules/k3s_node/files/*.sh` 2 — `deploy_test.sh` 의 glob 이 `scripts/*.sh deploy/*.sh scripts/test/*.sh` 뿐) | `git ls-files '*.sh' \| grep -vcE '^(scripts\|deploy\|scripts/test)/[^/]+\.sh$'` | S1 |
+| SH-17 | 격차 없음(TASK-92 에서 `deploy_test.sh` 의 shellcheck 대상을 glob 에서 `git ls-files '*.sh'` 로 넓혔다 — 예전 glob 밖이던 `deploy/rocky/*.sh` 2 · `scripts/ci/*.sh` 1 · `infra/platform/modules/k3s_node/files/*.sh` 2 도 이제 돈다. 명령은 그 5 파일이 아직 있는지 센다) | `git ls-files '*.sh' \| grep -vcE '^(scripts\|deploy\|scripts/test)/[^/]+\.sh$'` | 없음 |
 | SH-18 | 격차 없음(저장소 전체에서 끄는 `.shellcheckrc`·`-e` 옵션 0, 지시문 28 개는 모두 줄 위 지시문) | `git ls-files '.shellcheckrc' '*/.shellcheckrc' \| wc -l; grep -rnE 'shellcheck [^#]*(-e \|--exclude)' scripts .github Makefile \| wc -l` | 없음 |
 | SH-19 | 격차 없음(표본에서 오류는 모두 `die`·`>&2` · 테스트의 `FAIL` 줄은 검사 보고라 표준 출력이 맞다 · 오류 낱말을 찍는데 `>&2` 가 없는 줄 3 개는 `sonar_test.sh` 가짜 서버의 JSON 응답 2 개와 `tools_test.sh` 검사 실패 이유 1 개 — 검사 보고) | 표본: `scripts/k8s.sh`, `scripts/cost-guard.sh`, `deploy/rocky/install.sh`, `scripts/_vm.sh`, `scripts/test/repo_test.sh` | 없음 |
 | SH-20 | 격차 없음(표본에서 명령 치환은 `\|\| die` 로 확인 · 코드에서 `PIPESTATUS` 를 쓰는 `scripts/_vm.sh` 한 곳은 바로 옮긴다) | 표본: `scripts/k8s.sh`, `scripts/cost-guard.sh`, `deploy/rocky/install.sh`, `scripts/_vm.sh`, `scripts/test/repo_test.sh` | 없음 |
 | SH-21 | 격차 없음(`set -e` 를 켠 25 파일 중 표본 3 개에서 조건·`\|\|` 안 실패를 직접 확인한다 — 테스트 파일은 `set -uo pipefail` 로 `-e` 를 쓰지 않는다) | 표본: `scripts/k8s.sh`, `scripts/cost-guard.sh`, `deploy/rocky/install.sh` | 없음 |
-| SH-22 | 1 곳(`scripts/k8s.sh:148` — ShellCheck 0.12 에서만 잡힌다) | `git ls-files -z '*.sh' \| xargs -0 shellcheck -x -f gcc -i SC2337 \| grep -c SC2337` | S1, S9 |
+| SH-22 | 7 곳(ShellCheck 0.12 에서만 잡히는 `scripts/test/tools_test.sh` 의 SC2115 — `scripts/k8s.sh:148` 의 SC2337 은 TASK-92 에서 `<<<` 로 고쳤다) | `git ls-files -z '*.sh' \| xargs -0 shellcheck -x -f gcc -i SC2337,SC2115 \| grep -cE 'SC2337\|SC2115'` | S9 |
 | SH-23 | 격차 없음(코드 들여쓰기는 모두 빈칸 짝수 칸 · 탭 11 줄은 `vm_test.sh` 의 `<<'EOF'` 표본 데이터, 홀수 칸은 여러 줄 문자열 안·`\` 로 이은 줄의 세로 맞춤·히어독 안 파이썬이라 뺐다 · `shfmt -i 2` 로 보면 41 파일에 차이가 있지만 들여쓰기 밖 모양) | 명령 M-6 | 없음 |
 | SH-24 | 3527 줄(80 자 넘음, 44 파일 모두 · 그중 주석 920 줄) | 명령 M-7 | S3 |
 | MK-1 | 격차 없음(타깃 48 개 모두 `.PHONY`, `.PHONY` 에만 있는 이름도 0) | 명령 M-8 | 없음 |
@@ -193,11 +193,10 @@ PY
 
 ### 리팩토링 후보 단위
 
-우선순위 1 = 먼저(값이 크고 위험이 낮거나, 뒤 단위의 범위를 정한다), 3 = 나중(크고 기계적이거나 결정을 기다린다). 결정 단위(S3·S4)는 코드를 바꾸지 않고 저장소 결정을 남겨 관례 문서의 "저장소 결정과 부딪히는 관례"에 올린다 — 결정이 관례를 따르기로 하면 그때 리팩토링 단위를 새로 연다.
+우선순위 1 = 먼저(값이 크고 위험이 낮거나, 뒤 단위의 범위를 정한다), 3 = 나중(크고 기계적이거나 결정을 기다린다). S1 은 TASK-92(2026-12-28)가 했다. 결정 단위(S3·S4)는 코드를 바꾸지 않고 저장소 결정을 남겨 관례 문서의 "저장소 결정과 부딪히는 관례"에 올린다 — 결정이 관례를 따르기로 하면 그때 리팩토링 단위를 새로 연다.
 
 | 단위 | 하는 일 | 규칙 | 예상 파일 수 | 지킬 테스트 | 위험 | 우선순위 |
 |---|---|---|---|---|---|---|
-| S1 | make test 의 shellcheck 를 추적 `*.sh` 전부로 넓히고(`git ls-files` 로 — 새로 들어오는 5 파일은 0.12 경고 0), `k8s.sh:148` 의 SC2337 을 `<<<` 로 고친다 | SH-17, SH-22 | 2 | `scripts/test/deploy_test.sh`, `scripts/test/k8s_test.sh` | 낮음 | 1 |
 | S2 | 라이브러리 `_hosts.sh`·`_k8s.sh`·`_lib.sh` 의 실행 권한을 빼고(모두 `source` 로만 읽는다 — 직접 실행하는 곳 없음), 라이브러리에 실행 권한이 없는지 보는 검사를 `repo_test.sh` 에 더한다 | SH-3 | 4 | `scripts/test/repo_test.sh`, `scripts/test/k8s_test.sh` | 낮음 | 1 |
 | S3 | 결정: 파일 모양 — `env bash`(맥 Bash 3.2), 100줄 상한(테스트·라이브러리), 하이픈 파일 이름(Makefile·문서·CI 가 부르는 이름), 줄 길이(한국어 주석) 중 무엇을 관례대로 고치고 무엇을 저장소 결정으로 남길지 | SH-1, SH-2, SH-4, SH-24 | 2 | `scripts/test/conventions_test.sh` | 낮음 | 1 |
 | S4 | 결정: 구조 예외 — 함수 설명을 어디까지 요구할지(표식·노트 결정과 함께), 함수 위치·`main`·`readonly` 를 실행 스크립트에만 요구할지(라이브러리 6 · 테스트 12 는 예외로 둘지), 함수 안에서 바꾸는 전역의 이름, `LOCAL_ENV` 의 `eval` 을 남길지 | SH-6, SH-7, SH-8, SH-9, SH-10, SH-16 | 2 | `scripts/test/conventions_test.sh` | 낮음 | 1 |

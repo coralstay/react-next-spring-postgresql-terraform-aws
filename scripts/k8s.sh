@@ -6,7 +6,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-26'
-# updated_date: '2026-11-30'
+# updated_date: '2026-12-28'
 # ---
 # [설계 메모] 로컬 k3s 플랫폼 (TASK-36). make k8s-* 가 부른다. 클러스터를 띄우거나 쓰는 하위 명령은 모두 먼저 k8s_preflight(scripts/_k8s.sh)를
 # 지난다 — 검사를 우회하는 진입점이 없다(TASK-36#8). k3s 는 개발 VM 안 systemd 서비스(deploy/rocky/k3s-install.sh, 부팅 때 켜지지 않는다)다.
@@ -145,7 +145,7 @@ ensure_k3s() {
 }
 
 import_image() {  # ---- 6
-  if [ "${SKIP_BUILD:-0}" = 1 ] && sudo -n "$K3S_BIN" ctr -n k8s.io images ls -q "name==$BACKEND_IMAGE" 2>/dev/null | grep -q .; then
+  if [ "${SKIP_BUILD:-0}" = 1 ] && grep -q . <<<"$(sudo -n "$K3S_BIN" ctr -n k8s.io images ls -q "name==$BACKEND_IMAGE" 2>/dev/null)"; then
     return 0
   fi
   podman image exists "$BACKEND_IMAGE" || k8s_die "podman 이미지 $BACKEND_IMAGE 가 없다 — SKIP_BUILD 없이 make k8s-up"

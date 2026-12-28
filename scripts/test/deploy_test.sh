@@ -6,7 +6,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-06'
-# updated_date: '2026-11-06'
+# updated_date: '2026-12-28'
 # ---
 # [설계 메모] 배포 스크립트·compose·워크플로 테스트 (TASK-17). scripts/test.sh 가 호출한다.
 # 실제 AWS 는 부르지 않는다: DRY_RUN=1 출력 검사 + PATH 앞에 둔 가짜 aws·docker·terraform·curl·npm 으로만 검증한다.
@@ -686,10 +686,15 @@ if need_linter shellcheck; then
       echo "  WARNING: 로컬 shellcheck $local_sc ≠ CI 고정 $SHELLCHECK_VERSION — 결과가 다를 수 있다" >&2
     fi
   fi
-  for f in scripts/*.sh deploy/*.sh scripts/test/*.sh; do
-    [ -f "$f" ] || continue
-    check "TASK-17#1 shellcheck $f" shellcheck -x "$f"
-  done
+  # TASK-92#1 추적하는 *.sh 전부(deploy/rocky·scripts/ci·infra 의 user-data 조각까지) — 새 위치에 스크립트가 생겨도 빠지지 않는다  # ---- 24
+  sc_files=0
+  while IFS= read -r f; do
+    sc_files=$((sc_files + 1))
+    check "TASK-17#1 TASK-92#1 shellcheck $f" shellcheck -x "$f"
+  done < <(git ls-files '*.sh')
+  # shellcheck disable=SC2016 # $1 은 sh -c 안에서 풀린다
+  check "TASK-92#1 shellcheck 한 파일 수가 추적 *.sh 수와 같고 옛 glob 밖의 것도 들어 있다" \
+    sh -c '[ "$1" -eq "$(git ls-files "*.sh" | wc -l)" ] && [ "$(git ls-files "*.sh" | grep -cvE "^(scripts|deploy|scripts/test)/[^/]+\.sh$")" -gt 0 ]' _ "$sc_files"
 fi
 
 echo "deploy: $passes passed, $failures failed"
@@ -745,3 +750,7 @@ echo "deploy: $passes passed, $failures failed"
 #   설명: 직전 run_capture 의 종료 코드가 기대(0 또는 0 아님)와 맞고 출력에 그 문자열이 있는지 함께 본다.
 # 23 smoke_against <망가뜨릴 항목|"">
 #   설명: CloudFront+S3+API 를 흉내 내는 가짜 HTTP 서버를 띄워 smoke_test.sh 를 돌리고 OUT·RC 를 남긴다. 항목을 주면 그 응답만 틀리게 만든다.
+# 24 shellcheck 대상
+#   설명: TASK-92 전에는 glob(scripts/*.sh deploy/*.sh scripts/test/*.sh)이라 deploy/rocky·scripts/ci·infra/…/files 의 스크립트 5 개가 빠졌다.
+#   이제 git ls-files '*.sh' 로 추적 파일 전부를 보고, 본 파일 수를 세어 추적 수와 견준다(목록을 뽑는 식이 빗나가면 실패).
+#   한계: 확장자 없는 셸 스크립트(#!/usr/bin/env bash 만 있는 파일)는 보지 않는다 — 지금 저장소에는 없다.
