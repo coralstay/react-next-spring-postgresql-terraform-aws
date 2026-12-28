@@ -1,7 +1,7 @@
 ---
-id: DRAFT-58
+id: TASK-126
 title: '[리팩토링] I2-2 인프라 — locals 를 locals.tf 로(dns_cert·platform·k3s_node)'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-12-28T06:44:00Z'
 updated_date: '2026-12-28T06:44:00Z'
