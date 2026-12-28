@@ -1,7 +1,7 @@
 ---
-id: DRAFT-55
+id: TASK-123
 title: '[리팩토링] F6 프론트 — 결정: Tailwind 클래스 순서'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-12-28T06:44:00Z'
 updated_date: '2026-12-28T06:44:00Z'
