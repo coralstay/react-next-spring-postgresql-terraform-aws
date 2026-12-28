@@ -5,7 +5,7 @@
 # authors: [coralstay]
 # license: AGPL-3.0-only
 # status: draft
-# task: TASK-84, TASK-88, TASK-85, TASK-89, TASK-86, TASK-90, TASK-87
+# task: TASK-84, TASK-88, TASK-85, TASK-89, TASK-86, TASK-90, TASK-87, TASK-91
 # created_date: '2026-12-26'
 # updated_date: '2026-12-27'
 # ---
@@ -274,7 +274,7 @@ else:
     if not rows and not re.search(r"^없음\b", conf.strip(), re.M):
         errors.append("부딪히는 관례: 표도 '없음' 도 없다")
     for r in rows:
-        m = re.match(r"([A-Z]+-\d+)\b", r[0]) if r else None
+        m = re.match(r"([A-Z][A-Z0-9]*-\d+)\b", r[0]) if r else None  # K8-1 처럼 숫자가 든 머리글
         if not m or m.group(1) not in seen_ids:
             errors.append(f"부딪히는 관례 '{r[0] if r else ''}': 첫 칸이 이 절에 있는 규칙 ID 로 시작하지 않는다")
         targets = link_targets(r[-1]) if r else []
@@ -351,7 +351,7 @@ for m in re.finditer(r"^### (.+?)[ \t]*$", carea, re.M):
     if m.group(1) == "저장소 결정과 부딪히는 관례":
         continue
     body = section(carea, 3, m.group(1)) or ""
-    rule_ids += [cells(l)[0] for l in body.splitlines() if re.match(r"\| [A-Z]+-\d+ \|", l)]
+    rule_ids += [cells(l)[0] for l in body.splitlines() if re.match(r"\| [A-Z][A-Z0-9]*-\d+ \|", l)]  # K8-1 처럼 숫자가 든 머리글도
 if not rule_ids:
     print(f"관례 문서에 '{area}' 규칙이 없다"); sys.exit(1)
 
@@ -430,7 +430,9 @@ if ubody is None:
 SH_TEST = (r"scripts/test/[a-z0-9_]+_test\.sh", "scripts/test/*_test.sh")
 JAVA_TEST = (r"backend/src/test/java/[A-Za-z0-9_/]+Test\.java", "backend/src/test/java/**/*Test.java")
 FE_TEST = (r"frontend/(?!.*\.\.)(src/[A-Za-z0-9_/.-]+\.test\.tsx?|e2e/[a-z0-9_-]+\.spec\.ts)", "frontend/src/**/*.test.ts(x)·frontend/e2e/*.spec.ts")
-AREA_UNITS = {"셸·Make": ("S", [SH_TEST]), "백엔드": ("B", [SH_TEST, JAVA_TEST]), "프론트": ("F", [SH_TEST, FE_TEST])}
+TF_TEST = (r"infra/(?!.*\.\.)[a-z0-9_/]+/tests/[a-z0-9_]+\.tftest\.hcl", "infra/**/tests/*.tftest.hcl")
+AREA_UNITS = {"셸·Make": ("S", [SH_TEST]), "백엔드": ("B", [SH_TEST, JAVA_TEST]), "프론트": ("F", [SH_TEST, FE_TEST]),
+              "인프라": ("I", [SH_TEST, TF_TEST])}
 if area not in AREA_UNITS:
     print(f"영역 '{area}' 의 단위 머리글·테스트 경로가 정해지지 않았다(AREA_UNITS)"); sys.exit(1)
 prefix, test_kinds = AREA_UNITS[area]
@@ -742,6 +744,23 @@ no_fe_tool_dep() {
   [ -z "$hits" ] || { echo "도구 설정 키가 package.json 에 있다: $hits"; return 1; }
 }
 t90_no_fe_tool_dep() { no_fe_tool_dep frontend/package.json; }
+
+# 인프라 품질 도구(제안만 했다 — TASK-91#3)의 설정 파일 이름
+IN_TOOL_CONFIGS='(^|/)(\.tflint\.hcl|\.hadolint\.ya?ml|hadolint\.ya?ml|\.?zizmor\.ya?ml)$'
+t91_gap_ok() { gap_lint "$DOC" "$GAP_DOC" "$IN_AREA"; }
+# 격차 문서의 인프라 절을 망가뜨린 사본으로 본다(t90_bites 와 같은 방식).
+t91_bites() {
+  local AREA="$IN_AREA"
+  t88_bites "$@"
+}
+t91_no_tool_config() { no_tool_config "$IN_TOOL_CONFIGS" < <(git ls-files); }
+t91_no_tool_config_bites() {
+  local f
+  for f in .tflint.hcl infra/main/.tflint.hcl .hadolint.yaml backend/hadolint.yml .github/zizmor.yml zizmor.yaml; do
+    if printf 'infra/main/main.tf\n%s\n' "$f" | no_tool_config "$IN_TOOL_CONFIGS" >/dev/null; then echo "$f 를 통과시켰다"; return 1; fi
+  done
+  printf 'infra/main/main.tf\ndocs/tflint-notes.md\n' | no_tool_config "$IN_TOOL_CONFIGS"
+}
 t90_no_fe_tool_dep_bites() {
   local f="$TMP/fe-package.json" d
   for d in prettier prettier-plugin-tailwindcss @tanstack/eslint-plugin-query eslint-plugin-testing-library; do
@@ -811,6 +830,27 @@ check "TASK-86#2 출처가 그 기술의 허용 주소가 아니면(React 규칙
 check "TASK-86#3 부딪히는 관례가 없는 규칙 ID 를 가리키면 실패한다" t86_bites '^\| NX-3 동적' '| NX-99 동적' "있는 규칙 ID 로 시작하지 않는다"
 check "TASK-86#3 근거 칸에 링크가 없으면 실패한다" t86_bites '^(\| NX-3 동적.*\| )\[decision-10.*\|\s*$' '\1근거 없음 |' "근거 칸에 링크가 없다"
 check "TASK-86#3 프론트의 부딪히는 관례 소절을 지우면 실패한다" t86_bites '(^## 프론트$[\s\S]*?)^### 저장소 결정과 부딪히는 관례$' '\1### 기타' "부딪히는 관례' 소절이 없다"
+
+echo "# refactor-gap 인프라 (TASK-91)"
+check "TASK-91#1 격차 문서 인프라 절이 관례 규칙과 1:1 이고 칸이 정해진 꼴이다(TASK-91#2·#3 형식 포함)" t91_gap_ok
+check "TASK-91#1 인프라 격차 행을 지우면 실패한다" t91_bites '^\| TF-2 \|.*\n' '' "TF-2: 관례 규칙인데 격차 행이 없다"
+check "TASK-91#1 인프라 격차 행 순서가 바뀌면 실패한다" t91_bites '^(\| K8-1 \|.*\n)(\| K8-2 \|.*\n)' '\2\1' "순서가 관례 문서 규칙 순서와 다르다"
+check "TASK-91#1 인프라 명령 M-n 의 코드 블록이 없으면 실패한다" t91_bites '^(\| TF-5 \|[^|]*\| )명령 M-1' '\1명령 M-99' "'#### M-n' 소절과 bash 코드 블록이 없다"
+# shellcheck disable=SC2016
+check "TASK-91#1 인프라 표본 파일이 없으면 실패한다" t91_bites '표본: `backend/Dockerfile`' '표본: `backend/없는/Dockerfile`' "표본 파일이 없다"
+check "TASK-91#1 인프라 격차 칸이 수나 '격차 없음' 이 아니면 실패한다" t91_bites '^\| TF-5 \| 99 곳' '| TF-5 | 거의 모든 곳' "격차 칸은"
+check "TASK-91#2 인프라 단위 ID 가 영역 머리글 꼴이 아니면 실패한다" t91_bites '^\| I1 \|' '| S1 |' "ID 는 I<n>"
+check "TASK-91#2 인프라 예상 파일 수가 한 PR 크기(10)를 넘으면 실패한다" t91_bites '^(\| I1 \|[^|]*\|[^|]*\| )\d+ \|' '\g<1>11 |' "예상 파일 수는 1~10"
+# shellcheck disable=SC2016
+check "TASK-91#2 지킬 Terraform 테스트 파일이 없으면 실패한다" t91_bites '^(\| I1 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`infra/main/tests/nothere.tftest.hcl`' "지킬 테스트 파일이 없다"
+# shellcheck disable=SC2016
+check "TASK-91#2 지킬 테스트가 Terraform 코드면 실패한다" t91_bites '^(\| I1 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`infra/main/main.tf`' "지킬 테스트는 scripts/test/*_test.sh 나 infra/**/tests/*.tftest.hcl 여야 한다"
+# shellcheck disable=SC2016
+check "TASK-91#2 지킬 테스트 경로에 .. 가 있으면 실패한다" t91_bites '^(\| I1 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`infra/main/../main/tests/main.tftest.hcl`' "지킬 테스트는 scripts/test/*_test.sh 나 infra/**/tests/*.tftest.hcl 여야 한다"
+check "TASK-91#2 인프라 격차 행이 단위 표에 없는 후보를 가리키면 실패한다" t91_bites '^(\| K8-6 \|.*\| )I3 \|$' '\1I99 |' "후보 단위 I99 가 단위 표에 없다"
+check "TASK-91#3 인프라 도구 제안의 한계 칸을 비우면 실패한다" t91_bites '^(\| TFLint[^|]*\|[^|]*\|[^|]*\|[^|]*\| )[^|]+\|' '\1 |' "'한계 (Limit)' 칸이 비었다"
+check "TASK-91#3 인프라 도구 설정 파일(tflint·hadolint·zizmor)이 저장소에 없다" t91_no_tool_config
+check "TASK-91#3 인프라 도구 설정 파일 검사는 .tflint.hcl 을 잡고 비슷한 이름은 넘긴다" t91_no_tool_config_bites
 
 echo "# conventions 인프라 (TASK-87)"
 check "TASK-87#1 추적 파일에서 인프라 기술 5개를 뽑는다" t87_tech_list
@@ -934,11 +974,12 @@ echo "conventions: $passes passed, $failures failed"
 #   검사 칸 첫머리(CHECK_STARTS)는 영역을 가리지 않는다 — 'ESLint ' 는 프론트(TASK-86), 'terraform '·'kubeconform'·'actionlint' 는 인프라(TASK-87)를 위해 더했고,
 #   다른 영역 행에 적어도 형식으로는 통과한다.
 # 4 gap_lint
-#   설명: 격차 문서(docs/refactor-gap.md)의 영역 절(셸·Make TASK-88, 백엔드 TASK-89, 프론트 TASK-90)을 본다 — 격차 행이 관례 문서 규칙과 같은 ID·같은 순서로 1:1 인지, 격차 칸이
+#   설명: 격차 문서(docs/refactor-gap.md)의 영역 절(셸·Make TASK-88, 백엔드 TASK-89, 프론트 TASK-90, 인프라 TASK-91)을 본다 — 격차 행이 관례 문서 규칙과 같은 ID·같은 순서로 1:1 인지, 격차 칸이
 #   '<수> <단위>' 나 '격차 없음' 인지, 잰 방법이 백틱 명령·'명령 M-n'(그 소절과 bash 블록이 있어야)·'표본:'(파일이 있어야)인지,
-#   후보 칸과 단위 표의 규칙 칸이 서로를 가리키는지, 단위 ID 가 그 영역 머리글(AREA_UNITS: 셸·Make S, 백엔드 B, 프론트 F) + 수인지, 단위마다
-#   파일 수 1~10·그 영역이 받는 경로의 있는 테스트 파일(셸·Make 는 scripts/test/*_test.sh 만, 백엔드는 Java 테스트도, 프론트는 vitest·Playwright 테스트도)·위험·우선순위가 있는지,
+#   후보 칸과 단위 표의 규칙 칸이 서로를 가리키는지, 단위 ID 가 그 영역 머리글(AREA_UNITS: 셸·Make S, 백엔드 B, 프론트 F, 인프라 I) + 수인지, 단위마다
+#   파일 수 1~10·그 영역이 받는 경로의 있는 테스트 파일(셸·Make 는 scripts/test/*_test.sh 만, 백엔드는 Java 테스트도, 프론트는 vitest·Playwright 테스트도, 인프라는 infra/**/tests/*.tftest.hcl 도)·위험·우선순위가 있는지,
 #   도구 제안이 Why·How·Verify·Limit 표인지(표가 있으면 '없음' 줄이 있어도 표를 본다), 잰 명령이 읽기 도구로 시작하는지, 가리키지 않는 M-n 블록이 없는지.
+#   규칙 ID 는 머리글에 숫자가 들어도(K8-1) 읽는다 — TASK-91 전에는 [A-Z]+ 라 Kubernetes 규칙이 격차 1:1 과 부딪히는 관례 표에서 보이지 않았다.
 #   한계: 명령을 돌려 수가 맞는지(도구 판이 달라 make test 에서 재현되지 않는 것이 있다), 칸 글에 알맹이가 있는지는 보지 않는다 — 독립 리뷰의 몫.
 # 5 t84_bites
 #   설명: 검사기가 늘 통과하는 가짜 녹색이 아닌지, 진짜 문서를 sed 로 한 군데 망가뜨린 사본에 돌려 기대한 오류가 나오는지 본다.
@@ -960,3 +1001,4 @@ echo "conventions: $passes passed, $failures failed"
 #   (fe_decls — scripts 이름은 보지 않는다)에 제안한 패키지(prettier·prettier-plugin-tailwindcss·@tanstack/eslint-plugin-query·eslint-plugin-testing-library)가
 #   이름 그대로(-x) 없는지, Prettier·옛 ESLint 가 설정으로 읽는 최상위 키(prettier·eslintConfig)가 없는지 본다.
 #   한계: npx 로 임시 실행한 흔적이나 전역 설치, eslint.config.mjs 안에서 더한 플러그인은 보지 않는다(플러그인을 쓰려면 의존성이 들어 이 검사가 대신 잡는다).
+#   인프라(TASK-91#3)는 설정 파일 이름(IN_TOOL_CONFIGS: .tflint.hcl·hadolint·zizmor 설정)만 본다 — 셋 다 실행 파일·Python 도구라 저장소에 의존성 목록이 없다.

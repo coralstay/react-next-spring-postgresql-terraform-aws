@@ -4,9 +4,9 @@ description: 관례 대비 격차 측정 — docs/conventions.md 규칙마다 �
 authors: [coralstay]
 license: AGPL-3.0-only
 status: draft
-task: TASK-88, TASK-89, TASK-90
+task: TASK-88, TASK-89, TASK-90, TASK-91
 created_date: '2026-12-26'
-updated_date: '2026-12-27'
+updated_date: '2026-12-28'
 ---
 # 관례 대비 격차
 
@@ -15,7 +15,7 @@ updated_date: '2026-12-27'
 - **격차**: 규칙에 어긋나는 곳의 수(단위는 칸에 적는다). 어긋나는 곳이 없으면 `격차 없음`.
 - **잰 방법**: 저장소 루트에서 다시 돌릴 수 있는 명령(백틱), 긴 명령은 아래 "잰 명령" 소절의 `명령 M-n`, 도구로 잴 수 없는 규칙은 `표본:` 과 읽은 파일 목록.
 - **후보**: 격차를 다루는 리팩토링 후보 단위 ID. 격차가 없으면 `없음`.
-- **단위 크기**: 한 단위는 PR 하나, 예상 파일 10개 이하(enclave 승인 창에서 코드를 볼 수 있는 크기). 큰 일은 `S8-1`·`S8-2` 처럼 나눈다. 단위 ID 머리글은 영역마다 다르다(셸·Make `S`, 백엔드 `B`, 프론트 `F`).
+- **단위 크기**: 한 단위는 PR 하나, 예상 파일 10개 이하(enclave 승인 창에서 코드를 볼 수 있는 크기). 큰 일은 `S8-1`·`S8-2` 처럼 나눈다. 단위 ID 머리글은 영역마다 다르다(셸·Make `S`, 백엔드 `B`, 프론트 `F`, 인프라 `I`).
 - 형식은 `scripts/test/conventions_test.sh` 가 검사한다(행이 관례 규칙과 1:1 인지, 칸이 정해진 꼴인지, 후보 단위가 서로 맞는지, 도구 설정 파일이 추가되지 않았는지). 명령을 돌려 수가 맞는지, 칸 글이 알맹이 있는지는 검사하지 않는다 — 독립 리뷰가 다시 돌려 본다.
 
 ## 셸·Make
@@ -882,3 +882,173 @@ bash -c 'for f in $(git grep -l "vi\.spyOn" -- frontend/src); do grep -qE "resto
 | eslint-plugin-testing-library | `getByTestId`(TL-1)·`fireEvent`(TL-2)·`screen` 쓰기를 지금은 `git grep` 으로 센다 — 이유 있는 예외를 줄마다 가를 수 없다 | 같은 방식(`npm i --no-save`, `--no-config-lookup --ext .ts,.tsx --parser @typescript-eslint/parser`)으로 `--plugin testing-library --rule 'testing-library/prefer-user-event: error' --rule 'testing-library/prefer-screen-queries: error' --rule 'testing-library/no-node-access: error'` 만 켜 임시 실행. In: `src/**/*.test.tsx` → Out: 위반 목록 | 표본 테스트 하나에 `fireEvent.click` 을 넣으면 나오고, 빼면 0 | F5 결정 전에는 `getByTestId` 를 막는 규칙이 없다(우선순위는 권고) — TL-1 은 결정 문제라 도구가 답을 주지 않는다. `prefer-user-event` 는 같은 틱 연타처럼 못 바꾸는 10 곳도 잡으니 줄마다 끄는 주석이 든다 | TL-1, TL-2 |
 
 추천: 지금은 들이지 않는다. prettier-plugin-tailwindcss 는 F6 에서 순서를 관례대로 맞추기로 했을 때, Prettier 를 들일지와 함께 정한다. 나머지 둘은 지금 격차가 없거나 적고(TQ-2 0·TL-2 4) 결정 문제라(TL-1) 임시 실행 한 번이면 충분하다.
+
+## 인프라
+
+잰 날: 2026-12-28, 커밋 `697f302`(TASK-91 In Progress) 위. 대상: [관례 문서](conventions.md) 인프라 절의 규칙 42 개 — Terraform(`infra/*.tf` 54·`*.tftest.hcl` 12), Kubernetes(`deploy/k8s` 의 base·core 프로필을 `kubectl kustomize` 로 렌더한 객체 11 개), Compose 파일 4, 컨테이너 빌드 파일 2, GitHub Actions 워크플로 4. 도구는 맥·VM 에 이미 있는 것(terraform 1.16.0·kubectl 1.37.1·actionlint 1.7.12)만 썼고 새로 받지 않았다.
+
+### 격차
+
+| ID | 격차 | 잰 방법 | 후보 |
+|---|---|---|---|
+| TF-1 | 3 곳(count 가 `source` 뒤에 오는 모듈 블록 — `infra/main/main.tf` 의 `dns_cert`·`ci_oidc`, `infra/platform/main.tf` 의 `lb_node`. 리소스 블록의 `count`·`for_each` 는 모두 맨 앞, `lifecycle` 은 모두 맨 뒤이고 `terraform fmt -check -recursive infra` 는 녹색이다. 메타 인자 뒤 빈 줄은 재지 않았다) | 명령 M-1 | I1 |
+| TF-2 | 격차 없음(리소스·변수·출력 이름이 모두 소문자 밑줄, 리소스 이름에 종류를 되풀이한 곳 0 — 어림: 종류 이름이 이름 안에 있거나 종류의 낱말이 이름에 다 들어 있는지만 본다) | 명령 M-1 | 없음 |
+| TF-3 | 12 파일(`terraform` 블록이 `terraform.tf` 가 아니라 `versions.tf` 에 있다 — 루트 3·자식 모듈 9. 명령이 내는 14 줄 중 나머지 둘(`infra/platform` 의 `budgets.tf`·`snapshots.tf`)은 관례가 허용하는 논리 묶음 파일이다) | `git ls-files 'infra/*.tf' \| grep -vE '/(backend\|main\|outputs\|providers\|terraform\|variables\|locals\|override)\.tf$'` | I5 |
+| TF-4 | 격차 없음(변수 145 개 모두 `type`·`description` 이 있다. 비밀 값을 받는 변수가 없어 `sensitive` 변수 0 — 이름에 password 가 든 `password_minimum_length` 는 숫자다) | 명령 M-1 | 없음 |
+| TF-5 | 99 곳(출력 99 개 모두 `type` 이 없다 — `description` 은 모두 있고, 민감한 출력 3 개(`client_secret`·`cognito_client_secret` 둘)는 `sensitive`. 출력 `type` 은 Terraform 1.15 부터라 `required_version = ">= 1.10"` 인 지금은 쓸 수 없다) | 명령 M-1 | I4 |
+| TF-6 | 격차 없음(`versions.tf` 12 개 모두 `required_version = ">= 1.10"` 과 `hashicorp/aws` `~> 6.0`) | `git grep -nE 'required_version\|version +=' -- 'infra/*versions.tf'` | 없음 |
+| TF-7 | 2 곳(`infra/platform/main.tf` 가 `../main/modules/network`·`../main/modules/cognito` 를 쓴다 — 두 루트가 같이 쓰는 모듈이 한 루트의 `./modules` 아래에 있다. 나머지 9 곳은 `./modules/<이름>`) | `git grep -nE '^ +source += +"\.' -- 'infra/*.tf'` | I6 |
+| TF-8 | 격차 없음(`//`·`/* */` 주석 0 — `//` 는 모두 URL 안, `/*` 는 문자열이나 `#` 주석 안이다) | `git grep -nE '^ *(//\|/\*)' -- 'infra/*.tf' 'infra/*.hcl'` | 없음 |
+| TF-9 | 격차 없음(상태·계획 파일·`.terraform/` 추적 0, 루트 3 곳의 `.terraform.lock.hcl` 은 모두 추적, `.gitignore` 가 `*.tfstate*`·`.terraform/`·`*.tfplan` 을 막는다. `envs/prod.tfvars` 는 자리 표시 값뿐이다) | `git ls-files \| grep -E 'tfstate\|\.tfplan$\|/\.terraform/'`; `git ls-files '*.terraform.lock.hcl'` | 없음 |
+| TF-10 | 격차 없음(`scripts/test.sh` 가 루트마다 `terraform validate` 를 돌린다 — terraform 이 없으면 경고 후 건너뛴다) | `grep -n 'terraform' scripts/test.sh` | 없음 |
+| TF-11 | 격차 없음(루트 3·자식 모듈 9 모두 `tests/*.tftest.hcl` 이 하나 이상이고 `scripts/test.sh` 가 `terraform test` 를 돌린다) | `git ls-files '*.tftest.hcl'` | 없음 |
+| TF-12 | 격차 없음(`count` 12 곳 중 11 은 켜고 끄는 `? 1 : 0`·`local.snapshots`, 하나(`backend_host` 의 `length(var.extra_policy_jsons)`)는 번호로 끌어낼 수 있는 정책 목록이다. `for_each` 4 곳은 이름·포트가 서로 다른 레코드·규칙 — 모두 읽어서 봤다) | 명령 M-1 | 없음 |
+| TF-13 | 1 곳(`infra/main/modules/dns_cert/main.tf` 의 `locals`(7행)가 17행의 `data.aws_route53_zone.existing` 을 앞서 참조한다 — 리소스가 데이터 소스를 앞서 참조하는 곳은 0) | 명령 M-1 | I2-2 |
+| TF-14 | 8 파일(여러 파일이 쓰는 locals 12 개가 `locals.tf` 가 아닌 7 파일 — `infra/main/main.tf`·`ci_oidc`·`cognito`·`dns_cert`·`uploads` 의 `main.tf`, `infra/platform/main.tf`, `k3s_node/main.tf` — 에 있고, 한 파일만 쓰는 locals 가 리소스 뒤에 있는 곳이 `backend_host/main.tf` 와 `k3s_node/main.tf`) | 명령 M-1 | I1, I2-1, I2-2 |
+| TF-15 | 격차 없음(프로바이더 별칭 1 곳 — `infra/main/providers.tf` 에서 `alias` 가 첫 인자) | 명령 M-1 | 없음 |
+| K8-1 | 격차 없음(렌더한 객체 11 개의 `apiVersion` 은 `v1`·`apps/v1`·`batch/v1`·`networking.k8s.io/v1` — 모두 GA 판이고 kubeconform 이 녹색. '최신 안정' 인지는 k3s v1.36 의 API 목록과 견줘 사람이 봤다) | 명령 M-2 | 없음 |
+| K8-2 | 격차 없음(매니페스트는 YAML 7 개로 추적한다 — `deploy/k8s/schemas/*.json` 은 설정이 아니라 kubeconform 이 쓰는 스키마) | `git ls-files deploy/k8s` | 없음 |
+| K8-3 | 3 곳(Deployment 1·StatefulSet 2 의 `replicas: 1` 은 기본값과 같다 — 한 벌만 돌린다는 뜻을 적은 것이라 지울지는 사람 판단. `imagePullPolicy: Never`·Job 의 `restartPolicy` 는 기본값이 아니라 꼭 필요하다) | `bash -c 'kubectl kustomize deploy/k8s/profiles/core \| grep -nE "replicas: 1\|imagePullPolicy\|restartPolicy\|protocol: TCP\|type: ClusterIP"'` | I3 |
+| K8-4 | 격차 없음(앱마다 한 파일 — `backend.yaml` 은 Service·Deployment·Ingress, `minio.yaml` 은 Service·StatefulSet·초기화 Job, `postgres.yaml` 은 Service·StatefulSet. `migrate-job.yaml` 은 배포마다 다시 돌리는 Job 이라 따로 두었고, ConfigMap 은 kustomization 이 만든다) | 표본: `deploy/k8s/profiles/core/backend.yaml`, `deploy/k8s/profiles/core/minio.yaml`, `deploy/k8s/profiles/core/postgres.yaml`, `deploy/k8s/profiles/core/migrate-job.yaml`, `deploy/k8s/profiles/core/kustomization.yaml` | 없음 |
+| K8-5 | 11 객체(렌더한 객체 모두 최상위 레이블에 공통 레이블이 `app.kubernetes.io/part-of` 하나뿐 — `name` 은 셀렉터·파드 템플릿에만 있고, `instance`·`version`·`component`·`managed-by` 는 0) | 명령 M-2 | I3 |
+| K8-6 | 11 객체(`kubernetes.io/description` 주석 0 — 객체 설명은 YAML 주석에만 있다) | 명령 M-2 | I3 |
+| K8-7 | 격차 없음(마이그레이션·MinIO 초기화는 Job, backend 는 Deployment, PostgreSQL·MinIO 는 StatefulSet) | `git grep -n '^kind:' -- deploy/k8s/profiles` | 없음 |
+| K8-8 | 격차 없음(`:latest` 0. core 프로필은 개발 VM 의 k3s 용 — backend `localhost/board-backend:dev` 와 `imagePullPolicy: Never` 는 레지스트리 없이 VM 에서 빌드해 넣는 이미지(TASK-36#1), postgres `18-alpine` 은 의미 있는 태그, MinIO 는 다이제스트. 운영 프로필을 만들 때 다시 잰다) | `git grep -n 'image:' -- deploy/k8s/profiles` | 없음 |
+| K8-9 | 격차 없음(`hostPort`·`hostNetwork` 0) | `git grep -nE 'hostPort\|hostNetwork' -- deploy/k8s/base deploy/k8s/profiles` | 없음 |
+| K8-10 | 격차 없음(렌더 순서에서 Service 3 개가 워크로드보다 앞 — kustomize 의 기본 정렬) | 명령 M-2 | 없음 |
+| CO-1 | 3 파일(`docker-compose.yml`·`deploy/docker-compose.prod.yml`·`frontend/e2e/docker-compose.e2e.yml` — `deploy/sonar/compose.yaml` 만 관례 이름) | `git ls-files \| grep -E '(^\|/)(docker-)?compose[^/]*\.ya?ml$'` | I7 |
+| CO-2 | 격차 없음(최상위 `version` 0) | `git grep -nE '^version:' -- '*compose*.yml' '*compose*.yaml'` | 없음 |
+| CO-3 | 격차 없음(`depends_on` 3 곳 모두 `condition: service_healthy` 이고 기대는 서비스에 `healthcheck` 가 있다) | `git grep -n -A2 'depends_on' -- '*compose*.yml' '*compose*.yaml'` | 없음 |
+| CO-4 | 1 곳(`deploy/docker-compose.prod.yml` 은 기본 파일에 겹치는 파일이 아니라 따로 서는 전체 파일이다 — `deploy/remote-deploy.sh` 가 `-f` 하나로 쓴다) | `grep -n 'compose -f' deploy/remote-deploy.sh` | I7 |
+| CO-5 | 1 곳(운영 파일이 비밀을 Compose `secrets` 가 아니라 SSM 에서 만든 권한 600 env 파일(`env_file`)로 넘긴다 — 저장소 결정 decision-2('접속 정보는 env 로만')를 따른 것인데 관례 문서의 부딪히는 관례 표에 행이 없다. 개발·sonar·e2e 파일의 비밀번호는 로컬 기본값이다) | `git grep -nE 'env_file\|secrets:\|PASSWORD' -- '*compose*.yml' '*compose*.yaml'` | I8 |
+| DF-1 | 격차 없음(두 파일 모두 다단계 — backend 는 `build` → JRE, 스캐너는 `node` 스테이지에서 실행 파일만 가져온다) | `git grep -n '^FROM' -- backend/Dockerfile deploy/sonar/scanner/Containerfile` | 없음 |
+| DF-2 | 격차 없음(backend 빌드 컨텍스트에 `backend/.dockerignore`, 스캐너 컨텍스트(`deploy/sonar/scanner`)는 Containerfile 하나뿐인 폴더다) | `git ls-files backend/.dockerignore deploy/sonar/scanner` | 없음 |
+| DF-3 | 2 곳(`backend/Dockerfile` 의 `eclipse-temurin:25-jdk`·`25-jre` 는 태그만 — 스캐너 Containerfile 의 두 `FROM` 은 다이제스트로 고정) | `git grep -n '^FROM' -- backend/Dockerfile deploy/sonar/scanner/Containerfile` | I9 |
+| DF-4 | 1 곳(스캐너 이미지에 `USER` 가 없어 root 로 돈다 — rootless podman 이라 컨테이너의 root 는 VM 사용자이고, 저장소를 `-v` 로 붙여 분석 결과를 쓴다. backend 는 `USER 10001:10001`) | `git grep -n '^USER' -- backend/Dockerfile deploy/sonar/scanner/Containerfile` | I10 |
+| DF-5 | 격차 없음(`ADD` 1 곳은 원격 URL 을 `--checksum` 과 함께 받는다 — 관례가 `ADD` 를 쓰라는 경우다) | `git grep -n '^ADD' -- backend/Dockerfile deploy/sonar/scanner/Containerfile` | 없음 |
+| DF-6 | 격차 없음(`CMD` 는 없고 `ENTRYPOINT` 둘은 exec 꼴) | `git grep -nE '^(CMD\|ENTRYPOINT)' -- backend/Dockerfile deploy/sonar/scanner/Containerfile` | 없음 |
+| DF-7 | 격차 없음(여러 줄로 늘어놓은 설치 패키지 목록이 없다 — `apt-get`·`dnf` 설치 줄 0, 여러 줄 `RUN` 은 Gradle 빌드와 사용자 만들기뿐) | 표본: `backend/Dockerfile`, `deploy/sonar/scanner/Containerfile` | 없음 |
+| GA-1 | 1 곳(`cost.yml` 이 워크플로 맨 위에서 `pull-requests: write` 를 준다 — 잡이 하나라 효과는 같지만 관례는 맨 위를 읽기로 두고 잡에서 늘린다. 나머지 셋은 맨 위 `contents: read`, `deploy.yml` 은 `deploy` 잡에서만 `id-token: write`) | `git grep -n -A3 'permissions:' -- .github/workflows` | I1 |
+| GA-2 | 격차 없음(명령이 내는 `uses` 16 줄 중 남의 액션 15 곳이 모두 공식·검증된 배포자의 메이저 판 태그 — 나머지 하나는 저장소 안 재사용 워크플로 `./.github/workflows/ci.yml` — 저장소 결정(README·ci.yml 머리말), 관례 문서 GA-2 부딪힘 행) | `git grep -hoE 'uses: [^ ]+' -- .github/workflows` | 없음 |
+| GA-3 | 격차 없음(actionlint 가 워크플로 4 개 모두 녹색 — `make test` 가 보지 않는 `sonar.yml` 도 이번에 따로 돌렸다. `run` 안의 믿을 수 없는 `${{ github.event… }}` 0, `cost.yml` 의 PR 번호는 `env:` 로 넘긴다) | `bash -c 'actionlint -shellcheck "$(command -v shellcheck)" .github/workflows/*.yml'` | 없음 |
+| GA-4 | 격차 없음(AWS 를 쓰는 것은 `deploy.yml` 하나 — `role-to-assume` 으로 OIDC, 접근 키 비밀 0) | `git grep -nE 'role-to-assume\|aws-access-key-id\|AWS_SECRET' -- .github/workflows` | 없음 |
+| GA-5 | 격차 없음(`pull_request_target`·`workflow_run` 트리거 0) | `git grep -nE 'pull_request_target\|workflow_run' -- .github/workflows` | 없음 |
+
+### 잰 명령
+
+저장소 루트에서 돈다. 수는 잰 커밋 `697f302` 의 것이다. 표 안 명령의 `\|` 는 `|` 로 읽는다. M-1 은 맨 왼쪽 칸에서 여는 최상위 블록을 중괄호 수로 자르는 어림이라(`terraform fmt` 가 맞춘 꼴을 믿는다) 한 줄에 여닫는 블록이나 문자열 안 중괄호가 섞이면 틀릴 수 있다. M-2 는 `kubectl kustomize` 가 내는 정규화된 YAML(두 칸 들여쓰기)을 글자로 나눈다.
+
+#### M-1
+
+```bash
+python3 - <<'PY'
+import re, subprocess, collections, os
+fs = subprocess.run(["git", "ls-files", "infra/*.tf"], capture_output=True, text=True).stdout.split()
+def blocks(t):
+    out, lines, i = [], t.split("\n"), 0
+    while i < len(lines):
+        m = re.match(r'^(resource|data|module|variable|output|locals|provider)\b(.*)\{\s*$', lines[i])
+        if not m: i += 1; continue
+        d, j = 0, i
+        while True:
+            d += lines[j].count("{") - lines[j].count("}")
+            if d == 0: break
+            j += 1
+        out.append((m.group(1), m.group(2).strip(), i + 1, lines[i + 1:j])); i = j + 1
+    return out
+R = collections.defaultdict(list); bydir = collections.defaultdict(list)
+for f in fs:
+    bydir[os.path.dirname(f)].append(f); bl = blocks(open(f).read()); data = {}
+    for k, h, ln, body in bl:
+        n = re.findall(r'"([^"]+)"', h); b = "\n".join(body)
+        args = [re.match(r'^  ([a-z_]+)', l).group(1) for l in body if re.match(r'^  [a-z_]+\s*(=|\{)', l)]
+        if k in ("resource", "data", "module"):
+            if any(a in ("count", "for_each") for a in args) and args[0] not in ("count", "for_each"): R["TF-1 count·for_each 가 맨 앞이 아니다"].append(f"{f}:{ln} {h}")
+            if "lifecycle" in args and args[-1] != "lifecycle": R["TF-1 lifecycle 이 맨 뒤가 아니다"].append(f"{f}:{ln} {h}")
+            for l in body:
+                if re.match(r'^  (count|for_each) ', l): R["TF-12 count·for_each(읽어서 가른다)"].append(f"{f}:{ln} {h} :: {l.strip()}")
+        if k == "resource" and len(n) == 2:
+            typ, name = n; words = set(typ.split("_")[1:])
+            if not re.fullmatch(r"[a-z0-9_]+", name) or typ.split("_", 1)[1] in name or words <= set(name.split("_")): R["TF-2 리소스 이름"].append(f"{f}:{ln} {typ}.{name}")
+        if k in ("variable", "output"):
+            if not re.fullmatch(r"[a-z0-9_]+", n[0]): R["TF-2 변수·출력 이름"].append(f"{f}:{ln} {n[0]}")
+            if not re.search(r"^  description\s*=", b, re.M): R[f"TF-4·5 {k} description 없음"].append(f"{f}:{ln} {n[0]}")
+            if not re.search(r"^  type\s*=", b, re.M): R[f"TF-4·5 {k} type 없음"].append(f"{f}:{ln} {n[0]}")
+            if re.search(r"(password|secret|token|private_key|api_key)$", n[0]) and "sensitive" not in b: R[f"TF-4·5 {k} 민감한 이름인데 sensitive 없음"].append(f"{f}:{ln} {n[0]}")
+        if k == "provider" and "alias" in args and args[0] != "alias": R["TF-15 alias 가 첫 인자가 아니다"].append(f"{f}:{ln} {h}")
+        if k == "data" and len(n) == 2: data[f"data.{n[0]}.{n[1]}"] = ln
+        if k == "locals" and any(x[0] in ("resource", "data", "module") and x[2] < ln for x in bl): R["TF-14 locals 가 파일 맨 위가 아니다"].append(f"{f}:{ln}")
+    for k, h, ln, body in bl:
+        for ref, dl in data.items():
+            if dl > ln and re.search(re.escape(ref) + r"\b", "\n".join(body)): R["TF-13 데이터 소스보다 앞에서 참조"].append(f"{f}:{ln} {k} {h} → {ref}({dl}행)")
+for d, ffs in bydir.items():
+    for f in ffs:
+        if f.endswith("/locals.tf"): continue
+        for k, h, ln, body in blocks(open(f).read()):
+            if k != "locals": continue
+            for l in body:
+                m = re.match(r'^  ([a-z_0-9]+)\s*=', l)
+                if m and any(re.search(r"\blocal\." + m.group(1) + r"\b", open(g).read()) for g in ffs if g != f): R["TF-14 여러 파일이 쓰는데 locals.tf 밖"].append(f"{f}:{ln} {m.group(1)}")
+for k in sorted(R):
+    print(f"{len(R[k]):>3} {k}")
+    for x in R[k]: print("     ", x)
+PY
+```
+
+#### M-2
+
+```bash
+python3 - <<'PY'
+import re, subprocess
+want=["name","instance","version","component","part-of","managed-by"]
+for d in ("deploy/k8s/base","deploy/k8s/profiles/core"):
+    y=subprocess.run(["kubectl","kustomize",d],capture_output=True,text=True,check=True).stdout
+    for i,doc in enumerate(re.split(r"^---$",y,flags=re.M)):
+        kind=re.search(r"^kind: (\S+)",doc,re.M).group(1); api=re.search(r"^apiVersion: (\S+)",doc,re.M).group(1)
+        md=re.search(r"^metadata:\n((?:  .*\n)+)",doc+"\n",re.M).group(1)
+        name=re.search(r"^  name: (\S+)",md,re.M).group(1)
+        def sub(key):
+            m=re.search(rf"^  {key}:\n((?:    .*\n)+)",md,re.M); return m.group(1) if m else ""
+        lb=sub("labels"); an=sub("annotations")
+        have=[k for k in want if f"app.kubernetes.io/{k}:" in lb]
+        print(f"{i:>2} {kind:<11} {name:<26} {api:<10} labels={','.join(have) or '-'} desc={'y' if 'kubernetes.io/description:' in an else 'n'}")
+PY
+```
+
+### 리팩토링 후보 단위
+
+우선순위는 셸·Make 절과 같다(1 = 먼저, 3 = 나중). 인프라 단위 ID 는 `I` 로 시작한다. 결정 단위(I4·I5·I6·I7)는 코드를 바꾸지 않고 저장소 결정을 남겨 관례 문서의 "저장소 결정과 부딪히는 관례"에 올린다 — 결정이 관례를 따르기로 하면 그때 리팩토링 단위를 새로 연다. I8 은 코드가 아니라 관례 문서의 빠진 행을 채운다.
+
+| 단위 | 하는 일 | 규칙 | 예상 파일 수 | 지킬 테스트 | 위험 | 우선순위 |
+|---|---|---|---|---|---|---|
+| I1 | 작은 손질 셋: 모듈 블록 3 곳의 `count` 를 `source` 앞으로(TF-1), `backend_host/main.tf` 의 `locals` 를 파일 맨 위로(TF-14), `cost.yml` 의 `pull-requests: write` 를 맨 위에서 `cost` 잡으로(GA-1) | TF-1, TF-14, GA-1 | 4 | `infra/main/tests/main.tftest.hcl`, `infra/platform/tests/platform.tftest.hcl`, `infra/main/modules/backend_host/tests/backend_host.tftest.hcl`, `scripts/test/cost_test.sh` | 낮음 | 2 |
+| I2-1 | 여러 파일이 쓰는 locals 를 `locals.tf` 로 옮긴다 — `infra/main` 루트와 `ci_oidc`·`cognito`·`uploads`(main.tf 4·새 locals.tf 4) | TF-14 | 8 | `infra/main/tests/main.tftest.hcl`, `infra/main/modules/ci_oidc/tests/ci_oidc.tftest.hcl`, `infra/main/modules/cognito/tests/cognito.tftest.hcl`, `infra/main/modules/uploads/tests/uploads.tftest.hcl` | 낮음 | 3 |
+| I2-2 | 같은 일을 `dns_cert`·`infra/platform` 루트·`k3s_node` 에(main.tf 3·새 locals.tf 3) — `dns_cert` 의 locals 가 데이터 소스보다 앞서 참조하는 것(TF-13)도 함께 풀린다 | TF-13, TF-14 | 6 | `infra/main/modules/dns_cert/tests/dns_cert.tftest.hcl`, `infra/platform/tests/platform.tftest.hcl`, `infra/platform/modules/k3s_node/tests/k3s_node.tftest.hcl` | 낮음 | 3 |
+| I3 | k8s 레이블·주석: 객체 최상위 레이블에 `app.kubernetes.io/name`·`component`, kustomization `labels` 에 `managed-by`(셀렉터에는 넣지 않는다), 객체마다 `kubernetes.io/description` 주석, 기본값과 같은 `replicas: 1` 을 둘지 함께 정한다 | K8-3, K8-5, K8-6 | 6 | `scripts/test/k8s_test.sh` | 중간 | 2 |
+| I4 | 결정: Terraform 최소 판 — `required_version` 을 1.15 로 올려 출력에 `type` 을 줄지(그러면 `outputs.tf` 12 개를 스택별 단위로 다시 나눈다), 1.10 을 지키고 관례 문서 TF-5 부딪힘 행에 올릴지 | TF-5 | 2 | `scripts/test/conventions_test.sh` | 낮음 | 2 |
+| I5 | 결정: `terraform` 블록 파일 이름 — 관례의 `terraform.tf` 로 바꿀지(파일 12 개라 단위 둘), 지금 `versions.tf` 를 지키고 부딪힘 행에 올릴지. doc-5 의 `versions.tf` 문구도 함께 고친다 | TF-3 | 2 | `scripts/test/conventions_test.sh` | 낮음 | 3 |
+| I6 | 결정: 두 루트가 같이 쓰는 모듈(`network`·`cognito`)을 `infra/modules/` 처럼 루트 밖으로 옮길지, `infra/main/modules` 에 두고 부딪힘 행에 올릴지 | TF-7 | 2 | `scripts/test/conventions_test.sh` | 낮음 | 3 |
+| I7 | 결정: Compose 파일 이름(`compose.yaml`)과 운영 파일을 기본 파일에 겹치는 꼴로 바꿀지 — 바꾸면 Makefile·스크립트·테스트·문서의 참조 20 곳 안팎이라 이름 바꾸기만 단위 하나로 연다 | CO-1, CO-4 | 2 | `scripts/test/conventions_test.sh` | 낮음 | 3 |
+| I8 | 관례 문서의 부딪히는 관례 표에 CO-5 ↔ decision-2(접속 정보는 env 로만) 행을 더한다 — TASK-87 이 빠뜨린 행 | CO-5 | 1 | `scripts/test/conventions_test.sh` | 낮음 | 1 |
+| I9 | backend 기반 이미지 둘을 `태그@sha256:…` 로 고정하고, 올리는 법(다이제스트 바꾸고 이미지 diff 확인)을 Dockerfile 머리말에 적는다 — 스캐너·Compose 이미지와 같은 방식 | DF-3 | 1 | `scripts/test/deploy_test.sh` | 낮음 | 2 |
+| I10 | 스캐너 이미지를 root 아닌 사용자로 — `USER` 를 더하고, 붙인 저장소에 분석 결과를 쓸 수 있게 `scripts/sonar.sh` 의 실행에 `--userns=keep-id` 같은 사용자 맞춤을 함께 바꾼다 | DF-4 | 2 | `scripts/test/sonar_test.sh` | 중간 | 3 |
+
+위험 `중간` 인 단위는 동작이 바뀔 수 있는 곳이 있다.
+- I3: Deployment·StatefulSet 의 셀렉터(`spec.selector`)는 만든 뒤 바꿀 수 없다 — 새 레이블은 `metadata.labels` 와 파드 템플릿에만 넣고(kustomization `labels` 의 `includeSelectors` 는 지금처럼 끈다) 셀렉터는 그대로 둔다. 파드 템플릿 레이블이 바뀌면 다음 적용 때 파드가 다시 뜬다. `scripts/k8s.sh` 가 `board.dev/profile` 레이블로 프로필을 고르므로 그 레이블은 건드리지 않는다. `k8s_test.sh` 의 렌더·kubeconform 검사와 VM 의 `make k8s-smoke` 로 본다.
+- I10: rootless podman 에서 컨테이너 안 사용자를 바꾸면 붙인 저장소(`-v "$ROOT:/usr/src"`)에 분석 결과(`.scannerwork`)를 쓰지 못할 수 있다 — 실행 쪽 사용자 맞춤을 함께 바꾸고 VM 에서 `make sonar-scan` 을 한 번 돌려 본다.
+
+위험 `낮음` 이어도 덮는 테스트가 얇은 단위: I1·I2 의 Terraform 손질은 mock `terraform test` 와 `terraform validate` 가 보지만 계획(plan)의 차이는 보지 않는다 — 블록 순서·locals 자리 바꾸기는 계획을 바꾸지 않아야 하므로, 바꾸기 전후 실제 상태로 낸 `terraform plan` 이 같아야 하는데 그것은 AWS 자격 증명이 드는 일이라 유저가 돌린다. I9 의 다이제스트 고정은 이미지 빌드(`scripts/build-backend.sh`)가 실제로 받아야 확인된다.
+
+단위마다 지킬 테스트에 더해 make test(VM) 전체가 녹색이어야 한다.
+
+### 새 도구 제안
+
+관례 문서가 기계 검사로 적은 규칙 가운데 지금 손 스크립트·`git grep` 으로 재는 것을 도구로 재는 셋이다. 저장소에는 도구 설정 파일을 더하지 않았다(conventions_test 가 본다). 셋 모두 내려받기가 들어 이번에는 돌리지 않았다 — 도입은 유저가 정한다.
+
+| 도구 | 왜 (Why) | 어떻게 (How) | 확인 (Verify) | 한계 (Limit) | 규칙 |
+|---|---|---|---|---|---|
+| TFLint | Terraform 에 내장 린터가 없어 TF-2(이름)·TF-8(주석)·TF-4·TF-5(type·description) 를 지금은 M-1 의 어림 스크립트로 잰다 — 규칙이 늘면 손으로 쓴 스크립트가 놓친다 | 판을 고정한 실행 파일을 VM 의 `/tmp/in-tools` 에 받아(내려받기 유저 승인), 설정 파일 없이 `tflint --recursive --chdir infra --enable-rule=terraform_naming_convention --enable-rule=terraform_comment_syntax --enable-rule=terraform_documented_outputs --enable-rule=terraform_typed_variables --enable-rule=terraform_unused_declarations` 로 한 번 돌린다(terraform 규칙 묶음은 내장이라 `--init` 이 필요 없다) | M-1 과 같은 수가 나오는지(TF-2·TF-8 0, TF-4 0) 견주고, 일부러 `//` 주석을 넣은 임시 사본에서 `terraform_comment_syntax` 가 잡는지 본다 | 내려받기가 든다. 출력 `type`(TF-5)·locals 자리(TF-14)·모듈 위치(TF-7) 같은 스타일 가이드 규칙은 규칙이 없다. 상시 검사로 들이려면 `.tflint.hcl` 과 `make test` 경로를 바꾸는 따로 카드가 든다 | TF-2, TF-4, TF-5, TF-8 |
+| hadolint | Dockerfile 규칙(DF-3·DF-4·DF-5·DF-6)을 지금은 `git grep` 으로 센다 — 파일이 둘뿐이라 지금은 되지만, `FROM` 이 늘거나 셸 꼴 `RUN` 을 보려면 파서가 낫다 | 판을 고정한 실행 파일을 `/tmp/in-tools` 에 받아 설정 없이 `hadolint backend/Dockerfile deploy/sonar/scanner/Containerfile` 로 돌린다(DL3002 마지막 USER root·DL3006·DL3007 태그·DL3020 ADD·DL3025 exec 꼴 — RUN 안 셸은 ShellCheck 로) | DF-4 의 스캐너 root 가 DL3002 로 나오는지(USER 가 아예 없으면 나오지 않을 수 있어 그것도 기록), DF-5·DF-6 이 0 인지 `git grep` 결과와 견준다 | 내려받기가 든다. 다이제스트 고정(DF-3)은 규칙이 없다(DL3006 은 태그만 본다). 파일 둘에 규칙 위반이 적어 지금 들일 값은 작다 | DF-3, DF-4, DF-5, DF-6 |
+| zizmor | GitHub Actions 보안 규칙(GA-1 권한·GA-2 고정·GA-3 주입·GA-5 위험한 트리거)을 지금은 `git grep` 과 actionlint 로 본다 — actionlint 는 권한 범위와 고정 방식은 보지 않는다 | Python 도구라 VM 의 임시 가상 환경에 판을 고정해 받고(유저 승인) 설정 없이 `zizmor --offline .github/workflows` 로 돌린다(`excessive-permissions`·`unpinned-uses`·`template-injection`·`dangerous-triggers`) | GA-1 의 `cost.yml` 이 `excessive-permissions` 로 나오는지, GA-3·GA-5 가 0 인지 본다. `unpinned-uses` 는 저장소 결정(메이저 판 태그)이라 남의 액션 15 곳이 나오는 것이 맞다 | 내려받기가 든다. 결정으로 받아들인 GA-2 를 경고로 내므로 상시 검사로 들이려면 그 감사를 끄는 설정 파일(`zizmor.yml`)이 든다 — 지금은 들이지 않는다 | GA-1, GA-2, GA-3, GA-5 |
+
+추천: 지금은 들이지 않는다. 격차가 적고(Dockerfile·워크플로는 위반 1~2 곳) 남은 큰 격차(TF-5·TF-3·K8-5·K8-6)는 결정이 필요하거나 도구가 보지 않는 규칙이다. TFLint 는 I4·I5 결정 뒤 Terraform 을 손질할 때 임시 실행 한 번으로 M-1 의 어림을 견주는 데 쓰면 충분하다.
