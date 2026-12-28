@@ -1,7 +1,7 @@
 ---
-id: DRAFT-65
+id: TASK-133
 title: '[리팩토링] I9 인프라 — backend 기반 이미지 다이제스트 고정'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-12-28T06:44:00Z'
 updated_date: '2026-12-28T06:44:00Z'
