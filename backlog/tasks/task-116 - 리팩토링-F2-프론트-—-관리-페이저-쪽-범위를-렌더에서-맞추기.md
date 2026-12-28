@@ -1,7 +1,7 @@
 ---
-id: DRAFT-48
+id: TASK-116
 title: '[리팩토링] F2 프론트 — 관리 페이저 쪽 범위를 렌더에서 맞추기'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-12-28T06:44:00Z'
 updated_date: '2026-12-28T06:44:00Z'
