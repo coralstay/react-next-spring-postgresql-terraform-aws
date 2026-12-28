@@ -1,7 +1,7 @@
 ---
-id: DRAFT-67
+id: TASK-135
 title: '[리팩토링] I11 인프라 — 결정: variables.tf·outputs.tf 블록 순서'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-12-28T06:44:00Z'
 updated_date: '2026-12-28T06:44:00Z'
