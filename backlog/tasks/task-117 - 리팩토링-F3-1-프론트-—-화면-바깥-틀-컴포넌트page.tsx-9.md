@@ -1,7 +1,7 @@
 ---
-id: DRAFT-49
+id: TASK-117
 title: '[리팩토링] F3-1 프론트 — 화면 바깥 틀 컴포넌트(page.tsx 9)'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-12-28T06:44:00Z'
 updated_date: '2026-12-28T06:44:00Z'
