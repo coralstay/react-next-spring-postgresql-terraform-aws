@@ -1,7 +1,7 @@
 ---
-id: DRAFT-45
+id: TASK-113
 title: '[리팩토링] B6 백엔드 — 결정: Javadoc 요구 범위'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-12-28T06:44:00Z'
 updated_date: '2026-12-28T06:44:00Z'
