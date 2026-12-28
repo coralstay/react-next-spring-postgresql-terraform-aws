@@ -1,7 +1,7 @@
 ---
-id: DRAFT-51
+id: TASK-119
 title: '[리팩토링] F3-3 프론트 — 관리 탭 빈 목록·날짜 칸·select 컴포넌트'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-12-28T06:44:00Z'
 updated_date: '2026-12-28T06:44:00Z'
