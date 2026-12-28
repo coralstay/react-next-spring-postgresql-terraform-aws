@@ -7,7 +7,7 @@
 # status: draft
 # task: TASK-84, TASK-88, TASK-85, TASK-89, TASK-86, TASK-90, TASK-87, TASK-91
 # created_date: '2026-12-26'
-# updated_date: '2026-12-27'
+# updated_date: '2026-12-28'
 # ---
 # [왜] 리팩토링 기준인 관례 문서가 출처 없는 취향으로 흐르지 않게, 규칙마다 출처·등급·확인 판·검사 방법이 있는지 기계로 지킨다(TASK-84,
 #   관례의 뜻·갈래·출처 등급은 backlog doc-5). 다룰 기술 목록은 사람이 적지 않고 저장소에서 뽑아 빠진 기술을 잡는다.
@@ -753,6 +753,13 @@ t91_bites() {
   local AREA="$IN_AREA"
   t88_bites "$@"
 }
+# 부딪히는 관례 표의 첫 칸이 K8-8 처럼 숫자가 든 머리글이어도 받는지(TASK-91 전에는 [A-Z]+ 라 거절했다) — 손댄 사본이 통과해야 한다
+t91_conflict_k8_ok() {
+  bad_copy_dir
+  python3 -c 'import re, sys; t = sys.stdin.read(); n = re.sub(r"^\| GA-2 남의 액션은", "| K8-8 이미지 태그는", t, count=1, flags=re.M); sys.exit(1) if n == t else sys.stdout.write(n)' <"$DOC" >"$TMP/docs/bad.md" ||
+    { echo "표본(GA-2 부딪힘 행)이 없다"; return 1; }
+  conv_lint "$TMP/docs/bad.md" "$IN_AREA" "${IN_TECHS[@]}"
+}
 t91_no_tool_config() { no_tool_config "$IN_TOOL_CONFIGS" < <(git ls-files); }
 t91_no_tool_config_bites() {
   local f
@@ -847,6 +854,9 @@ check "TASK-91#2 지킬 Terraform 테스트 파일이 없으면 실패한다" t9
 check "TASK-91#2 지킬 테스트가 Terraform 코드면 실패한다" t91_bites '^(\| I1 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`infra/main/main.tf`' "지킬 테스트는 scripts/test/*_test.sh 나 infra/**/tests/*.tftest.hcl 여야 한다"
 # shellcheck disable=SC2016
 check "TASK-91#2 지킬 테스트 경로에 .. 가 있으면 실패한다" t91_bites '^(\| I1 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`infra/main/../main/tests/main.tftest.hcl`' "지킬 테스트는 scripts/test/*_test.sh 나 infra/**/tests/*.tftest.hcl 여야 한다"
+# shellcheck disable=SC2016
+check "TASK-91#2 셸·Make 절 단위가 Terraform 테스트를 지킬 테스트로 적으면 실패한다" t88_bites '^(\| S2 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`infra/main/tests/main.tftest.hcl`' "지킬 테스트는 scripts/test/*_test.sh 여야 한다"
+check "TASK-91#1 부딪히는 관례 표가 K8-8 처럼 숫자가 든 규칙 ID 를 받는다" t91_conflict_k8_ok
 check "TASK-91#2 인프라 격차 행이 단위 표에 없는 후보를 가리키면 실패한다" t91_bites '^(\| K8-6 \|.*\| )I3 \|$' '\1I99 |' "후보 단위 I99 가 단위 표에 없다"
 check "TASK-91#3 인프라 도구 제안의 한계 칸을 비우면 실패한다" t91_bites '^(\| TFLint[^|]*\|[^|]*\|[^|]*\|[^|]*\| )[^|]+\|' '\1 |' "'한계 (Limit)' 칸이 비었다"
 check "TASK-91#3 인프라 도구 설정 파일(tflint·hadolint·zizmor)이 저장소에 없다" t91_no_tool_config
