@@ -42,7 +42,7 @@ updated_date: '2026-12-28'
 | SH-14 | 806 줄(40 파일이 `[ … ]` 를 쓴다 — 한 줄에 여럿이어도 1 · `[[ … ]]` 는 26 줄 · 그중 `sh -c`·ssh·원격 명령 문자열 안으로 보이는 47 줄은 POSIX `sh`(CI 의 dash)라 `[[` 로 못 바꾼다 · 명령 인자로 쓰는 `test …` 는 세지 않는다) | 명령 M-4 | S7-1, S7-2, S7-3, S7-4, S7-5, S7-6 |
 | SH-15 | 8 곳(빈칸으로 이은 문자열을 `for x in $VAR` 로 쪼갠다, 6 파일: `PASS_VARS`·`SHARE_OVERLAYS`·`VM_OVERLAY_DIRS` 등) | `git ls-files -z '*.sh' \| xargs -0 grep -nE 'for +[a-z_]+ +in +\$\{?[A-Za-z_]+\}? *(;\|$)' \| wc -l` | S5 |
 | SH-16 | 5 곳(`Makefile` 의 `LOCAL_ENV`·`DEV_HOST_ENV` 가 스크립트 출력을 `eval` — 2, 테스트 안 `eval` — 3) | 명령 M-5 | S4 |
-| SH-17 | 격차 없음(TASK-92 에서 `deploy_test.sh` 의 shellcheck 대상을 glob 에서 `git ls-files '*.sh'` 로 넓혔다 — 예전 glob 밖이던 `deploy/rocky/*.sh` 2 · `scripts/ci/*.sh` 1 · `infra/platform/modules/k3s_node/files/*.sh` 2 도 이제 돈다. 명령은 그 5 파일이 아직 있는지 센다) | `git ls-files '*.sh' \| grep -vcE '^(scripts\|deploy\|scripts/test)/[^/]+\.sh$'` | 없음 |
+| SH-17 | 격차 없음(TASK-92 에서 `deploy_test.sh` 의 shellcheck 대상을 glob 에서 `git ls-files '*.sh'` 로 넓혔다 — 예전 glob 밖이던 `deploy/rocky/*.sh` 2 · `scripts/ci/*.sh` 1 · `infra/platform/modules/k3s_node/files/*.sh` 2 도 이제 돈다. 명령은 shellcheck 대상이 git ls-files 로 뽑히는지 본다 — 1 이면 격차 없음) | `grep -c "git ls-files --cached --others --exclude-standard '\*.sh'" scripts/test/deploy_test.sh` | 없음 |
 | SH-18 | 격차 없음(저장소 전체에서 끄는 `.shellcheckrc`·`-e` 옵션 0, 지시문 28 개는 모두 줄 위 지시문) | `git ls-files '.shellcheckrc' '*/.shellcheckrc' \| wc -l; grep -rnE 'shellcheck [^#]*(-e \|--exclude)' scripts .github Makefile \| wc -l` | 없음 |
 | SH-19 | 격차 없음(표본에서 오류는 모두 `die`·`>&2` · 테스트의 `FAIL` 줄은 검사 보고라 표준 출력이 맞다 · 오류 낱말을 찍는데 `>&2` 가 없는 줄 3 개는 `sonar_test.sh` 가짜 서버의 JSON 응답 2 개와 `tools_test.sh` 검사 실패 이유 1 개 — 검사 보고) | 표본: `scripts/k8s.sh`, `scripts/cost-guard.sh`, `deploy/rocky/install.sh`, `scripts/_vm.sh`, `scripts/test/repo_test.sh` | 없음 |
 | SH-20 | 격차 없음(표본에서 명령 치환은 `\|\| die` 로 확인 · 코드에서 `PIPESTATUS` 를 쓰는 `scripts/_vm.sh` 한 곳은 바로 옮긴다) | 표본: `scripts/k8s.sh`, `scripts/cost-guard.sh`, `deploy/rocky/install.sh`, `scripts/_vm.sh`, `scripts/test/repo_test.sh` | 없음 |
@@ -226,10 +226,10 @@ PY
 
 | 도구 | 왜 (Why) | 어떻게 (How) | 확인 (Verify) | 한계 (Limit) | 규칙 |
 |---|---|---|---|---|---|
-| ShellCheck 0.11 → 0.12 고정판 올리기 | VM·CI 가 0.11 로 고정돼 있어 SC2337(파이프 + `grep -q` 경쟁) 같은 0.12 검사를 못 한다 — TASK-81 에서 SC2337 28 곳을 손으로 고쳤고, 그때 범위 밖으로 남긴 `k8s.sh:148` 이 아직 있다 | 고정값 두 곳을 0.12.0 으로 바꾼다: `deploy/rocky/install.sh` 의 `SHELLCHECK_VERSION`·`SHELLCHECK_SHA256`(VM, aarch64 tarball)와 `.github/workflows/ci.yml` 의 고정값(CI, x86_64 tarball) — SHA 는 아키텍처마다 다르다. In: 추적 `*.sh` → Out: 0.12 경고(설정 파일 없음) | 두 고정값이 같은지 보는 기존 검사(`deploy_test.sh` 의 로컬 판 ↔ `ci.yml`, `vm_test.sh` 의 `install.sh` ↔ `ci.yml`)가 녹색인지, make test(VM) 의 shellcheck 가 녹색인지, 일부러 넣은 SC2337 표본을 잡는지 | 0.12 에서 새로 나는 경고(`tools_test.sh` SC2115 7 곳 · `k8s.sh` SC2337 1 곳)를 같이 고쳐야 한다 — S1·S9 로 나눴다 · VM 의 도구를 갈아 끼우거나(`install.sh` 다시 돌리기) VM 을 다시 만들어야 한다 | SH-22 |
+| ShellCheck 0.11 → 0.12 고정판 올리기 | VM·CI 가 0.11 로 고정돼 있어 SC2337(파이프 + `grep -q` 경쟁) 같은 0.12 검사를 못 한다 — TASK-81 에서 SC2337 28 곳을 손으로 고쳤고, 그때 범위 밖으로 남긴 `k8s.sh:148` 은 TASK-92(S1)가 `<<<` 로 고쳤다 | 고정값 두 곳을 0.12.0 으로 바꾼다: `deploy/rocky/install.sh` 의 `SHELLCHECK_VERSION`·`SHELLCHECK_SHA256`(VM, aarch64 tarball)와 `.github/workflows/ci.yml` 의 고정값(CI, x86_64 tarball) — SHA 는 아키텍처마다 다르다. In: 추적 `*.sh` → Out: 0.12 경고(설정 파일 없음) | 두 고정값이 같은지 보는 기존 검사(`deploy_test.sh` 의 로컬 판 ↔ `ci.yml`, `vm_test.sh` 의 `install.sh` ↔ `ci.yml`)가 녹색인지, make test(VM) 의 shellcheck 가 녹색인지, 일부러 넣은 SC2337 표본을 잡는지 | 0.12 에서 새로 나는 경고(`tools_test.sh` SC2115 7 곳)를 같이 고쳐야 한다 — `k8s.sh` SC2337 1 곳은 S1(TASK-92)이 먼저 고쳤다 · VM 의 도구를 갈아 끼우거나(`install.sh` 다시 돌리기) VM 을 다시 만들어야 한다 | SH-22 |
 | shfmt | 들여쓰기(SH-23)는 지금 격차가 없지만 사람 눈으로만 지킨다 — 새 코드에서 어긋나는 것을 기계로 막으려고 | `shfmt -i 2 -d <파일>` 로 차이만 보인다(검사). In: `*.sh` → Out: 차이(diff). 설정은 명령 인자로 줘 `.editorconfig` 를 더하지 않는다 | 들여쓰기만 보는 옵션이 없어 지금 41 파일에 차이가 난다(`case` 정렬·리다이렉션 빈칸 등 diff 1948 줄) — 도입하려면 그 모양 차이를 먼저 받아들일지 정해야 한다 | 저장소 모양을 shfmt 기본 모양으로 통째로 바꾸는 일이다 · VM 에 shfmt 가 없어 설치판 고정이 필요하다 | SH-23 |
 
-추천: ShellCheck 0.12 는 S1 다음 단위 S9 로 도입한다(경고 8 곳, 파일 3 개). shfmt 는 들여쓰기 격차가 없어 지금은 들이지 않는다 — 다른 모양 규칙(SH-24 줄 길이 등)을 정하는 S3 결정 때 다시 본다.
+추천: ShellCheck 0.12 는 S1(TASK-92) 다음 단위 S9 로 도입한다(경고 7 곳, 파일 3 개). shfmt 는 들여쓰기 격차가 없어 지금은 들이지 않는다 — 다른 모양 규칙(SH-24 줄 길이 등)을 정하는 S3 결정 때 다시 본다.
 
 ## 백엔드
 

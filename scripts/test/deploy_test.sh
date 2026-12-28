@@ -687,14 +687,16 @@ if need_linter shellcheck; then
     fi
   fi
   # TASK-92#1 추적하는 *.sh 전부(deploy/rocky·scripts/ci·infra 의 user-data 조각까지) — 새 위치에 스크립트가 생겨도 빠지지 않는다  # ---- 24
-  sc_files=0
+  sc_files=0; sc_rocky=0
   while IFS= read -r f; do
+    [ -f "$f" ] || continue  # 지운 채 git rm 하지 않은 파일은 건너뛴다
     sc_files=$((sc_files + 1))
+    [ "$f" = deploy/rocky/install.sh ] && sc_rocky=1
     check "TASK-17#1 TASK-92#1 shellcheck $f" shellcheck -x "$f"
-  done < <(git ls-files '*.sh')
-  # shellcheck disable=SC2016 # $1 은 sh -c 안에서 풀린다
-  check "TASK-92#1 shellcheck 한 파일 수가 추적 *.sh 수와 같고 옛 glob 밖의 것도 들어 있다" \
-    sh -c '[ "$1" -eq "$(git ls-files "*.sh" | wc -l)" ] && [ "$(git ls-files "*.sh" | grep -cvE "^(scripts|deploy|scripts/test)/[^/]+\.sh$")" -gt 0 ]' _ "$sc_files"
+  done < <(git ls-files --cached --others --exclude-standard '*.sh')
+  # shellcheck disable=SC2016 # $1·$2 는 sh -c 안에서 풀린다
+  check "TASK-92#1 git 저장소 안에서 shellcheck 대상 목록을 뽑았다(옛 glob 밖의 deploy/rocky/install.sh 포함)" \
+    sh -c 'git rev-parse --is-inside-work-tree >/dev/null && [ "$1" -gt 0 ] && [ "$2" = 1 ]' _ "$sc_files" "$sc_rocky"
 fi
 
 echo "deploy: $passes passed, $failures failed"
@@ -752,5 +754,6 @@ echo "deploy: $passes passed, $failures failed"
 #   설명: CloudFront+S3+API 를 흉내 내는 가짜 HTTP 서버를 띄워 smoke_test.sh 를 돌리고 OUT·RC 를 남긴다. 항목을 주면 그 응답만 틀리게 만든다.
 # 24 shellcheck 대상
 #   설명: TASK-92 전에는 glob(scripts/*.sh deploy/*.sh scripts/test/*.sh)이라 deploy/rocky·scripts/ci·infra/…/files 의 스크립트 5 개가 빠졌다.
-#   이제 git ls-files '*.sh' 로 추적 파일 전부를 보고, 본 파일 수를 세어 추적 수와 견준다(목록을 뽑는 식이 빗나가면 실패).
+#   이제 git ls-files(추적 + 아직 add 하지 않은 새 파일, .gitignore 제외) 로 *.sh 전부를 본다. git 밖이거나 목록이 비거나
+#   옛 glob 밖 표본(deploy/rocky/install.sh)을 못 보면 실패한다 — 목록을 뽑는 식이 빗나가도 조용히 통과하지 않는다.
 #   한계: 확장자 없는 셸 스크립트(#!/usr/bin/env bash 만 있는 파일)는 보지 않는다 — 지금 저장소에는 없다.
