@@ -4,7 +4,7 @@ title: '[리팩토링] S1 셸·Make — make test 의 shellcheck 를 추적 *.sh
 status: In Progress
 assignee: []
 created_date: '2026-12-28T06:31:00Z'
-updated_date: '2026-12-28T08:27:00Z'
+updated_date: '2026-12-28T08:40:00Z'
 labels:
   - quality
   - refactor
@@ -27,15 +27,15 @@ priority: high
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 make test 의 shellcheck 를 추적 `*.sh` 전부로 넓히고(`git ls-files` 로 — 새로 들어오는 5 파일은 0.12 경고 0), `k8s.sh:148` 의 SC2337 을 `<<<` 로 고친다
-- [ ] #2 바꾼 뒤 refactor-gap.md 의 잰 방법으로 다시 재어 SH-17, SH-22 격차가 이 단위 몫만큼 줄었고, 그 수로 격차 행을 고친다
-- [ ] #3 지킬 테스트(scripts/test/deploy_test.sh, scripts/test/k8s_test.sh)와 make test(VM)가 녹색이고, 바꾸기 전과 동작이 같다(필요하면 그것을 보이는 테스트를 먼저 더한다)
+- [x] #1 make test 의 shellcheck 를 추적 `*.sh` 전부로 넓히고(`git ls-files` 로 — 새로 들어오는 5 파일은 0.12 경고 0), `k8s.sh:148` 의 SC2337 을 `<<<` 로 고친다
+- [x] #2 바꾼 뒤 refactor-gap.md 의 잰 방법으로 다시 재어 SH-17, SH-22 격차가 이 단위 몫만큼 줄었고, 그 수로 격차 행을 고친다
+- [x] #3 지킬 테스트(scripts/test/deploy_test.sh, scripts/test/k8s_test.sh)와 make test(VM)가 녹색이고, 바꾸기 전과 동작이 같다(필요하면 그것을 보이는 테스트를 먼저 더한다)
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 make test(VM) all tests passed 기록이 노트에 있다
-- [ ] #2 독립 리뷰 서브에이전트 지적 반영 기록이 노트에 있다
+- [x] #1 make test(VM) all tests passed 기록이 노트에 있다
+- [x] #2 독립 리뷰 서브에이전트 지적 반영 기록이 노트에 있다
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -72,3 +72,9 @@ make test(VM) all tests passed — pre-commit 훅이 aeee510·9e90cf9 커밋 때
 - 반영: (1) refactor-gap.md 도구 제안의 낡은 문구(k8s.sh:148 아직 있음, S9 경고 8 곳) → TASK-92 가 고침, 7 곳. (2) SH-17 잰 명령이 격차 없음인데도 늘 5 를 내던 것 → deploy_test 가 git ls-files 로 대상을 뽑는지 보는 명령. (3) add 하지 않은 새 *.sh 를 못 보고 git rm 없이 지운 파일에서 실패 → --others --exclude-standard, 없는 파일은 건너뜀. (4) 개수 비교 검사가 옛 glob 정규식에 묶임 → git 저장소 안·목록이 비지 않음·deploy/rocky/install.sh 포함으로.
 - 반영 안 함: k8s.sh 에서 ctr 이 출력 뒤 0 아닌 값으로 끝나면 예전엔 다시 import, 이제는 건너뜀 — `ctr images ls -q` 에서는 일어나기 어렵고 오히려 맞는 동작이라 그대로 둔다.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+S1 단위: make test 의 shellcheck 를 추적·새 *.sh 전부(git ls-files, 44 파일)로 넓혀 deploy/rocky·scripts/ci·infra user-data 조각 5 개가 새로 검사된다(경고 0). scripts/k8s.sh:148 의 pipefail 경합(SC2337)을 here-string 으로 고쳤다. refactor-gap.md 의 SH-17 은 격차 없음, SH-22 는 ShellCheck 0.12 에서만 나는 tools_test SC2115 7 곳만 남아 S9(TASK-106) 몫. 지킬 테스트 deploy_test·k8s_test 와 make test(VM) 녹색, 독립 리뷰 반영.
+<!-- SECTION:FINAL_SUMMARY:END -->
