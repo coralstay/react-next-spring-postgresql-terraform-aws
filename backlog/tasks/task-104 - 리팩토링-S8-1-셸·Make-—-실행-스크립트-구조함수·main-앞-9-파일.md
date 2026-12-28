@@ -1,7 +1,7 @@
 ---
-id: DRAFT-36
+id: TASK-104
 title: '[리팩토링] S8-1 셸·Make — 실행 스크립트 구조(함수·main) 앞 9 파일'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-12-28T06:44:00Z'
 updated_date: '2026-12-28T06:44:00Z'
