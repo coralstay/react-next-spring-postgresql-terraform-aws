@@ -1,7 +1,7 @@
 ---
-id: DRAFT-43
+id: TASK-111
 title: '[리팩토링] B4 백엔드 — Gradle·Boot·플러그인 판 올리기'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-12-28T06:44:00Z'
 updated_date: '2026-12-28T06:44:00Z'
