@@ -4,7 +4,7 @@ title: '[리팩토링] S1 셸·Make — make test 의 shellcheck 를 추적 *.sh
 status: In Progress
 assignee: []
 created_date: '2026-12-28T06:31:00Z'
-updated_date: '2026-12-28T08:40:00Z'
+updated_date: '2026-12-28T09:08:00Z'
 labels:
   - quality
   - refactor
@@ -71,6 +71,8 @@ make test(VM) all tests passed — pre-commit 훅이 aeee510·9e90cf9 커밋 때
 독립 리뷰 서브에이전트 지적 반영 — 고쳐야 함 0, 고치면 좋음 2, 사소 3.
 - 반영: (1) refactor-gap.md 도구 제안의 낡은 문구(k8s.sh:148 아직 있음, S9 경고 8 곳) → TASK-92 가 고침, 7 곳. (2) SH-17 잰 명령이 격차 없음인데도 늘 5 를 내던 것 → deploy_test 가 git ls-files 로 대상을 뽑는지 보는 명령. (3) add 하지 않은 새 *.sh 를 못 보고 git rm 없이 지운 파일에서 실패 → --others --exclude-standard, 없는 파일은 건너뜀. (4) 개수 비교 검사가 옛 glob 정규식에 묶임 → git 저장소 안·목록이 비지 않음·deploy/rocky/install.sh 포함으로.
 - 반영 안 함: k8s.sh 에서 ctr 이 출력 뒤 0 아닌 값으로 끝나면 예전엔 다시 import, 이제는 건너뜀 — `ctr images ls -q` 에서는 일어나기 어렵고 오히려 맞는 동작이라 그대로 둔다.
+
+- (3/3+) AC#2·#3 테스트 표식: deploy_test TASK-92#2(격차 행·k8s.sh 파이프 0, VM GNU grep 의 UTF-8 .* 불일치로 LC_ALL=C), k8s_test 의 SKIP_BUILD 검사 둘에 TASK-92#3. 이 커밋도 pre-commit 훅 make test(VM) rc=0.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
