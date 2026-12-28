@@ -1,7 +1,7 @@
 ---
-id: DRAFT-54
+id: TASK-122
 title: '[리팩토링] F5 프론트 — 결정: 화면 테스트 찾기(data-testid 대 getByRole)'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-12-28T06:44:00Z'
 updated_date: '2026-12-28T06:44:00Z'
