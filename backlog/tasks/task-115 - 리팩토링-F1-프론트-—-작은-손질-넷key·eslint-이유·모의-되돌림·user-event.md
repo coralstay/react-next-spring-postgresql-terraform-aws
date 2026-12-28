@@ -1,7 +1,7 @@
 ---
-id: DRAFT-47
+id: TASK-115
 title: '[리팩토링] F1 프론트 — 작은 손질 넷(key·eslint 이유·모의 되돌림·user-event)'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-12-28T06:44:00Z'
 updated_date: '2026-12-28T06:44:00Z'
