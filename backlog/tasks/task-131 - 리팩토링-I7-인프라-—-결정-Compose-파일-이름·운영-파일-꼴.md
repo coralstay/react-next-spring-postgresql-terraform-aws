@@ -1,7 +1,7 @@
 ---
-id: DRAFT-63
+id: TASK-131
 title: '[리팩토링] I7 인프라 — 결정: Compose 파일 이름·운영 파일 꼴'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-12-28T06:44:00Z'
 updated_date: '2026-12-28T06:44:00Z'
