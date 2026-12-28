@@ -1,7 +1,7 @@
 ---
-id: DRAFT-53
+id: TASK-121
 title: '[리팩토링] F4 프론트 — 결정: shadcn 생성 파일의 ''use client'''
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-12-28T06:44:00Z'
 updated_date: '2026-12-28T06:44:00Z'
