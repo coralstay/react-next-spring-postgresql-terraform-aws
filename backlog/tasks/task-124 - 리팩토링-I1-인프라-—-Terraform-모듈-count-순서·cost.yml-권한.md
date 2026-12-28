@@ -1,7 +1,7 @@
 ---
-id: DRAFT-56
+id: TASK-124
 title: '[리팩토링] I1 인프라 — Terraform 모듈 count 순서·cost.yml 권한'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-12-28T06:44:00Z'
 updated_date: '2026-12-28T06:44:00Z'
