@@ -1,7 +1,7 @@
 ---
-id: DRAFT-60
+id: TASK-128
 title: '[리팩토링] I4 인프라 — 결정: Terraform 최소 판과 출력 type'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-12-28T06:44:00Z'
 updated_date: '2026-12-28T06:44:00Z'
