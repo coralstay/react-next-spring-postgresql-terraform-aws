@@ -1,7 +1,7 @@
 ---
-id: DRAFT-28
+id: TASK-96
 title: '[리팩토링] S5 셸·Make — 빈칸 목록 변수를 배열로(SC2086)'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-12-28T06:44:00Z'
 updated_date: '2026-12-28T06:44:00Z'
