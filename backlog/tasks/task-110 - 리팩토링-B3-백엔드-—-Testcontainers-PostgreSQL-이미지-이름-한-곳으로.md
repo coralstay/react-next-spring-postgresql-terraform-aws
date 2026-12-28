@@ -1,7 +1,7 @@
 ---
-id: DRAFT-42
+id: TASK-110
 title: '[리팩토링] B3 백엔드 — Testcontainers PostgreSQL 이미지 이름 한 곳으로'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-12-28T06:44:00Z'
 updated_date: '2026-12-28T06:44:00Z'
