@@ -1,7 +1,7 @@
 ---
-id: DRAFT-46
+id: TASK-114
 title: '[리팩토링] B7 백엔드 — 결정: 빌드 구성(버전 카탈로그·repositories)'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-12-28T06:44:00Z'
 updated_date: '2026-12-28T06:44:00Z'
