@@ -1,7 +1,7 @@
 ---
-id: DRAFT-33
+id: TASK-101
 title: '[리팩토링] S7-4 셸·Make — [ ] → [[ ]] scripts/[l-z]*.sh'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-12-28T06:44:00Z'
 updated_date: '2026-12-28T06:44:00Z'
