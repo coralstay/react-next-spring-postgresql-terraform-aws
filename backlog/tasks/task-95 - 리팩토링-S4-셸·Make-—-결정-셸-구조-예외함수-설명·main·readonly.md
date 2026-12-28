@@ -1,7 +1,7 @@
 ---
-id: DRAFT-27
+id: TASK-95
 title: '[리팩토링] S4 셸·Make — 결정: 셸 구조 예외(함수 설명·main·readonly)'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-12-28T06:44:00Z'
 updated_date: '2026-12-28T06:44:00Z'
