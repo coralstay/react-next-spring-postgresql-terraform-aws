@@ -1,7 +1,7 @@
 ---
-id: DRAFT-38
+id: TASK-106
 title: '[리팩토링] S9 셸·Make — ShellCheck 0.11 → 0.12'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-12-28T06:44:00Z'
 updated_date: '2026-12-28T06:44:00Z'
