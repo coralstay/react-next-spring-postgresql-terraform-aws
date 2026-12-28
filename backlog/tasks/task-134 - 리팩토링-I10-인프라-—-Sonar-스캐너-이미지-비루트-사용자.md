@@ -1,7 +1,7 @@
 ---
-id: DRAFT-66
+id: TASK-134
 title: '[리팩토링] I10 인프라 — Sonar 스캐너 이미지 비루트 사용자'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-12-28T06:44:00Z'
 updated_date: '2026-12-28T06:44:00Z'
