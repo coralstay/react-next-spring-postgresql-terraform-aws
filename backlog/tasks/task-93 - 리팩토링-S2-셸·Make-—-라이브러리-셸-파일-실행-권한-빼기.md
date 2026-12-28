@@ -1,7 +1,7 @@
 ---
-id: DRAFT-25
+id: TASK-93
 title: '[리팩토링] S2 셸·Make — 라이브러리 셸 파일 실행 권한 빼기'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-12-28T06:44:00Z'
 updated_date: '2026-12-28T06:44:00Z'
