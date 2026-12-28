@@ -4,7 +4,7 @@ title: '[리팩토링] S1 셸·Make — make test 의 shellcheck 를 추적 *.sh
 status: In Progress
 assignee: []
 created_date: '2026-12-28T06:31:00Z'
-updated_date: '2026-12-28T07:57:00Z'
+updated_date: '2026-12-28T08:27:00Z'
 labels:
   - quality
   - refactor
@@ -54,3 +54,21 @@ priority: high
 4. make test(VM) 녹색, 독립 리뷰 반영.
 범위 밖: 이 단위 규칙 밖의 손질, 새 도구 설정 파일.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+## 진행 기록 (2026-12-28)
+- (1/3) aeee510: deploy_test.sh 의 shellcheck 대상을 glob 에서 git ls-files '*.sh' 로(44 파일, 새로 도는 5 파일 모두 경고 0), scripts/k8s.sh import_image 의 SC2337 을 `grep -q . <<<"$(…)"` 로. refactor-gap.md SH-17 격차 없음·SH-22 는 0.12 의 tools_test SC2115 7 곳만 남음(S9), S1 단위 행 삭제. conventions_test 의 S1 행 망가뜨린 사본 5개를 S2 행으로.
+  - 첫 커밋 시도는 VM 의 ShellCheck 0.11 이 새 검사 줄의 SC2016(info)을 잡아 막혔다 → disable 주석(이유 포함)을 달아 다시 커밋.
+- (2/3) 9e90cf9: 독립 리뷰 반영.
+- 맥(ShellCheck 0.12)에서는 tools_test.sh SC2115 7 곳이 실패로 보인다 — VM·CI 고정판 0.11 에서는 녹색, 0.12 올리기는 S9(TASK-106).
+
+## make test(VM)
+make test(VM) all tests passed — pre-commit 훅이 aeee510·9e90cf9 커밋 때 VM(board-rocky9.8)에서 make test 를 돌려 rc=0. deploy_test 단독 VM 실행 163 passed, conventions 142 passed, k8s 103 passed.
+
+## 독립 리뷰
+독립 리뷰 서브에이전트 지적 반영 — 고쳐야 함 0, 고치면 좋음 2, 사소 3.
+- 반영: (1) refactor-gap.md 도구 제안의 낡은 문구(k8s.sh:148 아직 있음, S9 경고 8 곳) → TASK-92 가 고침, 7 곳. (2) SH-17 잰 명령이 격차 없음인데도 늘 5 를 내던 것 → deploy_test 가 git ls-files 로 대상을 뽑는지 보는 명령. (3) add 하지 않은 새 *.sh 를 못 보고 git rm 없이 지운 파일에서 실패 → --others --exclude-standard, 없는 파일은 건너뜀. (4) 개수 비교 검사가 옛 glob 정규식에 묶임 → git 저장소 안·목록이 비지 않음·deploy/rocky/install.sh 포함으로.
+- 반영 안 함: k8s.sh 에서 ctr 이 출력 뒤 0 아닌 값으로 끝나면 예전엔 다시 import, 이제는 건너뜀 — `ctr images ls -q` 에서는 일어나기 어렵고 오히려 맞는 동작이라 그대로 둔다.
+<!-- SECTION:NOTES:END -->
