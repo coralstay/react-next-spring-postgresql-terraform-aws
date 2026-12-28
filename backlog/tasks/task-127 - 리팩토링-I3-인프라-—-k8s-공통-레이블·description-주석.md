@@ -1,7 +1,7 @@
 ---
-id: DRAFT-59
+id: TASK-127
 title: '[리팩토링] I3 인프라 — k8s 공통 레이블·description 주석'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-12-28T06:44:00Z'
 updated_date: '2026-12-28T06:44:00Z'
