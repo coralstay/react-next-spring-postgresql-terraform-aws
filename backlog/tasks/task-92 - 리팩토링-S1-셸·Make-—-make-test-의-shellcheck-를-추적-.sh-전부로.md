@@ -1,7 +1,7 @@
 ---
-id: DRAFT-24
+id: TASK-92
 title: '[리팩토링] S1 셸·Make — make test 의 shellcheck 를 추적 *.sh 전부로'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-12-28T06:31:00Z'
 updated_date: '2026-12-28T06:31:00Z'
