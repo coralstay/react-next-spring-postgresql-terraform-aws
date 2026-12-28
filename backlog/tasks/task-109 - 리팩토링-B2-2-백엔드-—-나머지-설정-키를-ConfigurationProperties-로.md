@@ -1,7 +1,7 @@
 ---
-id: DRAFT-41
+id: TASK-109
 title: '[리팩토링] B2-2 백엔드 — 나머지 설정 키를 @ConfigurationProperties 로'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-12-28T06:44:00Z'
 updated_date: '2026-12-28T06:44:00Z'
