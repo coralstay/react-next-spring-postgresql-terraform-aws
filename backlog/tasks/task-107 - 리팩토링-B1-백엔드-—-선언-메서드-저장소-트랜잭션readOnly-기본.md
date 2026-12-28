@@ -1,7 +1,7 @@
 ---
-id: DRAFT-39
+id: TASK-107
 title: '[리팩토링] B1 백엔드 — 선언 메서드 저장소 트랜잭션(readOnly 기본)'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-12-28T06:44:00Z'
 updated_date: '2026-12-28T06:44:00Z'
