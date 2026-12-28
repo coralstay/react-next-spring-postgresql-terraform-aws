@@ -1,7 +1,7 @@
 ---
-id: DRAFT-44
+id: TASK-112
 title: '[리팩토링] B5 백엔드 — 결정: Java 포맷(들여쓰기·import·줄 길이)'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-12-28T06:44:00Z'
 updated_date: '2026-12-28T06:44:00Z'
