@@ -1,7 +1,7 @@
 ---
-id: DRAFT-30
+id: TASK-98
 title: '[리팩토링] S7-1 셸·Make — [ ] → [[ ]] deploy·infra·scripts/ci'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-12-28T06:44:00Z'
 updated_date: '2026-12-28T06:44:00Z'
