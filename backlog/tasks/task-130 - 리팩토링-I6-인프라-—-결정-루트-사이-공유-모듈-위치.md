@@ -1,7 +1,7 @@
 ---
-id: DRAFT-62
+id: TASK-130
 title: '[리팩토링] I6 인프라 — 결정: 루트 사이 공유 모듈 위치'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-12-28T06:44:00Z'
 updated_date: '2026-12-28T06:44:00Z'
