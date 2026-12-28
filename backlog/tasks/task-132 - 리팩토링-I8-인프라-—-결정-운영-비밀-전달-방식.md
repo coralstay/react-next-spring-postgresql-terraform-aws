@@ -1,7 +1,7 @@
 ---
-id: DRAFT-64
+id: TASK-132
 title: '[리팩토링] I8 인프라 — 결정: 운영 비밀 전달 방식'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-12-28T06:44:00Z'
 updated_date: '2026-12-28T06:44:00Z'
