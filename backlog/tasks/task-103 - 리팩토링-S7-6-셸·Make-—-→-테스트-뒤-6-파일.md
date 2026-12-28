@@ -1,7 +1,7 @@
 ---
-id: DRAFT-35
+id: TASK-103
 title: '[리팩토링] S7-6 셸·Make — [ ] → [[ ]] 테스트 뒤 6 파일'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-12-28T06:44:00Z'
 updated_date: '2026-12-28T06:44:00Z'
