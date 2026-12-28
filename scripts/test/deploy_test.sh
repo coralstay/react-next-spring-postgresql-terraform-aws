@@ -694,6 +694,14 @@ if need_linter shellcheck; then
     [ "$f" = deploy/rocky/install.sh ] && sc_rocky=1
     check "TASK-17#1 TASK-92#1 shellcheck $f" shellcheck -x "$f"
   done < <(git ls-files --cached --others --exclude-standard '*.sh')
+  # TASK-92#2 격차 문서가 다시 잰 값과 맞다: SH-17 은 격차 없음(잰 명령 = 1), SH-22 는 S9 몫만 남고 k8s.sh 에 `| grep -q` 파이프가 없다
+  # shellcheck disable=SC2016 # $g 는 bash -c 안에서 풀린다
+  check "TASK-92#2 refactor-gap.md SH-17 은 격차 없음, SH-22 는 S9 몫만(k8s.sh 의 SC2337 꼴 0)" \
+    bash -c 'export LC_ALL=C; g=docs/refactor-gap.md  # 바이트로 맞춘다 — VM 의 GNU grep 은 UTF-8 로케일에서 이 행의 .* 를 못 맞춘다
+      grep -qE "^[|] SH-17 [|] 격차 없음.*[|] 없음 [|]$" "$g" &&
+      [ "$(grep -c "git ls-files --cached --others --exclude-standard '"'"'\*.sh'"'"'" scripts/test/deploy_test.sh)" = 1 ] &&
+      grep -qE "^[|] SH-22 [|] 7 곳.*[|] S9 [|]$" "$g" &&
+      ! grep -qE "[|] *grep -q" scripts/k8s.sh'
   # shellcheck disable=SC2016 # $1·$2 는 sh -c 안에서 풀린다
   check "TASK-92#1 git 저장소 안에서 shellcheck 대상 목록을 뽑았다(옛 glob 밖의 deploy/rocky/install.sh 포함)" \
     sh -c 'git rev-parse --is-inside-work-tree >/dev/null && [ "$1" -gt 0 ] && [ "$2" = 1 ]' _ "$sc_files" "$sc_rocky"
@@ -756,4 +764,5 @@ echo "deploy: $passes passed, $failures failed"
 #   설명: TASK-92 전에는 glob(scripts/*.sh deploy/*.sh scripts/test/*.sh)이라 deploy/rocky·scripts/ci·infra/…/files 의 스크립트 5 개가 빠졌다.
 #   이제 git ls-files(추적 + 아직 add 하지 않은 새 파일, .gitignore 제외) 로 *.sh 전부를 본다. git 밖이거나 목록이 비거나
 #   옛 glob 밖 표본(deploy/rocky/install.sh)을 못 보면 실패한다 — 목록을 뽑는 식이 빗나가도 조용히 통과하지 않는다.
+#   TASK-92#2 는 격차 문서의 SH-17·SH-22 행이 다시 잰 값(격차 없음 · S9 몫 7 곳)과 맞는지, k8s.sh 에 `| grep -q` 파이프가 남지 않았는지 본다.
 #   한계: 확장자 없는 셸 스크립트(#!/usr/bin/env bash 만 있는 파일)는 보지 않는다 — 지금 저장소에는 없다.

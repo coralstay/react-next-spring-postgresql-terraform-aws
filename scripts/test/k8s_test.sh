@@ -6,7 +6,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-06'
-# updated_date: '2026-12-26'
+# updated_date: '2026-12-28'
 # ---
 # shellcheck disable=SC2016 # sh -c '...' 안의 $ 는 하위 셸에서 풀린다
 # [설계 메모] 로컬 k3s 플랫폼 테스트 (TASK-36). scripts/test.sh 가 호출한다.
@@ -603,7 +603,7 @@ t_build_short_names() {
     && grep -Eq '^unqualified-search-registries = \["docker.io"\]$' deploy/k8s/podman-registries.conf
 }
 check "TASK-36#1 podman build 는 짧은 이름(FROM eclipse-temurin)을 docker.io 하나로 푼다(터미널 없이 short-name 질문으로 실패하지 않게)" t_build_short_names
-check "TASK-36#1 설치된 k3s 는 시작만 한다(SKIP_BUILD=1 이면 빌드 생략, k3s 에 이미지가 있으면 import 도 생략)" t_up_start_existing
+check "TASK-36#1 TASK-92#3 설치된 k3s 는 시작만 한다(SKIP_BUILD=1 이면 빌드 생략, k3s 에 이미지가 있으면 import 도 생략)" t_up_start_existing
 t_up_reinstall_version() {
   fake_reset; k3s_state stopped
   run_capture k8s_run SKIP_BUILD=1 FAKE_K3S_VERSION=v1.35.0+k3s1 ./scripts/k8s.sh up
@@ -621,7 +621,7 @@ t_up_no_image() {
   run_capture k8s_run SKIP_BUILD=1 FAKE_NO_IMAGE=1 ./scripts/k8s.sh up
   rc_is 1 && has_text "SKIP_BUILD 없이" && not_called " apply "
 }
-check "TASK-36#1 SKIP_BUILD=1 인데 podman·k3s 어디에도 이미지가 없으면 분명히 실패한다" t_up_no_image
+check "TASK-36#1 TASK-92#3 SKIP_BUILD=1 인데 podman·k3s 어디에도 이미지가 없으면 분명히 실패한다" t_up_no_image
 t_up_rerun_jobs() {
   fake_reset
   run_capture k8s_run SKIP_BUILD=1 ./scripts/k8s.sh up
