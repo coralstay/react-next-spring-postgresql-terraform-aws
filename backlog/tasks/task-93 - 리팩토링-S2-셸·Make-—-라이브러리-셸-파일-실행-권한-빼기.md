@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-28T06:44:00Z'
-updated_date: '2026-12-31T06:50:00Z'
+updated_date: '2026-12-31T07:02:00Z'
 labels:
   - quality
   - refactor
@@ -27,15 +27,15 @@ priority: high
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 라이브러리 `_hosts.sh`·`_k8s.sh`·`_lib.sh` 의 실행 권한을 빼고(모두 `source` 로만 읽는다 — 직접 실행하는 곳 없음), 라이브러리에 실행 권한이 없는지 보는 검사를 `repo_test.sh` 에 더한다
-- [ ] #2 바꾼 뒤 refactor-gap.md 의 잰 방법으로 다시 재어 SH-3 격차가 이 단위 몫만큼 줄었고, 그 수로 격차 행을 고친다
-- [ ] #3 지킬 테스트(scripts/test/repo_test.sh, scripts/test/k8s_test.sh)와 make test(VM)가 녹색이고, 바꾸기 전과 동작이 같다(필요하면 그것을 보이는 테스트를 먼저 더한다)
+- [x] #1 라이브러리 `_hosts.sh`·`_k8s.sh`·`_lib.sh` 의 실행 권한을 빼고(모두 `source` 로만 읽는다 — 직접 실행하는 곳 없음), 라이브러리에 실행 권한이 없는지 보는 검사를 `repo_test.sh` 에 더한다
+- [x] #2 바꾼 뒤 refactor-gap.md 의 잰 방법으로 다시 재어 SH-3 격차가 이 단위 몫만큼 줄었고, 그 수로 격차 행을 고친다
+- [x] #3 지킬 테스트(scripts/test/repo_test.sh, scripts/test/k8s_test.sh)와 make test(VM)가 녹색이고, 바꾸기 전과 동작이 같다(필요하면 그것을 보이는 테스트를 먼저 더한다)
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 make test(VM) all tests passed 기록이 노트에 있다
-- [ ] #2 독립 리뷰 서브에이전트 지적 반영 기록이 노트에 있다
+- [x] #1 make test(VM) all tests passed 기록이 노트에 있다
+- [x] #2 독립 리뷰 서브에이전트 지적 반영 기록이 노트에 있다
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -71,4 +71,12 @@ make test(VM) all tests passed — pre-commit 훅이 bfd8404 커밋 때 VM(board
 독립 리뷰 서브에이전트 지적 반영 — 고쳐야 함 0, 고치면 좋음 2.
 - 반영: (1) "직접 실행하는 곳이 없다" grep 검사는 `./`·`bash ` 뒤 꼴만 봐서 경로 실행(`scripts/_k8s.sh up`, `"$ROOT/scripts/_hosts.sh"` 등)을 놓쳤다 → 검사를 빼고, source 로 읽는 동작 검사(TASK-93#3)가 지킨다고 repo_test 노트 4 에 적었다. (2) TASK-93#2 의 `git ls-files | grep -c` 는 git 이 실패해도 0 을 내 통과 → 목록을 먼저 받아 비지 않았는지 본다.
 - 확인됨(고칠 것 없음): 세 파일을 직접 실행하는 곳 없음(Makefile·.github·테스트의 cp 포함), conventions_test 표본 바꾸기마다 노리던 검사기 오류가 난다.
+
+- (2/2) 5bad2a4: 리뷰 반영·DoD 검사 커밋 때도 pre-commit 훅 make test(VM) rc=0.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+라이브러리 셸 파일 scripts/_hosts.sh·_k8s.sh·_lib.sh 의 실행 권한을 뺐다(100755 → 100644, 관례 SH-3 — 모두 source 로만 읽는다). repo_test.sh 가 git 모드로 scripts/_*.sh 에 실행 권한이 없는지(역방향 사본 포함), 격차 문서 SH-3 행이 다시 잰 값(0 = 격차 없음)과 맞는지 본다. refactor-gap.md 의 SH-3 은 격차 없음·S2 단위 행 삭제, conventions.md 격차 목록에서 SH-3 제거, conventions_test 의 망가뜨린 사본 표본은 S3/SH-4 로 옮겼다. 확인: pre-commit 훅 make test(VM) rc=0(bfd8404·5bad2a4), source 로 읽는 동작 검사(k8s-up 흐름·사전 검사, build-backend DRY_RUN)에 TASK-93#3 표식. 독립 리뷰: 고쳐야 함 0, 고치면 좋음 2 반영(빈틈 많던 직접 실행 grep 검사 제거, #2 검사의 git 실패 통과 막기). 한계: scripts/ 밖 라이브러리는 보지 않는다(지금은 없다).
+<!-- SECTION:FINAL_SUMMARY:END -->
