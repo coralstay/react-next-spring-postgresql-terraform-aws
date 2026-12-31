@@ -978,13 +978,15 @@ for rid in ("SH-1", "SH-2", "SH-4", "SH-24"):
     if not links or not all(os.path.isfile(p) for p in links):
         err.append(f"관례 문서 셸 절 부딪힘 표에 {rid} 행이 하나이고 있는 decision-12 를 가리키지 않는다")
 m = re.search(r"^결정 문서 없이 지금 코드가 관례와 다른 곳.*$", shell, re.M)
-if not m or re.search(r"SH-(1|2|4|24)\(", m.group(0)):
+if not m or re.search(r"\bSH-(1|2|4|24)\b", m.group(0)):
     err.append("셸 절 '결정 문서 없이' 목록에 결정으로 옮긴 SH-1·SH-2·SH-4·SH-24 가 남았다")
 for rid in ("SH-1", "SH-2", "SH-4"):
     if not re.search(rf"^\| {rid} \| 격차 없음\(저장소 결정 decision-12 .*\| 없음 \|$", gap, re.M):
         err.append(f"격차 문서 {rid} 행이 '격차 없음(저장소 결정 decision-12 …)' · 후보 없음이 아니다")
-if not re.search(r"^\| SH-24 \| \d+ 줄\(저장소 결정 decision-12 의 상한 160 자 넘음.*\| S10-1, S10-2, S10-3, S10-4 \|$", gap, re.M):
-    err.append("격차 문서 SH-24 행이 160 자 기준 격차·후보 S10-1~S10-4 가 아니다")
+# S10 단위가 하나씩 끝나면 후보 칸에서 빠지고, 마지막(S10-4)이 끝나면 '격차 없음(저장소 결정 decision-12 …) | 없음' 이 된다
+if not re.search(r"^\| SH-24 \| (\d+ 줄\(저장소 결정 decision-12 의 상한 160 자 넘음.*\| S10-[1-4](, S10-[1-4])*"
+                 r"|격차 없음\(저장소 결정 decision-12 .*\| 없음) \|$", gap, re.M):
+    err.append("격차 문서 SH-24 행이 160 자 기준 격차·후보 S10-1~S10-4(남은 것) 이거나 격차 없음(결정)이 아니다")
 if re.search(r"^\| S3 \|", gap, re.M):
     err.append("격차 문서 단위 표에 정한 결정 단위 S3 이 남았다")
 m7 = re.search(r"^#### M-7\n(.*?)^#### ", gap.split("## 백엔드")[0], re.S | re.M)
@@ -998,7 +1000,8 @@ check "TASK-94#2 S3 결정(decision-12): 관례 문서 부딪힘 표에 SH-1·SH
 t94_bites() {  # 역방향: 하나씩 망가뜨린 사본마다 걸린다
   local pat repl doc
   while IFS=$'\t' read -r doc pat repl; do
-    PAT="$pat" REPL="$repl" python3 -c 'import os, re, sys; sys.stdout.write(re.sub(os.environ["PAT"], os.environ["REPL"], sys.stdin.read(), count=1, flags=re.M))' \
+    PAT="$pat" REPL="$repl" python3 -c \
+      'import os, re, sys; sys.stdout.write(re.sub(os.environ["PAT"], os.environ["REPL"], sys.stdin.read(), count=1, flags=re.M))' \
       <"$doc" >"$TMP/t94-bad.md"
     cmp -s "$doc" "$TMP/t94-bad.md" && { echo "식이 문서를 바꾸지 못했다: $pat"; return 1; }
     if [ "$doc" = "$DOC" ]; then
@@ -1009,13 +1012,14 @@ t94_bites() {  # 역방향: 하나씩 망가뜨린 사본마다 걸린다
   done <<EOF
 $DOC	^\| SH-24 한 줄.*\n
 $DOC	^(결정 문서 없이 지금 코드가 관례와 다른 곳[^:]*: )	\1SH-4(하이픈 이름),
+$DOC	^(결정 문서 없이 지금 코드가 관례와 다른 곳[^:]*: )	\1SH-24 줄 길이,
 $GAP_DOC	^(\| SH-2 \| )격차 없음	\g<1>28 파일
 $GAP_DOC	^(\| SH-24 \|.*\| )S10-1, S10-2, S10-3, S10-4 \|$	\1S3 |
 $GAP_DOC	len\(l\) > 160	len(l) > 80
 EOF
   return 0  # 반복문의 마지막 '… && { … }' 가 짧게 끊긴 1 이 함수 값이 되지 않게
 }
-check "TASK-94#2 S3 결정 검사는 부딪힘 행 빠짐·목록에 되살림·격차 행 되돌림·후보 S3·80 자 명령을 잡는다(역방향 사본)" t94_bites
+check "TASK-94#2 S3 결정 검사는 부딪힘 행 빠짐·목록에 되살림(괄호 있는 꼴·없는 꼴)·격차 행 되돌림·후보 S3·80 자 명령을 잡는다(역방향 사본)" t94_bites
 
 echo "conventions: $passes passed, $failures failed"
 [ "$failures" -eq 0 ]
@@ -1072,5 +1076,5 @@ echo "conventions: $passes passed, $failures failed"
 #   설명: TASK-94(단위 S3)가 유저 선택으로 남긴 decision-12(셸 파일 모양)가 두 문서에 반영됐는지 본다 — 관례 문서 셸 절의 "저장소 결정과 부딪히는 관례" 표에
 #   SH-1·SH-2·SH-4·SH-24 행이 하나씩 있고 실제 있는 decision-12 파일을 가리키는지, "결정 문서 없이" 목록에서 그 넷이 빠졌는지, 격차 문서의 SH-1·SH-2·SH-4 가
 #   "격차 없음(저장소 결정 decision-12 …)"·후보 없음이고 SH-24 는 160 자 기준 격차·후보 S10-1~S10-4 인지, 단위 표에 S3 이 남지 않았는지, 셸 절 명령 M-7 이 160 자로 재는지.
-#   표 구역만 본다 — 규칙 표의 '| SH-1 |' 행과 'SH-2' 가 'SH-24' 에 맞는 것을 피한다. 역방향 사본 다섯 개(행 빠짐·목록 되살림·격차 되돌림·후보 S3·80 자 명령)가 모두 걸려야 한다.
+#   표 구역만 본다 — 규칙 표의 '| SH-1 |' 행과 'SH-2' 가 'SH-24' 에 맞는 것을 피한다. 역방향 사본 여섯 개(행 빠짐·목록 되살림 둘 — 괄호 있는 꼴·없는 꼴 · 격차 되돌림·후보 S3·80 자 명령)가 모두 걸려야 한다.
 #   한계: 결정 문서의 본문(이유)이 맞는지는 보지 않는다 — 사람이 읽는다.
