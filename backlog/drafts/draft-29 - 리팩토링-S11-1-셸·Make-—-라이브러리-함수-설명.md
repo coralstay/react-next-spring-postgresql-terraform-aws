@@ -4,7 +4,7 @@ title: '[리팩토링] S11-1 셸·Make — 라이브러리 함수 설명'
 status: Draft
 assignee: []
 created_date: '2026-12-31T17:06:00Z'
-updated_date: '2026-12-31T17:06:00Z'
+updated_date: '2026-12-31T17:22:00Z'
 labels:
   - quality
   - refactor
@@ -32,7 +32,7 @@ TASK-95(단위 S4) 결정 decision-13(2027-01-01, 유저 선택): 함수 설명(
 <!-- AC:BEGIN -->
 - [ ] #1 함수 바로 위 주석이나 줄 끝 `# ---- N` 표식·파일 끝 번호 노트로, 뻔하고 짧지 않은 여러 줄 함수마다 하는 일·쓰는 전역·인자·출력·반환값을 적는다 — 코드 동작은 바꾸지 않는다
 - [ ] #2 바꾼 뒤 refactor-gap.md 의 잰 방법으로 다시 재어 SH-6 격차가 이 단위 몫만큼 줄었고 그 수로 격차 행을 고친다(이 단위가 끝나면 격차 행 후보 칸과 단위 표에서 S11-1 을 지운다)
-- [ ] #3 지킬 테스트(scripts/test/vm_test.sh · scripts/test/k8s_test.sh · scripts/test/sonar_test.sh · scripts/test/source_header_test.sh)와 make test(VM)가 녹색이고 바꾸기 전과 동작이 같다(필요하면 그것을 보이는 테스트를 먼저 더한다)
+- [ ] #3 지킬 테스트(scripts/test/vm_test.sh · scripts/test/k8s_test.sh · scripts/test/sonar_test.sh · scripts/test/tools_test.sh · scripts/test/source_header_test.sh)와 make test(VM)가 녹색이고 바꾸기 전과 동작이 같다(필요하면 그것을 보이는 테스트를 먼저 더한다)
 <!-- AC:END -->
 
 ## Definition of Done
@@ -47,7 +47,7 @@ TASK-95(단위 S4) 결정 decision-13(2027-01-01, 유저 선택): 함수 설명(
 ### Subjective
 유저(2027-01-01) TASK-95 에서 S4 를 '실행·라이브러리만(SH-6) · 실행 스크립트만(SH-7·8·10)'으로 골랐다(decision-13). 유저는 enclave 승인 창에서 카드·코드를 보며 push 를 승인한다.
 ### Objective
-단위 S11-1(셸·Make): 규칙 SH-6, 예상 파일 6 개, 지킬 테스트 `scripts/test/vm_test.sh`, `scripts/test/k8s_test.sh`, `scripts/test/sonar_test.sh`, `scripts/test/source_header_test.sh`, 위험 낮음, 우선순위 2. 규칙 본문과 결정은 docs/conventions.md 셸 절 부딪힘 표·decision-13, 격차와 잰 명령은 docs/refactor-gap.md.
+단위 S11-1(셸·Make): 규칙 SH-6, 예상 파일 6 개, 지킬 테스트 `scripts/test/vm_test.sh`, `scripts/test/k8s_test.sh`, `scripts/test/sonar_test.sh`, `scripts/test/tools_test.sh`, `scripts/test/source_header_test.sh`, 위험 낮음, 우선순위 2. 규칙 본문과 결정은 docs/conventions.md 셸 절 부딪힘 표·decision-13, 격차와 잰 명령은 docs/refactor-gap.md.
 ### Assessment
 위험 낮음 — 동작은 그대로 둔다. 새 주석·표식은 source-header 검사(표식·노트 1:1)를 지켜야 한다.
 ### Plan
