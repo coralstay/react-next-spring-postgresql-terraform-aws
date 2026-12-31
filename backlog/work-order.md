@@ -1,4 +1,4 @@
-<!-- work-order-hash: 3f2d1430dea9e643a5b0c72cb004d2f54ec771a965e34cc93b7a3f491acac5e4 -->
+<!-- work-order-hash: 69f2ef99892a70316b080fdde26cac9f1851c202cf2de0d6c093906a4319beea -->
 # 작업 순서
 
 `work_order.py`가 backlog/tasks의 의존(`dependencies`)으로 만든 파일이다 — 직접 고치지 말고 다시 생성한다. 같은 단계의 태스크는 병렬로, 단계는 위에서 아래로 순차로 진행한다. Done 태스크와 없는 태스크에 대한 의존은 충족된 것으로 본다.
@@ -12,7 +12,6 @@
 | 1 | TASK-76 | [테스트] 빌드·이미지·플랫폼 실측 테스트(이미지 기동·k3s 스모크 자동) |
 | 1 | TASK-77 | [테스트] 비기능 — 부하(k6)·DAST(ZAP)·배포 후 자동 확인 |
 | 1 | TASK-78 | [품질] source-header Q001 4절([왜][동작][확인][한계]) 적용 |
-| 1 | TASK-93 | [리팩토링] S2 셸·Make — 라이브러리 셸 파일 실행 권한 빼기 |
 | 1 | TASK-94 | [리팩토링] S3 셸·Make — 결정: 셸 파일 모양(env bash·100줄·하이픈 이름) |
 | 1 | TASK-95 | [리팩토링] S4 셸·Make — 결정: 셸 구조 예외(함수 설명·main·readonly) |
 | 1 | TASK-96 | [리팩토링] S5 셸·Make — 빈칸 목록 변수를 배열로(SC2086) |
