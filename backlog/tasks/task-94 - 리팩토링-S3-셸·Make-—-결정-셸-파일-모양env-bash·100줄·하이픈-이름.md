@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-28T06:44:00Z'
-updated_date: '2026-12-31T10:23:00Z'
+updated_date: '2026-12-31T10:36:00Z'
 labels:
   - quality
   - refactor
@@ -34,15 +34,15 @@ priority: high
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 S3 의 선택지를 Why·How·Verify·Limit 비교표로 유저에게 보여 주고, 유저가 고른 것을 backlog 결정 문서로 남긴다
-- [ ] #2 결정에 따라 docs/conventions.md 의 '저장소 결정과 부딪히는 관례' 행이나 docs/refactor-gap.md 의 후보 단위를 고치고, conventions_test 가 그 형식을 확인한다
-- [ ] #3 결정이 코드를 바꾸기로 하면 그 리팩토링은 이 카드에서 하지 않고 한 PR 크기 단위로 새 draft 를 연다
+- [x] #1 S3 의 선택지를 Why·How·Verify·Limit 비교표로 유저에게 보여 주고, 유저가 고른 것을 backlog 결정 문서로 남긴다
+- [x] #2 결정에 따라 docs/conventions.md 의 '저장소 결정과 부딪히는 관례' 행이나 docs/refactor-gap.md 의 후보 단위를 고치고, conventions_test 가 그 형식을 확인한다
+- [x] #3 결정이 코드를 바꾸기로 하면 그 리팩토링은 이 카드에서 하지 않고 한 PR 크기 단위로 새 draft 를 연다
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 make test(VM) all tests passed 기록이 노트에 있다
-- [ ] #2 독립 리뷰 서브에이전트 지적 반영 기록이 노트에 있다
+- [x] #1 make test(VM) all tests passed 기록이 노트에 있다
+- [x] #2 독립 리뷰 서브에이전트 지적 반영 기록이 노트에 있다
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -80,4 +80,12 @@ priority: high
 
 ## make test(VM)
 make test(VM) all tests passed — pre-commit 훅이 88f50e4 와 draft 커밋 4 개 때 VM(board-rocky9.8)에서 make test 를 돌려 rc=0. 맥 단독: conventions 144 passed, repo 246 passed.
+
+- (2/2) 621ab83 과 draft 손질 커밋 4 개(1f529bf·57c82de·ef8fb2a·559aa54)도 pre-commit 훅 make test(VM) rc=0. draft 손질: S10-1 에 scripts/vm.sh(9 파일·24 줄)·S10-2 는 scripts/[d-t]*.sh(9 파일·18 줄), 예상 파일 수에 격차 문서, 지킬 테스트 보강, 후보 칸에서 단위를 빼는 AC, S10-4 의 경로·URL 예외 판정·역방향 사본, 설명에 S10-4 맥락.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+단위 S3(셸 파일 모양)을 결정했다. 유저가 Why·How·Verify·Limit 비교표에서 넷 모두 추천안을 골라 decision-12(accepted)로 남겼다: SH-1 #!/usr/bin/env bash 유지(맥 Bash 3.2 회피), SH-2 테스트·라이브러리·기존 스크립트는 100줄 예외(새 실행 스크립트만 다른 언어 검토), SH-4 하이픈 이름 유지(부르는 이름을 바꾸는 비용, 5 파일은 Make 타깃과 같다), SH-24 한 줄 160자 상한(경로·URL 예외). conventions.md 셸 부딪힘 표에 네 행, refactor-gap.md 는 SH-1·2·4 격차 없음(결정)·SH-24 160자 기준 255 줄·S3 행 제거·S10-1~4 추가. conventions_test TASK-94#2 가 이 모양을 보고(역방향 사본 6), S10 단위가 끝날 때마다 남은 부분 목록·격차 없음을 받는다. 코드 변경(160자 넘는 줄 나누기)은 DRAFT-24~27(S10-1~4)로 열었다 — 승격 때 S10-4 를 S10-1~3 에 --dep 로 건다. 확인: make test(VM) rc=0(88f50e4·621ab83·draft 커밋 8). 독립 리뷰: 고쳐야 함 3·고치면 좋음 6 반영. 한계: 160자 상한 검사는 S10-4 전까지 없다.
+<!-- SECTION:FINAL_SUMMARY:END -->
