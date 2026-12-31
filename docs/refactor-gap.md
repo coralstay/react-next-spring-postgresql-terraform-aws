@@ -4,9 +4,9 @@ description: 관례 대비 격차 측정 — docs/conventions.md 규칙마다 �
 authors: [coralstay]
 license: AGPL-3.0-only
 status: draft
-task: TASK-88, TASK-89, TASK-90, TASK-91, TASK-94
+task: TASK-88, TASK-89, TASK-90, TASK-91, TASK-94, TASK-95
 created_date: '2026-12-26'
-updated_date: '2026-12-31'
+updated_date: '2027-01-01'
 ---
 # 관례 대비 격차
 
@@ -31,17 +31,17 @@ updated_date: '2026-12-31'
 | SH-3 | 격차 없음(TASK-93 에서 라이브러리 `_hosts.sh`·`_k8s.sh`·`_lib.sh` 의 실행 권한을 뺐다 — `scripts/_*.sh` 6 파일 모두 `source` 로만 읽고 실행 권한이 없다 · `repo_test.sh` 가 지킨다) | `git ls-files -s 'scripts/_*.sh' \| grep -c '^100755'` | 없음 |
 | SH-4 | 격차 없음(저장소 결정 decision-12 — 하이픈 이름 18 파일(예: `scripts/deploy-backend.sh`)은 Makefile·문서·CI·테스트가 부르는 이름을 바꾸는 비용을 피하려고 유지한다 — 5 파일은 Make 타깃과 이름이 같다) | `git ls-files '*.sh' \| grep -c '/[^/]*-[^/]*$'` | 없음 |
 | SH-5 | 격차 없음(44 파일 모두 source-header `description` 머리가 있다 — `[왜][동작][확인][한계]` 절 검사(Q001)는 TASK-78 몫) | `git ls-files -z '*.sh' \| xargs -0 grep -L '^# description:' \| wc -l` | 없음 |
-| SH-6 | 443 함수(여러 줄 함수인데 바로 위 주석도 `# ---- N` 표식도 없다, 28 파일 · 전체 함수 794개) | 명령 M-1 | S4 |
-| SH-7 | 20 파일(첫 함수와 마지막 함수 사이에 실행 코드가 끼어 있다 — 어림 검사 · 실행 8 · 라이브러리 2 · 테스트 10) | 명령 M-2 | S4, S8-1, S8-2 |
-| SH-8 | 36 파일(함수가 있는데 `main "$@"` 가 없다 — 실행 18 · 라이브러리 6 · 테스트 12, `main` 을 쓰는 파일 0개) | `git ls-files -z '*.sh' \| xargs -0 grep -lE '^[[:space:]]*[A-Za-z_][A-Za-z0-9_]*[[:space:]]*\(\)' \| xargs grep -LE '^main "\$@"' \| wc -l` | S4, S8-1, S8-2 |
-| SH-9 | 16 곳(함수 안에서 대문자 이름에 값을 넣는 문장, 15 변수 6 파일 — `PROC_LAST` 같은 바뀌는 전역과, 테스트가 스크립트에 넘길 환경 변수(`AWS_REGION` 등)를 정하는 것이 섞인 어림 값 · 함수 이름은 격차 없음 — 잰 값 2 는 `deploy_test.sh` 히어독 안 파이썬 메서드) | 명령 M-3 | S4 |
-| SH-10 | 39 파일(맨 위 대문자 상수가 있는데 `readonly` 가 하나도 없다 — 실행 21 · 라이브러리 6 · 테스트 12) | `git ls-files -z '*.sh' \| xargs -0 grep -lE '^[A-Z][A-Z0-9_]*=' \| xargs grep -L '^readonly ' \| wc -l` | S4, S8-1, S8-2 |
+| SH-6 | 65 함수(실행 스크립트·라이브러리의 여러 줄 함수인데 바로 위 주석도 `# ---- N` 표식도 없다, 16 파일 · 그 영역 함수 213 개 중 — 저장소 결정 decision-13 이 테스트 스크립트 함수 397 개는 뺐다 · TASK-95 가 2027-01-01 에 다시 쟀다, S11 단위가 끝날 때마다 후보 칸에서 그 단위를 뺀다) | 명령 M-1 | S11-1, S11-2, S11-3 |
+| SH-7 | 8 파일(실행 스크립트의 첫 함수와 마지막 함수 사이에 실행 코드가 끼어 있다 — 어림 검사 · 저장소 결정 decision-13 이 라이브러리 2 · 테스트 10 은 뺐다 · TASK-95 가 2027-01-01 에 다시 쟀다) | 명령 M-2 | S8-1, S8-2 |
+| SH-8 | 18 파일(실행 스크립트인데 함수가 있고 `main "$@"` 가 없다, `main` 을 쓰는 파일 0개 — 저장소 결정 decision-13 이 라이브러리 6 · 테스트 12 는 뺐다 · TASK-95 가 2027-01-01 에 다시 쟀다) | `git ls-files -z '*.sh' \| xargs -0 grep -lE '^[[:space:]]*[A-Za-z_][A-Za-z0-9_]*[[:space:]]*\(\)' \| xargs grep -LE '^main "\$@"' \| grep -v '/test/' \| grep -v '/_[^/]*\.sh$' \| wc -l` | S8-1, S8-2 |
+| SH-9 | 격차 없음(저장소 결정 decision-13 — 대문자 이름은 파일 전역(함수 안에서 바꾸는 것 포함)과 환경 변수에 쓴다 · 잰 16 곳은 `tf-outputs.sh` 배열 원소 8 · 함수 밖 `if` 블록 1 · 테스트가 스크립트에 넘길 환경 변수 줄 2 · 함수 안에서 바꾸는 파일 전역 5(`PROC_LAST`·`DV_RC`·`NR_RC`·`SCRIPT`) · 함수 이름은 격차 없음 — 잰 값 2 는 `deploy_test.sh` 히어독 안 파이썬 메서드 · TASK-95 가 2027-01-01 에 다시 쟀다) | 명령 M-3 | 없음 |
+| SH-10 | 21 파일(실행 스크립트인데 맨 위 대문자 상수가 있고 `readonly` 가 하나도 없다 — 함수가 있는 17 은 S8-1·S8-2, 없는 4 는 S8-3 · 저장소 결정 decision-13 이 라이브러리 6 · 테스트 12 는 뺐다 · TASK-95 가 2027-01-01 에 다시 쟀다) | `git ls-files -z '*.sh' \| xargs -0 grep -lE '^[A-Z][A-Z0-9_]*=' \| xargs grep -L '^readonly ' \| grep -v '/test/' \| grep -v '/_[^/]*\.sh$' \| wc -l` | S8-1, S8-2, S8-3 |
 | SH-11 | 격차 없음(SC2155 0건) | `git ls-files -z '*.sh' \| xargs -0 shellcheck -x -f gcc -i SC2155 \| grep -c SC2155` | 없음 |
 | SH-12 | 10 곳(`# shellcheck disable=SC2086` 로 따옴표 없는 펼침을 일부러 쓴다 — 빈칸으로 이은 목록을 쪼개려고) | `git ls-files -z '*.sh' \| xargs -0 grep -o 'disable=[A-Z0-9,]*SC2086' \| wc -l` | S5 |
 | SH-13 | 격차 없음(SC2006 0건 — 백틱은 문자열·주석 안 마크다운뿐) | `git ls-files -z '*.sh' \| xargs -0 shellcheck -x -f gcc -i SC2006 \| grep -c SC2006` | 없음 |
 | SH-14 | 806 줄(40 파일이 `[ … ]` 를 쓴다 — 한 줄에 여럿이어도 1 · `[[ … ]]` 는 26 줄 · 그중 `sh -c`·ssh·원격 명령 문자열 안으로 보이는 47 줄은 POSIX `sh`(CI 의 dash)라 `[[` 로 못 바꾼다 · 명령 인자로 쓰는 `test …` 는 세지 않는다) | 명령 M-4 | S7-1, S7-2, S7-3, S7-4, S7-5, S7-6 |
 | SH-15 | 8 곳(빈칸으로 이은 문자열을 `for x in $VAR` 로 쪼갠다, 6 파일: `PASS_VARS`·`SHARE_OVERLAYS`·`VM_OVERLAY_DIRS` 등) | `git ls-files -z '*.sh' \| xargs -0 grep -nE 'for +[a-z_]+ +in +\$\{?[A-Za-z_]+\}? *(;\|$)' \| wc -l` | S5 |
-| SH-16 | 5 곳(`Makefile` 의 `LOCAL_ENV`·`DEV_HOST_ENV` 가 스크립트 출력을 `eval` — 2, 테스트 안 `eval` — 3) | 명령 M-5 | S4 |
+| SH-16 | 격차 없음(저장소 결정 decision-13 — `Makefile` 의 `LOCAL_ENV`·`DEV_HOST_ENV` 가 저장소 스크립트의 따옴표 친 `export` 출력을 `eval` 하는 2 곳과, 테스트가 스크립트 일부를 꺼내 시험하는 3 곳만 있다 · TASK-95 가 2027-01-01 에 다시 쟀다) | 명령 M-5 | 없음 |
 | SH-17 | 격차 없음(TASK-92 에서 `deploy_test.sh` 의 shellcheck 대상을 glob 에서 `git ls-files '*.sh'` 로 넓혔다 — 예전 glob 밖이던 `deploy/rocky/*.sh` 2 · `scripts/ci/*.sh` 1 · `infra/platform/modules/k3s_node/files/*.sh` 2 도 이제 돈다. 명령은 shellcheck 대상이 git ls-files 로 뽑히는지 본다 — 1 이면 격차 없음) | `grep -c "git ls-files --cached --others --exclude-standard '\*.sh'" scripts/test/deploy_test.sh` | 없음 |
 | SH-18 | 격차 없음(저장소 전체에서 끄는 `.shellcheckrc`·`-e` 옵션 0, 지시문 28 개는 모두 줄 위 지시문) | `git ls-files '.shellcheckrc' '*/.shellcheckrc' \| wc -l; grep -rnE 'shellcheck [^#]*(-e \|--exclude)' scripts .github Makefile \| wc -l` | 없음 |
 | SH-19 | 격차 없음(표본에서 오류는 모두 `die`·`>&2` · 테스트의 `FAIL` 줄은 검사 보고라 표준 출력이 맞다 · 오류 낱말을 찍는데 `>&2` 가 없는 줄 3 개는 `sonar_test.sh` 가짜 서버의 JSON 응답 2 개와 `tools_test.sh` 검사 실패 이유 1 개 — 검사 보고) | 표본: `scripts/k8s.sh`, `scripts/cost-guard.sh`, `deploy/rocky/install.sh`, `scripts/_vm.sh`, `scripts/test/repo_test.sh` | 없음 |
@@ -68,6 +68,8 @@ python3 - $(git ls-files '*.sh') <<'PY'
 import re, sys
 bad = tot = 0
 for f in sys.argv[1:]:
+    if "/test/" in f:
+        continue  # 테스트 스크립트 함수는 저장소 결정 decision-13 이 뺐다
     ls = open(f, encoding="utf-8").read().split("# ======== 노트")[0].splitlines()
     for i, l in enumerate(ls):
         if re.match(r"\s*[A-Za-z_]\w*\s*\(\)\s*\{", l):
@@ -87,6 +89,8 @@ python3 - $(git ls-files '*.sh') <<'PY'
 import re, sys
 hits = []
 for f in sys.argv[1:]:
+    if "/test/" in f or re.search(r"/_[^/]*\.sh$", f):
+        continue  # 라이브러리·테스트는 저장소 결정 decision-13 이 뺐다
     ls = open(f, encoding="utf-8").read().split("# ======== 노트")[0].splitlines()
     depth, kinds = 0, []
     for l in ls:
@@ -193,26 +197,29 @@ PY
 
 ### 리팩토링 후보 단위
 
-우선순위 1 = 먼저(값이 크고 위험이 낮거나, 뒤 단위의 범위를 정한다), 3 = 나중(크고 기계적이거나 결정을 기다린다). S1 은 TASK-92(2026-12-28), S2 는 TASK-93(2026-12-31)이 했다. S3 은 TASK-94(2026-12-31)가 decision-12 로 정했다(SH-1·SH-2·SH-4 는 결정으로 남기고, SH-24 는 160자 상한 — 그 몫이 S10-1~S10-4). 결정 단위(S4)는 코드를 바꾸지 않고 저장소 결정을 남겨 관례 문서의 "저장소 결정과 부딪히는 관례"에 올린다 — 결정이 관례를 따르기로 하면 그때 리팩토링 단위를 새로 연다.
+우선순위 1 = 먼저(값이 크고 위험이 낮거나, 뒤 단위의 범위를 정한다), 3 = 나중(크고 기계적이거나 결정을 기다린다). S1 은 TASK-92(2026-12-28), S2 는 TASK-93(2026-12-31)이 했다. S3 은 TASK-94(2026-12-31)가 decision-12 로 정했다(SH-1·SH-2·SH-4 는 결정으로 남기고, SH-24 는 160자 상한 — 그 몫이 S10-1~S10-4). S4 는 TASK-95(2027-01-01)가 decision-13 으로 정했다(SH-9·SH-16 은 결정으로 남기고, SH-6 은 실행·라이브러리 함수만 — 그 몫이 S11-1~S11-3, SH-7·SH-8·SH-10 은 실행 스크립트만 — 그 몫이 S8-1~S8-3). 결정 단위(S3·S4)는 코드를 바꾸지 않고 저장소 결정을 남겨 관례 문서의 "저장소 결정과 부딪히는 관례"에 올렸다 — 결정이 관례를 따르기로 한 몫은 리팩토링 단위로 열었다.
 
 | 단위 | 하는 일 | 규칙 | 예상 파일 수 | 지킬 테스트 | 위험 | 우선순위 |
 |---|---|---|---|---|---|---|
-| S4 | 결정: 구조 예외 — 함수 설명을 어디까지 요구할지(표식·노트 결정과 함께), 함수 위치·`main`·`readonly` 를 실행 스크립트에만 요구할지(라이브러리 6 · 테스트 12 는 예외로 둘지), 함수 안에서 바꾸는 전역의 이름, `LOCAL_ENV` 의 `eval` 을 남길지 | SH-6, SH-7, SH-8, SH-9, SH-10, SH-16 | 2 | `scripts/test/conventions_test.sh` | 낮음 | 1 |
 | S5 | 빈칸으로 이은 목록(`PASS_VARS`·`SHARE_OVERLAYS`·`MUT_CORE` 등)을 배열로 바꾸고 SC2086 지시문을 걷는다 — ssh 로 넘기는 명령 문자열은 `vm_q` 로 따옴표 친다 | SH-12, SH-15 | 7 | `scripts/test/vm_test.sh`, `scripts/test/k8s_test.sh`, `scripts/test/test_layers_test.sh` | 중간 | 2 |
-| S6 | `Makefile` 내부 변수 `LOCAL_ENV`·`DEV_HOST_ENV`·`TF_OUTPUTS` 를 소문자로 바꾼다(S4 의 `eval` 결정 뒤) | MK-3 | 2 | `scripts/test/k8s_test.sh`, `scripts/test/repo_test.sh` | 낮음 | 3 |
+| S6 | `Makefile` 내부 변수 `LOCAL_ENV`·`DEV_HOST_ENV`·`TF_OUTPUTS` 를 소문자로 바꾼다(decision-13 이 `eval` 을 남겼다) | MK-3 | 2 | `scripts/test/k8s_test.sh`, `scripts/test/repo_test.sh` | 낮음 | 3 |
 | S7-1 | `[ … ]` → `[[ … ]]`: `deploy/`·`infra/`·`scripts/ci/` (6 파일, 42 줄) | SH-14 | 6 | `scripts/test/deploy_test.sh`, `scripts/test/k8s_test.sh`, `scripts/test/cost_test.sh`, `scripts/test/platform_test.sh`, `scripts/test/vm_test.sh` | 중간 | 3 |
 | S7-2 | `[ … ]` → `[[ … ]]`: 라이브러리 `scripts/_*.sh` (6 파일, 120 줄) | SH-14 | 6 | `scripts/test/vm_test.sh`, `scripts/test/k8s_test.sh`, `scripts/test/sonar_test.sh` | 중간 | 3 |
 | S7-3 | `[ … ]` → `[[ … ]]`: `scripts/[a-k]*.sh` (10 파일, 83 줄) | SH-14 | 10 | `scripts/test/deploy_test.sh`, `scripts/test/cost_test.sh`, `scripts/test/k8s_test.sh` | 중간 | 3 |
 | S7-4 | `[ … ]` → `[[ … ]]`: `scripts/[l-z]*.sh` (6 파일, 57 줄) | SH-14 | 6 | `scripts/test/deploy_test.sh`, `scripts/test/sonar_test.sh`, `scripts/test/test_layers_test.sh` | 중간 | 3 |
 | S7-5 | `[ … ]` → `[[ … ]]`: 테스트 앞 6 파일(이름순 — 바꾸는 파일 자신과 그 안의 뒤집기 검사가 녹색이어야 한다) | SH-14 | 6 | `scripts/test/conventions_test.sh`, `scripts/test/cost_test.sh`, `scripts/test/deploy_test.sh`, `scripts/test/k8s_test.sh`, `scripts/test/platform_test.sh`, `scripts/test/repo_test.sh` | 중간 | 3 |
 | S7-6 | `[ … ]` → `[[ … ]]`: 테스트 뒤 6 파일(같은 조건) | SH-14 | 6 | `scripts/test/smoke_test.sh`, `scripts/test/sonar_test.sh`, `scripts/test/source_header_test.sh`, `scripts/test/test_layers_test.sh`, `scripts/test/tools_test.sh`, `scripts/test/vm_test.sh` | 중간 | 3 |
-| S8-1 | 실행 스크립트(라이브러리·테스트 밖, 함수가 있는 18 파일) 앞 9 파일: 함수를 상수 아래로 모으고 `main "$@"`, 바꾸지 않는 상수에 `readonly` (S4 결정 뒤) | SH-7, SH-8, SH-10 | 9 | `scripts/test/deploy_test.sh`, `scripts/test/k8s_test.sh`, `scripts/test/vm_test.sh` | 중간 | 3 |
+| S8-1 | 실행 스크립트(라이브러리·테스트 밖, 함수가 있는 18 파일) 앞 9 파일: 함수를 상수 아래로 모으고 `main "$@"`, 바꾸지 않는 상수에 `readonly` (decision-13 — 실행 스크립트만) | SH-7, SH-8, SH-10 | 9 | `scripts/test/deploy_test.sh`, `scripts/test/k8s_test.sh`, `scripts/test/vm_test.sh` | 중간 | 3 |
 | S8-2 | 같은 일, 뒤 9 파일 | SH-7, SH-8, SH-10 | 9 | `scripts/test/sonar_test.sh`, `scripts/test/cost_test.sh`, `scripts/test/test_layers_test.sh` | 중간 | 3 |
+| S8-3 | 함수가 없어 S8-1·S8-2 밖인 실행 스크립트 4 파일(`scripts/test.sh`·`scripts/test-integration.sh`·`scripts/tf-outputs.sh`·`infra/platform/modules/k3s_node/files/node-ready.sh`): 바꾸지 않는 맨 위 상수에 `readonly`, 이 문서 격차 행도 고친다(decision-13, 셸 4 + 문서 1) | SH-10 | 5 | `scripts/test/test_layers_test.sh`, `scripts/test/deploy_test.sh`, `scripts/test/platform_test.sh`, `scripts/test/vm_test.sh` | 낮음 | 3 |
 | S9 | ShellCheck 고정판을 0.11 → 0.12 로 올리고(아래 도구 제안), 0.12 에서 새로 나는 `tools_test.sh` SC2115 7 곳을 `${var:?}` 로 고친다 — S1 뒤 | SH-22 | 3 | `scripts/test/deploy_test.sh`, `scripts/test/vm_test.sh`, `scripts/test/tools_test.sh` | 중간 | 2 |
 | S10-1 | 160자 넘는 줄을 나눈다(decision-12): `deploy/`·`scripts/_*.sh`·`scripts/c*.sh`·`scripts/vm.sh` 9 파일, 24 줄 — 히어독·줄 이음(`\`)·배열로 나누고 동작은 그대로, 이 문서 격차 행도 고친다(셸 9 + 문서 1) | SH-24 | 10 | `scripts/test/deploy_test.sh`, `scripts/test/k8s_test.sh`, `scripts/test/vm_test.sh`, `scripts/test/cost_test.sh`, `scripts/test/test_layers_test.sh` | 낮음 | 2 |
 | S10-2 | 같은 일: 나머지 실행 스크립트 `scripts/[d-t]*.sh` 9 파일, 18 줄(셸 9 + 문서 1) | SH-24 | 10 | `scripts/test/deploy_test.sh`, `scripts/test/k8s_test.sh`, `scripts/test/sonar_test.sh`, `scripts/test/test_layers_test.sh`, `scripts/test/vm_test.sh` | 낮음 | 2 |
 | S10-3 | 같은 일: 테스트 앞 5 파일(`conventions`·`cost`·`deploy`·`k8s`·`platform`), 95 줄 — 바꾸는 파일 자신이 녹색이어야 한다(셸 5 + 문서 1) | SH-24 | 6 | `scripts/test/conventions_test.sh`, `scripts/test/cost_test.sh`, `scripts/test/deploy_test.sh`, `scripts/test/k8s_test.sh`, `scripts/test/platform_test.sh` | 낮음 | 2 |
 | S10-4 | 같은 일: 테스트 뒤 6 파일(`repo`·`sonar`·`source_header`·`test_layers`·`tools`·`vm`), 118 줄, 그리고 추적 `*.sh` 에 160자 넘는 줄이 없는지 보는 검사를 `repo_test.sh` 에 더한다(S10-1~3 뒤 · 빈칸 없는 한 덩어리가 160자를 넘는 줄 — 경로·URL — 은 예외, 셸 6 + 문서 1) | SH-24 | 7 | `scripts/test/repo_test.sh`, `scripts/test/sonar_test.sh`, `scripts/test/source_header_test.sh`, `scripts/test/test_layers_test.sh`, `scripts/test/tools_test.sh`, `scripts/test/vm_test.sh` | 낮음 | 2 |
+| S11-1 | 함수 설명(decision-13): 라이브러리 `scripts/_*.sh` 5 파일(`_vm` 13 · `_sonar` 9 · `_proc` 5 · `_k8s` 4 · `_hosts` 1), 32 함수 — 함수 바로 위 주석이나 `# ---- N` 표식·노트로 하는 일·쓰는 전역·인자·출력·반환값을 적고 동작은 그대로, 이 문서 격차 행도 고친다(셸 5 + 문서 1) | SH-6 | 6 | `scripts/test/vm_test.sh`, `scripts/test/k8s_test.sh`, `scripts/test/sonar_test.sh`, `scripts/test/source_header_test.sh` | 낮음 | 2 |
+| S11-2 | 같은 일: 실행 스크립트 `deploy/`·`infra/`·`scripts/[d-f]*.sh` 6 파일(`data-volume` 4 · `dev-stack` 2 · `e2e` 2 · `remote-deploy` 1 · `install` 1 · `frontend-deps` 1), 11 함수(셸 6 + 문서 1) | SH-6 | 7 | `scripts/test/platform_test.sh`, `scripts/test/deploy_test.sh`, `scripts/test/vm_test.sh`, `scripts/test/tools_test.sh`, `scripts/test/source_header_test.sh` | 낮음 | 2 |
+| S11-3 | 같은 일: 실행 스크립트 `scripts/[k-v]*.sh` 5 파일(`k8s` 9 · `vm` 7 · `sonar` 4 · `k8s-validate` 1 · `put-secrets` 1), 22 함수, 그리고 실행·라이브러리의 여러 줄 함수에 설명이 있는지 보는 검사를 `repo_test.sh` 에 더한다(S11-1·S11-2 뒤, 셸 6 + 문서 1) | SH-6 | 7 | `scripts/test/repo_test.sh`, `scripts/test/k8s_test.sh`, `scripts/test/vm_test.sh`, `scripts/test/sonar_test.sh`, `scripts/test/deploy_test.sh` | 낮음 | 2 |
 
 위험 `중간` 인 단위는 동작이 바뀔 수 있는 곳이 있다.
 - S7: `[[ $a = $b ]]` 는 오른쪽에 따옴표가 없으면 글자 비교가 아니라 패턴 비교가 된다. `sh -c '…'`·`sudo sh -c`·ssh 로 넘기는 원격 명령 문자열 안의 `[ … ]` 는 POSIX `sh`(CI Ubuntu 는 dash)에서 돌아 `[[` 가 없으니 그대로 둔다.

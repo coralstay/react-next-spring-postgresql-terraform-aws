@@ -5,9 +5,9 @@
 # authors: [coralstay]
 # license: AGPL-3.0-only
 # status: draft
-# task: TASK-84, TASK-88, TASK-85, TASK-89, TASK-86, TASK-90, TASK-87, TASK-91, TASK-94
+# task: TASK-84, TASK-88, TASK-85, TASK-89, TASK-86, TASK-90, TASK-87, TASK-91, TASK-94, TASK-95
 # created_date: '2026-12-26'
-# updated_date: '2026-12-31'
+# updated_date: '2027-01-01'
 # ---
 # [왜] 리팩토링 기준인 관례 문서가 출처 없는 취향으로 흐르지 않게, 규칙마다 출처·등급·확인 판·검사 방법이 있는지 기계로 지킨다(TASK-84,
 #   관례의 뜻·갈래·출처 등급은 backlog doc-5). 다룰 기술 목록은 사람이 적지 않고 저장소에서 뽑아 빠진 기술을 잡는다.
@@ -855,7 +855,7 @@ check "TASK-91#2 지킬 테스트가 Terraform 코드면 실패한다" t91_bites
 # shellcheck disable=SC2016
 check "TASK-91#2 지킬 테스트 경로에 .. 가 있으면 실패한다" t91_bites '^(\| I1 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`infra/main/../main/tests/main.tftest.hcl`' "지킬 테스트는 scripts/test/*_test.sh 나 infra/**/tests/*.tftest.hcl 여야 한다"
 # shellcheck disable=SC2016
-check "TASK-91#2 셸·Make 절 단위가 Terraform 테스트를 지킬 테스트로 적으면 실패한다" t88_bites '^(\| S4 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`infra/main/tests/main.tftest.hcl`' "지킬 테스트는 scripts/test/*_test.sh 여야 한다"
+check "TASK-91#2 셸·Make 절 단위가 Terraform 테스트를 지킬 테스트로 적으면 실패한다" t88_bites '^(\| S6 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`infra/main/tests/main.tftest.hcl`' "지킬 테스트는 scripts/test/*_test.sh 여야 한다"
 check "TASK-91#1 부딪히는 관례 표가 K8-8 처럼 숫자가 든 규칙 ID 를 받는다" t91_conflict_k8_ok
 check "TASK-91#2 인프라 격차 행이 단위 표에 없는 후보를 가리키면 실패한다" t91_bites '^(\| K8-6 \|.*\| )I3 \|$' '\1I99 |' "후보 단위 I99 가 단위 표에 없다"
 check "TASK-91#3 인프라 도구 제안의 한계 칸을 비우면 실패한다" t91_bites '^(\| TFLint[^|]*\|[^|]*\|[^|]*\|[^|]*\| )[^|]+\|' '\1 |' "'한계 (Limit)' 칸이 비었다"
@@ -893,12 +893,12 @@ check "TASK-88#1 표본 파일이 없으면 실패한다" t88_bites '표본: `sc
 check "TASK-88#1 격차가 없는데 후보가 있으면 실패한다" t88_bites '^(\| SH-5 \|.*\| )없음 \|$' '\1S1 |' "격차가 없는데 후보가"
 check "TASK-88#2 격차가 있는데 후보가 없으면 실패한다" t88_bites '^(\| SH-12 \|.*\| )S5 \|$' '\1없음 |' "격차가 있는데 후보 단위가 없다"
 check "TASK-88#2 단위 표에 없는 후보를 가리키면 실패한다" t88_bites '^(\| SH-12 \|.*\| )S5 \|$' '\1S99 |' "후보 단위 S99 가 단위 표에 없다"
-check "TASK-88#2 예상 파일 수가 한 PR 크기(10)를 넘으면 실패한다" t88_bites '^(\| S4 \|[^|]*\|[^|]*\| )2 \|' '\g<1>11 |' "예상 파일 수는 1~10"
+check "TASK-88#2 예상 파일 수가 한 PR 크기(10)를 넘으면 실패한다" t88_bites '^(\| S6 \|[^|]*\|[^|]*\| )2 \|' '\g<1>11 |' "예상 파일 수는 1~10"
 # shellcheck disable=SC2016 # 백틱은 마크다운 글자다 — 펼치지 않는다
-check "TASK-88#2 지킬 테스트 파일이 없으면 실패한다" t88_bites '^(\| S4 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`scripts/test/nothere_test.sh`' "지킬 테스트 파일이 없다"
-check "TASK-88#2 위험이 정해진 값이 아니면 실패한다" t88_bites '^(\| S4 \|.*\| )낮음 \| 1 \|$' '\1모름 | 1 |' "위험은 낮음·중간·높음"
-check "TASK-88#2 우선순위가 정해진 값이 아니면 실패한다" t88_bites '^(\| S4 \|.*\| 낮음 \| )1 \|$' '\1급함 |' "우선순위는 1·2·3"
-check "TASK-88#2 단위 규칙 칸과 격차 행 후보 칸이 어긋나면 실패한다" t88_bites '^(\| S4 \|[^|]*\| )SH-6' '\1SH-5' "후보 칸에 S4 가 없다"
+check "TASK-88#2 지킬 테스트 파일이 없으면 실패한다" t88_bites '^(\| S6 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`scripts/test/nothere_test.sh`' "지킬 테스트 파일이 없다"
+check "TASK-88#2 위험이 정해진 값이 아니면 실패한다" t88_bites '^(\| S6 \|.*\| )낮음 \| 3 \|$' '\1모름 | 3 |' "위험은 낮음·중간·높음"
+check "TASK-88#2 우선순위가 정해진 값이 아니면 실패한다" t88_bites '^(\| S6 \|.*\| 낮음 \| )3 \|$' '\1급함 |' "우선순위는 1·2·3"
+check "TASK-88#2 단위 규칙 칸과 격차 행 후보 칸이 어긋나면 실패한다" t88_bites '^(\| S6 \|[^|]*\| )MK-3' '\1MK-2' "후보 칸에 S6 가 없다"
 check "TASK-88#3 도구 제안의 한계 칸을 비우면 실패한다" t88_bites '^(\| shfmt \|[^|]*\|[^|]*\|[^|]*\| )[^|]+\|' '\1 |' "'한계 (Limit)' 칸이 비었다"
 check "TASK-88#3 도구 제안 표 머리가 Why·How·Verify·Limit 가 아니면 실패한다" t88_bites '\| 한계 \(Limit\) \|' '| 비고 |' "새 도구 제안: 표 머리가"
 check "TASK-88#1 격차가 0 인데 수로 적으면 실패한다" t88_bites '^\| SH-12 \| 10 곳' '| SH-12 | 0 곳' "격차가 0 이면 '격차 없음' 으로 적는다"
@@ -906,11 +906,11 @@ check "TASK-88#1 격차가 0 인데 수로 적으면 실패한다" t88_bites '^\
 check "TASK-88#1 잰 명령이 읽기 도구로 시작하지 않으면(예: true) 실패한다" t88_bites '^(\| SH-12 \|[^|]*\| )`[^`]*`' '\1`true`' "잰 명령은"
 check "TASK-88#1 어느 행도 가리키지 않는 잰 명령 블록이 있으면 실패한다" t88_bites '^(\| SH-6 \|[^|]*\| )명령 M-1' '\1명령 M-2' "M-1: 어느 격차 행도 가리키지 않는 잰 명령이다"
 # shellcheck disable=SC2016 # 백틱은 마크다운 글자다 — 펼치지 않는다
-check "TASK-88#2 지킬 테스트가 테스트 파일이 아니면(README.md) 실패한다" t88_bites '^(\| S4 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`README.md`' "지킬 테스트는 scripts/test/*_test.sh 여야 한다"
+check "TASK-88#2 지킬 테스트가 테스트 파일이 아니면(README.md) 실패한다" t88_bites '^(\| S6 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`README.md`' "지킬 테스트는 scripts/test/*_test.sh 여야 한다"
 check "TASK-88#3 도구 소절에 '없음' 줄이 있어도 표는 검사한다" t88_bites '^(\| 도구 \|.*\n\|---.*\n)(\| ShellCheck[^|]*\|[^|]*\|[^|]*\|[^|]*\| )[^|]+\|' '없음\n\1\2 |' "'한계 (Limit)' 칸이 비었다"
-check "TASK-89#2 셸·Make 절 단위가 다른 영역 머리글(B1)이면 실패한다" t88_bites '^\| S4 \|' '| B1 |' "ID 는 S<n>"
+check "TASK-89#2 셸·Make 절 단위가 다른 영역 머리글(B1)이면 실패한다" t88_bites '^\| S6 \|' '| B1 |' "ID 는 S<n>"
 # shellcheck disable=SC2016 # 백틱은 마크다운 글자다 — 펼치지 않는다
-check "TASK-89#2 셸·Make 절 단위가 Java 테스트를 지킬 테스트로 적으면 실패한다" t88_bites '^(\| S4 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`backend/src/test/java/com/example/board/HealthEndpointTest.java`' "지킬 테스트는 scripts/test/*_test.sh 여야 한다"
+check "TASK-89#2 셸·Make 절 단위가 Java 테스트를 지킬 테스트로 적으면 실패한다" t88_bites '^(\| S6 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`backend/src/test/java/com/example/board/HealthEndpointTest.java`' "지킬 테스트는 scripts/test/*_test.sh 여야 한다"
 check "TASK-88#3 셸 도구 설정 파일(.shellcheckrc·.editorconfig)이 저장소에 없다" t88_no_tool_config
 check "TASK-88#3 도구 설정 파일 검사는 .shellcheckrc 를 잡고 비슷한 이름은 넘긴다" t88_no_tool_config_bites
 
@@ -953,7 +953,7 @@ check "TASK-90#2 지킬 테스트가 화면 코드면 실패한다" t90_bites '^
 # shellcheck disable=SC2016 # 백틱은 마크다운 글자다 — 펼치지 않는다
 check "TASK-90#2 지킬 테스트 경로에 .. 가 있으면 실패한다" t90_bites '^(\| F1 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`frontend/src/../src/app/page.test.tsx`' "지킬 테스트는 scripts/test/*_test.sh 나 frontend/src/**/*.test.ts(x)·frontend/e2e/*.spec.ts 여야 한다"
 # shellcheck disable=SC2016 # 백틱은 마크다운 글자다 — 펼치지 않는다
-check "TASK-90#2 셸·Make 절 단위는 프론트 테스트를 지킬 테스트로 받지 않는다" t88_bites '^(\| S4 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`frontend/src/app/page.test.tsx`' "지킬 테스트는 scripts/test/*_test.sh 여야 한다"
+check "TASK-90#2 셸·Make 절 단위는 프론트 테스트를 지킬 테스트로 받지 않는다" t88_bites '^(\| S6 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`frontend/src/app/page.test.tsx`' "지킬 테스트는 scripts/test/*_test.sh 여야 한다"
 check "TASK-90#2 프론트 격차 행이 단위 표에 없는 후보를 가리키면 실패한다" t90_bites '^(\| RE-5 \|.*\| )F1 \|$' '\1F99 |' "후보 단위 F99 가 단위 표에 없다"
 check "TASK-90#3 프론트 도구 제안의 한계 칸을 비우면 실패한다" t90_bites '^(\| prettier-plugin-tailwindcss[^|]*\|[^|]*\|[^|]*\|[^|]*\| )[^|]+\|' '\1 |' "'한계 (Limit)' 칸이 비었다"
 check "TASK-90#3 프론트 도구 설정 파일(prettier·옛 eslintrc)이 저장소에 없다" t90_no_tool_config
@@ -1036,6 +1036,90 @@ t94_drafts() {  # 코드 변경 몫(S10-1~4)이 draft 나 카드로 열려 있�
 }
 check "TASK-94#3 코드 변경 몫은 이 카드 밖 draft·카드 S10-1~S10-4 로 열려 있고 각각 decision-12 를 가리킨다" t94_drafts
 
+# TASK-95 S4 결정(decision-13)이 관례 문서·격차 문서에 반영됐는지 본다. 인자: 관례 문서, 격차 문서. 걸린 이유를 출력하고 있으면 1.  # ---- 11
+s4_decision() {
+  python3 - "$1" "$2" <<'PY'
+import glob, os, re, sys
+conv, gap = (open(p, encoding="utf-8").read() for p in sys.argv[1:3])
+err = []
+dec = glob.glob("backlog/decisions/decision-13 - *.md")
+if len(dec) != 1 or not re.search(r"^status: accepted$", open(dec[0], encoding="utf-8").read(), re.M):
+    err.append("decision-13 결정 문서가 하나(status: accepted)가 아니다")
+shell = conv.split("\n## 백엔드")[0]
+conflict = shell.split("### 저장소 결정과 부딪히는 관례")[-1] if "### 저장소 결정과 부딪히는 관례" in shell else ""
+for rid in ("SH-6", "SH-7", "SH-8", "SH-9", "SH-10", "SH-16"):
+    rows = [l for l in conflict.splitlines() if re.match(rf"\| {rid} [^|]", l)]
+    links = re.findall(r"\]\(<\.\./(backlog/decisions/decision-13 - [^>]+)>\)", rows[0]) if len(rows) == 1 else []
+    if not links or not all(os.path.isfile(p) for p in links):
+        err.append(f"관례 문서 셸 절 부딪힘 표에 {rid} 행이 하나이고 있는 decision-13 을 가리키지 않는다")
+m = re.search(r"^결정 문서 없이 지금 코드가 관례와 다른 곳.*$", shell, re.M)
+if not m or re.search(r"\bSH-(6|7|8|9|10|16)\b", m.group(0)):
+    err.append("셸 절 '결정 문서 없이' 목록에 결정으로 옮긴 SH-6~SH-10·SH-16 이 남았다")
+gs = gap.split("\n## 백엔드")[0]
+done = r"격차 없음\(저장소 결정 decision-13 .*\| 없음"
+for rid in ("SH-9", "SH-16"):
+    if not re.search(rf"^\| {rid} \| {done} \|$", gs, re.M):
+        err.append(f"격차 문서 {rid} 행이 '격차 없음(저장소 결정 decision-13 …)' · 후보 없음이 아니다")
+# 단위가 하나씩 끝나면 후보 칸에서 빠지고, 다 끝나면 '격차 없음(저장소 결정 decision-13 …) | 없음' 이 된다
+want = {"SH-6": (r"\d+ 함수\(실행 스크립트·라이브러리", "S11-[1-3]"), "SH-7": (r"\d+ 파일\(실행 스크립트", "S8-[12]"),
+        "SH-8": (r"\d+ 파일\(실행 스크립트", "S8-[12]"), "SH-10": (r"\d+ 파일\(실행 스크립트", "S8-[1-3]")}
+for rid, (gapre, unit) in want.items():
+    if not re.search(rf"^\| {rid} \| ({gapre}.*저장소 결정 decision-13 .*\| {unit}(, {unit})*|{done}) \|$", gs, re.M):
+        err.append(f"격차 문서 {rid} 행이 decision-13 범위로 잰 격차·후보 {unit}(남은 것)이거나 격차 없음(결정)이 아니다")
+for rid in ("SH-8", "SH-10"):
+    r = re.search(rf"^\| {rid} \|.*$", gs, re.M)
+    if not r or r"\| grep -v '/test/' \| grep -v '/_[^/]*\.sh$' \| wc -l" not in r.group(0):
+        err.append(f"격차 문서 {rid} 잰 명령이 라이브러리·테스트를 빼지 않는다")
+def block(n):
+    b = re.search(rf"^#### {n}\n(.*?)^#### ", gs, re.S | re.M)
+    return b.group(1) if b else ""
+if 'if "/test/" in f:\n        continue' not in block("M-1"):
+    err.append("셸 절 명령 M-1 이 테스트 스크립트 함수를 빼지 않는다")
+if 'if "/test/" in f or re.search(r"/_[^/]*\\.sh$", f):\n        continue' not in block("M-2"):
+    err.append("셸 절 명령 M-2 가 라이브러리·테스트를 빼지 않는다")
+if re.search(r"^\| S4 \|", gap, re.M):
+    err.append("격차 문서 단위 표에 정한 결정 단위 S4 가 남았다")
+print("\n".join(err)); sys.exit(1 if err else 0)
+PY
+}
+t95_s4() { s4_decision "$DOC" "$GAP_DOC"; }
+check "TASK-95#2 S4 결정(decision-13): 관례 문서 부딪힘 표에 SH-6~SH-10·SH-16 행, 격차 문서는 결정·실행 스크립트 기준·S4 행 없음" t95_s4
+t95_bites() {  # 역방향: 하나씩 망가뜨린 사본마다 걸린다
+  local pat repl doc
+  while IFS=$'\t' read -r doc pat repl; do
+    case "$doc" in DOC) doc="$DOC" ;; GAP) doc="$GAP_DOC" ;; esac
+    PAT="$pat" REPL="$repl" python3 -c \
+      'import os, re, sys; sys.stdout.write(re.sub(os.environ["PAT"], os.environ["REPL"], sys.stdin.read(), count=1, flags=re.M))' \
+      <"$doc" >"$TMP/t95-bad.md"
+    cmp -s "$doc" "$TMP/t95-bad.md" && { echo "식이 문서를 바꾸지 못했다: $pat"; return 1; }
+    if [ "$doc" = "$DOC" ]; then
+      s4_decision "$TMP/t95-bad.md" "$GAP_DOC" >/dev/null && { echo "못 잡았다: $pat"; return 1; }
+    else
+      s4_decision "$DOC" "$TMP/t95-bad.md" >/dev/null && { echo "못 잡았다: $pat"; return 1; }
+    fi
+  done <<'EOF'
+DOC	^\| SH-16 [^|].*\n
+DOC	^(\| SH-6 함수.*), \[decision-13 [^]]*\]\(<[^>]*>\) \|$	\1 |
+DOC	^(결정 문서 없이 지금 코드가 관례와 다른 곳[^:]*: )	\1SH-16(eval),
+GAP	^(\| SH-9 \| )격차 없음	\g<1>16 곳
+GAP	^(\| SH-6 \|.*\| )S11-1, S11-2, S11-3 \|$	\1S4 |
+GAP	^(\| SH-10 \|.*) .\| grep -v '/test/'	\1
+GAP	^    if "/test/" in f:\n        continue.*\n
+GAP	^(\| S5 \|)	| S4 | 결정 | SH-6 | 2 | `scripts/test/conventions_test.sh` | 낮음 | 1 |\n\1
+EOF
+  return 0  # 반복문의 마지막 '… && { … }' 가 짧게 끊긴 1 이 함수 값이 되지 않게
+}
+check "TASK-95#2 S4 결정 검사는 부딪힘 행 빠짐·링크 빠짐·목록에 되살림·격차 행 되돌림·후보 S4·명령의 거르기 빠짐·S4 행 되살림을 잡는다(역방향 사본)" t95_bites
+t95_decision_doc() {  # 결정 문서가 accepted 이고 여섯 규칙과 유저 선택을 다룬다
+  local d; d="$(ls backlog/decisions/decision-13\ -\ *.md 2>/dev/null)" && [ -f "$d" ] || { echo "decision-13 없음"; return 1; }
+  if ! { grep -q '^status: accepted$' "$d" && grep -q '^## Context$' "$d" && grep -q '^## Decision$' "$d" && grep -q '^## Consequences$' "$d" &&
+    grep -q '유저가 .*Why·How·Verify·Limit' "$d"; }; then
+    echo "decision-13 머리·절·유저 선택 줄이 없다"; return 1
+  fi
+  for r in SH-6 SH-7 SH-8 SH-9 SH-10 SH-16; do grep -q "^- ${r}: " "$d" || { echo "Decision 에 ${r} 줄이 없다"; return 1; }; done
+}
+check "TASK-95#1 decision-13 이 accepted 이고 유저가 비교표에서 고른 SH-6~SH-10·SH-16 결정을 Context·Decision·Consequences 로 남겼다" t95_decision_doc
+
 echo "conventions: $passes passed, $failures failed"
 [ "$failures" -eq 0 ]
 
@@ -1093,3 +1177,9 @@ echo "conventions: $passes passed, $failures failed"
 #   "격차 없음(저장소 결정 decision-12 …)"·후보 없음이고 SH-24 는 160 자 기준 격차·후보 S10-1~S10-4 인지, 단위 표에 S3 이 남지 않았는지, 셸 절 명령 M-7 이 160 자로 재는지.
 #   표 구역만 본다 — 규칙 표의 '| SH-1 |' 행과 'SH-2' 가 'SH-24' 에 맞는 것을 피한다. 역방향 사본 여섯 개(행 빠짐·목록 되살림 둘 — 괄호 있는 꼴·없는 꼴 · 격차 되돌림·후보 S3·80 자 명령)가 모두 걸려야 한다.
 #   한계: 결정 문서의 본문(이유)이 맞는지는 보지 않는다 — 사람이 읽는다.
+# 11 s4_decision
+#   설명: TASK-95(단위 S4)가 유저 선택으로 남긴 decision-13(셸 구조)이 두 문서에 반영됐는지 본다 — 관례 문서 셸 절 부딪힘 표에 SH-6·SH-7·SH-8·SH-9·SH-10·SH-16
+#   행이 하나씩 있고 실제 있는 decision-13 파일을 가리키는지(SH-6 은 TASK-68 행에 덧붙였다), "결정 문서 없이" 목록에서 빠졌는지, 격차 문서의 SH-9·SH-16 이 격차 없음(결정)이고
+#   SH-6 은 실행·라이브러리 함수·후보 S11-1~3, SH-7·SH-8 은 실행 스크립트·후보 S8-1·S8-2, SH-10 은 후보 S8-1~3(남은 것)인지, 잰 명령(M-1·M-2·SH-8·SH-10 칸)이
+#   결정이 뺀 라이브러리·테스트를 거르는지, 단위 표에 S4 가 남지 않았는지. 역방향 사본은 heredoc 을 따옴표로 막아('EOF') 정규식의 \ 를 그대로 넘기고, 첫 칸 DOC·GAP 을 함수 안에서 문서로 바꾼다.
+#   한계: 결정 문서의 본문(이유)이 맞는지, 잰 수가 맞는지는 보지 않는다 — 사람과 독립 리뷰가 다시 돌려 본다.

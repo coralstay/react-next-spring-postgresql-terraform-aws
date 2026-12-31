@@ -4,9 +4,9 @@ description: 이 저장소가 쓰는 기술의 코드 관례 — 영역(셸·Mak
 authors: [coralstay]
 license: AGPL-3.0-only
 status: draft
-task: TASK-84, TASK-85, TASK-89, TASK-86, TASK-87, TASK-94
+task: TASK-84, TASK-85, TASK-89, TASK-86, TASK-87, TASK-94, TASK-95
 created_date: '2026-12-26'
-updated_date: '2026-12-31'
+updated_date: '2027-01-01'
 ---
 # 코드 관례
 
@@ -72,13 +72,18 @@ GNU 매뉴얼은 2026-12-26 에 gnu.org 웹판이 열리지 않아, VM 에 설�
 
 | 관례 | 저장소 결정 | 근거 |
 |---|---|---|
-| SH-6 함수 설명은 함수 바로 위 주석으로 | 머리는 source-header YAML 머리로, 긴 설명은 코드 줄 끝 `# ---- N` 표식과 짝지은 파일 끝 번호 노트(`# N 이름` / `#   설명:`)로 둔다 | [TASK-68 source-header 적용 AC #4](<../backlog/tasks/task-68 - source-header-적용-toy-project-react-next-spring-postgresql-terraform-aws.md>), [표식·노트 검사기](../scripts/test/source_header_check.py) |
+| SH-6 함수 설명은 함수 바로 위 주석으로 | 머리는 source-header YAML 머리로, 긴 설명은 코드 줄 끝 `# ---- N` 표식과 짝지은 파일 끝 번호 노트(`# N 이름` / `#   설명:`)로 둔다 — 함수 설명은 실행 스크립트·라이브러리의 여러 줄 함수에만 요구하고(바로 위 주석이나 `# ---- N` 표식), 테스트 스크립트 함수는 이름과 `check` 문구가 대신한다 | [TASK-68 source-header 적용 AC #4](<../backlog/tasks/task-68 - source-header-적용-toy-project-react-next-spring-postgresql-terraform-aws.md>), [표식·노트 검사기](../scripts/test/source_header_check.py), [decision-13 셸 구조](<../backlog/decisions/decision-13 - 셸-구조-함수-설명·main·readonly-는-실행-스크립트-몫-·-대문자-전역-·-eval-예외.md>) |
 | SH-1 실행 스크립트는 `#!/bin/bash` 로 | 모든 스크립트를 `#!/usr/bin/env bash` 로 시작한다 — 맥의 `/bin/bash` 는 3.2 라 `mapfile` 같은 Bash 4 기능이 없어, PATH 의 Bash 5(VM·CI, 맥은 Homebrew)로 돌게 한다 | [decision-12 셸 파일 모양](<../backlog/decisions/decision-12 - 셸-파일-모양-env-bash-·-긴-셸-파일-예외-·-하이픈-이름-·-한-줄-160자-상한.md>) |
 | SH-2 100줄이 넘으면 다른 언어로 | 테스트 스크립트·라이브러리·이미 있는 스크립트는 예외로 둔다 — 새 실행 스크립트가 100줄을 넘으면 그때 다른 언어를 검토한다 | [decision-12 셸 파일 모양](<../backlog/decisions/decision-12 - 셸-파일-모양-env-bash-·-긴-셸-파일-예외-·-하이픈-이름-·-한-줄-160자-상한.md>) |
 | SH-4 파일 이름은 밑줄로 | 하이픈 파일 이름(`scripts/deploy-backend.sh` 등 18 파일)을 유지한다 — Makefile·문서·CI·테스트가 부르는 이름을 바꾸는 비용을 피한다(그중 5 파일은 Make 타깃과 이름이 같다) | [decision-12 셸 파일 모양](<../backlog/decisions/decision-12 - 셸-파일-모양-env-bash-·-긴-셸-파일-예외-·-하이픈-이름-·-한-줄-160자-상한.md>) |
 | SH-24 한 줄 80자 이하 | 한 줄 상한은 160자(글자 수)다 — 한국어 글자는 화면에서 두 칸을 차지한다. 경로·URL 처럼 나눌 수 없는 것은 예외다 | [decision-12 셸 파일 모양](<../backlog/decisions/decision-12 - 셸-파일-모양-env-bash-·-긴-셸-파일-예외-·-하이픈-이름-·-한-줄-160자-상한.md>) |
+| SH-7 함수는 상수 아래에 모은다 | 실행 스크립트에만 요구한다 — 라이브러리(`scripts/_*.sh`)와 테스트 스크립트는 예외다 | [decision-13 셸 구조](<../backlog/decisions/decision-13 - 셸-구조-함수-설명·main·readonly-는-실행-스크립트-몫-·-대문자-전역-·-eval-예외.md>) |
+| SH-8 본 동작은 `main "$@"` 로 | 실행 스크립트에만 요구한다 — 라이브러리는 `source` 로 읽혀 본 동작이 없고, 테스트는 `check` 를 위에서 아래로 늘어놓는다 | [decision-13 셸 구조](<../backlog/decisions/decision-13 - 셸-구조-함수-설명·main·readonly-는-실행-스크립트-몫-·-대문자-전역-·-eval-예외.md>) |
+| SH-9 변수 이름은 소문자 | 대문자 이름은 파일 전역(함수 안에서 바꾸는 것 포함, 예: `PROC_LAST`)과 환경 변수에 쓰고, 함수 안에서만 쓰는 값은 소문자 `local` 로 쓴다 | [decision-13 셸 구조](<../backlog/decisions/decision-13 - 셸-구조-함수-설명·main·readonly-는-실행-스크립트-몫-·-대문자-전역-·-eval-예외.md>) |
+| SH-10 바꾸지 않는 상수는 `readonly` | 실행 스크립트에만 요구한다 — 라이브러리는 두 번 `source` 하면 `readonly` 가 오류를 내고, 테스트 스크립트는 예외다 | [decision-13 셸 구조](<../backlog/decisions/decision-13 - 셸-구조-함수-설명·main·readonly-는-실행-스크립트-몫-·-대문자-전역-·-eval-예외.md>) |
+| SH-16 `eval` 은 피한다 | 저장소 스크립트가 따옴표로 감싸 내놓는 `export` 출력(`Makefile` 의 `LOCAL_ENV`·`DEV_HOST_ENV`)과 테스트가 스크립트 일부를 꺼내 시험하는 곳에만 쓴다 — 새로 쓰려면 그 줄 표식 노트에 이유를 적는다 | [decision-13 셸 구조](<../backlog/decisions/decision-13 - 셸-구조-함수-설명·main·readonly-는-실행-스크립트-몫-·-대문자-전역-·-eval-예외.md>) |
 
-결정 문서 없이 지금 코드가 관례와 다른 곳(규칙은 그대로 두고 격차 측정 TASK-88 이 재고 다룬다): SH-16(`local-env.sh`·`tf-outputs.sh` 출력을 `eval` 하는 구조), MK-3(내부 변수 대문자).
+결정 문서 없이 지금 코드가 관례와 다른 곳(규칙은 그대로 두고 격차 측정 TASK-88 이 재고 다룬다): MK-3(내부 변수 대문자).
 
 ## 백엔드
 
