@@ -6,7 +6,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-06'
-# updated_date: '2026-12-31'
+# updated_date: '2027-01-01'
 # ---
 # shellcheck disable=SC2016 # sh -c '...' 안의 $ 는 하위 셸에서 풀린다
 # [설계 메모] 리포 골격 검증 테스트 (TASK-1). scripts/test.sh 가 호출한다.
@@ -325,6 +325,34 @@ check "TASK-93#2 refactor-gap.md SH-3 은 격차 없음·후보 없음이고, �
     grep -qE "^[|] SH-3 [|] 격차 없음.*[|] 없음 [|]$" "$g" && ! grep -qE "^[|] S2 [|]" "$g" &&
     m="$(git ls-files -s "scripts/_*.sh")" && [ -n "$m" ] && ! grep -q "^100755" <<<"$m"'
 
+# TASK-96 SH-12·SH-15: 빈칸으로 이은 목록을 따옴표 없는 펼침으로 쪼개지 않는다 — 배열과 "${arr[@]}" 를 쓴다
+split_lists() {  # <파일…> — SC2086 끄기 지시문과 'for x in $VAR' 줄을 출력하고 있으면 1  # ---- 5
+  grep -nHE 'disable=[A-Z0-9,]*SC2086|for +[a-z_]+ +in +\$\{?[A-Za-z_]+\}? *(;|$)' "$@" && return 1
+  return 0
+}
+t96_lists() {
+  local files=(); mapfile -t files < <(git ls-files '*.sh')
+  [ "${#files[@]}" -gt 0 ] || { echo "추적 *.sh 목록을 못 뽑았다"; return 1; }
+  split_lists "${files[@]}"
+}
+check "TASK-96#1 추적 *.sh 에 SC2086 끄기 지시문도, 빈칸 목록을 'for x in \$VAR' 로 쪼개는 곳도 없다" t96_lists
+t96_bites() {  # 역방향: 지시문·쪼개기는 걸고 배열 펼침·명령 치환은 통과
+  local d; d="$(mktemp -d)"
+  # 표본 글은 끊어 적는다(SC20''86 · $PASS''_VARS) — 이 파일이 자기 검사와 격차 문서의 잰 명령에 걸리지 않게
+  printf '%s\n' '  # shellcheck disable=SC20''86' >"$d/a.sh"
+  printf '%s\n' '  for v in $PASS''_VARS; do' >"$d/b.sh"
+  printf '%s\n' '# shellcheck disable=SC2016,SC20''86 # 둘' >"$d/c.sh"
+  printf '%s\n' '  for v in "${PASS_VARS[@]}"; do' '  for p in $(k8s_known_profiles); do' '# SC2086 을 걷었다' >"$d/ok.sh"
+  local f; for f in a b c; do split_lists "$d/$f.sh" >/dev/null && { echo "못 잡았다: $(cat "$d/$f.sh")"; rm -rf "$d"; return 1; }; done
+  split_lists "$d/ok.sh" || { echo "배열 펼침·명령 치환을 걸었다"; rm -rf "$d"; return 1; }
+  rm -rf "$d"
+}
+check "TASK-96#1 검사는 SC2086 지시문·'for x in \$VAR' 를 잡고 배열 펼침·명령 치환은 통과시킨다(역방향 사본)" t96_bites
+# shellcheck disable=SC2016 # $g 는 bash -c 안에서 풀린다
+check "TASK-96#2 refactor-gap.md SH-12·SH-15 는 격차 없음·후보 없음이고, 단위 표에 S5 가 남지 않았다" \
+  bash -c 'export LC_ALL=C; g=docs/refactor-gap.md
+    grep -qE "^[|] SH-12 [|] 격차 없음.*[|] 없음 [|]$" "$g" && grep -qE "^[|] SH-15 [|] 격차 없음.*[|] 없음 [|]$" "$g" && ! grep -qE "^[|] S5 [|]" "$g"'
+
 echo "repo tests: ${passes} passed, ${failures} failed"
 [ "$failures" -eq 0 ]
 
@@ -344,3 +372,7 @@ echo "repo tests: ${passes} passed, ${failures} failed"
 #   직접 실행하는 곳이 없는지는 grep 으로 보지 않는다(경로 실행 꼴이 많아 grep 이 빈틈투성이였다 — TASK-93 독립 리뷰) — 대신 source 로 읽는
 #   동작 검사(k8s_test 의 k8s-up 흐름·사전 검사, deploy_test 의 build-backend DRY_RUN, 표식 TASK-93#3)가 지킨다. TASK-93#2 는 격차 문서의 SH-3 행이 다시 잰 값(0 = 격차 없음)과 맞는지 본다.
 #   한계: scripts/ 밖에 있는 라이브러리(지금은 없다)는 보지 않는다.
+# 5 split_lists(TASK-96)
+#   설명: 빈칸으로 이은 문자열을 따옴표 없이 펼쳐 쪼개지 않는다(관례 SH-12·SH-15) — 목록은 배열로 두고 "${arr[@]}" 로 펼친다. 줄 grep 이라
+#   SC2086 끄기 지시문(쉼표로 다른 코드와 함께 적은 것 포함)과 'for x in $VAR'·'${VAR}' 꼴만 본다. 'for p in $(명령)' 처럼 명령 치환을 쪼개는 것,
+#   for 밖의 따옴표 없는 펼침은 보지 않는다 — 후자는 make test 의 shellcheck(SC2086)가 지시문 없이 잡는다. ssh 로 보내는 명령 문자열 안의 목록은 원소마다 vm_q 로 따옴표 친다(vm_test TASK-96#1).
