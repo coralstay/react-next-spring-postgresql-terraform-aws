@@ -6,7 +6,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-06'
-# updated_date: '2026-11-06'
+# updated_date: '2027-01-01'
 # ---
 # [설계 메모]
 # 로컬 실행 타깃이 읽는 루트 env 파일(example.env 를 복사한 것)을 export 문으로 바꿔 출력한다 (TASK-35#4, OPS-41).
@@ -23,13 +23,13 @@ file="${1:-.env}"
 case "$file" in /*) ;; *) file="./$file" ;; esac
 
 preset=$'\n'"$(compgen -e)"$'\n'  # ---- 1
-keys="$(sed -nE 's/^[[:space:]]*(export[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)=.*/\2/p' "$file" | awk '!seen[$0]++')"
+mapfile -t keys < <(sed -nE 's/^[[:space:]]*(export[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)=.*/\2/p' "$file" | awk '!seen[$0]++')
 
 out="$(
   set +u
   # shellcheck disable=SC1090 # 사용자 로컬 파일
   . "$file" >/dev/null || exit 1
-  for k in $keys; do
+  for k in "${keys[@]}"; do
     case "$preset" in *$'\n'"$k"$'\n'*) continue ;; esac
     v="${!k-}"
     printf "export %s='%s'\n" "$k" "${v//\'/\'\\\'\'}"

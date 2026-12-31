@@ -6,7 +6,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-06'
-# updated_date: '2026-11-06'
+# updated_date: '2027-01-01'
 # ---
 # shellcheck disable=SC2016 # proc_sh '...' 안의 $ 는 하위 bash 에서 풀린다
 # [설계 메모] 로컬 도구 테스트 (TASK-35): build-diagrams --check 의 렌더 환경 고정, e2e 프로세스 정리, 프론트 의존성 갱신, Makefile env 범위.
@@ -372,7 +372,7 @@ t_mk_local_env_syntax() {
     grep -qxF -- "$want" "$MK_STATE/gradlew.env" || { echo "gradlew 환경에 '$want' 가 없다:"; grep -E '^(POSTGRES_PORT|EXPORTED_KEY|QUOTED_VALUE|SINGLE_QUOTED)=' "$MK_STATE/gradlew.env"; return 1; }
   done
 }
-check "TASK-35#4 env 파일의 주석·빈 줄·export·따옴표 값을 셸 문법대로 읽는다" t_mk_local_env_syntax
+check "TASK-35#4 TASK-96#3 env 파일의 주석·빈 줄·export·따옴표 값을 셸 문법대로 읽는다" t_mk_local_env_syntax
 t_mk_local_cmdline_wins() {
   rm -f "$MK_STATE"/*  # ---- 13
   run_capture mk backend-run POSTGRES_PORT=5433

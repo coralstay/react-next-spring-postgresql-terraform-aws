@@ -6,7 +6,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-06'
-# updated_date: '2026-12-31'
+# updated_date: '2027-01-01'
 # ---
 # shellcheck disable=SC2016 # sh -c '...' 안의 $ 는 하위 셸에서 풀린다
 # [설계 메모] 로컬 k3s 플랫폼 테스트 (TASK-36). scripts/test.sh 가 호출한다.
@@ -379,7 +379,7 @@ t_entrypoints_share_preflight() {
       || { echo "하위 명령 $sub 가 사전 검사 전에 다른 일을 했다"; calls; return 1; }
   done
 }
-check "TASK-36#8 TASK-93#3 up·profile·smoke 모두 같은 k8s_preflight 를 먼저 부르고, 실패하면 조회 외에 아무것도 하지 않는다" t_entrypoints_share_preflight
+check "TASK-36#8 TASK-93#3 TASK-96#3 up·profile·smoke 모두 같은 k8s_preflight 를 먼저 부르고, 실패하면 조회 외에 아무것도 하지 않는다" t_entrypoints_share_preflight
 t_k8s_kubeconfig() {
   fake_reset
   run_capture k8s_run SKIP_BUILD=1 ./scripts/k8s.sh up
@@ -403,7 +403,7 @@ t_remote_cmd_no_secret() {
   OUT="$(PROFILES=core,big FORCE=1 POSTGRES_PASSWORD=leak-me-9 bash -c 'source scripts/_vm.sh; eval "$(grep "^PASS_VARS=" scripts/k8s.sh)"; eval "$(sed -n "/^remote_cmd() {/,/^}/p" scripts/k8s.sh)"; remote_cmd up' 2>&1)"
   has_text "PROFILES='core,big'" && has_text "FORCE='1'" && has_text "make k8s-up" && lacks_text "leak-me-9"
 }
-check "TASK-36#8 맥 → VM 으로 넘기는 명령은 make k8s-<하위 명령> 과 비밀이 아닌 값만(비밀값은 ssh 명령줄에 없다)" t_remote_cmd_no_secret
+check "TASK-36#8 TASK-96#3 맥 → VM 으로 넘기는 명령은 make k8s-<하위 명령> 과 비밀이 아닌 값만(비밀값은 ssh 명령줄에 없다)" t_remote_cmd_no_secret
 
 # ================================================================ TASK-36#6 메모리 절차 강제(1): make test·test-integration 은 시작할 때 떠 있는 k3s 를 멈춘다
 t_stop_if_running() {
@@ -541,7 +541,7 @@ t_tests_never_touch_real_storage() {
   has_text "FAKE-SUDO-REFUSED"
 }
 check "TASK-36#4 테스트는 진짜 k3s 저장소(VM 의 /var/lib/ranch…/k3s/storage)를 가리키지 않는다 — K3S_STORAGE_DIR 는 임시 디렉터리, 가짜 sudo 는 진짜 경로면 지우지 않고 실패(VM 안 make test 에서 root 소유 실제 PV 를 지우려 했다, 2026-11-30)" t_tests_never_touch_real_storage
-check "TASK-36#4 끈 프로필의 PV 데이터는 스크립트가 지운다(SELinux MCS 로 local-path 삭제 도우미 pod 가 거부된다 — 2026-11-29 실측), 저장소 밖 경로는 거부" t_profile_off_reclaims_pv
+check "TASK-36#4 TASK-96#3 끈 프로필의 PV 데이터는 스크립트가 지운다(SELinux MCS 로 local-path 삭제 도우미 pod 가 거부된다 — 2026-11-29 실측), 저장소 밖 경로는 거부" t_profile_off_reclaims_pv
 check "TASK-36#4 make k8s-profile PROFILES=core: 고르지 않은 프로필(big)은 delete -k + PVC 삭제(먼저 — 메모리 회수), core 는 apply -k" t_profile_off_deletes
 t_profile_requires_running() {
   fake_reset; k3s_state stopped

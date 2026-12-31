@@ -537,21 +537,22 @@ for n in (\"axe-core\",\"@stryker-mutator/core\",\"@stryker-mutator/vitest-runne
 
 # ================================================================ TASK-74#3 변이 테스트(Stryker·PIT)
 STRYKER=frontend/stryker.config.mjs
-MUT_CORE="src/lib/api.ts src/lib/auth.ts src/lib/errors.ts src/lib/board-query.ts src/lib/uploads.ts src/lib/drafts.ts src/lib/tags.ts"
+MUT_CORE=(src/lib/api.ts src/lib/auth.ts src/lib/errors.ts src/lib/board-query.ts src/lib/uploads.ts src/lib/drafts.ts src/lib/tags.ts)
 t_stryker_config() {
   local f
   [ -f "$STRYKER" ] || { echo "$STRYKER 없음"; return 1; }
   grep -qE 'testRunner: "vitest"' "$STRYKER" || { echo "vitest 러너가 아니다"; return 1; }
   grep -qE '^\s+concurrency: [12],' "$STRYKER" || { echo "concurrency 는 1~2(5GB VM)"; return 1; }
   grep -qE '"test:mutation": "stryker run"' frontend/package.json || { echo "package.json scripts.test:mutation 이 stryker run 이 아니다"; return 1; }
-  for f in $MUT_CORE; do grep -qF "\"$f\"" "$STRYKER" || { echo "변이 대상에 $f 가 없다"; return 1; }; done
+  for f in "${MUT_CORE[@]}"; do grep -qF "\"$f\"" "$STRYKER" || { echo "변이 대상에 $f 가 없다"; return 1; }; done
   [ "$(grep -oE '"src/[^"]+\.ts"' "$STRYKER" | sort -u | wc -l | tr -d ' ')" = 7 ] || { echo "변이 대상은 핵심 모듈 7개만"; return 1; }
   grep -qE 'configFile: "vitest\.mutation\.config\.mts"' "$STRYKER" || { echo "변이용 vitest 설정(unit 테스트만)을 써야 한다"; return 1; }
   if ! grep -qF '"src/lib/**/*.test.{ts,tsx}"' frontend/vitest.mutation.config.mts || grep -qE 'src/(app|components)' frontend/vitest.mutation.config.mts; then
     echo "vitest.mutation.config.mts 는 lib 단위 테스트만 돈다(페이지 렌더 테스트를 변이마다 돌리지 않는다)"; return 1
   fi
 }
-check "TASK-74#3 Stryker 설정: vitest 러너, concurrency 1~2, 대상은 프론트 핵심 모듈 7개(api·auth·errors·board-query·uploads·drafts·tags), lib 단위 테스트만" t_stryker_config
+check "TASK-74#3 TASK-96#3 Stryker 설정: vitest 러너, concurrency 1~2, 대상은 핵심 모듈 7개(api·auth·errors·board-query·uploads·drafts·tags), lib 단위 테스트만" \
+  t_stryker_config
 t_pit_config() {
   grep -qE 'id\("info\.solidsoft\.pitest"\) version "[0-9]+\.[0-9]+\.[0-9]+"' "$GRADLE" || { echo "gradle-pitest-plugin 이 정확한 버전으로 없다"; return 1; }
   if ! grep -qE 'pitestVersion = "[0-9]+\.[0-9]+\.[0-9]+"' "$GRADLE" || ! grep -qE 'junit5PluginVersion = "[0-9]+\.[0-9]+\.[0-9]+"' "$GRADLE"; then

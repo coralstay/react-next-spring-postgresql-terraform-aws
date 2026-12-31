@@ -6,7 +6,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-29'
-# updated_date: '2026-11-29'
+# updated_date: '2027-01-01'
 # ---
 # [설계 메모] 로컬 개발 DB·저장소 (TASK-36#9, 유저 결정 2026-10-25). 맥에는 컨테이너 런타임이 없다 — compose 는 Rocky 개발 VM 안 Podman 에서 돈다.
 #   db        PostgreSQL(docker-compose.yml 의 postgres) 기동, healthy 까지 기다림
@@ -25,7 +25,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=scripts/_vm.sh
 source "$ROOT/scripts/_vm.sh"
 
-PASS_VARS="POSTGRES_PORT POSTGRES_DB POSTGRES_USER MINIO_PORT MINIO_CONSOLE_PORT UPLOADS_BUCKET PUBLIC_BASE_URL"
+PASS_VARS=(POSTGRES_PORT POSTGRES_DB POSTGRES_USER MINIO_PORT MINIO_CONSOLE_PORT UPLOADS_BUCKET PUBLIC_BASE_URL)
 
 compose() {  # ---- 1
   if command -v podman >/dev/null 2>&1; then podman compose -f "$ROOT/docker-compose.yml" "$@"
@@ -34,7 +34,7 @@ compose() {  # ---- 1
 
 remote_cmd() {
   local v cmd="env"
-  for v in $PASS_VARS; do
+  for v in "${PASS_VARS[@]}"; do
     [ -z "${!v:-}" ] || cmd+=" $v=$(vm_q "${!v}")"
   done
   printf '%s make %s' "$cmd" "$1"

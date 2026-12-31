@@ -6,7 +6,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-06'
-# updated_date: '2026-12-24'
+# updated_date: '2027-01-01'
 # ---
 # [설계 메모] Rocky 개발 VM(UTM, board-rocky9.8-…) 공통 함수 (TASK-64, 이름·신원 확인 TASK-69, agent 키 TASK-70 Secretive → TASK-80 enclave-ssh-queue). source 해서 쓴다(scripts/vm.sh·test.sh·test-integration.sh·_k8s.sh).
 # 맥에는 컨테이너 런타임이 없다(Docker 삭제, doc-4). 컨테이너·k8s·테스트는 UTM 의 Rocky Linux 9 VM 안(Podman)에서 돈다.
@@ -314,7 +314,7 @@ VM_SYNC_EXCLUDES=(
   --exclude=.terraform/ --exclude=/.claude/worktrees/ --exclude=/.env --exclude=/.env.* --exclude=/deploy/*.local.txt
   --exclude=.DS_Store
 )
-VM_OVERLAY_DIRS="frontend/node_modules backend/build backend/.gradle"  # ---- 18
+VM_OVERLAY_DIRS=(frontend/node_modules backend/build backend/.gradle)  # ---- 18
 
 vm_repo_is_virtiofs() {  # ---- 19
   vm_ssh "[ \"\$(findmnt -n -o FSTYPE -M $(vm_q "$VM_GUEST_REPO"))\" = virtiofs ]" 2>/dev/null
@@ -332,8 +332,9 @@ vm_check_share_unbound() {  # ---- 20
 }
 
 vm_check_overlays() {  # ---- 21
-  local missing
-  missing="$(vm_ssh "cd $(vm_q "$VM_GUEST_REPO") && for d in $VM_OVERLAY_DIRS; do [ -d \"\${d%%/*}\" ] || continue; mountpoint -q \"\$d\" || echo \"\$d\"; done" 2>/dev/null || true)"
+  local missing d dirs=""
+  for d in "${VM_OVERLAY_DIRS[@]}"; do dirs+=" $(vm_q "$d")"; done
+  missing="$(vm_ssh "cd $(vm_q "$VM_GUEST_REPO") && for d in$dirs; do [ -d \"\${d%%/*}\" ] || continue; mountpoint -q \"\$d\" || echo \"\$d\"; done" 2>/dev/null || true)"
   [ -z "$missing" ] && return 0
   vm_warn "VM $VM_GUEST_REPO 는 VirtioFS 공유인데 VM 로컬 bind 덮기가 없다: $(printf '%s' "$missing" | tr '\n' ' ')
   — 맥의 node_modules(darwin 네이티브 모듈)·backend 빌드 산출물을 VM 이 그대로 쓰게 된다(공유를 VM 을 만든 뒤에 붙였을 때).

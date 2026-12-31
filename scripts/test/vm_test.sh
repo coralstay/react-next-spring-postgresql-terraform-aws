@@ -6,7 +6,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-06'
-# updated_date: '2026-12-24'
+# updated_date: '2027-01-01'
 # ---
 # shellcheck disable=SC2016,SC2015,SC2088 # sh -c '...' 안의 $ 는 하위 셸에서 풀린다, A && B || C 는 실패 출력용, ~ 는 글자 그대로 찾는다
 # [설계 메모] Rocky 개발 VM(UTM) + Podman 테스트 (TASK-64). scripts/test.sh 가 호출한다.
@@ -415,7 +415,7 @@ t_share_nested() {
   snap; run_capture inst_share FAKE_SHARE=1  # ---- 21
   rc_is 0 && unchanged
 }
-check "TASK-64#1 install.sh 공유: Apple 백엔드(태그 루트 아래 폴더 하나) → /mnt/share/<폴더> 를 /repo(사용자 소유 마운트 지점)로 bind + VM 로컬 덮기, 다시 돌려도 그대로" t_share_nested
+check "TASK-64#1 TASK-96#3 install.sh 공유: Apple 백엔드(태그 루트 아래 폴더 하나) → /mnt/share/<폴더> 를 /repo(사용자 소유 마운트 지점)로 bind + VM 로컬 덮기, 다시 돌려도 그대로" t_share_nested
 t_share_root_repo() {
   ist_reset; mkdir -p "$IS/mnt/share/.git" "$IS/mnt/share/frontend" "$IS/mnt/share/docs"; touch "$IS/mnt/share/Makefile"  # ---- 22
   run_capture inst_share FAKE_SHARE=1
@@ -672,6 +672,20 @@ t_proxy_virtiofs_overlay() {
   rc_is 0 && lacks_text "WARNING"
 }
 check "TASK-64#5 VirtioFS 공유인데 VM 로컬 bind 덮기가 없으면 install.sh 재실행 명령을 안내한다" t_proxy_virtiofs_overlay
+t96_overlay_cmd() {  # VM 에 보내는 덮기 확인 명령: 배열 원소마다 따옴표, VM 의 sh 에서 돌리면 마운트가 빠진 디렉터리만 낸다
+  local d out
+  d="$(mktemp -d "$TMP/ov.XXXX")"
+  mkdir -p "$d/repo/frontend" "$d/repo/backend" "$d/bin"
+  printf '#!/bin/sh\n[ "$2" = backend/build ]\n' >"$d/bin/mountpoint"; chmod +x "$d/bin/mountpoint"
+  # shellcheck disable=SC2016 # $1·$2 는 bash -c 안에서 풀린다
+  out="$(PATH="$d/bin:$PATH" bash -c 'source scripts/_vm.sh; VM_GUEST_REPO="$1"; cmd_file="$2"
+    vm_ssh() { printf "%s\n" "$1" >"$cmd_file"; sh -c "$1"; }; vm_warn() { echo "WARNING: $*"; }
+    vm_check_overlays' _ "$d/repo" "$d/cmd" 2>&1)"
+  grep -qF "for d in 'frontend/node_modules' 'backend/build' 'backend/.gradle'; do" "$d/cmd" || { echo "명령: $(cat "$d/cmd" 2>/dev/null)"; return 1; }
+  case "$out" in *"frontend/node_modules backend/.gradle"*) ;; *) echo "빠진 디렉터리: $out"; return 1 ;; esac
+  case "$out" in *"backend/build"*) echo "마운트된 backend/build 를 냈다: $out"; return 1 ;; esac
+}
+check "TASK-96#1 VirtioFS 덮기 확인: 디렉터리 배열을 하나씩 따옴표 쳐 VM 명령에 넣고, VM 의 sh 에서 마운트가 빠진 것만 낸다" t96_overlay_cmd
 t_proxy_share_unbound() {
   fake_reset; echo started >"$FAKE_STATE/vm"
   run_capture vm_run FAKE_STAGE_MOUNTED=1 ./scripts/test.sh  # ---- 40
@@ -953,16 +967,16 @@ t69_status_versions() {
   fake_reset; echo started >"$FAKE_STATE/vm"
   run_capture vm_run FAKE_VM_IP=192.168.64.7 ./scripts/vm.sh status
   rc_is 0 && has_text "9.8" && has_text "5.14.0-687.10.1" && lacks_text "WARNING" || return 1
-  local env_kv
+  local env_kv kv=()
   for env_kv in FAKE_GUEST_OS=9.9 FAKE_GUEST_KERNEL=5.14.0-700.1.1.el9_9.aarch64 FAKE_GUEST_KERNEL=5.14.0-687.10.11.el9_8.aarch64 \
     "FAKE_NO_ROCKY_RELEASE=1 FAKE_GUEST_OS=9.7"; do
     fake_reset; echo started >"$FAKE_STATE/vm"
-    # shellcheck disable=SC2086 # 환경 변수 둘을 단어로 나눈다
-    run_capture vm_run FAKE_VM_IP=192.168.64.7 $env_kv ./scripts/vm.sh status
+    read -ra kv <<<"$env_kv"
+    run_capture vm_run FAKE_VM_IP=192.168.64.7 "${kv[@]}" ./scripts/vm.sh status
     rc_is 0 && has_text "WARNING" && has_text "${env_kv##*=}" || { echo "($env_kv)"; return 1; }
   done
 }
-check "TASK-69#4 make vm-status 는 게스트 OS(/etc/rocky-release, 없으면 os-release)·커널(uname -r)이 이름의 버전과 다르면 경고만 한다(종료 0)" t69_status_versions
+check "TASK-69#4 TASK-96#3 make vm-status 는 게스트 OS(/etc/rocky-release, 없으면 os-release)·커널(uname -r)이 이름의 버전과 다르면 경고만 한다(종료 0)" t69_status_versions
 
 t69_hostkeyalias() {
   fake_reset; echo started >"$FAKE_STATE/vm"
@@ -1017,11 +1031,11 @@ check "TASK-70#3 TASK-70#B1 공개키가 없으면 vm-create 는 이미지 받�
 
 # ================================================================ TASK-70#2 · B1 agent 키 확인(fail-closed)
 t70_vm_cmds() {
-  local c out
+  local c out argv=()
   for c in "./scripts/vm.sh preflight" "./scripts/vm.sh status" "./scripts/vm.sh ssh" "./scripts/vm.sh start" "./scripts/test.sh" "./scripts/vm.sh authorize"; do
     fake_reset; echo started >"$FAKE_STATE/vm"; [ "$c" = "./scripts/vm.sh start" ] && echo stopped >"$FAKE_STATE/vm"
-    # shellcheck disable=SC2086 # 명령과 인자를 단어로 나눈다
-    run_capture vm_run FAKE_VM_IP=192.168.64.7 "$@" $c
+    read -ra argv <<<"$c"
+    run_capture vm_run FAKE_VM_IP=192.168.64.7 "$@" "${argv[@]}"
     out="$OUT"
     [ "$RC" != 0 ] && grep -q "^ssh " "$FAKE_STATE/calls.log" && { echo "($c) ssh 를 불렀다"; calls; return 1; }
     [ "$RC" != 0 ] || { echo "($c) rc=0"; echo "$out"; return 1; }
@@ -1031,23 +1045,23 @@ t70_vm_cmds() {
   done
 }
 t70_b1_no_pub() {
-  local c
+  local c argv=()
   for c in "./scripts/vm.sh preflight" "./scripts/vm.sh status" "./scripts/vm.sh ssh" "./scripts/vm.sh start" "./scripts/test.sh" "./scripts/vm.sh authorize"; do
     fake_reset; rm -f "$FAKE_HOME/.ssh/enclave_ssh_queue_ai_claude_code.pub"; echo started >"$FAKE_STATE/vm"; [ "$c" = "./scripts/vm.sh start" ] && echo stopped >"$FAKE_STATE/vm"
-    # shellcheck disable=SC2086 # 명령과 인자를 단어로 나눈다
-    run_capture vm_run FAKE_VM_IP=192.168.64.7 $c
+    read -ra argv <<<"$c"
+    run_capture vm_run FAKE_VM_IP=192.168.64.7 "${argv[@]}"
     [ "$RC" != 0 ] && has_text "공개키" && has_text "enclave_ssh_queue_ai_claude_code.pub" && has_text "enclave-ssh-queue" && not_called "utmctl start" || { echo "($c)"; return 1; }
     ! grep -q "^ssh " "$FAKE_STATE/calls.log" || { echo "($c) 공개키가 없는데 ssh 를 불렀다"; calls; return 1; }
   done
 }
-check "TASK-70#2 TASK-70#B1 공개키 파일이 없으면 preflight·status·ssh·start·make test(프록시)·authorize 가 ssh·utmctl start 전에 이유·해결(enclave-ssh-queue)을 내고 실패한다" t70_b1_no_pub
+check "TASK-70#2 TASK-96#3 TASK-70#B1 공개키 파일이 없으면 preflight·status·ssh·start·make test(프록시)·authorize 가 ssh·utmctl start 전에 이유·해결(enclave-ssh-queue)을 내고 실패한다" t70_b1_no_pub
 t70_b1_not_in_agent() {
   T70_WANT="SHA256:FAKEFP" t70_vm_cmds FAKE_AGENT_KEYS="256 SHA256:OTHERKEY ai-sign-antigravity (ECDSA)" || return 1
   T70_WANT="EnclaveSSHQueue 앱" t70_vm_cmds FAKE_AGENT_KEYS= || return 1
   T70_WANT="~/agent.sock" t70_vm_cmds FAKE_AGENT_DOWN=1 || return 1
   T70_WANT="enclave_ssh_queue_ai_claude_code.pub" t70_vm_cmds FAKE_KEY_BAD=1
 }
-check "TASK-70#2 TASK-70#B1 agent(ssh-add -l)에 그 지문이 없거나 agent 소켓에 닿지 못하거나 공개키를 읽지 못하면 VM 명령 전에 지문·소켓·해결을 내고 실패한다" t70_b1_not_in_agent
+check "TASK-70#2 TASK-96#3 TASK-70#B1 agent(ssh-add -l)에 그 지문이 없거나 agent 소켓에 닿지 못하거나 공개키를 읽지 못하면 VM 명령 전에 지문·소켓·해결을 내고 실패한다" t70_b1_not_in_agent
 t70_b1_order() {
   fake_reset; echo started >"$FAKE_STATE/vm"
   run_capture vm_run ./scripts/test.sh
@@ -1261,12 +1275,12 @@ t70_auth_other_pubkey() {
 }
 check "TASK-70#4 authorize 를 다른 키(VM_SSH_PUBKEY)로 돌리면 ssh 설정을 그 키로 다시 쓴다고 분명히 알린다(기본 키·같은 설정이면 알리지 않는다)" t70_auth_other_pubkey
 t70_b1_config_mismatch() {
-  local c
+  local c argv=()
   for c in "./scripts/test.sh" "./scripts/vm.sh status" "./scripts/vm.sh ssh" "./scripts/vm.sh preflight"; do
     fake_reset; echo started >"$FAKE_STATE/vm"
     printf 'Host board-rocky9.8\n  IdentityFile ~/.ssh/board-rocky9.8_ed25519\n' >"$FAKE_HOME/.ssh/config.d/$N_SSH"  # ---- 81
-    # shellcheck disable=SC2086 # 명령과 인자를 단어로 나눈다
-    run_capture vm_run FAKE_VM_IP=192.168.64.7 $c
+    read -ra argv <<<"$c"
+    run_capture vm_run FAKE_VM_IP=192.168.64.7 "${argv[@]}"
     [ "$RC" != 0 ] && has_text "make vm-start" && has_text "identityagent" && not_called "make test" || { echo "($c)"; return 1; }
     ! grep -qv '^ssh -G ' < <(grep '^ssh ' "$FAKE_STATE/calls.log") || { echo "($c) 설정이 다른데 ssh 로 접속했다"; calls; return 1; }
   done
@@ -1280,7 +1294,7 @@ t70_b1_config_mismatch() {
   run_capture vm_run FAKE_VM_IP=192.168.64.7 ./scripts/vm.sh start
   rc_is 0 && has_text "준비됐다"
 }
-check "TASK-70#2 TASK-70#B1 ssh 가 실제로 쓰는 설정(ssh -G 의 identityagent·identityfile)이 확인한 키·소켓과 다르면 make vm-start 를 안내하고 VM 에 접속하지 않는다(vm-start 는 설정을 다시 써서 지나간다)" t70_b1_config_mismatch
+check "TASK-70#2 TASK-96#3 TASK-70#B1 ssh 가 실제로 쓰는 설정(ssh -G 의 identityagent·identityfile)이 확인한 키·소켓과 다르면 make vm-start 를 안내하고 VM 에 접속하지 않는다(vm-start 는 설정을 다시 써서 지나간다)" t70_b1_config_mismatch
 
 # 원격(게스트) 스크립트를 이 호스트의 bash 로 실제로 돌린다 — 임시 HOME 의 authorized_keys 결과를 본다
 GUEST="$TMP/guest"; mkdir -p "$GUEST/bin"
@@ -1526,7 +1540,7 @@ t36_dev_proxy() {
   run_capture vm_run ./scripts/dev-stack.sh db
   rc_is 1 && has_text "make vm-start" && not_called "make dev-db"
 }
-check "TASK-36#9 맥의 dev-db·dev-storage·dev-db-down 은 VM 사전 검사(신원 확인)·동기화 뒤 VM 안 make 로 돈다(비밀값은 ssh 명령줄에 없다), 끝나면 VM IP 를 알린다" t36_dev_proxy
+check "TASK-36#9 TASK-96#3 맥의 dev-db·dev-storage·dev-db-down 은 VM 사전 검사(신원 확인)·동기화 뒤 VM 안 make 로 돈다(비밀값은 ssh 명령줄에 없다), 끝나면 VM IP 를 알린다" t36_dev_proxy
 t36_e2e_proxy() {
   fake_reset; echo started >"$FAKE_STATE/vm"
   run_capture vm_run FAKE_VM_IP=192.168.64.9 ./scripts/e2e.sh -g "OTP flow" --headed

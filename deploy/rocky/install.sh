@@ -6,7 +6,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-06'
-# updated_date: '2026-11-18'
+# updated_date: '2027-01-01'
 # ---
 # [설계 메모]
 # Rocky Linux 9 호스트 설치 (TASK-64#2). 개발 VM(board-rocky9.8 — make vm-create 의 cloud-init 이 seed 에 넣어 돌린다)과
@@ -53,7 +53,7 @@ die() { echo "ERROR: [install] $*" >&2; exit 1; }
 
 SHARE_STAGE="/mnt/share"; FSTAB="/etc/fstab"  # ---- 1
 SHARE_CONTEXT="context=system_u:object_r:container_file_t:s0"
-SHARE_OVERLAYS="frontend/node_modules backend/build backend/.gradle"
+SHARE_OVERLAYS=(frontend/node_modules backend/build backend/.gradle)
 fstab_write() { cat "$FSTAB.tmp" >"$FSTAB" && rm -f "$FSTAB.tmp"; }  # ---- 2
 fstab_add() { grep -qF " $2 " "$FSTAB" || echo "$1 $2 $3 $4 0 0" >>"$FSTAB"; }
 fstab_set_repo() {  # ---- 3
@@ -67,7 +67,7 @@ share_rel() {  # ---- 5
   for d in "$1"/*; do [ -d "$d" ] && { n=$((n + 1)); only="${d##*/}"; }; done
   [ "$n" = 1 ] && { [ -e "$1/$only/.git" ] || [ -f "$1/$only/Makefile" ]; } && [ "$only" = "${only//$'\n'/}" ] && printf '/%s' "$only"
 }
-share_remount_overlays() { local d; for d in $SHARE_OVERLAYS; do grep -qF " $SHARE_PATH/$d " "$FSTAB" && ! mountpoint -q "$SHARE_PATH/$d" && mount "$SHARE_PATH/$d" 2>/dev/null; done; return 0; }  # ---- 6
+share_remount_overlays() { local d; for d in "${SHARE_OVERLAYS[@]}"; do grep -qF " $SHARE_PATH/$d " "$FSTAB" && ! mountpoint -q "$SHARE_PATH/$d" && mount "$SHARE_PATH/$d" 2>/dev/null; done; return 0; }  # ---- 6
 dev_share_setup() {  # ---- 7
   local overlay="$1" old=0 probe="" staged=0 rel line d src
   awk -v p="$SHARE_PATH" '$2 == p && $3 == "virtiofs" { f = 1 } END { exit !f }' "$FSTAB" && old=1
@@ -109,7 +109,7 @@ dev_share_setup() {  # ---- 7
     mount "$SHARE_PATH" || die "$SHARE_STAGE$rel → $SHARE_PATH bind 마운트 실패"
   fi
   log "저장소 공유: $SHARE_TAG($SHARE_STAGE$rel) → $SHARE_PATH"
-  for d in $SHARE_OVERLAYS; do  # ---- 13
+  for d in "${SHARE_OVERLAYS[@]}"; do  # ---- 13
     [ -d "$SHARE_PATH/${d%%/*}" ] || continue
     src="$overlay/${d//\//-}"
     runuser -u "$TARGET_USER" -- mkdir -p "$src" "$SHARE_PATH/$d"

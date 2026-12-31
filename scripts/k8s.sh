@@ -6,7 +6,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-26'
-# updated_date: '2026-12-28'
+# updated_date: '2027-01-01'
 # ---
 # [설계 메모] 로컬 k3s 플랫폼 (TASK-36). make k8s-* 가 부른다. 클러스터를 띄우거나 쓰는 하위 명령은 모두 먼저 k8s_preflight(scripts/_k8s.sh)를
 # 지난다 — 검사를 우회하는 진입점이 없다(TASK-36#8). k3s 는 개발 VM 안 systemd 서비스(deploy/rocky/k3s-install.sh, 부팅 때 켜지지 않는다)다.
@@ -51,11 +51,11 @@ API_TIMEOUT="${K8S_API_TIMEOUT:-300s}"
 API_POLL="${K8S_API_POLL:-3}"
 TRAEFIK_TIMEOUT="${K8S_TRAEFIK_TIMEOUT:-300s}"
 HTTP_PORT="${K8S_HTTP_PORT:-80}"
-PASS_VARS="PROFILES FORCE SKIP_BUILD K8S_WAIT_TIMEOUT K8S_API_TIMEOUT K8S_TRAEFIK_TIMEOUT SMOKE_TIMEOUT K8S_HTTP_PORT"
+PASS_VARS=(PROFILES FORCE SKIP_BUILD K8S_WAIT_TIMEOUT K8S_API_TIMEOUT K8S_TRAEFIK_TIMEOUT SMOKE_TIMEOUT K8S_HTTP_PORT)
 
 remote_cmd() {  # ---- 2
   local v cmd="env"
-  for v in $PASS_VARS; do
+  for v in "${PASS_VARS[@]}"; do
     [ -z "${!v:-}" ] || cmd+=" $v=$(vm_q "${!v}")"
   done
   printf '%s make k8s-%s' "$cmd" "$1"
@@ -241,7 +241,7 @@ reclaim_pvs() {  # ---- 12
 }
 
 apply_profiles() {  # ---- 13
-  local selected=" $* " p ns pvs
+  local selected=" $* " p ns pvs pv_names=()
   for p in $(k8s_known_profiles); do
     [ -d "$K8S_PROFILES_DIR/$p" ] || k8s_die "프로필 디렉터리가 없다: $K8S_PROFILES_DIR/$p"
   done
@@ -251,8 +251,7 @@ apply_profiles() {  # ---- 13
     pvs="$(kcr get pvc -A -l "board.dev/profile=$p" -o jsonpath='{range .items[*]}{.spec.volumeName}{"\n"}{end}' | awk 'NF')"
     kcr delete -k "$K8S_PROFILES_DIR/$p" --ignore-not-found --wait=true
     kcr delete pvc -A -l "board.dev/profile=$p" --ignore-not-found --wait=true  # ---- 14
-    # shellcheck disable=SC2086 # 줄바꿈으로 나눈 PV 이름 목록
-    [ -z "$pvs" ] || reclaim_pvs $pvs
+    [ -z "$pvs" ] || { mapfile -t pv_names <<<"$pvs"; reclaim_pvs "${pv_names[@]}"; }
   done
   kcr apply -k "$K8S_DIR/base" >/dev/null
   case "$selected" in *" core "*) apply_secret ;; esac
@@ -265,9 +264,10 @@ apply_profiles() {  # ---- 13
     ns="$(profile_namespace "$p")"
     k8s_log "프로필 $p: Job 완료·롤아웃 대기(최대 $WAIT_TIMEOUT)"
     wait_jobs "$p"
-    local w ws
-    ws="$(kcr -n "${ns:-default}" get deployment,statefulset -l "board.dev/profile=$p" -o name)"
-    for w in $ws; do
+    local w ws_out ws=()
+    ws_out="$(kcr -n "${ns:-default}" get deployment,statefulset -l "board.dev/profile=$p" -o name)"
+    [ -z "$ws_out" ] || mapfile -t ws <<<"$ws_out"
+    for w in "${ws[@]}"; do
       kcr -n "${ns:-default}" rollout status "$w" --timeout="$WAIT_TIMEOUT"
     done
   done
@@ -277,16 +277,15 @@ mem_line() { awk '/^MemTotal:/ { t = $2 } /^MemAvailable:/ { a = $2 } END { prin
 
 cmd_up() {
   require_tools kubectl podman sudo
-  local profiles before
+  local profiles before prof_list=()
   profiles="$(selected_profiles core)"
-  # shellcheck disable=SC2086 # 공백으로 나눈 프로필 목록
-  k8s_preflight $profiles
+  read -ra prof_list <<<"$profiles"
+  k8s_preflight "${prof_list[@]}"
   build_image
   before="$(k8s_state)"
   ensure_k3s
   import_image
-  # shellcheck disable=SC2086
-  apply_profiles $profiles
+  apply_profiles "${prof_list[@]}"
   if [ "$before" != absent ] && [ "${SKIP_BUILD:-0}" != 1 ]; then  # ---- 16
     case " $profiles " in *" core "*)
       kcr -n board rollout restart deployment/board-backend >/dev/null
@@ -319,24 +318,23 @@ wait_traefik() {  # ---- 17
 
 cmd_profile() {
   require_tools kubectl
-  local profiles
+  local profiles prof_list=()
   profiles="$(selected_profiles)"
+  read -ra prof_list <<<"$profiles"
   [ -n "$profiles" ] || k8s_die "PROFILES= 가 비었다. 예: make k8s-profile PROFILES=core (전부 끄려면 make k8s-stop)"
   [ "$(k8s_state)" = running ] || k8s_die "k3s 가 떠 있지 않다. 먼저 make k8s-up"
-  # shellcheck disable=SC2086
-  k8s_preflight $profiles
-  # shellcheck disable=SC2086
-  apply_profiles $profiles
+  k8s_preflight "${prof_list[@]}"
+  apply_profiles "${prof_list[@]}"
   k8s_log "완료: 프로필 [$profiles] ($(mem_line))"
 }
 
 cmd_smoke() {
   require_tools kubectl curl
   [ "$(k8s_state)" = running ] || k8s_die "k3s 가 떠 있지 않다. 먼저 make k8s-up"
-  local profiles
+  local profiles prof_list=()
   profiles="$(k8s_active_profiles)"
-  # shellcheck disable=SC2086
-  k8s_preflight $profiles
+  read -ra prof_list <<<"$profiles"
+  k8s_preflight "${prof_list[@]}"
   local url="http://127.0.0.1:$HTTP_PORT/api/actuator/health" body="" deadline
   deadline=$(( $(date +%s) + ${SMOKE_TIMEOUT:-60} ))
   k8s_log "스모크: $url (Host: $BOARD_HOST — k3s ServiceLB → Traefik 인그레스 → board-backend)"
