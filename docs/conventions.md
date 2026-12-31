@@ -73,8 +73,12 @@ GNU 매뉴얼은 2026-12-26 에 gnu.org 웹판이 열리지 않아, VM 에 설�
 | 관례 | 저장소 결정 | 근거 |
 |---|---|---|
 | SH-6 함수 설명은 함수 바로 위 주석으로 | 머리는 source-header YAML 머리로, 긴 설명은 코드 줄 끝 `# ---- N` 표식과 짝지은 파일 끝 번호 노트(`# N 이름` / `#   설명:`)로 둔다 | [TASK-68 source-header 적용 AC #4](<../backlog/tasks/task-68 - source-header-적용-toy-project-react-next-spring-postgresql-terraform-aws.md>), [표식·노트 검사기](../scripts/test/source_header_check.py) |
+| SH-1 실행 스크립트는 `#!/bin/bash` 로 | 모든 스크립트를 `#!/usr/bin/env bash` 로 시작한다 — 맥의 `/bin/bash` 는 3.2 라 `mapfile` 같은 Bash 4 기능이 없어, PATH 의 Bash 5(VM·CI, 맥은 Homebrew)로 돌게 한다 | [decision-12 셸 파일 모양](<../backlog/decisions/decision-12 - 셸-파일-모양-env-bash-·-긴-셸-파일-예외-·-하이픈-이름-·-한-줄-160자-상한.md>) |
+| SH-2 100줄이 넘으면 다른 언어로 | 테스트 스크립트·라이브러리·이미 있는 스크립트는 예외로 둔다 — 새 실행 스크립트가 100줄을 넘으면 그때 다른 언어를 검토한다 | [decision-12 셸 파일 모양](<../backlog/decisions/decision-12 - 셸-파일-모양-env-bash-·-긴-셸-파일-예외-·-하이픈-이름-·-한-줄-160자-상한.md>) |
+| SH-4 파일 이름은 밑줄로 | 하이픈 파일 이름(`scripts/dev-stack.sh` 등)을 유지한다 — Make 타깃 이름과 스크립트 이름을 맞춘다 | [decision-12 셸 파일 모양](<../backlog/decisions/decision-12 - 셸-파일-모양-env-bash-·-긴-셸-파일-예외-·-하이픈-이름-·-한-줄-160자-상한.md>) |
+| SH-24 한 줄 80자 이하 | 한 줄 상한은 160자(글자 수)다 — 한국어 글자는 화면에서 두 칸을 차지한다. 경로·URL 처럼 나눌 수 없는 것은 예외다 | [decision-12 셸 파일 모양](<../backlog/decisions/decision-12 - 셸-파일-모양-env-bash-·-긴-셸-파일-예외-·-하이픈-이름-·-한-줄-160자-상한.md>) |
 
-결정 문서 없이 지금 코드가 관례와 다른 곳(규칙은 그대로 두고 격차 측정 TASK-88 이 재고 다룬다): SH-1(모든 스크립트가 `#!/usr/bin/env bash` — 맥의 `/bin/bash` 는 3.2 라 `mapfile` 같은 Bash 4 기능이 없다), SH-2(1000줄이 넘는 테스트 스크립트), SH-4(하이픈 이름), SH-16(`local-env.sh`·`tf-outputs.sh` 출력을 `eval` 하는 구조), MK-3(내부 변수 대문자).
+결정 문서 없이 지금 코드가 관례와 다른 곳(규칙은 그대로 두고 격차 측정 TASK-88 이 재고 다룬다): SH-16(`local-env.sh`·`tf-outputs.sh` 출력을 `eval` 하는 구조), MK-3(내부 변수 대문자).
 
 ## 백엔드
 

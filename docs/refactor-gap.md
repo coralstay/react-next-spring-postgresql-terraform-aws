@@ -26,10 +26,10 @@ updated_date: '2026-12-31'
 
 | ID | 격차 | 잰 방법 | 후보 |
 |---|---|---|---|
-| SH-1 | 44 파일(모두 `#!/usr/bin/env bash` — 맥 `/bin/bash` 3.2 를 피하려는 것) | `git ls-files -z '*.sh' \| xargs -0 -n1 head -n1 \| sort \| uniq -c` | S3 |
-| SH-2 | 28 파일(100줄 넘음, 가장 긴 것 `scripts/test/vm_test.sh` 1847줄 · 테스트 아닌 것 `scripts/_vm.sh` 807줄) | `git ls-files -z '*.sh' \| xargs -0 wc -l \| awk '$2!="total" && $1>100' \| wc -l` | S3 |
+| SH-1 | 격차 없음(저장소 결정 decision-12 — 44 파일 모두 `#!/usr/bin/env bash` 로 시작하는 것을 유지한다, 맥 `/bin/bash` 3.2 를 피하려는 것 · 명령은 첫 줄 모양별 파일 수를 센다) | `git ls-files -z '*.sh' \| xargs -0 -n1 head -n1 \| sort \| uniq -c` | 없음 |
+| SH-2 | 격차 없음(저장소 결정 decision-12 — 100줄 넘는 28 파일(테스트 12 · 실행·라이브러리 16, 가장 긴 것 `scripts/test/vm_test.sh` 1847줄)은 예외로 두고, 새 실행 스크립트만 그때 다른 언어를 검토한다) | `git ls-files -z '*.sh' \| xargs -0 wc -l \| awk '$2!="total" && $1>100' \| wc -l` | 없음 |
 | SH-3 | 격차 없음(TASK-93 에서 라이브러리 `_hosts.sh`·`_k8s.sh`·`_lib.sh` 의 실행 권한을 뺐다 — `scripts/_*.sh` 6 파일 모두 `source` 로만 읽고 실행 권한이 없다 · `repo_test.sh` 가 지킨다) | `git ls-files -s 'scripts/_*.sh' \| grep -c '^100755'` | 없음 |
-| SH-4 | 18 파일(하이픈 이름, 예: `scripts/dev-stack.sh`) | `git ls-files '*.sh' \| grep -c '/[^/]*-[^/]*$'` | S3 |
+| SH-4 | 격차 없음(저장소 결정 decision-12 — 하이픈 이름 18 파일(예: `scripts/dev-stack.sh`)은 Make 타깃 이름과 맞추려고 유지한다) | `git ls-files '*.sh' \| grep -c '/[^/]*-[^/]*$'` | 없음 |
 | SH-5 | 격차 없음(44 파일 모두 source-header `description` 머리가 있다 — `[왜][동작][확인][한계]` 절 검사(Q001)는 TASK-78 몫) | `git ls-files -z '*.sh' \| xargs -0 grep -L '^# description:' \| wc -l` | 없음 |
 | SH-6 | 443 함수(여러 줄 함수인데 바로 위 주석도 `# ---- N` 표식도 없다, 28 파일 · 전체 함수 794개) | 명령 M-1 | S4 |
 | SH-7 | 20 파일(첫 함수와 마지막 함수 사이에 실행 코드가 끼어 있다 — 어림 검사 · 실행 8 · 라이브러리 2 · 테스트 10) | 명령 M-2 | S4, S8-1, S8-2 |
@@ -49,7 +49,7 @@ updated_date: '2026-12-31'
 | SH-21 | 격차 없음(`set -e` 를 켠 25 파일 중 표본 3 개에서 조건·`\|\|` 안 실패를 직접 확인한다 — 테스트 파일은 `set -uo pipefail` 로 `-e` 를 쓰지 않는다) | 표본: `scripts/k8s.sh`, `scripts/cost-guard.sh`, `deploy/rocky/install.sh` | 없음 |
 | SH-22 | 7 곳(ShellCheck 0.12 에서만 잡히는 `scripts/test/tools_test.sh` 의 SC2115 — `scripts/k8s.sh:148` 의 SC2337 은 TASK-92 에서 `<<<` 로 고쳤다) | `git ls-files -z '*.sh' \| xargs -0 shellcheck -x -f gcc -i SC2337,SC2115 \| grep -cE 'SC2337\|SC2115'` | S9 |
 | SH-23 | 격차 없음(코드 들여쓰기는 모두 빈칸 짝수 칸 · 탭 11 줄은 `vm_test.sh` 의 `<<'EOF'` 표본 데이터, 홀수 칸은 여러 줄 문자열 안·`\` 로 이은 줄의 세로 맞춤·히어독 안 파이썬이라 뺐다 · `shfmt -i 2` 로 보면 41 파일에 차이가 있지만 들여쓰기 밖 모양) | 명령 M-6 | 없음 |
-| SH-24 | 3527 줄(80 자 넘음, 44 파일 모두 · 그중 주석 920 줄) | 명령 M-7 | S3 |
+| SH-24 | 255 줄(저장소 결정 decision-12 의 상한 160 자 넘음, 29 파일 · 그중 주석 37 줄 — 관례의 80 자 기준이면 3799 줄) | 명령 M-7 | S10-1, S10-2, S10-3, S10-4 |
 | MK-1 | 격차 없음(타깃 48 개 모두 `.PHONY`, `.PHONY` 에만 있는 이름도 0) | 명령 M-8 | 없음 |
 | MK-2 | 격차 없음(기본 목표가 첫 타깃 `help` — 타깃 목록을 보여 주는 뜻한 대로) | `make -qp 2>/dev/null \| grep '^.DEFAULT_GOAL'` | 없음 |
 | MK-3 | 3 변수(명령 줄에서 덮어쓰지 않는 내부 변수가 대문자: `LOCAL_ENV`·`DEV_HOST_ENV`·`TF_OUTPUTS`) | `grep -cE '^[A-Z_]+ *:?= ' Makefile` | S6 |
@@ -175,7 +175,7 @@ PY
 python3 - $(git ls-files '*.sh') <<'PY'
 import sys
 lines = [l for f in sys.argv[1:] for l in open(f, encoding="utf-8").read().splitlines()]
-print(sum(len(l) > 80 for l in lines), "comment", sum(len(l) > 80 and l.lstrip().startswith("#") for l in lines))
+print(sum(len(l) > 160 for l in lines), "comment", sum(len(l) > 160 and l.lstrip().startswith("#") for l in lines))
 PY
 ```
 
@@ -193,11 +193,10 @@ PY
 
 ### 리팩토링 후보 단위
 
-우선순위 1 = 먼저(값이 크고 위험이 낮거나, 뒤 단위의 범위를 정한다), 3 = 나중(크고 기계적이거나 결정을 기다린다). S1 은 TASK-92(2026-12-28), S2 는 TASK-93(2026-12-31)이 했다. 결정 단위(S3·S4)는 코드를 바꾸지 않고 저장소 결정을 남겨 관례 문서의 "저장소 결정과 부딪히는 관례"에 올린다 — 결정이 관례를 따르기로 하면 그때 리팩토링 단위를 새로 연다.
+우선순위 1 = 먼저(값이 크고 위험이 낮거나, 뒤 단위의 범위를 정한다), 3 = 나중(크고 기계적이거나 결정을 기다린다). S1 은 TASK-92(2026-12-28), S2 는 TASK-93(2026-12-31)이 했다. S3 은 TASK-94(2026-12-31)가 decision-12 로 정했다(SH-1·SH-2·SH-4 는 결정으로 남기고, SH-24 는 160자 상한 — 그 몫이 S10-1~S10-4). 결정 단위(S4)는 코드를 바꾸지 않고 저장소 결정을 남겨 관례 문서의 "저장소 결정과 부딪히는 관례"에 올린다 — 결정이 관례를 따르기로 하면 그때 리팩토링 단위를 새로 연다.
 
 | 단위 | 하는 일 | 규칙 | 예상 파일 수 | 지킬 테스트 | 위험 | 우선순위 |
 |---|---|---|---|---|---|---|
-| S3 | 결정: 파일 모양 — `env bash`(맥 Bash 3.2), 100줄 상한(테스트·라이브러리), 하이픈 파일 이름(Makefile·문서·CI 가 부르는 이름), 줄 길이(한국어 주석) 중 무엇을 관례대로 고치고 무엇을 저장소 결정으로 남길지 | SH-1, SH-2, SH-4, SH-24 | 2 | `scripts/test/conventions_test.sh` | 낮음 | 1 |
 | S4 | 결정: 구조 예외 — 함수 설명을 어디까지 요구할지(표식·노트 결정과 함께), 함수 위치·`main`·`readonly` 를 실행 스크립트에만 요구할지(라이브러리 6 · 테스트 12 는 예외로 둘지), 함수 안에서 바꾸는 전역의 이름, `LOCAL_ENV` 의 `eval` 을 남길지 | SH-6, SH-7, SH-8, SH-9, SH-10, SH-16 | 2 | `scripts/test/conventions_test.sh` | 낮음 | 1 |
 | S5 | 빈칸으로 이은 목록(`PASS_VARS`·`SHARE_OVERLAYS`·`MUT_CORE` 등)을 배열로 바꾸고 SC2086 지시문을 걷는다 — ssh 로 넘기는 명령 문자열은 `vm_q` 로 따옴표 친다 | SH-12, SH-15 | 7 | `scripts/test/vm_test.sh`, `scripts/test/k8s_test.sh`, `scripts/test/test_layers_test.sh` | 중간 | 2 |
 | S6 | `Makefile` 내부 변수 `LOCAL_ENV`·`DEV_HOST_ENV`·`TF_OUTPUTS` 를 소문자로 바꾼다(S4 의 `eval` 결정 뒤) | MK-3 | 2 | `scripts/test/k8s_test.sh`, `scripts/test/repo_test.sh` | 낮음 | 3 |
@@ -210,6 +209,10 @@ PY
 | S8-1 | 실행 스크립트(라이브러리·테스트 밖, 함수가 있는 18 파일) 앞 9 파일: 함수를 상수 아래로 모으고 `main "$@"`, 바꾸지 않는 상수에 `readonly` (S4 결정 뒤) | SH-7, SH-8, SH-10 | 9 | `scripts/test/deploy_test.sh`, `scripts/test/k8s_test.sh`, `scripts/test/vm_test.sh` | 중간 | 3 |
 | S8-2 | 같은 일, 뒤 9 파일 | SH-7, SH-8, SH-10 | 9 | `scripts/test/sonar_test.sh`, `scripts/test/cost_test.sh`, `scripts/test/test_layers_test.sh` | 중간 | 3 |
 | S9 | ShellCheck 고정판을 0.11 → 0.12 로 올리고(아래 도구 제안), 0.12 에서 새로 나는 `tools_test.sh` SC2115 7 곳을 `${var:?}` 로 고친다 — S1 뒤 | SH-22 | 3 | `scripts/test/deploy_test.sh`, `scripts/test/vm_test.sh`, `scripts/test/tools_test.sh` | 중간 | 2 |
+| S10-1 | 160자 넘는 줄을 나눈다(decision-12): `deploy/`·`scripts/_*.sh`·`scripts/c*.sh` 8 파일, 22 줄 — 히어독·줄 이음(`\`)·배열로 나누고 동작은 그대로 | SH-24 | 8 | `scripts/test/deploy_test.sh`, `scripts/test/k8s_test.sh`, `scripts/test/vm_test.sh`, `scripts/test/cost_test.sh` | 낮음 | 2 |
+| S10-2 | 같은 일: 나머지 실행 스크립트 `scripts/[d-v]*.sh` 10 파일, 20 줄 | SH-24 | 10 | `scripts/test/k8s_test.sh`, `scripts/test/sonar_test.sh`, `scripts/test/vm_test.sh` | 낮음 | 2 |
+| S10-3 | 같은 일: 테스트 앞 5 파일(`conventions`·`cost`·`deploy`·`k8s`·`platform`), 95 줄 — 바꾸는 파일 자신이 녹색이어야 한다 | SH-24 | 5 | `scripts/test/conventions_test.sh`, `scripts/test/cost_test.sh`, `scripts/test/deploy_test.sh`, `scripts/test/k8s_test.sh`, `scripts/test/platform_test.sh` | 낮음 | 2 |
+| S10-4 | 같은 일: 테스트 뒤 6 파일(`repo`·`sonar`·`source_header`·`test_layers`·`tools`·`vm`), 118 줄, 그리고 추적 `*.sh` 에 160자 넘는 줄이 없는지 보는 검사를 `repo_test.sh` 에 더한다(S10-1~3 뒤) | SH-24 | 6 | `scripts/test/repo_test.sh`, `scripts/test/sonar_test.sh`, `scripts/test/source_header_test.sh`, `scripts/test/test_layers_test.sh`, `scripts/test/tools_test.sh`, `scripts/test/vm_test.sh` | 낮음 | 2 |
 
 위험 `중간` 인 단위는 동작이 바뀔 수 있는 곳이 있다.
 - S7: `[[ $a = $b ]]` 는 오른쪽에 따옴표가 없으면 글자 비교가 아니라 패턴 비교가 된다. `sh -c '…'`·`sudo sh -c`·ssh 로 넘기는 원격 명령 문자열 안의 `[ … ]` 는 POSIX `sh`(CI Ubuntu 는 dash)에서 돌아 `[[` 가 없으니 그대로 둔다.
@@ -228,7 +231,7 @@ PY
 | ShellCheck 0.11 → 0.12 고정판 올리기 | VM·CI 가 0.11 로 고정돼 있어 SC2337(파이프 + `grep -q` 경쟁) 같은 0.12 검사를 못 한다 — TASK-81 에서 SC2337 28 곳을 손으로 고쳤고, 그때 범위 밖으로 남긴 `k8s.sh:148` 은 TASK-92(S1)가 `<<<` 로 고쳤다 | 고정값 두 곳을 0.12.0 으로 바꾼다: `deploy/rocky/install.sh` 의 `SHELLCHECK_VERSION`·`SHELLCHECK_SHA256`(VM, aarch64 tarball)와 `.github/workflows/ci.yml` 의 고정값(CI, x86_64 tarball) — SHA 는 아키텍처마다 다르다. In: 추적 `*.sh` → Out: 0.12 경고(설정 파일 없음) | 두 고정값이 같은지 보는 기존 검사(`deploy_test.sh` 의 로컬 판 ↔ `ci.yml`, `vm_test.sh` 의 `install.sh` ↔ `ci.yml`)가 녹색인지, make test(VM) 의 shellcheck 가 녹색인지, 일부러 넣은 SC2337 표본을 잡는지 | 0.12 에서 새로 나는 경고(`tools_test.sh` SC2115 7 곳)를 같이 고쳐야 한다 — `k8s.sh` SC2337 1 곳은 S1(TASK-92)이 먼저 고쳤다 · VM 의 도구를 갈아 끼우거나(`install.sh` 다시 돌리기) VM 을 다시 만들어야 한다 | SH-22 |
 | shfmt | 들여쓰기(SH-23)는 지금 격차가 없지만 사람 눈으로만 지킨다 — 새 코드에서 어긋나는 것을 기계로 막으려고 | `shfmt -i 2 -d <파일>` 로 차이만 보인다(검사). In: `*.sh` → Out: 차이(diff). 설정은 명령 인자로 줘 `.editorconfig` 를 더하지 않는다 | 들여쓰기만 보는 옵션이 없어 지금 41 파일에 차이가 난다(`case` 정렬·리다이렉션 빈칸 등 diff 1948 줄) — 도입하려면 그 모양 차이를 먼저 받아들일지 정해야 한다 | 저장소 모양을 shfmt 기본 모양으로 통째로 바꾸는 일이다 · VM 에 shfmt 가 없어 설치판 고정이 필요하다 | SH-23 |
 
-추천: ShellCheck 0.12 는 S1(TASK-92) 다음 단위 S9 로 도입한다(경고 7 곳, 파일 3 개). shfmt 는 들여쓰기 격차가 없어 지금은 들이지 않는다 — 다른 모양 규칙(SH-24 줄 길이 등)을 정하는 S3 결정 때 다시 본다.
+추천: ShellCheck 0.12 는 S1(TASK-92) 다음 단위 S9 로 도입한다(경고 7 곳, 파일 3 개). shfmt 는 들여쓰기 격차가 없어 지금은 들이지 않는다 — S3 결정(TASK-94, decision-12)은 줄 길이를 160자 상한으로 정했는데 shfmt 는 긴 줄을 나누지 않으므로 그 몫도 아니다.
 
 ## 백엔드
 
