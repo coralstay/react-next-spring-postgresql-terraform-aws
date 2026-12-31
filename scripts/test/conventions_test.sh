@@ -1020,6 +1020,21 @@ EOF
   return 0  # 반복문의 마지막 '… && { … }' 가 짧게 끊긴 1 이 함수 값이 되지 않게
 }
 check "TASK-94#2 S3 결정 검사는 부딪힘 행 빠짐·목록에 되살림(괄호 있는 꼴·없는 꼴)·격차 행 되돌림·후보 S3·80 자 명령을 잡는다(역방향 사본)" t94_bites
+t94_decision_doc() {  # 결정 문서가 accepted 이고 네 규칙과 유저 선택을 다룬다
+  local d; d="$(ls backlog/decisions/decision-12\ -\ *.md 2>/dev/null)" && [ -f "$d" ] || { echo "decision-12 없음"; return 1; }
+  grep -q '^status: accepted$' "$d" && grep -q '^## Context$' "$d" && grep -q '^## Decision$' "$d" && grep -q '^## Consequences$' "$d" &&
+    grep -q '유저가 .*Why·How·Verify·Limit' "$d" && for r in SH-1 SH-2 SH-4 SH-24; do grep -q "^- ${r}: " "$d" || return 1; done
+}
+check "TASK-94#1 decision-12 가 accepted 이고 유저가 비교표에서 고른 SH-1·SH-2·SH-4·SH-24 결정을 Context·Decision·Consequences 로 남겼다" t94_decision_doc
+t94_drafts() {  # 코드 변경 몫(S10-1~4)이 draft 나 카드로 열려 있고 결정을 가리키며, 단위 표 행과 수가 맞는다
+  local u f
+  for u in S10-1 S10-2 S10-3 S10-4; do
+    f="$(grep -l "^title: '\\[리팩토링\\] ${u} 셸·Make" backlog/drafts/*.md backlog/tasks/*.md backlog/archive/tasks/*.md 2>/dev/null | head -1)"
+    [ -n "$f" ] || { echo "${u} draft·카드 없음"; return 1; }
+    grep -q 'decision-12' "$f" || { echo "${u} 가 decision-12 를 가리키지 않는다: $f"; return 1; }
+  done
+}
+check "TASK-94#3 코드 변경 몫은 이 카드 밖 draft·카드 S10-1~S10-4 로 열려 있고 각각 decision-12 를 가리킨다" t94_drafts
 
 echo "conventions: $passes passed, $failures failed"
 [ "$failures" -eq 0 ]
