@@ -4,7 +4,7 @@ title: '[리팩토링] S11-2 셸·Make — 실행 스크립트 함수 설명(dep
 status: Draft
 assignee: []
 created_date: '2026-12-31T17:06:00Z'
-updated_date: '2026-12-31T17:06:00Z'
+updated_date: '2026-12-31T17:22:00Z'
 labels:
   - quality
   - refactor
@@ -31,8 +31,11 @@ TASK-95(단위 S4) 결정 decision-13(2027-01-01, 유저 선택): 함수 설명(
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 함수 바로 위 주석이나 줄 끝 `# ---- N` 표식·파일 끝 번호 노트로, 뻔하고 짧지 않은 여러 줄 함수마다 하는 일·쓰는 전역·인자·출력·반환값을 적는다 — 코드 동작은 바꾸지 않는다
-- [ ] #2 바꾼 뒤 refactor-gap.md 의 잰 방법으로 다시 재어 SH-6 격차가 이 단위 몫만큼 줄었고 그 수로 격차 행을 고친다(이 단위가 끝나면 격차 행 후보 칸과 단위 표에서 S11-2 을 지운다)
+- [ ] #2 바꾼 뒤 refactor-gap.md 의 잰 방법으로 다시 재어 SH-6 격차가 이 단위 몫만큼 줄었고 그 수로 격차 행을 고친다(이 단위가 끝나면 격차 행 후보 칸과 단위 표에서 S11-2 를 지운다)
+독립 리뷰 서브에이전트 지적 반영 기록이 노트에 있다
+
 - [ ] #3 지킬 테스트(scripts/test/platform_test.sh · scripts/test/deploy_test.sh · scripts/test/vm_test.sh · scripts/test/tools_test.sh · scripts/test/source_header_test.sh)와 make test(VM)가 녹색이고 바꾸기 전과 동작이 같다(필요하면 그것을 보이는 테스트를 먼저 더한다)
+독립 리뷰 서브에이전트 지적 반영 기록이 노트에 있다
 <!-- AC:END -->
 
 ## Definition of Done
