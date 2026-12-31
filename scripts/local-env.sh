@@ -23,7 +23,8 @@ file="${1:-.env}"
 case "$file" in /*) ;; *) file="./$file" ;; esac
 
 preset=$'\n'"$(compgen -e)"$'\n'  # ---- 1
-mapfile -t keys < <(sed -nE 's/^[[:space:]]*(export[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)=.*/\2/p' "$file" | awk '!seen[$0]++')
+keys_out="$(sed -nE 's/^[[:space:]]*(export[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)=.*/\2/p' "$file" | awk '!seen[$0]++')"  # ---- 2
+keys=(); [ -z "$keys_out" ] || mapfile -t keys <<<"$keys_out"
 
 out="$(
   set +u
@@ -40,3 +41,6 @@ printf '%s\n' "$out"
 # ======== 노트 ========
 # 1 이미 정의된 변수 목록
 #   설명: env 파일을 읽기 전에 환경에 있는 변수 이름을 먼저 모은다. 파일을 source 한 뒤에 모으면 파일이 만든 변수와 섞여 무엇을 덮지 말아야 할지 알 수 없다.
+# 2 키 목록
+#   설명: env 파일에서 변수 이름을 처음 나온 순서로 한 번씩 뽑아 배열로 둔다. 명령 치환(keys_out)을 거쳐 sed·awk 가 실패하면 pipefail 로 여기서 멈추고,
+#   이름이 하나도 없으면 빈 배열로 둔다(빈 문자열을 mapfile 하면 빈 이름 하나가 생겨 간접 참조가 깨진다).

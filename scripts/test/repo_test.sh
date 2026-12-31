@@ -375,4 +375,6 @@ echo "repo tests: ${passes} passed, ${failures} failed"
 # 5 split_lists(TASK-96)
 #   설명: 빈칸으로 이은 문자열을 따옴표 없이 펼쳐 쪼개지 않는다(관례 SH-12·SH-15) — 목록은 배열로 두고 "${arr[@]}" 로 펼친다. 줄 grep 이라
 #   SC2086 끄기 지시문(쉼표로 다른 코드와 함께 적은 것 포함)과 'for x in $VAR'·'${VAR}' 꼴만 본다. 'for p in $(명령)' 처럼 명령 치환을 쪼개는 것,
-#   for 밖의 따옴표 없는 펼침은 보지 않는다 — 후자는 make test 의 shellcheck(SC2086)가 지시문 없이 잡는다. ssh 로 보내는 명령 문자열 안의 목록은 원소마다 vm_q 로 따옴표 친다(vm_test TASK-96#1).
+#   for 밖의 따옴표 없는 펼침은 보지 않는다 — 후자는 make test 의 shellcheck(SC2086)가 지시문 없이 잡는다. 가짜 명령이 환경 변수로 받는 목록
+#   (k8s_test·sonar_test 의 `for id in ${FAKE_TC:-}` 꼴 7 곳)은 환경 변수 경계라 배열로 못 바꿔 남기고, 기본값을 단 ${VAR:-…} 꼴은 이 검사가 일부러 보지 않는다.
+#   한계: 대문자 반복 변수(for X in …)·탭·$A $B 처럼 여럿을 펼치는 꼴도 정규식이 보지 않는다(TASK-96 리뷰 때 넓게 찾아 0 이었다). ssh 로 보내는 명령 문자열 안의 목록은 원소마다 vm_q 로 따옴표 친다(vm_test TASK-96#1).

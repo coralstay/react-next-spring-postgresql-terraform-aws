@@ -172,7 +172,7 @@ case "$args" in
   *" get pv "*"local.path"*) for a in "$@"; do case "$a" in pvc-*) echo "${FAKE_PV_ROOT:-${K3S_STORAGE_DIR:-/nonexistent-k3s-storage}}/${a}_board_data" ;; esac; done ;;
   *" get job "*"jsonpath="*) [ "${FAKE_NO_JOBS:-0}" = 1 ] || echo "${FAKE_JOB_STATUS-board/board-migrate Complete }" ;;
   *" logs job/"*) echo "FAKE-JOB-LOG: flyway 마이그레이션 실패" ;;
-  *" get "*" -o name "*) echo "deployment.apps/board-backend" ;;
+  *" get "*" -o name "*) for w in ${FAKE_WORKLOADS-deployment.apps/board-backend}; do echo "$w"; done ;;
   *" get "*"board.dev/profile"*) for p in ${FAKE_ACTIVE_PROFILES:-}; do echo "$p"; done ;;
   *" get pods "*) echo "board board-backend-1 1/1 Running" ;;
   *" create secret "*)
@@ -542,6 +542,16 @@ t_tests_never_touch_real_storage() {
 }
 check "TASK-36#4 테스트는 진짜 k3s 저장소(VM 의 /var/lib/ranch…/k3s/storage)를 가리키지 않는다 — K3S_STORAGE_DIR 는 임시 디렉터리, 가짜 sudo 는 진짜 경로면 지우지 않고 실패(VM 안 make test 에서 root 소유 실제 PV 를 지우려 했다, 2026-11-30)" t_tests_never_touch_real_storage
 check "TASK-36#4 TASK-96#3 끈 프로필의 PV 데이터는 스크립트가 지운다(SELinux MCS 로 local-path 삭제 도우미 pod 가 거부된다 — 2026-11-29 실측), 저장소 밖 경로는 거부" t_profile_off_reclaims_pv
+t96_rollout_each() {  # 켠 프로필의 워크로드마다 롤아웃을 기다리고, 워크로드가 없으면 빈 이름으로 부르지 않는다
+  fake_reset; k3s_state running
+  run_capture k8s_run FORCE=1 FAKE_WORKLOADS="deployment.apps/board-a statefulset.apps/board-b" K8S_BUDGETS_FILE="$BUD" K8S_PROFILES_DIR="$PDIR" \
+    PROFILES=core ./scripts/k8s.sh profile
+  rc_is 0 && called "rollout status deployment.apps/board-a" && called "rollout status statefulset.apps/board-b" || return 1
+  fake_reset; k3s_state running
+  run_capture k8s_run FORCE=1 FAKE_WORKLOADS="" K8S_BUDGETS_FILE="$BUD" K8S_PROFILES_DIR="$PDIR" PROFILES=core ./scripts/k8s.sh profile
+  rc_is 0 && not_called "rollout status"
+}
+check "TASK-96#3 프로필을 켜면 워크로드마다(둘이면 둘 다) 롤아웃을 기다리고, 워크로드가 없으면 rollout status 를 부르지 않는다" t96_rollout_each
 check "TASK-36#4 make k8s-profile PROFILES=core: 고르지 않은 프로필(big)은 delete -k + PVC 삭제(먼저 — 메모리 회수), core 는 apply -k" t_profile_off_deletes
 t_profile_requires_running() {
   fake_reset; k3s_state stopped

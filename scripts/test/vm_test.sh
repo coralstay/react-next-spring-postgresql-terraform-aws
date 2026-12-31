@@ -1054,7 +1054,8 @@ t70_b1_no_pub() {
     ! grep -q "^ssh " "$FAKE_STATE/calls.log" || { echo "($c) 공개키가 없는데 ssh 를 불렀다"; calls; return 1; }
   done
 }
-check "TASK-70#2 TASK-96#3 TASK-70#B1 공개키 파일이 없으면 preflight·status·ssh·start·make test(프록시)·authorize 가 ssh·utmctl start 전에 이유·해결(enclave-ssh-queue)을 내고 실패한다" t70_b1_no_pub
+check "TASK-70#2 TASK-96#3 TASK-70#B1 공개키 파일이 없으면 preflight·status·ssh·start·make test(프록시)·authorize 가 ssh·utmctl start 전에 이유·해결(enclave-ssh-queue)을 내고 실패한다" \
+  t70_b1_no_pub
 t70_b1_not_in_agent() {
   T70_WANT="SHA256:FAKEFP" t70_vm_cmds FAKE_AGENT_KEYS="256 SHA256:OTHERKEY ai-sign-antigravity (ECDSA)" || return 1
   T70_WANT="EnclaveSSHQueue 앱" t70_vm_cmds FAKE_AGENT_KEYS= || return 1
@@ -1294,7 +1295,8 @@ t70_b1_config_mismatch() {
   run_capture vm_run FAKE_VM_IP=192.168.64.7 ./scripts/vm.sh start
   rc_is 0 && has_text "준비됐다"
 }
-check "TASK-70#2 TASK-96#3 TASK-70#B1 ssh 가 실제로 쓰는 설정(ssh -G 의 identityagent·identityfile)이 확인한 키·소켓과 다르면 make vm-start 를 안내하고 VM 에 접속하지 않는다(vm-start 는 설정을 다시 써서 지나간다)" t70_b1_config_mismatch
+check "TASK-70#2 TASK-96#3 TASK-70#B1 ssh 가 실제로 쓰는 설정(ssh -G 의 identityagent·identityfile)이 확인한 키·소켓과 다르면 make vm-start 를 안내하고 VM 에 접속하지 않는다(vm-start 는 설정을 다시 써서 지나간다)" \
+  t70_b1_config_mismatch
 
 # 원격(게스트) 스크립트를 이 호스트의 bash 로 실제로 돌린다 — 임시 HOME 의 authorized_keys 결과를 본다
 GUEST="$TMP/guest"; mkdir -p "$GUEST/bin"
