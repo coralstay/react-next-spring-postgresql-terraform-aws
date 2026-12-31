@@ -4,7 +4,7 @@ title: '[리팩토링] S4 셸·Make — 결정: 셸 구조 예외(함수 설명�
 status: In Progress
 assignee: []
 created_date: '2026-12-28T06:44:00Z'
-updated_date: '2026-12-31T16:51:00Z'
+updated_date: '2026-12-31T17:29:00Z'
 labels:
   - quality
   - refactor
@@ -31,15 +31,15 @@ priority: high
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 S4 의 선택지를 Why·How·Verify·Limit 비교표로 유저에게 보여 주고, 유저가 고른 것을 backlog 결정 문서로 남긴다
-- [ ] #2 결정에 따라 docs/conventions.md 의 '저장소 결정과 부딪히는 관례' 행이나 docs/refactor-gap.md 의 후보 단위를 고치고, conventions_test 가 그 형식을 확인한다
-- [ ] #3 결정이 코드를 바꾸기로 하면 그 리팩토링은 이 카드에서 하지 않고 한 PR 크기 단위로 새 draft 를 연다
+- [x] #1 S4 의 선택지를 Why·How·Verify·Limit 비교표로 유저에게 보여 주고, 유저가 고른 것을 backlog 결정 문서로 남긴다
+- [x] #2 결정에 따라 docs/conventions.md 의 '저장소 결정과 부딪히는 관례' 행이나 docs/refactor-gap.md 의 후보 단위를 고치고, conventions_test 가 그 형식을 확인한다
+- [x] #3 결정이 코드를 바꾸기로 하면 그 리팩토링은 이 카드에서 하지 않고 한 PR 크기 단위로 새 draft 를 연다
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 make test(VM) all tests passed 기록이 노트에 있다
-- [ ] #2 독립 리뷰 서브에이전트 지적 반영 기록이 노트에 있다
+- [x] #1 make test(VM) all tests passed 기록이 노트에 있다
+- [x] #2 독립 리뷰 서브에이전트 지적 반영 기록이 노트에 있다
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -58,3 +58,19 @@ priority: high
 4. make test(VM) 녹색, 독립 리뷰 반영.
 범위 밖: 결정에 따른 코드 변경.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+격차 다시 잼(2027-01-01, d2712a2): SH-6 462/851(테스트 397·실행 33·라이브러리 32), SH-7 20, SH-8 36, SH-9 16(진짜 5 곳 4 이름), SH-10 39, SH-16 5.
+유저가 Why·How·Verify·Limit 비교표에서 넷 모두 추천안을 골랐다: SH-6 실행·라이브러리만, SH-7·8·10 실행 스크립트만, SH-9 예외, SH-16 예외 → decision-13.
+커밋: 78646d2 (1/2) 결정·관례·격차 문서·s4_decision 검사, 34f735f·7555ae0·ce46373·53d09bb DRAFT-28~31(S8-3·S11-1~3), 06b50f9 (2/2) draft 검사, 3171058 (2/2+) 리뷰 반영, 2a42e16·ea63072·0b88c84 draft 손질.
+make test(VM) all tests passed — 커밋 훅(VM make test)이 78646d2·06b50f9·3171058 마다 녹색(rc 0). 맥 conventions_test 150 passed, shellcheck 녹색.
+독립 리뷰 서브에이전트 지적 반영: 꼭 고칠 것 3(역방향 사본 글의 eval 이 M-5 수를 바꿈 → 낱말 바꿈, SH-16 테스트 eval 3 줄·4 번과 허용 범위, SH-6 851(여러 줄 614)·설명 없는 테스트 함수 397) 모두 반영. 고치면 좋은 것: 잰 커밋 적기, S11-1 지킬 테스트 tools_test, t95_bites 첫 칸 검사·사본 3 개 더함, SH-9 설명, DEV_HOST_ENV 안전망(t36_host_env), DRAFT-30 조사·DRAFT-31 AC 순서 반영. 반영 안 함: TASK-104·105 카드 수·decision-13 참조 손질(다른 카드라 범위 밖 — 유저에게 후속으로 알림), S6 표본 기준 바꾸기(그때 옮김).
+<!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+S4 결정 카드. 유저 선택으로 decision-13(셸 구조): 함수 설명은 실행 스크립트·라이브러리만(테스트 예외), 함수 위치·main·readonly 는 실행 스크립트만, 대문자 전역·eval 은 예외. 관례 문서 부딪힘 표·격차 문서(결정 범위로 다시 잰 SH-6 65·SH-7 8·SH-8 18·SH-10 21, SH-9·SH-16 격차 없음, S4 행 지움, S8-3·S11-1~3 더함)를 고치고 conventions_test(s4_decision·역방향 사본 11)가 지킨다. 코드 변경 몫은 DRAFT-28~31 로 열었다. 후속: TASK-104·105 설명의 격차 수를 결정 범위로 고칠지 유저 판단.
+<!-- SECTION:FINAL_SUMMARY:END -->
