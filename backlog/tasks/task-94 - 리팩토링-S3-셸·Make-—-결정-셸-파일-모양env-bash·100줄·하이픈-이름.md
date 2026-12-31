@@ -1,7 +1,7 @@
 ---
 id: TASK-94
 title: '[리팩토링] S3 셸·Make — 결정: 셸 파일 모양(env bash·100줄·하이픈 이름)'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-28T06:44:00Z'
