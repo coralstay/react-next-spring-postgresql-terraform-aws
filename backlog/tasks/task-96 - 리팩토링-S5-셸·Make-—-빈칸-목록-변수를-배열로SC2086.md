@@ -1,10 +1,10 @@
 ---
 id: TASK-96
 title: '[리팩토링] S5 셸·Make — 빈칸 목록 변수를 배열로(SC2086)'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-28T06:44:00Z'
-updated_date: '2026-12-28T06:44:00Z'
+updated_date: '2026-12-31T18:17:00Z'
 labels:
   - quality
   - refactor
