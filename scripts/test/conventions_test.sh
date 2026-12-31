@@ -1087,7 +1087,7 @@ check "TASK-95#2 S4 결정(decision-13): 관례 문서 부딪힘 표에 SH-6~SH-
 t95_bites() {  # 역방향: 하나씩 망가뜨린 사본마다 걸린다
   local pat repl doc
   while IFS=$'\t' read -r doc pat repl; do
-    case "$doc" in DOC) doc="$DOC" ;; GAP) doc="$GAP_DOC" ;; esac
+    case "$doc" in DOC) doc="$DOC" ;; GAP) doc="$GAP_DOC" ;; *) echo "첫 칸이 DOC·GAP 이 아니다: $doc"; return 1 ;; esac
     PAT="$pat" REPL="$repl" python3 -c \
       'import os, re, sys; sys.stdout.write(re.sub(os.environ["PAT"], os.environ["REPL"], sys.stdin.read(), count=1, flags=re.M))' \
       <"$doc" >"$TMP/t95-bad.md"
@@ -1100,10 +1100,13 @@ t95_bites() {  # 역방향: 하나씩 망가뜨린 사본마다 걸린다
   done <<'EOF'
 DOC	^\| SH-16 [^|].*\n
 DOC	^(\| SH-6 함수.*), \[decision-13 [^]]*\]\(<[^>]*>\) \|$	\1 |
-DOC	^(결정 문서 없이 지금 코드가 관례와 다른 곳[^:]*: )	\1SH-16(eval),
+DOC	^(결정 문서 없이 지금 코드가 관례와 다른 곳[^:]*: )	\1SH-16(되살림),
 GAP	^(\| SH-9 \| )격차 없음	\g<1>16 곳
 GAP	^(\| SH-6 \|.*\| )S11-1, S11-2, S11-3 \|$	\1S4 |
 GAP	^(\| SH-10 \|.*) .\| grep -v '/test/'	\1
+GAP	^(\| SH-8 \|.*) .\| grep -v '/test/'	\1
+GAP	^(\| SH-7 \|.*\| )S8-1, S8-2 \|$	\1S4, S8-1, S8-2 |
+GAP	^(    if "/test/" in f) or re\.search.*\):$	\1:
 GAP	^    if "/test/" in f:\n        continue.*\n
 GAP	^(\| S5 \|)	| S4 | 결정 | SH-6 | 2 | `scripts/test/conventions_test.sh` | 낮음 | 1 |\n\1
 EOF
@@ -1190,5 +1193,5 @@ echo "conventions: $passes passed, $failures failed"
 #   설명: TASK-95(단위 S4)가 유저 선택으로 남긴 decision-13(셸 구조)이 두 문서에 반영됐는지 본다 — 관례 문서 셸 절 부딪힘 표에 SH-6·SH-7·SH-8·SH-9·SH-10·SH-16
 #   행이 하나씩 있고 실제 있는 decision-13 파일을 가리키는지(SH-6 은 TASK-68 행에 덧붙였다), "결정 문서 없이" 목록에서 빠졌는지, 격차 문서의 SH-9·SH-16 이 격차 없음(결정)이고
 #   SH-6 은 실행·라이브러리 함수·후보 S11-1~3, SH-7·SH-8 은 실행 스크립트·후보 S8-1·S8-2, SH-10 은 후보 S8-1~3(남은 것)인지, 잰 명령(M-1·M-2·SH-8·SH-10 칸)이
-#   결정이 뺀 라이브러리·테스트를 거르는지, 단위 표에 S4 가 남지 않았는지. 역방향 사본은 heredoc 을 따옴표로 막아('EOF') 정규식의 \ 를 그대로 넘기고, 첫 칸 DOC·GAP 을 함수 안에서 문서로 바꾼다.
+#   결정이 뺀 라이브러리·테스트를 거르는지, 단위 표에 S4 가 남지 않았는지. 역방향 사본 11 개(행·링크 빠짐, 목록 되살림, SH-9 되돌림, 후보 S4 둘, 명령 거르기 빠짐 넷 — SH-8·SH-10 칸·M-1·M-2, S4 행 되살림)는 heredoc 을 따옴표로 막아('EOF') 정규식의 \ 를 그대로 넘기고, 첫 칸 DOC·GAP 을 함수 안에서 문서로 바꾼다.
 #   한계: 결정 문서의 본문(이유)이 맞는지, 잰 수가 맞는지는 보지 않는다 — 사람과 독립 리뷰가 다시 돌려 본다.

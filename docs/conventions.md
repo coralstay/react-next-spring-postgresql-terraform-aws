@@ -81,7 +81,7 @@ GNU 매뉴얼은 2026-12-26 에 gnu.org 웹판이 열리지 않아, VM 에 설�
 | SH-8 본 동작은 `main "$@"` 로 | 실행 스크립트에만 요구한다 — 라이브러리는 `source` 로 읽혀 본 동작이 없고, 테스트는 `check` 를 위에서 아래로 늘어놓는다 | [decision-13 셸 구조](<../backlog/decisions/decision-13 - 셸-구조-함수-설명·main·readonly-는-실행-스크립트-몫-·-대문자-전역-·-eval-예외.md>) |
 | SH-9 변수 이름은 소문자 | 대문자 이름은 파일 전역(함수 안에서 바꾸는 것 포함, 예: `PROC_LAST`)과 환경 변수에 쓰고, 함수 안에서만 쓰는 값은 소문자 `local` 로 쓴다 | [decision-13 셸 구조](<../backlog/decisions/decision-13 - 셸-구조-함수-설명·main·readonly-는-실행-스크립트-몫-·-대문자-전역-·-eval-예외.md>) |
 | SH-10 바꾸지 않는 상수는 `readonly` | 실행 스크립트에만 요구한다 — 라이브러리는 두 번 `source` 하면 `readonly` 가 오류를 내고, 테스트 스크립트는 예외다 | [decision-13 셸 구조](<../backlog/decisions/decision-13 - 셸-구조-함수-설명·main·readonly-는-실행-스크립트-몫-·-대문자-전역-·-eval-예외.md>) |
-| SH-16 `eval` 은 피한다 | 저장소 스크립트가 따옴표로 감싸 내놓는 `export` 출력(`Makefile` 의 `LOCAL_ENV`·`DEV_HOST_ENV`)과 테스트가 스크립트 일부를 꺼내 시험하는 곳에만 쓴다 — 새로 쓰려면 그 줄 표식 노트에 이유를 적는다 | [decision-13 셸 구조](<../backlog/decisions/decision-13 - 셸-구조-함수-설명·main·readonly-는-실행-스크립트-몫-·-대문자-전역-·-eval-예외.md>) |
+| SH-16 `eval` 은 피한다 | 저장소 스크립트가 따옴표로 감싸 내놓는 `export` 출력(`Makefile` 의 `LOCAL_ENV`·`DEV_HOST_ENV`)과, 테스트가 스크립트 일부를 꺼내거나 스크립트 출력을 `eval` 로 읽어 시험하는 곳에만 쓴다 — 새로 쓰려면 그 줄 표식 노트에 이유를 적는다 | [decision-13 셸 구조](<../backlog/decisions/decision-13 - 셸-구조-함수-설명·main·readonly-는-실행-스크립트-몫-·-대문자-전역-·-eval-예외.md>) |
 
 결정 문서 없이 지금 코드가 관례와 다른 곳(규칙은 그대로 두고 격차 측정 TASK-88 이 재고 다룬다): MK-3(내부 변수 대문자).
 
