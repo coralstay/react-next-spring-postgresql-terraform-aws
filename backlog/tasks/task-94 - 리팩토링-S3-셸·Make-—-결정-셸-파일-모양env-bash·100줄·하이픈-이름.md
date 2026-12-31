@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-28T06:44:00Z'
-updated_date: '2026-12-31T10:36:00Z'
+updated_date: '2026-12-31T10:54:00Z'
 labels:
   - quality
   - refactor
@@ -82,6 +82,8 @@ priority: high
 make test(VM) all tests passed — pre-commit 훅이 88f50e4 와 draft 커밋 4 개 때 VM(board-rocky9.8)에서 make test 를 돌려 rc=0. 맥 단독: conventions 144 passed, repo 246 passed.
 
 - (2/2) 621ab83 과 draft 손질 커밋 4 개(1f529bf·57c82de·ef8fb2a·559aa54)도 pre-commit 훅 make test(VM) rc=0. draft 손질: S10-1 에 scripts/vm.sh(9 파일·24 줄)·S10-2 는 scripts/[d-t]*.sh(9 파일·18 줄), 예상 파일 수에 격차 문서, 지킬 테스트 보강, 후보 칸에서 단위를 빼는 AC, S10-4 의 경로·URL 예외 판정·역방향 사본, 설명에 S10-4 맥락.
+
+- (2/2+) 6bfac4d: Done 전 훅이 요구한 AC#1·#3 테스트 표식 — conventions_test TASK-94#1(decision-12 모양·네 규칙·유저 선택), TASK-94#3(S10-1~4 draft·카드가 decision-12 를 가리킨다). 이 커밋도 pre-commit 훅 make test(VM) rc=0.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
