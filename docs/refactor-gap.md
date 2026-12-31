@@ -6,7 +6,7 @@ license: AGPL-3.0-only
 status: draft
 task: TASK-88, TASK-89, TASK-90, TASK-91
 created_date: '2026-12-26'
-updated_date: '2026-12-28'
+updated_date: '2026-12-31'
 ---
 # 관례 대비 격차
 
@@ -28,7 +28,7 @@ updated_date: '2026-12-28'
 |---|---|---|---|
 | SH-1 | 44 파일(모두 `#!/usr/bin/env bash` — 맥 `/bin/bash` 3.2 를 피하려는 것) | `git ls-files -z '*.sh' \| xargs -0 -n1 head -n1 \| sort \| uniq -c` | S3 |
 | SH-2 | 28 파일(100줄 넘음, 가장 긴 것 `scripts/test/vm_test.sh` 1847줄 · 테스트 아닌 것 `scripts/_vm.sh` 807줄) | `git ls-files -z '*.sh' \| xargs -0 wc -l \| awk '$2!="total" && $1>100' \| wc -l` | S3 |
-| SH-3 | 3 파일(라이브러리 `_hosts.sh`·`_k8s.sh`·`_lib.sh` 에 실행 권한) | `git ls-files -s 'scripts/_*.sh' \| grep -c '^100755'` | S2 |
+| SH-3 | 격차 없음(TASK-93 에서 라이브러리 `_hosts.sh`·`_k8s.sh`·`_lib.sh` 의 실행 권한을 뺐다 — `scripts/_*.sh` 6 파일 모두 `source` 로만 읽고 실행 권한이 없다 · `repo_test.sh` 가 지킨다) | `git ls-files -s 'scripts/_*.sh' \| grep -c '^100755'` | 없음 |
 | SH-4 | 18 파일(하이픈 이름, 예: `scripts/dev-stack.sh`) | `git ls-files '*.sh' \| grep -c '/[^/]*-[^/]*$'` | S3 |
 | SH-5 | 격차 없음(44 파일 모두 source-header `description` 머리가 있다 — `[왜][동작][확인][한계]` 절 검사(Q001)는 TASK-78 몫) | `git ls-files -z '*.sh' \| xargs -0 grep -L '^# description:' \| wc -l` | 없음 |
 | SH-6 | 443 함수(여러 줄 함수인데 바로 위 주석도 `# ---- N` 표식도 없다, 28 파일 · 전체 함수 794개) | 명령 M-1 | S4 |
@@ -193,11 +193,10 @@ PY
 
 ### 리팩토링 후보 단위
 
-우선순위 1 = 먼저(값이 크고 위험이 낮거나, 뒤 단위의 범위를 정한다), 3 = 나중(크고 기계적이거나 결정을 기다린다). S1 은 TASK-92(2026-12-28)가 했다. 결정 단위(S3·S4)는 코드를 바꾸지 않고 저장소 결정을 남겨 관례 문서의 "저장소 결정과 부딪히는 관례"에 올린다 — 결정이 관례를 따르기로 하면 그때 리팩토링 단위를 새로 연다.
+우선순위 1 = 먼저(값이 크고 위험이 낮거나, 뒤 단위의 범위를 정한다), 3 = 나중(크고 기계적이거나 결정을 기다린다). S1 은 TASK-92(2026-12-28), S2 는 TASK-93(2026-12-31)이 했다. 결정 단위(S3·S4)는 코드를 바꾸지 않고 저장소 결정을 남겨 관례 문서의 "저장소 결정과 부딪히는 관례"에 올린다 — 결정이 관례를 따르기로 하면 그때 리팩토링 단위를 새로 연다.
 
 | 단위 | 하는 일 | 규칙 | 예상 파일 수 | 지킬 테스트 | 위험 | 우선순위 |
 |---|---|---|---|---|---|---|
-| S2 | 라이브러리 `_hosts.sh`·`_k8s.sh`·`_lib.sh` 의 실행 권한을 빼고(모두 `source` 로만 읽는다 — 직접 실행하는 곳 없음), 라이브러리에 실행 권한이 없는지 보는 검사를 `repo_test.sh` 에 더한다 | SH-3 | 4 | `scripts/test/repo_test.sh`, `scripts/test/k8s_test.sh` | 낮음 | 1 |
 | S3 | 결정: 파일 모양 — `env bash`(맥 Bash 3.2), 100줄 상한(테스트·라이브러리), 하이픈 파일 이름(Makefile·문서·CI 가 부르는 이름), 줄 길이(한국어 주석) 중 무엇을 관례대로 고치고 무엇을 저장소 결정으로 남길지 | SH-1, SH-2, SH-4, SH-24 | 2 | `scripts/test/conventions_test.sh` | 낮음 | 1 |
 | S4 | 결정: 구조 예외 — 함수 설명을 어디까지 요구할지(표식·노트 결정과 함께), 함수 위치·`main`·`readonly` 를 실행 스크립트에만 요구할지(라이브러리 6 · 테스트 12 는 예외로 둘지), 함수 안에서 바꾸는 전역의 이름, `LOCAL_ENV` 의 `eval` 을 남길지 | SH-6, SH-7, SH-8, SH-9, SH-10, SH-16 | 2 | `scripts/test/conventions_test.sh` | 낮음 | 1 |
 | S5 | 빈칸으로 이은 목록(`PASS_VARS`·`SHARE_OVERLAYS`·`MUT_CORE` 등)을 배열로 바꾸고 SC2086 지시문을 걷는다 — ssh 로 넘기는 명령 문자열은 `vm_q` 로 따옴표 친다 | SH-12, SH-15 | 7 | `scripts/test/vm_test.sh`, `scripts/test/k8s_test.sh`, `scripts/test/test_layers_test.sh` | 중간 | 2 |

@@ -6,7 +6,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-06'
-# updated_date: '2026-12-28'
+# updated_date: '2026-12-31'
 # ---
 # [설계 메모] 배포 스크립트·compose·워크플로 테스트 (TASK-17). scripts/test.sh 가 호출한다.
 # 실제 AWS 는 부르지 않는다: DRY_RUN=1 출력 검사 + PATH 앞에 둔 가짜 aws·docker·terraform·curl·npm 으로만 검증한다.
@@ -148,7 +148,7 @@ t_build_backend_dry() {  # ---- 6
   has_line "[dry-run] aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin 123456789012.dkr.ecr.us-east-1.amazonaws.com" &&
     has_line "[dry-run] docker buildx build --platform linux/arm64 --provenance=false --tag 123456789012.dkr.ecr.us-east-1.amazonaws.com/board-api:abc123 --tag 123456789012.dkr.ecr.us-east-1.amazonaws.com/board-api:latest --push $ROOT/backend"
 }
-check "TASK-17#1 build-backend DRY_RUN: ECR 로그인 + arm64 buildx push(태그 sha·latest)" t_build_backend_dry
+check "TASK-17#1 TASK-93#3 build-backend DRY_RUN: ECR 로그인 + arm64 buildx push(태그 sha·latest)" t_build_backend_dry
 t_build_backend_requires() {
   run_capture env -u ECR_REPOSITORY_URL DRY_RUN=1 AWS_REGION=us-east-1 IMAGE_TAG=abc ./scripts/build-backend.sh
   [ "$RC" != 0 ] && has_text "ECR_REPOSITORY_URL"

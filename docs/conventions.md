@@ -6,7 +6,7 @@ license: AGPL-3.0-only
 status: draft
 task: TASK-84, TASK-85, TASK-89, TASK-86, TASK-87
 created_date: '2026-12-26'
-updated_date: '2026-12-28'
+updated_date: '2026-12-31'
 ---
 # 코드 관례
 
@@ -74,7 +74,7 @@ GNU 매뉴얼은 2026-12-26 에 gnu.org 웹판이 열리지 않아, VM 에 설�
 |---|---|---|
 | SH-6 함수 설명은 함수 바로 위 주석으로 | 머리는 source-header YAML 머리로, 긴 설명은 코드 줄 끝 `# ---- N` 표식과 짝지은 파일 끝 번호 노트(`# N 이름` / `#   설명:`)로 둔다 | [TASK-68 source-header 적용 AC #4](<../backlog/tasks/task-68 - source-header-적용-toy-project-react-next-spring-postgresql-terraform-aws.md>), [표식·노트 검사기](../scripts/test/source_header_check.py) |
 
-결정 문서 없이 지금 코드가 관례와 다른 곳(규칙은 그대로 두고 격차 측정 TASK-88 이 재고 다룬다): SH-1(모든 스크립트가 `#!/usr/bin/env bash` — 맥의 `/bin/bash` 는 3.2 라 `mapfile` 같은 Bash 4 기능이 없다), SH-2(1000줄이 넘는 테스트 스크립트), SH-3(`_` 로 시작하는 라이브러리에 실행 권한), SH-4(하이픈 이름), SH-16(`local-env.sh`·`tf-outputs.sh` 출력을 `eval` 하는 구조), MK-3(내부 변수 대문자).
+결정 문서 없이 지금 코드가 관례와 다른 곳(규칙은 그대로 두고 격차 측정 TASK-88 이 재고 다룬다): SH-1(모든 스크립트가 `#!/usr/bin/env bash` — 맥의 `/bin/bash` 는 3.2 라 `mapfile` 같은 Bash 4 기능이 없다), SH-2(1000줄이 넘는 테스트 스크립트), SH-4(하이픈 이름), SH-16(`local-env.sh`·`tf-outputs.sh` 출력을 `eval` 하는 구조), MK-3(내부 변수 대문자).
 
 ## 백엔드
 

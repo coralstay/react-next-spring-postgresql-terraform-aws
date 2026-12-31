@@ -6,7 +6,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-06'
-# updated_date: '2026-12-24'
+# updated_date: '2026-12-31'
 # ---
 # shellcheck disable=SC2016 # sh -c '...' 안의 $ 는 하위 셸에서 풀린다
 # [설계 메모] 리포 골격 검증 테스트 (TASK-1). scripts/test.sh 가 호출한다.
@@ -300,6 +300,33 @@ t79_bites() {  # 역방향: 걸러야 할 꼴은 걸고, 중괄호·주석·ASCI
 check "TASK-79#2 검사는 중괄호 없는 변수 + 가운데점을 잡고 중괄호·주석·ASCII 뒤는 통과시킨다(역방향 사본)" t79_bites
 check "TASK-79#1 cost_test.sh 의 TASK-66#2 파일 존재 검사는 중괄호로 변수 경계를 적는다" grep -qF 'check "TASK-66#2 ${CFG}·${USAGE}·${USAGE_MAIN} 존재"' scripts/test/cost_test.sh
 
+# TASK-93 SH-3: 라이브러리(source 로만 읽는 scripts/_*.sh)에는 실행 권한을 주지 않는다 — git 이 기록한 모드(100755)로 본다
+exec_libs() {  # <git ls-files -s 출력 파일> — 실행 권한 있는 라이브러리를 출력하고 있으면 1
+  awk '$1 == "100755" { print $4; bad = 1 } END { exit bad }' "$1"
+}
+t93_libs() {  # ---- 4
+  local f; f="$(mktemp)"
+  git ls-files -s 'scripts/_*.sh' >"$f" && [ -s "$f" ] || { echo "scripts/_*.sh 목록을 못 뽑았다"; rm -f "$f"; return 1; }
+  exec_libs "$f"; local rc=$?; rm -f "$f"; return "$rc"
+}
+check "TASK-93#1 라이브러리 scripts/_*.sh 에 실행 권한이 없다(git 모드 100644)" t93_libs
+t93_bites() {  # 역방향: 100755 줄은 걸고 100644 줄은 통과
+  local d; d="$(mktemp -d)"
+  printf '100755 %s 0\tscripts/_x.sh\n' 0000000000000000000000000000000000000000 >"$d/bad"
+  printf '100644 %s 0\tscripts/_x.sh\n' 0000000000000000000000000000000000000000 >"$d/good"
+  exec_libs "$d/bad" >/dev/null && { echo "실행 권한 있는 라이브러리를 못 잡았다"; rm -rf "$d"; return 1; }
+  exec_libs "$d/good" || { echo "실행 권한 없는 라이브러리를 걸었다"; rm -rf "$d"; return 1; }
+  rm -rf "$d"
+}
+check "TASK-93#1 검사는 100755 라이브러리를 잡고 100644 는 통과시킨다(역방향 사본)" t93_bites
+check "TASK-93#1 라이브러리를 직접 실행하는 곳이 없다(scripts 의 _hosts·_k8s·_lib 는 source 로만 읽는다)" \
+  sh -c '! git grep -nE "(^|[;&|[:space:]])(\./|bash |sh |exec )\"?[^ \"]*scripts/_(hosts|k8s|lib)\.sh" -- "*.sh" Makefile ".github/*"'
+# shellcheck disable=SC2016 # $g 는 bash -c 안에서 풀린다
+check "TASK-93#2 refactor-gap.md SH-3 은 격차 없음·후보 없음이고, 단위 표에 S2 가 남지 않았다" \
+  bash -c 'export LC_ALL=C; g=docs/refactor-gap.md  # 바이트로 맞춘다 — VM 의 GNU grep 은 UTF-8 로케일에서 .* 를 못 맞출 수 있다
+    grep -qE "^[|] SH-3 [|] 격차 없음.*[|] 없음 [|]$" "$g" && ! grep -qE "^[|] S2 [|]" "$g" &&
+    [ "$(git ls-files -s "scripts/_*.sh" | grep -c "^100755")" = 0 ]'
+
 echo "repo tests: ${passes} passed, ${failures} failed"
 [ "$failures" -eq 0 ]
 
@@ -313,3 +340,8 @@ echo "repo tests: ${passes} passed, ${failures} failed"
 #   테스트가 아직 없는 경계는 '없음(카드 TASK-N)'으로 적는다. 테스트를 옮기거나 지우고 지도를 고치지 않으면 여기서 걸린다.
 #   경계마다 glob 하나 이상은 테스트 이름 파일(*Test.java·*.test.ts(x)·*.spec.ts·*_test.sh·*.tftest.hcl·*_test.mjs)에 맞아야 한다(도우미만으로는 안 된다).
 #   '없음(카드)'와 함께 적은 glob 이 테스트 파일에 맞으면 모순이라 실패한다.
+# 4 라이브러리 실행 권한(TASK-93)
+#   설명: scripts/_*.sh 는 다른 스크립트가 source 로 읽는 라이브러리라 실행 권한을 주지 않는다(관례 SH-3). 작업 트리 권한이 아니라 git 이 기록한
+#   모드(git ls-files -s 의 100755)를 본다 — 맥·VM·CI 가 같은 답을 낸다. 목록이 비면(glob 이 빗나가면) 조용히 통과하지 않고 실패한다.
+#   직접 실행하는 곳(./·bash·sh·exec 로 부르기)이 없는지도 본다. TASK-93#2 는 격차 문서의 SH-3 행이 다시 잰 값(0 = 격차 없음)과 맞는지 본다.
+#   한계: scripts/ 밖에 있는 라이브러리(지금은 없다)는 보지 않는다.

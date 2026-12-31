@@ -6,7 +6,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-11-06'
-# updated_date: '2026-12-28'
+# updated_date: '2026-12-31'
 # ---
 # shellcheck disable=SC2016 # sh -c '...' 안의 $ 는 하위 셸에서 풀린다
 # [설계 메모] 로컬 k3s 플랫폼 테스트 (TASK-36). scripts/test.sh 가 호출한다.
@@ -379,7 +379,7 @@ t_entrypoints_share_preflight() {
       || { echo "하위 명령 $sub 가 사전 검사 전에 다른 일을 했다"; calls; return 1; }
   done
 }
-check "TASK-36#8 up·profile·smoke 모두 같은 k8s_preflight 를 먼저 부르고, 실패하면 조회 외에 아무것도 하지 않는다" t_entrypoints_share_preflight
+check "TASK-36#8 TASK-93#3 up·profile·smoke 모두 같은 k8s_preflight 를 먼저 부르고, 실패하면 조회 외에 아무것도 하지 않는다" t_entrypoints_share_preflight
 t_k8s_kubeconfig() {
   fake_reset
   run_capture k8s_run SKIP_BUILD=1 ./scripts/k8s.sh up
@@ -587,7 +587,7 @@ t_up_flow() {
     && called "rollout status" && grep -q FAKE-IMAGE-TAR "$FAKE_STATE/imported" \
     && not_called "registry" && not_called "push"
 }
-check "TASK-36#1 make k8s-up: 사전 검사 → podman build → k3s 설치·시작 → podman save | k3s ctr import(레지스트리 없음) → base·Secret·core 적용 → Job·롤아웃 대기" t_up_flow
+check "TASK-36#1 TASK-93#3 make k8s-up: 사전 검사 → podman build → k3s 설치·시작 → podman save | k3s ctr import(레지스트리 없음) → base·Secret·core 적용 → Job·롤아웃 대기" t_up_flow
 t_up_start_existing() {
   fake_reset; k3s_state stopped
   run_capture k8s_run SKIP_BUILD=1 ./scripts/k8s.sh up
