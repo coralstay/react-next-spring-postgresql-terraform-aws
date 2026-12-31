@@ -1119,6 +1119,15 @@ t95_decision_doc() {  # 결정 문서가 accepted 이고 여섯 규칙과 유저
   for r in SH-6 SH-7 SH-8 SH-9 SH-10 SH-16; do grep -q "^- ${r}: " "$d" || { echo "Decision 에 ${r} 줄이 없다"; return 1; }; done
 }
 check "TASK-95#1 decision-13 이 accepted 이고 유저가 비교표에서 고른 SH-6~SH-10·SH-16 결정을 Context·Decision·Consequences 로 남겼다" t95_decision_doc
+t95_drafts() {  # 코드 변경 몫(S8-3·S11-1~3)이 draft 나 카드로 열려 있고 결정을 가리킨다
+  local u f
+  for u in S8-3 S11-1 S11-2 S11-3; do
+    f="$(grep -l "^title: '\\[리팩토링\\] ${u} 셸·Make" backlog/drafts/*.md backlog/tasks/*.md backlog/archive/tasks/*.md 2>/dev/null | head -1)"
+    [ -n "$f" ] || { echo "${u} draft·카드 없음"; return 1; }
+    grep -q 'decision-13' "$f" || { echo "${u} 가 decision-13 을 가리키지 않는다: $f"; return 1; }
+  done
+}
+check "TASK-95#3 코드 변경 몫은 이 카드 밖 draft·카드 S8-3·S11-1~S11-3 으로 열려 있고 각각 decision-13 을 가리킨다" t95_drafts
 
 echo "conventions: $passes passed, $failures failed"
 [ "$failures" -eq 0 ]
