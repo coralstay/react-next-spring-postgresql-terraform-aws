@@ -1,7 +1,7 @@
 ---
-id: DRAFT-24
+id: TASK-136
 title: '[리팩토링] S10-1 셸·Make — 160자 넘는 줄 나누기(deploy·라이브러리·c*·vm)'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-12-31T10:16:00Z'
 updated_date: '2026-12-31T10:29:00Z'
