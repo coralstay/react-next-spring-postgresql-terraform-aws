@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-28T06:44:00Z'
-updated_date: '2026-12-31T06:35:00Z'
+updated_date: '2026-12-31T06:50:00Z'
 labels:
   - quality
   - refactor
@@ -54,3 +54,21 @@ priority: high
 4. make test(VM) 녹색, 독립 리뷰 반영.
 범위 밖: 이 단위 규칙 밖의 손질, 새 도구 설정 파일.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+## 진행 기록 (2026-12-31)
+- 시작할 때 다시 잰 SH-3 격차: 3 파일(`_hosts.sh`·`_k8s.sh`·`_lib.sh` 100755) — 카드와 같다.
+- (1/2) bfd8404: 세 라이브러리 모드 100755 → 100644(모두 `source` 로만 읽는다). repo_test.sh TASK-93#1(git 모드로 실행 권한 0·역방향 사본)·#2(격차 행). refactor-gap.md SH-3 격차 없음·S2 단위 행 삭제, conventions.md 격차 목록에서 SH-3 제거. conventions_test 의 망가뜨린 사본 표본을 S2/SH-3 → S3/SH-4 로. k8s_test(k8s-up 흐름·사전 검사)·deploy_test(build-backend DRY_RUN)에 TASK-93#3 표식 — source 로 읽는 동작이 그대로임을 보인다.
+  - 첫 커밋 시도는 source-header 표식 검사가 막았다(repo_test 노트 4 에 짝 `# ---- 4` 표식 없음) → 표식을 달아 다시 커밋.
+- 다시 잰 값: `git ls-files -s 'scripts/_*.sh' | grep -c '^100755'` = 0.
+
+## make test(VM)
+make test(VM) all tests passed — pre-commit 훅이 bfd8404 커밋 때 VM(board-rocky9.8)에서 make test 를 돌려 rc=0. 맥 단독: repo 246 passed, conventions 142 passed.
+
+## 독립 리뷰
+독립 리뷰 서브에이전트 지적 반영 — 고쳐야 함 0, 고치면 좋음 2.
+- 반영: (1) "직접 실행하는 곳이 없다" grep 검사는 `./`·`bash ` 뒤 꼴만 봐서 경로 실행(`scripts/_k8s.sh up`, `"$ROOT/scripts/_hosts.sh"` 등)을 놓쳤다 → 검사를 빼고, source 로 읽는 동작 검사(TASK-93#3)가 지킨다고 repo_test 노트 4 에 적었다. (2) TASK-93#2 의 `git ls-files | grep -c` 는 git 이 실패해도 0 을 내 통과 → 목록을 먼저 받아 비지 않았는지 본다.
+- 확인됨(고칠 것 없음): 세 파일을 직접 실행하는 곳 없음(Makefile·.github·테스트의 cp 포함), conventions_test 표본 바꾸기마다 노리던 검사기 오류가 난다.
+<!-- SECTION:NOTES:END -->

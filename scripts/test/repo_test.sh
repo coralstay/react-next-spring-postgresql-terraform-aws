@@ -319,13 +319,11 @@ t93_bites() {  # 역방향: 100755 줄은 걸고 100644 줄은 통과
   rm -rf "$d"
 }
 check "TASK-93#1 검사는 100755 라이브러리를 잡고 100644 는 통과시킨다(역방향 사본)" t93_bites
-check "TASK-93#1 라이브러리를 직접 실행하는 곳이 없다(scripts 의 _hosts·_k8s·_lib 는 source 로만 읽는다)" \
-  sh -c '! git grep -nE "(^|[;&|[:space:]])(\./|bash |sh |exec )\"?[^ \"]*scripts/_(hosts|k8s|lib)\.sh" -- "*.sh" Makefile ".github/*"'
 # shellcheck disable=SC2016 # $g 는 bash -c 안에서 풀린다
 check "TASK-93#2 refactor-gap.md SH-3 은 격차 없음·후보 없음이고, 단위 표에 S2 가 남지 않았다" \
   bash -c 'export LC_ALL=C; g=docs/refactor-gap.md  # 바이트로 맞춘다 — VM 의 GNU grep 은 UTF-8 로케일에서 .* 를 못 맞출 수 있다
     grep -qE "^[|] SH-3 [|] 격차 없음.*[|] 없음 [|]$" "$g" && ! grep -qE "^[|] S2 [|]" "$g" &&
-    [ "$(git ls-files -s "scripts/_*.sh" | grep -c "^100755")" = 0 ]'
+    m="$(git ls-files -s "scripts/_*.sh")" && [ -n "$m" ] && ! grep -q "^100755" <<<"$m"'
 
 echo "repo tests: ${passes} passed, ${failures} failed"
 [ "$failures" -eq 0 ]
@@ -343,5 +341,6 @@ echo "repo tests: ${passes} passed, ${failures} failed"
 # 4 라이브러리 실행 권한(TASK-93)
 #   설명: scripts/_*.sh 는 다른 스크립트가 source 로 읽는 라이브러리라 실행 권한을 주지 않는다(관례 SH-3). 작업 트리 권한이 아니라 git 이 기록한
 #   모드(git ls-files -s 의 100755)를 본다 — 맥·VM·CI 가 같은 답을 낸다. 목록이 비면(glob 이 빗나가면) 조용히 통과하지 않고 실패한다.
-#   직접 실행하는 곳(./·bash·sh·exec 로 부르기)이 없는지도 본다. TASK-93#2 는 격차 문서의 SH-3 행이 다시 잰 값(0 = 격차 없음)과 맞는지 본다.
+#   직접 실행하는 곳이 없는지는 grep 으로 보지 않는다(경로 실행 꼴이 많아 grep 이 빈틈투성이였다 — TASK-93 독립 리뷰) — 대신 source 로 읽는
+#   동작 검사(k8s_test 의 k8s-up 흐름·사전 검사, deploy_test 의 build-backend DRY_RUN, 표식 TASK-93#3)가 지킨다. TASK-93#2 는 격차 문서의 SH-3 행이 다시 잰 값(0 = 격차 없음)과 맞는지 본다.
 #   한계: scripts/ 밖에 있는 라이브러리(지금은 없다)는 보지 않는다.
