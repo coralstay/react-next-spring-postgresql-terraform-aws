@@ -1,11 +1,11 @@
 ---
 id: TASK-93
 title: '[리팩토링] S2 셸·Make — 라이브러리 셸 파일 실행 권한 빼기'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-28T06:44:00Z'
-updated_date: '2026-12-31T07:02:00Z'
+updated_date: '2026-12-31T07:09:00Z'
 labels:
   - quality
   - refactor
