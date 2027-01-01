@@ -4,11 +4,13 @@ title: '[리팩토링] S11-3 셸·Make — 실행 스크립트 함수 설명(k-v
 status: To Do
 assignee: []
 created_date: '2026-12-31T17:06:00Z'
-updated_date: '2026-12-31T17:22:00Z'
+updated_date: '2027-01-01T05:47:00Z'
 labels:
   - quality
   - refactor
-dependencies: []
+dependencies:
+  - TASK-141
+  - TASK-142
 references:
   - >-
     backlog/decisions/decision-13 -
