@@ -354,23 +354,25 @@ check "TASK-96#2 refactor-gap.md SH-12·SH-15 는 격차 없음·후보 없음�
     grep -qE "^[|] SH-12 [|] 격차 없음.*[|] 없음 [|]$" "$g" && grep -qE "^[|] SH-15 [|] 격차 없음.*[|] 없음 [|]$" "$g" && ! grep -qE "^[|] S5 [|]" "$g"'
 # TASK-97 MK-3: Makefile 안에서만 쓰는 변수는 소문자 — 대문자는 명령 줄에서 덮어쓰는 ?= 변수만
 upper_internal_vars() {  # <Makefile> — 대문자 이름의 = · := 정의 줄을 출력하고 있으면 1  # ---- 6
-  grep -nE '^[A-Z_][A-Z0-9_]* *:?= ' "$1" && return 1
+  grep -nE '^[A-Z_][A-Z0-9_]*[[:blank:]]*(::?|!)?=([^=]|$)' "$1" && return 1
   return 0
 }
 check "TASK-97#1 Makefile 에 대문자 내부 변수(= · :=)가 없다" upper_internal_vars Makefile
-t97_bites() {  # 역방향: 대문자 = · := 는 걸고 ?= 와 소문자는 통과
+t97_bites() {  # 역방향: 대문자 = · := · ::= · != (빈칸 없이·값 없이 포함)는 걸고 ?= · += 와 소문자는 통과
   local d; d="$(mktemp -d)"
   printf '%s\n' 'LOCAL_ENV = x &&' >"$d/a.mk"
   printf '%s\n' 'TF_OUTPUTS := ./scripts/tf-outputs.sh --' >"$d/b.mk"
-  printf '%s\n' 'PROFILES ?= core' 'local_env = x &&' 'tf_outputs := y' >"$d/ok.mk"
-  local f; for f in a b; do upper_internal_vars "$d/$f.mk" >/dev/null && { echo "못 잡았다: $(cat "$d/$f.mk")"; rm -rf "$d"; return 1; }; done
+  printf '%s\n' 'FOO=x' >"$d/c.mk"; printf '%s\n' 'BAR =' >"$d/e.mk"; printf '%s\n' 'BAZ ::= y' >"$d/f.mk"; printf '%s\n' 'QUX != date' >"$d/g.mk"
+  printf '%s\n' 'PROFILES ?= core' 'DRY_RUN ?=' 'E2E_ARGS += -x' 'local_env = x &&' 'tf_outputs := y' >"$d/ok.mk"
+  local f; for f in a b c e f g; do upper_internal_vars "$d/$f.mk" >/dev/null && { echo "못 잡았다: $(cat "$d/$f.mk")"; rm -rf "$d"; return 1; }; done
   upper_internal_vars "$d/ok.mk" || { echo "?= · 소문자를 걸었다"; rm -rf "$d"; return 1; }
   rm -rf "$d"
 }
-check "TASK-97#1 검사는 대문자 = · := 를 잡고 ?= · 소문자는 통과시킨다(역방향 사본)" t97_bites
+check "TASK-97#1 검사는 대문자 = · := · ::= · != 를 잡고 ?= · += · 소문자는 통과시킨다(역방향 사본)" t97_bites
 t97_make_n() {  # 이름만 바꿨다 — 레시피가 펼친 명령이 바꾸기 전과 같고, 정의 안 된 변수를 펼치지 않는다  # ---- 7
   local out
-  out="$(make -n --no-print-directory --warn-undefined-variables backend-run dev-db deploy-frontend 2>&1)" || { echo "$out"; return 1; }
+  local t=(backend-run dev-db deploy-frontend dev-storage dev-db-down frontend-dev deploy-backend k8s-up k8s-profile)  # 바꾼 변수를 펼치는 타깃 모두
+  out="$(LC_ALL=C make -n --no-print-directory --warn-undefined-variables "${t[@]}" PROFILES=core 2>&1)" || { echo "$out"; return 1; }
   ! grep -i 'undefined variable' <<<"$out" || return 1
   local want env dev
   # shellcheck disable=SC2016 # $(…)·$local_env 는 make 가 펼친 명령의 글자다 — 여기서 펼치지 않는다
@@ -379,7 +381,7 @@ t97_make_n() {  # 이름만 바꿨다 — 레시피가 펼친 명령이 바꾸�
     grep -qxF -- "$want" <<<"$out" || { echo "펼친 명령이 다르다 — 기대: $want"; echo "$out"; return 1; }
   done
 }
-check "TASK-97#3 make -n 의 backend-run·dev-db·deploy-frontend 명령이 바꾸기 전과 같고 정의 안 된 변수가 없다" t97_make_n
+check "TASK-97#3 make -n: 바꾼 변수를 펼치는 타깃 9 개에 정의 안 된 변수가 없고, backend-run·dev-db·deploy-frontend 명령은 바꾸기 전과 같다" t97_make_n
 # shellcheck disable=SC2016 # $g 는 bash -c 안에서 풀린다
 check "TASK-97#2 refactor-gap.md MK-3 은 격차 없음·후보 없음이고, 단위 표에 S6 이 남지 않았다" \
   bash -c 'export LC_ALL=C; g=docs/refactor-gap.md
@@ -412,8 +414,10 @@ echo "repo tests: ${passes} passed, ${failures} failed"
 #   한계: 대문자 반복 변수(for X in …)·탭·$A $B 처럼 여럿을 펼치는 꼴도 정규식이 보지 않는다(TASK-96 리뷰 때 넓게 찾아 0 이었다). ssh 로 보내는 명령 문자열 안의 목록은 원소마다 vm_q 로 따옴표 친다(vm_test TASK-96#1).
 # 6 upper_internal_vars(TASK-97)
 #   설명: Makefile 안에서만 쓰는 변수(레시피에서 펼칠 조각 = · 상수 :=)는 소문자로 적는다(관례 MK-3). 대문자는 사용자가 명령 줄·환경으로 덮어쓰는
-#   ?= 변수(PROFILES·DRY_RUN 같은)에 남긴다. 줄 머리의 '이름 =' · '이름 :=' 만 보는 줄 grep 이다(격차 문서 MK-3 의 잰 명령에 이름 속 숫자를 더 받는다).
-#   한계: define·override·export 로 만든 변수와 +=, 탭으로 들여 쓴 조건부 안 정의는 보지 않는다(지금 Makefile 에 없다).
+#   ?= 변수(PROFILES·DRY_RUN 같은)에 남긴다. 줄 머리의 '이름 =' · ':=' · '::=' · '!=' 를 빈칸 유무·값 유무와 상관없이 보는 줄 grep 이다
+#   (격차 문서 MK-3 의 잰 명령보다 넓다 — 그 명령은 '= ' 처럼 빈칸이 뒤따르는 꼴만 센다).
+#   한계: define·override·export 로 만든 변수, += 로 덧붙이는 변수, 탭으로 들여 쓴 조건부 안 정의는 보지 않는다(지금 Makefile 에 없다).
 # 7 t97_make_n(TASK-97)
-#   설명: 이름만 바꾼 것이 동작을 바꾸지 않았는지 make -n 으로 본다 — 바꾼 세 변수를 모두 펼치는 타깃 셋의 명령 줄이 바꾸기 전 출력과 글자까지 같고,
-#   --warn-undefined-variables 가 정의 안 된 변수(옛 이름을 한 곳 남긴 경우 빈 문자열로 펼쳐진다)를 알리지 않는다. 실제로 돌리지는 않는다.
+#   설명: 이름만 바꾼 것이 동작을 바꾸지 않았는지 make -n 으로 본다 — 바꾼 변수를 펼치는 타깃 9 개 모두에서 --warn-undefined-variables 가
+#   정의 안 된 변수(옛 이름을 한 곳 남긴 경우 빈 문자열로 펼쳐진다)를 알리지 않고, 세 변수를 모두 덮는 타깃 셋의 명령 줄은 바꾸기 전 출력과
+#   글자까지 같다. 경고 글이 번역되지 않게 LC_ALL=C 로 돌린다. 실제로 돌리지는 않는다(레시피에 $(MAKE)·+ 가 없다).

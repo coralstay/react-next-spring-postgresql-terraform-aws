@@ -49,7 +49,7 @@ updated_date: '2027-01-01'
 | SH-21 | 격차 없음(`set -e` 를 켠 25 파일 중 표본 3 개에서 조건·`\|\|` 안 실패를 직접 확인한다 — 테스트 파일은 `set -uo pipefail` 로 `-e` 를 쓰지 않는다) | 표본: `scripts/k8s.sh`, `scripts/cost-guard.sh`, `deploy/rocky/install.sh` | 없음 |
 | SH-22 | 7 곳(ShellCheck 0.12 에서만 잡히는 `scripts/test/tools_test.sh` 의 SC2115 — `scripts/k8s.sh:148` 의 SC2337 은 TASK-92 에서 `<<<` 로 고쳤다) | `git ls-files -z '*.sh' \| xargs -0 shellcheck -x -f gcc -i SC2337,SC2115 \| grep -cE 'SC2337\|SC2115'` | S9 |
 | SH-23 | 격차 없음(코드 들여쓰기는 모두 빈칸 짝수 칸 · 탭 11 줄은 `vm_test.sh` 의 `<<'EOF'` 표본 데이터, 홀수 칸은 여러 줄 문자열 안·`\` 로 이은 줄의 세로 맞춤·히어독 안 파이썬이라 뺐다 · `shfmt -i 2` 로 보면 41 파일에 차이가 있지만 들여쓰기 밖 모양) | 명령 M-6 | 없음 |
-| SH-24 | 253 줄(저장소 결정 decision-12 의 상한 160 자 넘음, 29 파일 · 그중 주석 38 줄 — TASK-97 이 2027-01-01 에 다시 쟀다 · 관례의 80 자 기준이면 3799 줄은 TASK-94 가 2026-12-31 에 잰 값, S10 단위가 끝날 때마다 후보 칸에서 그 단위를 뺀다) | 명령 M-7 | S10-1, S10-2, S10-3, S10-4 |
+| SH-24 | 253 줄(저장소 결정 decision-12 의 상한 160 자 넘음, 29 파일 · 그중 주석 38 줄 — TASK-97 이 2027-01-01 에 다시 쟀다 · 관례의 80 자 기준 3799 줄은 TASK-94 가 2026-12-31 에 잰 값, S10 단위가 끝날 때마다 후보 칸에서 그 단위를 뺀다) | 명령 M-7 | S10-1, S10-2, S10-3, S10-4 |
 | MK-1 | 격차 없음(타깃 48 개 모두 `.PHONY`, `.PHONY` 에만 있는 이름도 0) | 명령 M-8 | 없음 |
 | MK-2 | 격차 없음(기본 목표가 첫 타깃 `help` — 타깃 목록을 보여 주는 뜻한 대로) | `make -qp 2>/dev/null \| grep '^.DEFAULT_GOAL'` | 없음 |
 | MK-3 | 격차 없음(TASK-97 이 2027-01-01 에 내부 변수 `LOCAL_ENV`·`DEV_HOST_ENV`·`TF_OUTPUTS` 를 `local_env`·`dev_host_env`·`tf_outputs` 로 바꿨다 — 대문자는 명령 줄에서 덮어쓰는 `?=` 변수만, `repo_test.sh` 가 지킨다) | `grep -cE '^[A-Z_]+ *:?= ' Makefile` | 없음 |
