@@ -10,7 +10,7 @@
 # ---
 # [설계 메모]
 # 로컬 실행 타깃이 읽는 루트 env 파일(example.env 를 복사한 것)을 export 문으로 바꿔 출력한다 (TASK-35#4, OPS-41).
-#   Makefile 의 LOCAL_ENV 가 `eval "$(./scripts/local-env.sh <파일>)"` 로 쓴다(dev-db, dev-storage, dev-db-down, backend-run, frontend-dev).
+#   Makefile 의 local_env 가 `eval "$(./scripts/local-env.sh <파일>)"` 로 쓴다(dev-db, dev-storage, dev-db-down, backend-run, frontend-dev).
 #   - 이미 정의된 변수(환경변수, make 명령줄 변수 — make 가 레시피 환경으로 export 한다)는 덮지 않는다. 빈 값으로 정의된 것도 그대로 둔다.
 #     예: make dev-db POSTGRES_PORT=5433 은 파일의 POSTGRES_PORT 보다 우선한다.
 #   - 값은 셸 문법으로 읽는다(`. 파일` — 주석·빈 줄·export KEY=…·따옴표). 키는 `KEY=`·`export KEY=` 로 시작하는 줄에서 찾는다.

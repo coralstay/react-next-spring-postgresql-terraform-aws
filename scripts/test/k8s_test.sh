@@ -702,7 +702,7 @@ t_secret_newline_rejected() {
   rc_is 1 && has_text "JWT_SECRET" && has_text "줄바꿈" && not_called "create secret"
 }
 check "TASK-36#1 Secret 값에 줄바꿈(\\n·\\r)이 있으면 키 이름과 함께 분명한 오류로 거부한다(값은 출력하지 않는다)" t_secret_newline_rejected
-check "TASK-36#1 make k8s-up·k8s-profile 은 env 파일을 읽는다(LOCAL_ENV)" sh -c 'make -n k8s-up | grep -q "local-env.sh" && make -n k8s-profile PROFILES=core | grep -q "local-env.sh"'
+check "TASK-36#1 make k8s-up·k8s-profile 은 env 파일을 읽는다(local_env)" sh -c 'make -n k8s-up | grep -q "local-env.sh" && make -n k8s-profile PROFILES=core | grep -q "local-env.sh"'
 check "TASK-36#1 문서: UPLOADS_BUCKET 은 Secret 이 아니라 ConfigMap(core kustomization)에 고정 — k8s.sh 머리말이 그렇게 말한다" sh -c '
   ! grep -E "^#.*Secret 값:.*UPLOADS_BUCKET" scripts/k8s.sh && grep -Eq "^#.*UPLOADS_BUCKET.*ConfigMap" scripts/k8s.sh \
     && grep -q "UPLOADS_BUCKET=board-uploads" deploy/k8s/profiles/core/kustomization.yaml'

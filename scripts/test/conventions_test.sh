@@ -854,8 +854,18 @@ check "TASK-91#2 지킬 Terraform 테스트 파일이 없으면 실패한다" t9
 check "TASK-91#2 지킬 테스트가 Terraform 코드면 실패한다" t91_bites '^(\| I1 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`infra/main/main.tf`' "지킬 테스트는 scripts/test/*_test.sh 나 infra/**/tests/*.tftest.hcl 여야 한다"
 # shellcheck disable=SC2016
 check "TASK-91#2 지킬 테스트 경로에 .. 가 있으면 실패한다" t91_bites '^(\| I1 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`infra/main/../main/tests/main.tftest.hcl`' "지킬 테스트는 scripts/test/*_test.sh 나 infra/**/tests/*.tftest.hcl 여야 한다"
+# 표본 식(TASK-97): 행 이름 대신 꼴로 찾는다 — 단위가 끝나 격차 행·단위 행이 바뀌어도 다음 행을 잡는다. 바꾸는 것은 맞는 첫 행 하나(count=1)
+# shellcheck disable=SC2016 # 백틱은 마크다운 글자다 — 펼치지 않는다
+P_GAP_NUM='^(\| [A-Z]+-[0-9]+ \| )[0-9]+ '  # 격차가 수인 첫 행의 수
 # shellcheck disable=SC2016
-check "TASK-91#2 셸·Make 절 단위가 Terraform 테스트를 지킬 테스트로 적으면 실패한다" t88_bites '^(\| S6 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`infra/main/tests/main.tftest.hcl`' "지킬 테스트는 scripts/test/*_test.sh 여야 한다"
+P_GAP_CMD='^(\| [A-Z]+-[0-9]+ \| [0-9]+ [^|]*\| )`[^`]*`'  # 격차가 수이고 잰 방법이 `명령` 인 첫 행
+P_GAP_CAND='^(\| [A-Z]+-[0-9]+ \| [0-9]+ [^|]*\| .*\| )S[0-9][-0-9]*(, S[0-9][-0-9]*)* \|$'  # 격차가 수인 첫 행의 후보 칸
+# shellcheck disable=SC2016
+P_SH_TEST='^(\| S[0-9][-0-9]* \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`'  # 셸 절 첫 단위 행의 지킬 테스트
+P_SH_FILES='^(\| S[0-9][-0-9]* \|[^|]*\|[^|]*\| )[0-9]+ \|'  # 셸 절 첫 단위 행의 예상 파일 수
+P_SH_RULE='^(\| S[0-9][-0-9]* \|[^|]*\| )[A-Z]+-[0-9]+'  # 셸 절 첫 단위 행의 규칙 칸
+# shellcheck disable=SC2016
+check "TASK-91#2 셸·Make 절 단위가 Terraform 테스트를 지킬 테스트로 적으면 실패한다" t88_bites "$P_SH_TEST" '\1`infra/main/tests/main.tftest.hcl`' "지킬 테스트는 scripts/test/*_test.sh 여야 한다"
 check "TASK-91#1 부딪히는 관례 표가 K8-8 처럼 숫자가 든 규칙 ID 를 받는다" t91_conflict_k8_ok
 check "TASK-91#2 인프라 격차 행이 단위 표에 없는 후보를 가리키면 실패한다" t91_bites '^(\| K8-6 \|.*\| )I3 \|$' '\1I99 |' "후보 단위 I99 가 단위 표에 없다"
 check "TASK-91#3 인프라 도구 제안의 한계 칸을 비우면 실패한다" t91_bites '^(\| TFLint[^|]*\|[^|]*\|[^|]*\|[^|]*\| )[^|]+\|' '\1 |' "'한계 (Limit)' 칸이 비었다"
@@ -884,33 +894,33 @@ check "TASK-88#1 격차 문서가 관례 규칙과 1:1 이고 칸이 정해진 �
 check "TASK-88#1 격차 행을 지우면 실패한다" t88_bites '^\| SH-5 \|.*\n' '' "SH-5: 관례 규칙인데 격차 행이 없다"
 check "TASK-88#1 관례에 없는 규칙 행이면 실패한다" t88_bites '^\| SH-5 \|' '| SH-99 |' "관례 문서에 없는 규칙의 격차 행이다"
 check "TASK-88#1 격차 행 순서가 바뀌면 실패한다" t88_bites '^(\| SH-1 \|.*\n)(\| SH-2 \|.*\n)' '\2\1' "순서가 관례 문서 규칙 순서와 다르다"
-check "TASK-88#1 격차 칸이 수나 '격차 없음' 이 아니면 실패한다" t88_bites '^\| MK-3 \| 3 변수' '| MK-3 | 몇 변수' "격차 칸은"
+check "TASK-88#1 격차 칸이 수나 '격차 없음' 이 아니면 실패한다" t88_bites "$P_GAP_NUM" '\1몇 ' "격차 칸은"
 # shellcheck disable=SC2016 # 백틱은 마크다운 글자다 — 펼치지 않는다
-check "TASK-88#1 잰 방법이 정해진 꼴이 아니면 실패한다" t88_bites '^(\| MK-3 \|[^|]*\| )`[^`]*`' '\1대충 봤다' "잰 방법은"
+check "TASK-88#1 잰 방법이 정해진 꼴이 아니면 실패한다" t88_bites "$P_GAP_CMD" '\1대충 봤다' "잰 방법은"
 check "TASK-88#1 명령 M-n 의 코드 블록이 없으면 실패한다" t88_bites '^(\| SH-6 \|[^|]*\| )명령 M-1' '\1명령 M-99' "'#### M-n' 소절과 bash 코드 블록이 없다"
 # shellcheck disable=SC2016 # 백틱은 마크다운 글자다 — 펼치지 않는다
 check "TASK-88#1 표본 파일이 없으면 실패한다" t88_bites '표본: `scripts/k8s.sh`' '표본: `scripts/없는.sh`' "표본 파일이 없다"
 check "TASK-88#1 격차가 없는데 후보가 있으면 실패한다" t88_bites '^(\| SH-5 \|.*\| )없음 \|$' '\1S1 |' "격차가 없는데 후보가"
-check "TASK-88#2 격차가 있는데 후보가 없으면 실패한다" t88_bites '^(\| MK-3 \|.*\| )S6 \|$' '\1없음 |' "격차가 있는데 후보 단위가 없다"
-check "TASK-88#2 단위 표에 없는 후보를 가리키면 실패한다" t88_bites '^(\| MK-3 \|.*\| )S6 \|$' '\1S99 |' "후보 단위 S99 가 단위 표에 없다"
-check "TASK-88#2 예상 파일 수가 한 PR 크기(10)를 넘으면 실패한다" t88_bites '^(\| S6 \|[^|]*\|[^|]*\| )2 \|' '\g<1>11 |' "예상 파일 수는 1~10"
+check "TASK-88#2 격차가 있는데 후보가 없으면 실패한다" t88_bites "$P_GAP_CAND" '\1없음 |' "격차가 있는데 후보 단위가 없다"
+check "TASK-88#2 단위 표에 없는 후보를 가리키면 실패한다" t88_bites "$P_GAP_CAND" '\1S99 |' "후보 단위 S99 가 단위 표에 없다"
+check "TASK-88#2 예상 파일 수가 한 PR 크기(10)를 넘으면 실패한다" t88_bites "$P_SH_FILES" '\g<1>11 |' "예상 파일 수는 1~10"
 # shellcheck disable=SC2016 # 백틱은 마크다운 글자다 — 펼치지 않는다
-check "TASK-88#2 지킬 테스트 파일이 없으면 실패한다" t88_bites '^(\| S6 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`scripts/test/nothere_test.sh`' "지킬 테스트 파일이 없다"
-check "TASK-88#2 위험이 정해진 값이 아니면 실패한다" t88_bites '^(\| S6 \|.*\| )낮음 \| 3 \|$' '\1모름 | 3 |' "위험은 낮음·중간·높음"
-check "TASK-88#2 우선순위가 정해진 값이 아니면 실패한다" t88_bites '^(\| S6 \|.*\| 낮음 \| )3 \|$' '\1급함 |' "우선순위는 1·2·3"
-check "TASK-88#2 단위 규칙 칸과 격차 행 후보 칸이 어긋나면 실패한다" t88_bites '^(\| S6 \|[^|]*\| )MK-3' '\1MK-2' "후보 칸에 S6 가 없다"
+check "TASK-88#2 지킬 테스트 파일이 없으면 실패한다" t88_bites "$P_SH_TEST" '\1`scripts/test/nothere_test.sh`' "지킬 테스트 파일이 없다"
+check "TASK-88#2 위험이 정해진 값이 아니면 실패한다" t88_bites '^(\| S[0-9][-0-9]* \|.*\| )(낮음|중간|높음) (\| [123] \|)$' '\1모름 \3' "위험은 낮음·중간·높음"
+check "TASK-88#2 우선순위가 정해진 값이 아니면 실패한다" t88_bites '^(\| S[0-9][-0-9]* \|.*\| (?:낮음|중간|높음) \| )[123] \|$' '\1급함 |' "우선순위는 1·2·3"
+check "TASK-88#2 단위 규칙 칸과 격차 행 후보 칸이 어긋나면 실패한다" t88_bites "$P_SH_RULE" '\1MK-2' "의 격차 행 후보 칸에 S"
 check "TASK-88#3 도구 제안의 한계 칸을 비우면 실패한다" t88_bites '^(\| shfmt \|[^|]*\|[^|]*\|[^|]*\| )[^|]+\|' '\1 |' "'한계 (Limit)' 칸이 비었다"
 check "TASK-88#3 도구 제안 표 머리가 Why·How·Verify·Limit 가 아니면 실패한다" t88_bites '\| 한계 \(Limit\) \|' '| 비고 |' "새 도구 제안: 표 머리가"
-check "TASK-88#1 격차가 0 인데 수로 적으면 실패한다" t88_bites '^\| MK-3 \| 3 변수' '| MK-3 | 0 변수' "격차가 0 이면 '격차 없음' 으로 적는다"
+check "TASK-88#1 격차가 0 인데 수로 적으면 실패한다" t88_bites "$P_GAP_NUM" '\g<1>0 ' "격차가 0 이면 '격차 없음' 으로 적는다"
 # shellcheck disable=SC2016 # 백틱은 마크다운 글자다 — 펼치지 않는다
-check "TASK-88#1 잰 명령이 읽기 도구로 시작하지 않으면(예: true) 실패한다" t88_bites '^(\| MK-3 \|[^|]*\| )`[^`]*`' '\1`true`' "잰 명령은"
+check "TASK-88#1 잰 명령이 읽기 도구로 시작하지 않으면(예: true) 실패한다" t88_bites "$P_GAP_CMD" '\1`true`' "잰 명령은"
 check "TASK-88#1 어느 행도 가리키지 않는 잰 명령 블록이 있으면 실패한다" t88_bites '^(\| SH-6 \|[^|]*\| )명령 M-1' '\1명령 M-2' "M-1: 어느 격차 행도 가리키지 않는 잰 명령이다"
 # shellcheck disable=SC2016 # 백틱은 마크다운 글자다 — 펼치지 않는다
-check "TASK-88#2 지킬 테스트가 테스트 파일이 아니면(README.md) 실패한다" t88_bites '^(\| S6 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`README.md`' "지킬 테스트는 scripts/test/*_test.sh 여야 한다"
+check "TASK-88#2 지킬 테스트가 테스트 파일이 아니면(README.md) 실패한다" t88_bites "$P_SH_TEST" '\1`README.md`' "지킬 테스트는 scripts/test/*_test.sh 여야 한다"
 check "TASK-88#3 도구 소절에 '없음' 줄이 있어도 표는 검사한다" t88_bites '^(\| 도구 \|.*\n\|---.*\n)(\| ShellCheck[^|]*\|[^|]*\|[^|]*\|[^|]*\| )[^|]+\|' '없음\n\1\2 |' "'한계 (Limit)' 칸이 비었다"
-check "TASK-89#2 셸·Make 절 단위가 다른 영역 머리글(B1)이면 실패한다" t88_bites '^\| S6 \|' '| B1 |' "ID 는 S<n>"
+check "TASK-89#2 셸·Make 절 단위가 다른 영역 머리글(B1)이면 실패한다" t88_bites '^\| S[0-9][-0-9]* \|' '| B1 |' "ID 는 S<n>"
 # shellcheck disable=SC2016 # 백틱은 마크다운 글자다 — 펼치지 않는다
-check "TASK-89#2 셸·Make 절 단위가 Java 테스트를 지킬 테스트로 적으면 실패한다" t88_bites '^(\| S6 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`backend/src/test/java/com/example/board/HealthEndpointTest.java`' "지킬 테스트는 scripts/test/*_test.sh 여야 한다"
+check "TASK-89#2 셸·Make 절 단위가 Java 테스트를 지킬 테스트로 적으면 실패한다" t88_bites "$P_SH_TEST" '\1`backend/src/test/java/com/example/board/HealthEndpointTest.java`' "지킬 테스트는 scripts/test/*_test.sh 여야 한다"
 check "TASK-88#3 셸 도구 설정 파일(.shellcheckrc·.editorconfig)이 저장소에 없다" t88_no_tool_config
 check "TASK-88#3 도구 설정 파일 검사는 .shellcheckrc 를 잡고 비슷한 이름은 넘긴다" t88_no_tool_config_bites
 
@@ -953,7 +963,7 @@ check "TASK-90#2 지킬 테스트가 화면 코드면 실패한다" t90_bites '^
 # shellcheck disable=SC2016 # 백틱은 마크다운 글자다 — 펼치지 않는다
 check "TASK-90#2 지킬 테스트 경로에 .. 가 있으면 실패한다" t90_bites '^(\| F1 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`frontend/src/../src/app/page.test.tsx`' "지킬 테스트는 scripts/test/*_test.sh 나 frontend/src/**/*.test.ts(x)·frontend/e2e/*.spec.ts 여야 한다"
 # shellcheck disable=SC2016 # 백틱은 마크다운 글자다 — 펼치지 않는다
-check "TASK-90#2 셸·Make 절 단위는 프론트 테스트를 지킬 테스트로 받지 않는다" t88_bites '^(\| S6 \|[^|]*\|[^|]*\|[^|]*\| )`[^`]*`' '\1`frontend/src/app/page.test.tsx`' "지킬 테스트는 scripts/test/*_test.sh 여야 한다"
+check "TASK-90#2 셸·Make 절 단위는 프론트 테스트를 지킬 테스트로 받지 않는다" t88_bites "$P_SH_TEST" '\1`frontend/src/app/page.test.tsx`' "지킬 테스트는 scripts/test/*_test.sh 여야 한다"
 check "TASK-90#2 프론트 격차 행이 단위 표에 없는 후보를 가리키면 실패한다" t90_bites '^(\| RE-5 \|.*\| )F1 \|$' '\1F99 |' "후보 단위 F99 가 단위 표에 없다"
 check "TASK-90#3 프론트 도구 제안의 한계 칸을 비우면 실패한다" t90_bites '^(\| prettier-plugin-tailwindcss[^|]*\|[^|]*\|[^|]*\|[^|]*\| )[^|]+\|' '\1 |' "'한계 (Limit)' 칸이 비었다"
 check "TASK-90#3 프론트 도구 설정 파일(prettier·옛 eslintrc)이 저장소에 없다" t90_no_tool_config
@@ -1108,7 +1118,7 @@ GAP	^(\| SH-8 \|.*) .\| grep -v '/test/'	\1
 GAP	^(\| SH-7 \|.*\| )S8-1, S8-2 \|$	\1S4, S8-1, S8-2 |
 GAP	^(    if "/test/" in f) or re\.search.*\):$	\1:
 GAP	^    if "/test/" in f:\n        continue.*\n
-GAP	^(\| S6 \|)	| S4 | 결정 | SH-6 | 2 | `scripts/test/conventions_test.sh` | 낮음 | 1 |\n\1
+GAP	^(\| S[0-9][-0-9]* \|)	| S4 | 결정 | SH-6 | 2 | `scripts/test/conventions_test.sh` | 낮음 | 1 |\n\1
 EOF
   return 0  # 반복문의 마지막 '… && { … }' 가 짧게 끊긴 1 이 함수 값이 되지 않게
 }

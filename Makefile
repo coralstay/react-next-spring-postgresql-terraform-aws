@@ -4,7 +4,7 @@
 # 로컬 실행 타깃에서도 이미 정의된 변수(환경변수, make 명령줄 변수)는 덮지 않는다 — make dev-db POSTGRES_PORT=5433 이 파일 값보다 우선한다
 # (scripts/local-env.sh: 정의되지 않은 키만 export 문으로 출력). 셸 문법으로 읽으므로 값에 공백·특수문자가 있으면 따옴표로 감싸고,
 # 문법 오류면 타깃이 실패한다. compose(podman compose 의 docker-compose 공급자)는 같은 디렉터리의 .env 를 스스로도 읽지만 셸 환경변수가 우선한다.
-LOCAL_ENV = local_env="$$(./scripts/local-env.sh .env)" && eval "$$local_env" &&
+local_env = local_env="$$(./scripts/local-env.sh .env)" && eval "$$local_env" &&
 
 .PHONY: help test test-unit test-slice test-integration test-contract contract-update test-e2e test-nfr test-platform test-mutation test-coverage vm-create vm-start vm-stop vm-status vm-ssh vm-authorize k8s-up k8s-profile k8s-smoke k8s-stop k8s-down k8s-status dev-db dev-storage dev-db-down backend-run backend-test backend-build frontend-install frontend-dev frontend-test frontend-build \
 	deploy deploy-backend deploy-frontend put-secrets tf-outputs smoke e2e diagrams cost cost-diff sonar-up sonar-down sonar-status sonar-scan
@@ -54,10 +54,10 @@ test-coverage: ## 커버리지 하한 강제: 백엔드 JaCoCo LINE·BRANCH + �
 PROFILES ?=
 
 k8s-up: ## VM 안 k3s 시작(없으면 고정 버전 설치) + 프로필(기본 core: Postgres·MinIO·backend). PROFILES=core,... FORCE=1 SKIP_BUILD=1
-	$(LOCAL_ENV) PROFILES="$(PROFILES)" ./scripts/k8s.sh up
+	$(local_env) PROFILES="$(PROFILES)" ./scripts/k8s.sh up
 
 k8s-profile: ## 켤 프로필만 남기고 나머지는 리소스·PVC 삭제(메모리 회수): make k8s-profile PROFILES=core
-	$(LOCAL_ENV) PROFILES="$(PROFILES)" ./scripts/k8s.sh profile
+	$(local_env) PROFILES="$(PROFILES)" ./scripts/k8s.sh profile
 
 k8s-smoke: ## VM 안에서 ServiceLB + Traefik 으로 /api/actuator/health 가 UP 인지 (Host: board.local, 맥에서는 맥에서도)
 	./scripts/k8s.sh smoke
@@ -73,19 +73,19 @@ k8s-status: ## k3s 상태·켜진 프로필·pod·VM 메모리
 
 # --- 로컬 DB·저장소 (TASK-36#9). 맥에는 컨테이너 런타임이 없다 — 맥이면 Rocky 개발 VM 안 podman compose 로 돌고 포트는 VM IP 에 열린다.
 # backend-run 은 env 파일 다음에 dev-stack.sh host-env 를 읽어, localhost 로 적힌 DB·MinIO 주소를 VM IP 로 바꿔 붙는다(맥에서만)
-DEV_HOST_ENV = dev_host_env="$$(./scripts/dev-stack.sh host-env)" && eval "$$dev_host_env" &&
+dev_host_env = dev_host_env="$$(./scripts/dev-stack.sh host-env)" && eval "$$dev_host_env" &&
 
 dev-db: ## 로컬 PostgreSQL 기동 (맥이면 VM 안 podman compose, <VM IP>:5432)
-	$(LOCAL_ENV) ./scripts/dev-stack.sh db
+	$(local_env) ./scripts/dev-stack.sh db
 
 dev-storage: ## 로컬 첨부 저장소 MinIO 기동 + 버킷 준비 (맥이면 VM 안, http://<VM IP>:9000, 콘솔 :9001)
-	$(LOCAL_ENV) ./scripts/dev-stack.sh storage
+	$(local_env) ./scripts/dev-stack.sh storage
 
 dev-db-down: ## 로컬 PostgreSQL·MinIO 중지 (맥이면 VM 안)
-	$(LOCAL_ENV) ./scripts/dev-stack.sh down
+	$(local_env) ./scripts/dev-stack.sh down
 
 backend-run: ## 백엔드 실행 (http://localhost:8080/api, 맥이면 VM 의 DB·MinIO 에 붙는다)
-	$(LOCAL_ENV) $(DEV_HOST_ENV) cd backend && ./gradlew bootRun
+	$(local_env) $(dev_host_env) cd backend && ./gradlew bootRun
 
 # gradle test·build 는 Testcontainers 를 띄운다 — 떠 있는 k3s 를 먼저 멈춘다(TASK-36#6, 5GB VM)
 # TASK-64#5 맥에는 컨테이너 런타임이 없다 — 맥이면 사전 검사 후 Rocky 개발 VM 안에서 같은 타깃을 돌린다(scripts/vm.sh run)
@@ -125,7 +125,7 @@ frontend-install: ## 프론트 의존성 설치 (npm ci. frontend-* 타깃은 lo
 
 frontend-dev: ## 프론트 개발 서버 (http://localhost:3000)
 	./scripts/frontend-deps.sh
-	$(LOCAL_ENV) cd frontend && npm run dev
+	$(local_env) cd frontend && npm run dev
 
 frontend-test: ## 프론트 테스트
 	./scripts/frontend-deps.sh
@@ -170,18 +170,18 @@ e2e: ## Playwright E2E: 로컬 스택(compose·백엔드·next dev)을 띄워 ch
 
 # --- 배포 (TASK-17). CI(deploy.yml)와 같은 스크립트를 쓴다. 대상 값은 terraform output(infra/main)에서 읽는다(scripts/tf-outputs.sh).
 # DRY_RUN=1 이면 aws·docker 명령을 출력만 한다. 예: make deploy DRY_RUN=1
-TF_OUTPUTS := ./scripts/tf-outputs.sh --
+tf_outputs := ./scripts/tf-outputs.sh --
 SECRETS_FILE ?= deploy/secrets.local.txt
 PUT_SECRETS_FLAGS ?=
 
 deploy: deploy-backend deploy-frontend ## 운영 배포: 백엔드 이미지 → EC2 → 프론트 (CI 와 같은 스크립트)
 
 deploy-backend: ## 백엔드 이미지 빌드·ECR push(arm64) + EC2 배포(SSM, 헬스·롤백)
-	$(TF_OUTPUTS) ./scripts/build-backend.sh
-	$(TF_OUTPUTS) ./scripts/deploy-backend.sh
+	$(tf_outputs) ./scripts/build-backend.sh
+	$(tf_outputs) ./scripts/deploy-backend.sh
 
 deploy-frontend: ## 프론트 빌드 + S3 sync + CloudFront invalidation
-	$(TF_OUTPUTS) ./scripts/deploy-frontend.sh
+	$(tf_outputs) ./scripts/deploy-frontend.sh
 
 put-secrets: ## SSM /board/prod 에 앱 env 넣기 (SECRETS_FILE=deploy/secrets.local.txt, 처음엔 PUT_SECRETS_FLAGS=--generate-missing)
 	./scripts/put-secrets.sh $(PUT_SECRETS_FLAGS) $(SECRETS_FILE)

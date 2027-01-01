@@ -41,7 +41,7 @@ updated_date: '2027-01-01'
 | SH-13 | 격차 없음(SC2006 0건 — 백틱은 문자열·주석 안 마크다운뿐) | `git ls-files -z '*.sh' \| xargs -0 shellcheck -x -f gcc -i SC2006 \| grep -c SC2006` | 없음 |
 | SH-14 | 806 줄(40 파일이 `[ … ]` 를 쓴다 — 한 줄에 여럿이어도 1 · `[[ … ]]` 는 26 줄 · 그중 `sh -c`·ssh·원격 명령 문자열 안으로 보이는 47 줄은 POSIX `sh`(CI 의 dash)라 `[[` 로 못 바꾼다 · 명령 인자로 쓰는 `test …` 는 세지 않는다) | 명령 M-4 | S7-1, S7-2, S7-3, S7-4, S7-5, S7-6 |
 | SH-15 | 격차 없음(TASK-96 이 2027-01-01 에 `for x in $VAR` 로 쪼개던 8 곳 — `PASS_VARS` 둘 · `SHARE_OVERLAYS` 둘 · `VM_OVERLAY_DIRS` · `MUT_CORE` · `local-env.sh` 의 `keys` · `k8s.sh` 의 `ws` — 을 배열과 `"${arr[@]}"` 로 바꿨다, ssh 로 보내는 `VM_OVERLAY_DIRS` 는 원소마다 `vm_q` 로 따옴표 친다 · `repo_test.sh` 가 지킨다 · 테스트의 가짜 명령이 환경 변수(`FAKE_*`)로 받는 목록 7 곳 — `${FAKE_PVS:-}` 처럼 기본값을 단 꼴이라 잰 명령에 잡히지 않는다 — 은 환경 변수 경계라 배열로 못 바꿔 그대로 둔다) | `git ls-files -z '*.sh' \| xargs -0 grep -nE 'for +[a-z_]+ +in +\$\{?[A-Za-z_]+\}? *(;\|$)' \| wc -l` | 없음 |
-| SH-16 | 격차 없음(저장소 결정 decision-13 — `Makefile` 의 `LOCAL_ENV`·`DEV_HOST_ENV` 가 저장소 스크립트의 따옴표 친 `export` 출력을 `eval` 하는 2 곳과, 테스트 3 줄의 `eval` 4 번(스크립트 일부를 꺼내 시험 2 · 스크립트 출력이 `eval` 로 바르게 읽히는지 시험 2)만 있다 · TASK-95 가 2027-01-01 커밋 `d2712a2` 위에서 다시 쟀다) | 명령 M-5 | 없음 |
+| SH-16 | 격차 없음(저장소 결정 decision-13 — `Makefile` 의 `local_env`·`dev_host_env` 가 저장소 스크립트의 따옴표 친 `export` 출력을 `eval` 하는 2 곳과, 테스트 3 줄의 `eval` 4 번(스크립트 일부를 꺼내 시험 2 · 스크립트 출력이 `eval` 로 바르게 읽히는지 시험 2)만 있다 · TASK-95 가 2027-01-01 커밋 `d2712a2` 위에서 다시 쟀다) | 명령 M-5 | 없음 |
 | SH-17 | 격차 없음(TASK-92 에서 `deploy_test.sh` 의 shellcheck 대상을 glob 에서 `git ls-files '*.sh'` 로 넓혔다 — 예전 glob 밖이던 `deploy/rocky/*.sh` 2 · `scripts/ci/*.sh` 1 · `infra/platform/modules/k3s_node/files/*.sh` 2 도 이제 돈다. 명령은 shellcheck 대상이 git ls-files 로 뽑히는지 본다 — 1 이면 격차 없음) | `grep -c "git ls-files --cached --others --exclude-standard '\*.sh'" scripts/test/deploy_test.sh` | 없음 |
 | SH-18 | 격차 없음(저장소 전체에서 끄는 `.shellcheckrc`·`-e` 옵션 0, 지시문 28 개는 모두 줄 위 지시문) | `git ls-files '.shellcheckrc' '*/.shellcheckrc' \| wc -l; grep -rnE 'shellcheck [^#]*(-e \|--exclude)' scripts .github Makefile \| wc -l` | 없음 |
 | SH-19 | 격차 없음(표본에서 오류는 모두 `die`·`>&2` · 테스트의 `FAIL` 줄은 검사 보고라 표준 출력이 맞다 · 오류 낱말을 찍는데 `>&2` 가 없는 줄 3 개는 `sonar_test.sh` 가짜 서버의 JSON 응답 2 개와 `tools_test.sh` 검사 실패 이유 1 개 — 검사 보고) | 표본: `scripts/k8s.sh`, `scripts/cost-guard.sh`, `deploy/rocky/install.sh`, `scripts/_vm.sh`, `scripts/test/repo_test.sh` | 없음 |
@@ -49,10 +49,10 @@ updated_date: '2027-01-01'
 | SH-21 | 격차 없음(`set -e` 를 켠 25 파일 중 표본 3 개에서 조건·`\|\|` 안 실패를 직접 확인한다 — 테스트 파일은 `set -uo pipefail` 로 `-e` 를 쓰지 않는다) | 표본: `scripts/k8s.sh`, `scripts/cost-guard.sh`, `deploy/rocky/install.sh` | 없음 |
 | SH-22 | 7 곳(ShellCheck 0.12 에서만 잡히는 `scripts/test/tools_test.sh` 의 SC2115 — `scripts/k8s.sh:148` 의 SC2337 은 TASK-92 에서 `<<<` 로 고쳤다) | `git ls-files -z '*.sh' \| xargs -0 shellcheck -x -f gcc -i SC2337,SC2115 \| grep -cE 'SC2337\|SC2115'` | S9 |
 | SH-23 | 격차 없음(코드 들여쓰기는 모두 빈칸 짝수 칸 · 탭 11 줄은 `vm_test.sh` 의 `<<'EOF'` 표본 데이터, 홀수 칸은 여러 줄 문자열 안·`\` 로 이은 줄의 세로 맞춤·히어독 안 파이썬이라 뺐다 · `shfmt -i 2` 로 보면 41 파일에 차이가 있지만 들여쓰기 밖 모양) | 명령 M-6 | 없음 |
-| SH-24 | 255 줄(저장소 결정 decision-12 의 상한 160 자 넘음, 29 파일 · 그중 주석 37 줄 — 관례의 80 자 기준이면 3799 줄 · TASK-94 가 2026-12-31 에 다시 쟀다, S10 단위가 끝날 때마다 후보 칸에서 그 단위를 뺀다) | 명령 M-7 | S10-1, S10-2, S10-3, S10-4 |
+| SH-24 | 253 줄(저장소 결정 decision-12 의 상한 160 자 넘음, 29 파일 · 그중 주석 38 줄 — TASK-97 이 2027-01-01 에 다시 쟀다 · 관례의 80 자 기준이면 3799 줄은 TASK-94 가 2026-12-31 에 잰 값, S10 단위가 끝날 때마다 후보 칸에서 그 단위를 뺀다) | 명령 M-7 | S10-1, S10-2, S10-3, S10-4 |
 | MK-1 | 격차 없음(타깃 48 개 모두 `.PHONY`, `.PHONY` 에만 있는 이름도 0) | 명령 M-8 | 없음 |
 | MK-2 | 격차 없음(기본 목표가 첫 타깃 `help` — 타깃 목록을 보여 주는 뜻한 대로) | `make -qp 2>/dev/null \| grep '^.DEFAULT_GOAL'` | 없음 |
-| MK-3 | 3 변수(명령 줄에서 덮어쓰지 않는 내부 변수가 대문자: `LOCAL_ENV`·`DEV_HOST_ENV`·`TF_OUTPUTS`) | `grep -cE '^[A-Z_]+ *:?= ' Makefile` | S6 |
+| MK-3 | 격차 없음(TASK-97 이 2027-01-01 에 내부 변수 `LOCAL_ENV`·`DEV_HOST_ENV`·`TF_OUTPUTS` 를 `local_env`·`dev_host_env`·`tf_outputs` 로 바꿨다 — 대문자는 명령 줄에서 덮어쓰는 `?=` 변수만, `repo_test.sh` 가 지킨다) | `grep -cE '^[A-Z_]+ *:?= ' Makefile` | 없음 |
 | MK-4 | 격차 없음(`?=` 는 사용자가 덮어쓰는 값 6 개, `=` 는 레시피에서 펼칠 조각 2 개, `:=` 는 상수 1 개) | 표본: `Makefile` | 없음 |
 | MK-5 | 격차 없음(`cd` 를 쓰는 레시피 줄 6 개 모두 같은 줄(또는 `\` 로 이은 한 논리 줄)에서 `&&` 로 잇는다) | `grep -nE '^[[:blank:]]+([^@]*[^a-z])?cd ' Makefile` | 없음 |
 | MK-6 | 격차 없음(파일을 만드는 규칙이 없다 — 모든 타깃이 `.PHONY`) | 명령 M-8 | 없음 |
@@ -197,11 +197,10 @@ PY
 
 ### 리팩토링 후보 단위
 
-우선순위 1 = 먼저(값이 크고 위험이 낮거나, 뒤 단위의 범위를 정한다), 3 = 나중(크고 기계적이거나 결정을 기다린다). S1 은 TASK-92(2026-12-28), S2 는 TASK-93(2026-12-31), S5 는 TASK-96(2027-01-01)이 했다. S3 은 TASK-94(2026-12-31)가 decision-12 로 정했다(SH-1·SH-2·SH-4 는 결정으로 남기고, SH-24 는 160자 상한 — 그 몫이 S10-1~S10-4). S4 는 TASK-95(2027-01-01)가 decision-13 으로 정했다(SH-9·SH-16 은 결정으로 남기고, SH-6 은 실행·라이브러리 함수만 — 그 몫이 S11-1~S11-3, SH-7·SH-8·SH-10 은 실행 스크립트만 — 그 몫이 S8-1~S8-3). 결정 단위(S3·S4)는 코드를 바꾸지 않고 저장소 결정을 남겨 관례 문서의 "저장소 결정과 부딪히는 관례"에 올렸다 — 결정이 관례를 따르기로 한 몫은 리팩토링 단위로 열었다.
+우선순위 1 = 먼저(값이 크고 위험이 낮거나, 뒤 단위의 범위를 정한다), 3 = 나중(크고 기계적이거나 결정을 기다린다). S1 은 TASK-92(2026-12-28), S2 는 TASK-93(2026-12-31), S5 는 TASK-96(2027-01-01), S6 은 TASK-97(2027-01-01)이 했다. S3 은 TASK-94(2026-12-31)가 decision-12 로 정했다(SH-1·SH-2·SH-4 는 결정으로 남기고, SH-24 는 160자 상한 — 그 몫이 S10-1~S10-4). S4 는 TASK-95(2027-01-01)가 decision-13 으로 정했다(SH-9·SH-16 은 결정으로 남기고, SH-6 은 실행·라이브러리 함수만 — 그 몫이 S11-1~S11-3, SH-7·SH-8·SH-10 은 실행 스크립트만 — 그 몫이 S8-1~S8-3). 결정 단위(S3·S4)는 코드를 바꾸지 않고 저장소 결정을 남겨 관례 문서의 "저장소 결정과 부딪히는 관례"에 올렸다 — 결정이 관례를 따르기로 한 몫은 리팩토링 단위로 열었다.
 
 | 단위 | 하는 일 | 규칙 | 예상 파일 수 | 지킬 테스트 | 위험 | 우선순위 |
 |---|---|---|---|---|---|---|
-| S6 | `Makefile` 내부 변수 `LOCAL_ENV`·`DEV_HOST_ENV`·`TF_OUTPUTS` 를 소문자로 바꾼다(decision-13 이 `eval` 을 남겼다) | MK-3 | 2 | `scripts/test/k8s_test.sh`, `scripts/test/repo_test.sh` | 낮음 | 3 |
 | S7-1 | `[ … ]` → `[[ … ]]`: `deploy/`·`infra/`·`scripts/ci/` (6 파일, 42 줄) | SH-14 | 6 | `scripts/test/deploy_test.sh`, `scripts/test/k8s_test.sh`, `scripts/test/cost_test.sh`, `scripts/test/platform_test.sh`, `scripts/test/vm_test.sh` | 중간 | 3 |
 | S7-2 | `[ … ]` → `[[ … ]]`: 라이브러리 `scripts/_*.sh` (6 파일, 120 줄) | SH-14 | 6 | `scripts/test/vm_test.sh`, `scripts/test/k8s_test.sh`, `scripts/test/sonar_test.sh` | 중간 | 3 |
 | S7-3 | `[ … ]` → `[[ … ]]`: `scripts/[a-k]*.sh` (10 파일, 83 줄) | SH-14 | 10 | `scripts/test/deploy_test.sh`, `scripts/test/cost_test.sh`, `scripts/test/k8s_test.sh` | 중간 | 3 |

@@ -14,7 +14,7 @@
 #   down      둘 다 내림(볼륨은 남는다)
 #   host-env  (맥) VM 이 켜져 있으면 DB_URL·UPLOADS_ENDPOINT·UPLOADS_PUBLIC_BASE_PATH 의 localhost·127.0.0.1 을 VM IP 로 바꾼 export 문.
 #             DB_URL 이 없으면 기본(jdbc:postgresql://localhost:<POSTGRES_PORT>/<POSTGRES_DB>)을 바꿔 낸다. 다른 주소·리눅스는 아무것도 내지 않는다.
-#             make backend-run 이 env 파일(LOCAL_ENV) 다음에 eval 한다 — 맥의 백엔드가 VM 의 PostgreSQL·MinIO 에 붙는다.
+#             make backend-run 이 env 파일(local_env) 다음에 eval 한다 — 맥의 백엔드가 VM 의 PostgreSQL·MinIO 에 붙는다.
 # 맥에서 db·storage·down 은 vm_proxy_if_mac(VM 사전 검사·신원 확인·잠금·rsync)으로 VM 안 make dev-<…> 를 돌린다. 포트는 VM 의 모든 주소에
 # 열린다(rootless Podman, VM 방화벽 없음) — 맥에서 <VM IP>:5432·:9000·:9001 로 닿는다. 비밀이 아닌 PASS_VARS 만 명령줄로 넘기고,
 # 비밀값(POSTGRES_PASSWORD·MINIO_ROOT_PASSWORD)은 VM 의 env 파일(/repo/.env — rsync 가 보내지 않는다)이나 로컬 기본값을 쓴다.
