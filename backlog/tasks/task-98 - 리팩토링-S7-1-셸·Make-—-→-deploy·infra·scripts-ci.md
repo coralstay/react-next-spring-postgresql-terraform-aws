@@ -1,11 +1,11 @@
 ---
 id: TASK-98
 title: '[리팩토링] S7-1 셸·Make — [ ] → [[ ]] deploy·infra·scripts/ci'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-28T06:44:00Z'
-updated_date: '2027-01-01T18:52:00Z'
+updated_date: '2027-01-01T19:03:00Z'
 labels:
   - quality
   - refactor
