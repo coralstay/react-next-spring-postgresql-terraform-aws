@@ -1,11 +1,11 @@
 ---
 id: TASK-97
 title: '[리팩토링] S6 셸·Make — Makefile 내부 변수 소문자로'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-28T06:44:00Z'
-updated_date: '2027-01-01T07:19:00Z'
+updated_date: '2027-01-01T07:51:00Z'
 labels:
   - quality
   - refactor
