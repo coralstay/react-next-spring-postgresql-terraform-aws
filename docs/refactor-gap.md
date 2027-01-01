@@ -39,7 +39,7 @@ updated_date: '2027-01-01'
 | SH-11 | 격차 없음(SC2155 0건) | `git ls-files -z '*.sh' \| xargs -0 shellcheck -x -f gcc -i SC2155 \| grep -c SC2155` | 없음 |
 | SH-12 | 격차 없음(TASK-96 이 2027-01-01 에 빈칸으로 이은 목록을 배열로 바꿔 `# shellcheck disable=SC2086` 10 곳을 걷었다 — `repo_test.sh` 가 지킨다) | `git ls-files -z '*.sh' \| xargs -0 grep -o 'disable=[A-Z0-9,]*SC2086' \| wc -l` | 없음 |
 | SH-13 | 격차 없음(SC2006 0건 — 백틱은 문자열·주석 안 마크다운뿐) | `git ls-files -z '*.sh' \| xargs -0 shellcheck -x -f gcc -i SC2006 \| grep -c SC2006` | 없음 |
-| SH-14 | 806 줄(40 파일이 `[ … ]` 를 쓴다 — 한 줄에 여럿이어도 1 · `[[ … ]]` 는 26 줄 · 그중 `sh -c`·ssh·원격 명령 문자열 안으로 보이는 47 줄은 POSIX `sh`(CI 의 dash)라 `[[` 로 못 바꾼다 · 명령 인자로 쓰는 `test …` 는 세지 않는다) | 명령 M-4 | S7-1, S7-2, S7-3, S7-4, S7-5, S7-6 |
+| SH-14 | 795 줄(34 파일이 `[ … ]` 를 쓴다 — 한 줄에 여럿이어도 1 · `[[ … ]]` 는 71 줄 · TASK-98 이 2027-01-02 에 다시 쟀다(바꾸기 전 837 줄 · 40 파일 — 측정 뒤 테스트가 늘었다, S7-1 몫 42 줄을 바꿨다) · 그중 `sh -c`·ssh·원격 명령 문자열 안으로 보이는 47 줄은 POSIX `sh`(CI 의 dash)라 `[[` 로 못 바꾼다 · 명령 인자로 쓰는 `test …` 는 세지 않는다) | 명령 M-4 | S7-2, S7-3, S7-4, S7-5, S7-6 |
 | SH-15 | 격차 없음(TASK-96 이 2027-01-01 에 `for x in $VAR` 로 쪼개던 8 곳 — `PASS_VARS` 둘 · `SHARE_OVERLAYS` 둘 · `VM_OVERLAY_DIRS` · `MUT_CORE` · `local-env.sh` 의 `keys` · `k8s.sh` 의 `ws` — 을 배열과 `"${arr[@]}"` 로 바꿨다, ssh 로 보내는 `VM_OVERLAY_DIRS` 는 원소마다 `vm_q` 로 따옴표 친다 · `repo_test.sh` 가 지킨다 · 테스트의 가짜 명령이 환경 변수(`FAKE_*`)로 받는 목록 7 곳 — `${FAKE_PVS:-}` 처럼 기본값을 단 꼴이라 잰 명령에 잡히지 않는다 — 은 환경 변수 경계라 배열로 못 바꿔 그대로 둔다) | `git ls-files -z '*.sh' \| xargs -0 grep -nE 'for +[a-z_]+ +in +\$\{?[A-Za-z_]+\}? *(;\|$)' \| wc -l` | 없음 |
 | SH-16 | 격차 없음(저장소 결정 decision-13 — `Makefile` 의 `local_env`·`dev_host_env` 가 저장소 스크립트의 따옴표 친 `export` 출력을 `eval` 하는 2 곳과, 테스트 3 줄의 `eval` 4 번(스크립트 일부를 꺼내 시험 2 · 스크립트 출력이 `eval` 로 바르게 읽히는지 시험 2)만 있다 · TASK-95 가 2027-01-01 커밋 `d2712a2` 위에서 다시 쟀다) | 명령 M-5 | 없음 |
 | SH-17 | 격차 없음(TASK-92 에서 `deploy_test.sh` 의 shellcheck 대상을 glob 에서 `git ls-files '*.sh'` 로 넓혔다 — 예전 glob 밖이던 `deploy/rocky/*.sh` 2 · `scripts/ci/*.sh` 1 · `infra/platform/modules/k3s_node/files/*.sh` 2 도 이제 돈다. 명령은 shellcheck 대상이 git ls-files 로 뽑히는지 본다 — 1 이면 격차 없음) | `grep -c "git ls-files --cached --others --exclude-standard '\*.sh'" scripts/test/deploy_test.sh` | 없음 |
@@ -197,11 +197,10 @@ PY
 
 ### 리팩토링 후보 단위
 
-우선순위 1 = 먼저(값이 크고 위험이 낮거나, 뒤 단위의 범위를 정한다), 3 = 나중(크고 기계적이거나 결정을 기다린다). S1 은 TASK-92(2026-12-28), S2 는 TASK-93(2026-12-31), S5 는 TASK-96(2027-01-01), S6 은 TASK-97(2027-01-01)이 했다. S3 은 TASK-94(2026-12-31)가 decision-12 로 정했다(SH-1·SH-2·SH-4 는 결정으로 남기고, SH-24 는 160자 상한 — 그 몫이 S10-1~S10-4). S4 는 TASK-95(2027-01-01)가 decision-13 으로 정했다(SH-9·SH-16 은 결정으로 남기고, SH-6 은 실행·라이브러리 함수만 — 그 몫이 S11-1~S11-3, SH-7·SH-8·SH-10 은 실행 스크립트만 — 그 몫이 S8-1~S8-3). 결정 단위(S3·S4)는 코드를 바꾸지 않고 저장소 결정을 남겨 관례 문서의 "저장소 결정과 부딪히는 관례"에 올렸다 — 결정이 관례를 따르기로 한 몫은 리팩토링 단위로 열었다.
+우선순위 1 = 먼저(값이 크고 위험이 낮거나, 뒤 단위의 범위를 정한다), 3 = 나중(크고 기계적이거나 결정을 기다린다). S1 은 TASK-92(2026-12-28), S2 는 TASK-93(2026-12-31), S5 는 TASK-96(2027-01-01), S6 은 TASK-97(2027-01-01), S7-1 은 TASK-98(2027-01-02)이 했다. S3 은 TASK-94(2026-12-31)가 decision-12 로 정했다(SH-1·SH-2·SH-4 는 결정으로 남기고, SH-24 는 160자 상한 — 그 몫이 S10-1~S10-4). S4 는 TASK-95(2027-01-01)가 decision-13 으로 정했다(SH-9·SH-16 은 결정으로 남기고, SH-6 은 실행·라이브러리 함수만 — 그 몫이 S11-1~S11-3, SH-7·SH-8·SH-10 은 실행 스크립트만 — 그 몫이 S8-1~S8-3). 결정 단위(S3·S4)는 코드를 바꾸지 않고 저장소 결정을 남겨 관례 문서의 "저장소 결정과 부딪히는 관례"에 올렸다 — 결정이 관례를 따르기로 한 몫은 리팩토링 단위로 열었다.
 
 | 단위 | 하는 일 | 규칙 | 예상 파일 수 | 지킬 테스트 | 위험 | 우선순위 |
 |---|---|---|---|---|---|---|
-| S7-1 | `[ … ]` → `[[ … ]]`: `deploy/`·`infra/`·`scripts/ci/` (6 파일, 42 줄) | SH-14 | 6 | `scripts/test/deploy_test.sh`, `scripts/test/k8s_test.sh`, `scripts/test/cost_test.sh`, `scripts/test/platform_test.sh`, `scripts/test/vm_test.sh` | 중간 | 3 |
 | S7-2 | `[ … ]` → `[[ … ]]`: 라이브러리 `scripts/_*.sh` (6 파일, 120 줄) | SH-14 | 6 | `scripts/test/vm_test.sh`, `scripts/test/k8s_test.sh`, `scripts/test/sonar_test.sh` | 중간 | 3 |
 | S7-3 | `[ … ]` → `[[ … ]]`: `scripts/[a-k]*.sh` (10 파일, 83 줄) | SH-14 | 10 | `scripts/test/deploy_test.sh`, `scripts/test/cost_test.sh`, `scripts/test/k8s_test.sh` | 중간 | 3 |
 | S7-4 | `[ … ]` → `[[ … ]]`: `scripts/[l-z]*.sh` (6 파일, 57 줄) | SH-14 | 6 | `scripts/test/deploy_test.sh`, `scripts/test/sonar_test.sh`, `scripts/test/test_layers_test.sh` | 중간 | 3 |

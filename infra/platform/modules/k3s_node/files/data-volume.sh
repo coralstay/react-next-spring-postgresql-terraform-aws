@@ -30,7 +30,7 @@ WAIT_SECS="${WAIT_SECS:-5}"
 log() { echo "==> [data-volume] $*" >&2; }
 die() { echo "ERROR: [data-volume] $*" >&2; exit 1; }
 
-is_block() { [ -b "$1" ]; }
+is_block() { [[ -b "$1" ]]; }
 
 guard_service() {
   local svc="$1" mnt="$2" dir="$SYSTEMD_DIR/$1.d"
@@ -61,7 +61,7 @@ ensure_fs() {
 mount_data() {
   local dev="$1" mnt="$2" uuid
   uuid="$(blkid -s UUID -o value "$dev")"
-  [ -n "$uuid" ] || die "$dev 의 UUID 를 읽지 못했다"
+  [[ -n "$uuid" ]] || die "$dev 의 UUID 를 읽지 못했다"
   mkdir -p "$mnt"
   if ! grep -q "^UUID=$uuid " "$FSTAB"; then
     echo "UUID=$uuid $mnt xfs defaults,nofail,x-systemd.device-timeout=60s 0 2" >>"$FSTAB"
@@ -84,11 +84,11 @@ label_data() {  # ---- 3
 }
 
 main() {
-  [ $# -ge 2 ] || die "사용: $0 <볼륨 ID> <마운트 경로> [서비스...]"
+  [[ $# -ge 2 ]] || die "사용: $0 <볼륨 ID> <마운트 경로> [서비스...]"
   local vol="$1" mnt="$2" svc dev
   shift 2
   for svc in "$@"; do guard_service "$svc" "$mnt"; done
-  [ $# -eq 0 ] || systemctl daemon-reload
+  [[ $# -eq 0 ]] || systemctl daemon-reload
   dev="$(find_device "$vol")" || die "데이터 볼륨 $vol 이 붙지 않았다($BY_ID_DIR) — 다른 장치를 고르지 않는다"
   ensure_fs "$dev"
   mount_data "$dev" "$mnt"
@@ -96,7 +96,7 @@ main() {
   log "$vol($dev) → $mnt"
 }
 
-if [ "${DATA_VOLUME_LIB:-0}" != 1 ]; then main "$@"; fi
+if [[ "${DATA_VOLUME_LIB:-0}" != 1 ]]; then main "$@"; fi
 
 # ======== 노트 ========
 # 1 find_device

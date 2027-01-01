@@ -42,20 +42,20 @@ log() { echo "==> [k3s-install] $*" >&2; }
 die() { echo "ERROR: [k3s-install] $*" >&2; exit 1; }
 
 ENABLE=0
-while [ $# -gt 0 ]; do
+while [[ $# -gt 0 ]]; do
   case "$1" in
     --enable) ENABLE=1; shift ;;
     *) die "모르는 인자: $1 (사용: $0 [--enable])" ;;
   esac
 done
 
-[ "$(id -u)" = 0 ] || die "root 로 실행한다(make k8s-up 이 sudo 로 부른다)"
-[ "$(uname -m)" = aarch64 ] || die "aarch64 만 고정했다(개발 VM·t4g EC2). 지금: $(uname -m)"
-[ "$(getenforce)" = Enforcing ] || die "SELinux 가 Enforcing 이 아니다($(getenforce)) — 끄지 않는다. /etc/selinux/config 를 enforcing 으로 되돌리고 재부팅"  # ---- 2
+[[ "$(id -u)" = 0 ]] || die "root 로 실행한다(make k8s-up 이 sudo 로 부른다)"
+[[ "$(uname -m)" = aarch64 ]] || die "aarch64 만 고정했다(개발 VM·t4g EC2). 지금: $(uname -m)"
+[[ "$(getenforce)" = Enforcing ]] || die "SELinux 가 Enforcing 이 아니다($(getenforce)) — 끄지 않는다. /etc/selinux/config 를 enforcing 으로 되돌리고 재부팅"  # ---- 2
 
 fetch() {  # ---- 3
   local url="$1" sum="$2" out="$3"
-  if [ -f "$out" ] && echo "$sum  $out" | sha256sum -c - >/dev/null 2>&1; then return 0; fi
+  if [[ -f "$out" ]] && echo "$sum  $out" | sha256sum -c - >/dev/null 2>&1; then return 0; fi
   log "받기: $url"
   curl -fsSL --retry 3 -o "$out.part" "$url" || { rm -f "$out.part"; die "받지 못했다: $url"; }
   echo "$sum  $out.part" | sha256sum -c - >/dev/null || { rm -f "$out.part"; die "sha256 불일치: $url (고정 $sum)"; }
@@ -64,8 +64,8 @@ fetch() {  # ---- 3
 
 installed_version() { "$BIN_DIR/k3s" --version 2>/dev/null | awk 'NR == 1 { print $3 }'; }
 
-if [ -f "$STAMP" ] && [ "$(installed_version)" = "$K3S_VERSION" ] && [ -f "$SYSTEMD_DIR/k3s.service" ] \
-  && rpm -q "$K3S_SELINUX_RPM" >/dev/null 2>&1 && [ "$ENABLE" = 0 ]; then  # ---- 4
+if [[ -f "$STAMP" ]] && [[ "$(installed_version)" = "$K3S_VERSION" ]] && [[ -f "$SYSTEMD_DIR/k3s.service" ]] \
+  && rpm -q "$K3S_SELINUX_RPM" >/dev/null 2>&1 && [[ "$ENABLE" = 0 ]]; then  # ---- 4
   log "k3s $K3S_VERSION 이 이미 설치돼 있다 — 바꾸지 않는다"
   exit 0
 fi
@@ -78,7 +78,7 @@ if ! rpm -q "$K3S_SELINUX_RPM" >/dev/null 2>&1; then
   dnf -y -q install "$CACHE_DIR/$K3S_SELINUX_RPM.rpm"
 fi
 
-if [ "$(installed_version)" != "$K3S_VERSION" ]; then
+if [[ "$(installed_version)" != "$K3S_VERSION" ]]; then
   log "k3s $K3S_VERSION 바이너리"
   fetch "$K3S_URL" "$K3S_SHA256" "$CACHE_DIR/k3s-arm64-$K3S_VERSION"
   install -m 0755 "$CACHE_DIR/k3s-arm64-$K3S_VERSION" "$BIN_DIR/k3s"
@@ -95,7 +95,7 @@ mv "$CONFIG_DIR/config.yaml.d/00-board.yaml.tmp" "$CONFIG_DIR/config.yaml.d/00-b
 
 fetch "$K3S_INSTALLER_URL" "$K3S_INSTALLER_SHA256" "$CACHE_DIR/install-$K3S_VERSION.sh"
 installer_env=(INSTALL_K3S_SKIP_DOWNLOAD=true INSTALL_K3S_VERSION="$K3S_VERSION" INSTALL_K3S_SKIP_SELINUX_RPM=true INSTALL_K3S_BIN_DIR="$BIN_DIR")
-if [ "$ENABLE" = 1 ]; then
+if [[ "$ENABLE" = 1 ]]; then
   log "systemd 유닛 + 부팅 때 켜기 + 지금 시작(--enable)"
 else
   installer_env+=(INSTALL_K3S_SKIP_ENABLE=true INSTALL_K3S_SKIP_START=true)  # ---- 6
@@ -103,7 +103,7 @@ else
 fi
 env "${installer_env[@]}" sh "$CACHE_DIR/install-$K3S_VERSION.sh" server
 
-[ "$(installed_version)" = "$K3S_VERSION" ] || die "설치 뒤 k3s 버전이 $K3S_VERSION 이 아니다: $(installed_version)"
+[[ "$(installed_version)" = "$K3S_VERSION" ]] || die "설치 뒤 k3s 버전이 $K3S_VERSION 이 아니다: $(installed_version)"
 : >"$STAMP"
 log "완료: k3s $K3S_VERSION (SELinux Enforcing, $K3S_SELINUX_RPM, metrics-server 끔)"
 

@@ -63,16 +63,16 @@ fstab_set_repo() {  # ---- 3
 fstab_esc() { local v="${1//\\/\\134}"; v="${v// /\\040}"; printf '%s' "${v//$'\t'/\\011}"; }  # ---- 4
 share_rel() {  # ---- 5
   local d n=0 only=""
-  if [ -e "$1/.git" ] || [ -f "$1/Makefile" ]; then return 0; fi
-  for d in "$1"/*; do [ -d "$d" ] && { n=$((n + 1)); only="${d##*/}"; }; done
-  [ "$n" = 1 ] && { [ -e "$1/$only/.git" ] || [ -f "$1/$only/Makefile" ]; } && [ "$only" = "${only//$'\n'/}" ] && printf '/%s' "$only"
+  if [[ -e "$1/.git" ]] || [[ -f "$1/Makefile" ]]; then return 0; fi
+  for d in "$1"/*; do [[ -d "$d" ]] && { n=$((n + 1)); only="${d##*/}"; }; done
+  [[ "$n" = 1 ]] && { [[ -e "$1/$only/.git" ]] || [[ -f "$1/$only/Makefile" ]]; } && [[ "$only" = "${only//$'\n'/}" ]] && printf '/%s' "$only"
 }
 share_remount_overlays() { local d; for d in "${SHARE_OVERLAYS[@]}"; do grep -qF " $SHARE_PATH/$d " "$FSTAB" && ! mountpoint -q "$SHARE_PATH/$d" && mount "$SHARE_PATH/$d" 2>/dev/null; done; return 0; }  # ---- 6
 dev_share_setup() {  # ---- 7
   local overlay="$1" old=0 probe="" staged=0 rel line d src
   awk -v p="$SHARE_PATH" '$2 == p && $3 == "virtiofs" { f = 1 } END { exit !f }' "$FSTAB" && old=1
   mkdir -p "$SHARE_STAGE"; mountpoint -q "$SHARE_PATH" || mkdir -p "$SHARE_PATH"
-  if [ "$old" = 1 ] && mountpoint -q "$SHARE_PATH"; then  # ---- 8
+  if [[ "$old" = 1 ]] && mountpoint -q "$SHARE_PATH"; then  # ---- 8
     probe="$SHARE_PATH"
   elif mountpoint -q "$SHARE_STAGE"; then
     probe="$SHARE_STAGE"
@@ -80,7 +80,7 @@ dev_share_setup() {  # ---- 7
     probe="$SHARE_STAGE"; staged=1
   else
     log "공유 디렉터리(VirtioFS 태그 $SHARE_TAG)가 없다 — $SHARE_PATH 는 VM 로컬(맥의 make test 가 rsync 로 맞춘다)"  # ---- 9
-    [ "$old" = 0 ] || fstab_del_old
+    [[ "$old" = 0 ]] || fstab_del_old
     fstab_add "$SHARE_TAG" "$SHARE_STAGE" virtiofs "rw,nofail,$SHARE_CONTEXT"
     systemctl daemon-reload
     mountpoint -q "$SHARE_PATH" || chown "$TARGET_USER:" "$SHARE_PATH"
@@ -88,7 +88,7 @@ dev_share_setup() {  # ---- 7
   fi
   if ! rel="$(share_rel "$probe")"; then
     d="$(cd "$probe" && printf '%s ' *)"
-    [ "$staged" = 0 ] || umount "$SHARE_STAGE" || true
+    [[ "$staged" = 0 ]] || umount "$SHARE_STAGE" || true
     die "공유($SHARE_TAG)에서 저장소를 고르지 못했다 — 루트에 .git·Makefile 이 없고, .git·Makefile 이 있는 하위 디렉터리 하나도 아니다: $d
   아무것도 바꾸지 않았다. 해결: UTM 창의 공유 디렉터리를 저장소 폴더 하나로 고치고 VM 을 다시 켠 뒤 다시 돌린다"
   fi
@@ -99,7 +99,7 @@ dev_share_setup() {  # ---- 7
       die "$SHARE_PATH 를 내리지 못했다(쓰는 프로세스가 있다 — sudo fuser -vm $SHARE_PATH). fstab 은 바꾸지 않았다. 끝낸 뒤 다시 돌린다"
     fi
   fi
-  [ "$staged" = 1 ] || mountpoint -q "$SHARE_STAGE" || mount -t virtiofs -o "$SHARE_CONTEXT" "$SHARE_TAG" "$SHARE_STAGE" \
+  [[ "$staged" = 1 ]] || mountpoint -q "$SHARE_STAGE" || mount -t virtiofs -o "$SHARE_CONTEXT" "$SHARE_TAG" "$SHARE_STAGE" \
     || die "공유($SHARE_TAG)를 $SHARE_STAGE 에 마운트하지 못했다"
   fstab_add "$SHARE_TAG" "$SHARE_STAGE" virtiofs "rw,nofail,$SHARE_CONTEXT"  # ---- 11
   grep -qxF "$line" "$FSTAB" || fstab_set_repo "$line"
@@ -110,7 +110,7 @@ dev_share_setup() {  # ---- 7
   fi
   log "저장소 공유: $SHARE_TAG($SHARE_STAGE$rel) → $SHARE_PATH"
   for d in "${SHARE_OVERLAYS[@]}"; do  # ---- 13
-    [ -d "$SHARE_PATH/${d%%/*}" ] || continue
+    [[ -d "$SHARE_PATH/${d%%/*}" ]] || continue
     src="$overlay/${d//\//-}"
     runuser -u "$TARGET_USER" -- mkdir -p "$src" "$SHARE_PATH/$d"
     fstab_add "$src" "$SHARE_PATH/$d" none "bind,nofail,x-systemd.requires-mounts-for=$SHARE_PATH"
@@ -130,15 +130,15 @@ sonar_kernel_setup() {
   {
     echo "# deploy/rocky/install.sh 가 쓴다(TASK-67#3) — SonarQube 내장 Elasticsearch 요구값. 손으로 고치지 않는다(다시 쓰인다)"
     echo "vm.max_map_count = 524288"
-    if [ "$keep" = 1 ] || [ "$cur" -lt 131072 ]; then echo "fs.file-max = 131072"; fi
+    if [[ "$keep" = 1 ]] || [[ "$cur" -lt 131072 ]]; then echo "fs.file-max = 131072"; fi
   } >"$f.tmp" && mv "$f.tmp" "$f"
   sysctl -p "$f" >/dev/null
   printf '# deploy/rocky/install.sh 가 쓴다(TASK-67#3)\n%s soft nofile 131072\n%s hard nofile 131072\n' "$TARGET_USER" "$TARGET_USER" >"$l"  # ---- 15
   log "SonarQube 커널 값: vm.max_map_count=$(sysctl -n vm.max_map_count), fs.file-max=$(sysctl -n fs.file-max), nofile 131072 ($TARGET_USER)"
 }
-[ "${ROCKY_INSTALL_LIB:-0}" = 1 ] && return 0
+[[ "${ROCKY_INSTALL_LIB:-0}" = 1 ]] && return 0
 
-while [ $# -gt 0 ]; do
+while [[ $# -gt 0 ]]; do
   case "$1" in
     --profile) PROFILE="$2"; shift 2 ;;
     --user) TARGET_USER="$2"; shift 2 ;;
@@ -148,19 +148,19 @@ while [ $# -gt 0 ]; do
   esac
 done
 case "$PROFILE" in server | dev) ;; *) die "--profile server|dev 가 필요하다" ;; esac
-[ -n "$TARGET_USER" ] || die "--user 가 필요하다"
-[ "$(id -u)" = 0 ] || die "root 로 실행한다"
+[[ -n "$TARGET_USER" ]] || die "--user 가 필요하다"
+[[ "$(id -u)" = 0 ]] || die "root 로 실행한다"
 id "$TARGET_USER" >/dev/null 2>&1 || die "사용자가 없다: $TARGET_USER"
-[ "$(uname -m)" = aarch64 ] || die "aarch64 만 고정했다(개발 VM·t4g EC2). 지금: $(uname -m)"
+[[ "$(uname -m)" = aarch64 ]] || die "aarch64 만 고정했다(개발 VM·t4g EC2). 지금: $(uname -m)"
 # shellcheck source=/dev/null
 . /etc/os-release
-[ "${ID:-}" = rocky ] && [ "${VERSION_ID%%.*}" = 9 ] || die "Rocky Linux 9 가 아니다: ${PRETTY_NAME:-?}"
+[[ "${ID:-}" = rocky ]] && [[ "${VERSION_ID%%.*}" = 9 ]] || die "Rocky Linux 9 가 아니다: ${PRETTY_NAME:-?}"
 
-[ "$(getenforce)" = Enforcing ] || die "SELinux 가 Enforcing 이 아니다($(getenforce)) — 끄지 않는다. /etc/selinux/config 를 enforcing 으로 되돌리고 재부팅"  # ---- 16
+[[ "$(getenforce)" = Enforcing ]] || die "SELinux 가 Enforcing 이 아니다($(getenforce)) — 끄지 않는다. /etc/selinux/config 를 enforcing 으로 되돌리고 재부팅"  # ---- 16
 log "SELinux: Enforcing"
 
 mkdir -p "$STAMP_DIR"
-installed() { [ -f "$STAMP_DIR/$1" ]; }
+installed() { [[ -f "$STAMP_DIR/$1" ]]; }
 mark() { : >"$STAMP_DIR/$1"; }
 fetch() {  # ---- 17
   curl -fsSL --retry 3 -o "$3" "$1"
@@ -183,12 +183,12 @@ ExecStart=/usr/bin/podman $LOGGING system service --time=0
 EOF
 if ! grep -q "^$TARGET_USER:" /etc/subuid 2>/dev/null; then  # ---- 21
   start=$(( $(awk -F: '{ e = $2 + $3; if (e > m) m = e } END { print m + 0 }' /etc/subuid /etc/subgid 2>/dev/null) ))
-  [ "$start" -ge 100000 ] || start=100000
+  [[ "$start" -ge 100000 ]] || start=100000
   usermod --add-subuids "$start-$((start + 65535))" --add-subgids "$start-$((start + 65535))" "$TARGET_USER"
   log "subuid·subgid: $TARGET_USER $start-$((start + 65535))"
 fi
 loginctl enable-linger "$TARGET_USER"
-for _ in $(seq 1 30); do [ -S "/run/user/$uid/bus" ] && break; sleep 1; done  # ---- 22
+for _ in $(seq 1 30); do [[ -S "/run/user/$uid/bus" ]] && break; sleep 1; done  # ---- 22
 runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$uid" podman system migrate >/dev/null 2>&1 || true
 runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$uid" systemctl --user daemon-reload || true
 runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$uid" systemctl --user stop podman.service >/dev/null 2>&1 || true
@@ -198,7 +198,7 @@ log "podman.socket 사용자 소켓: /run/user/$uid/podman/podman.sock ($TARGET_
 
 cat >/etc/profile.d/rocky-podman.sh <<'EOF'  # ---- 23
 # deploy/rocky/install.sh 가 쓴다(TASK-64#5). root 가 아닌 사용자는 rootless Podman 사용자 소켓을 Docker API 로 쓴다.
-if [ "$(id -u)" != 0 ]; then
+if [[ "$(id -u)" != 0 ]]; then
   export DOCKER_HOST=unix:///run/user/$(id -u)/podman/podman.sock
   export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/run/user/$(id -u)/podman/podman.sock
   export TESTCONTAINERS_RYUK_CONTAINER_PRIVILEGED=true
@@ -208,7 +208,7 @@ export GIT_OPTIONAL_LOCKS=0
 export PATH="/usr/local/bin:$PATH"
 EOF
 
-if [ "$PROFILE" = server ]; then log "완료(server)"; exit 0; fi
+if [[ "$PROFILE" = server ]]; then log "완료(server)"; exit 0; fi
 
 log "dnf: clang·llvm·libbpf-devel·bpftool·kernel-devel·graphviz (CRB 사용)"  # ---- 24
 dnf config-manager --set-enabled crb

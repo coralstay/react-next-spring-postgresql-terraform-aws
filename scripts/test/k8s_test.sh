@@ -811,13 +811,13 @@ t_install_idempotent() {
   run_capture inst_run bash deploy/rocky/k3s-install.sh
   rc_is 0 && has_text "이미 설치돼 있다" && not_called "curl" && not_called "dnf" && not_called "installer"
 }
-check "TASK-36#1 k3s-install.sh 는 다시 돌려도 된다(같은 버전이면 받지도 설치하지도 않는다)" t_install_idempotent
+check "TASK-36#1 TASK-98#3 k3s-install.sh 는 다시 돌려도 된다(같은 버전이면 받지도 설치하지도 않는다)" t_install_idempotent
 t_install_enable() {
   inst_prep
   run_capture inst_run bash deploy/rocky/k3s-install.sh --enable
   rc_is 0 && called "installer server SKIP_ENABLE= SKIP_START= SKIP_DOWNLOAD=true"
 }
-check "TASK-36#1 k3s-install.sh --enable(AWS 노드)은 부팅 때 켜고 시작한다" t_install_enable
+check "TASK-36#1 TASK-98#3 k3s-install.sh --enable(AWS 노드)은 부팅 때 켜고 시작한다" t_install_enable
 t_install_refuses() {
   inst_prep
   run_capture inst_run FAKE_SELINUX=Permissive bash deploy/rocky/k3s-install.sh

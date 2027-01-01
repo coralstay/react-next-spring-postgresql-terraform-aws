@@ -422,7 +422,7 @@ t_share_root_repo() {
   rc_is 0 && fstab_has "$(repo_line "$IS/mnt/share")" && fstab_lacks "$IS/mnt/share/docs" && [ -f "$IS/repo/Makefile" ] \
     && same_dir "$IS/repo/frontend/node_modules" "$IS/overlay/frontend-node_modules"
 }
-check "TASK-64#1 install.sh 공유: 태그 루트가 저장소(.git·Makefile)면 루트를 /repo 로 bind" t_share_root_repo
+check "TASK-64#1 TASK-98#3 install.sh 공유: 태그 루트가 저장소(.git·Makefile)면 루트를 /repo 로 bind" t_share_root_repo
 t_share_space() {
   ist_reset; mk_share_repo 'my repo\x'  # ---- 23
   run_capture inst_share FAKE_SHARE=1

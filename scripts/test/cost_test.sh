@@ -89,7 +89,7 @@ t_ci_install_bad_sha() {
   has_text "sha256" && [ ! -e "$TMP/dest/infracost" ] \
     && grep -qF "releases/download/v$(iver $C)/infracost-linux-amd64.tar.gz" "$FAKE_STATE/calls.log"
 }
-check "TASK-66#1 CI 설치: sha256 이 다르면 실패하고 아무것도 설치하지 않는다(amd64 tarball)" t_ci_install_bad_sha
+check "TASK-66#1 TASK-98#3 CI 설치: sha256 이 다르면 실패하고 아무것도 설치하지 않는다(amd64 tarball)" t_ci_install_bad_sha
 t_ci_install_arm64_url() {
   fake_reset; rm -rf "$TMP/dest"
   ci_install env FAKE_ARCH=aarch64

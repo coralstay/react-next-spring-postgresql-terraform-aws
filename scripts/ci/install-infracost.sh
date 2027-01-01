@@ -23,14 +23,14 @@ log() { echo "==> [infracost] $*" >&2; }
 die() { echo "ERROR: [infracost] $*" >&2; exit 1; }
 
 dest="${1:-}"
-[ -n "$dest" ] || die "사용: $0 <설치 디렉터리>"
+[[ -n "$dest" ]] || die "사용: $0 <설치 디렉터리>"
 case "$(uname -m)" in
   aarch64 | arm64) arch=arm64; sha="$INFRACOST_SHA256_ARM64" ;;
   x86_64 | amd64) arch=amd64; sha="$INFRACOST_SHA256_AMD64" ;;
   *) die "고정하지 않은 아키텍처: $(uname -m) (linux arm64·amd64 만)" ;;
 esac
 
-if [ -x "$dest/infracost" ] && [ "$("$dest/infracost" --version 2>/dev/null | head -n1)" = "Infracost v$INFRACOST_VERSION" ]; then  # ---- 1
+if [[ -x "$dest/infracost" ]] && [[ "$("$dest/infracost" --version 2>/dev/null | head -n1)" = "Infracost v$INFRACOST_VERSION" ]]; then  # ---- 1
   log "v$INFRACOST_VERSION 이 이미 있다 — 건너뛴다"
   exit 0
 fi

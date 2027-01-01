@@ -43,7 +43,7 @@ wait_healthy() {
   local start; start=$(date +%s)
   while :; do
     if curl -fsS --max-time 5 "$HEALTH_URL" >/dev/null 2>&1; then return 0; fi
-    if [ $(( $(date +%s) - start )) -ge "$HEALTH_TIMEOUT" ]; then return 1; fi
+    if [[ $(( $(date +%s) - start )) -ge "$HEALTH_TIMEOUT" ]]; then return 1; fi
     sleep "$HEALTH_INTERVAL"
   done
 }
@@ -67,7 +67,7 @@ fi
 echo "==> health check failed for $new_tag (${HEALTH_TIMEOUT}s). api logs:" >&2
 compose "$new_tag" logs --no-color --tail 100 api >&2 || true
 
-if [ -z "$prev_tag" ] || [ "$prev_tag" = "$new_tag" ]; then
+if [[ -z "$prev_tag" ]] || [[ "$prev_tag" = "$new_tag" ]]; then
   echo "==> no previous tag to roll back to" >&2
   exit 1
 fi

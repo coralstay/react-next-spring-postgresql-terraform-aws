@@ -172,7 +172,7 @@ t_dv_rerun() {
     bash -c 'DATA_VOLUME_LIB=1 . "$1"; is_block() { [ -e "$1" ]; }; main vol-0abc123def4567890 "$DV_STATE/data" k3s.service' _ "$DV" >/dev/null 2>&1 || return 1
   [ "$(grep -c "UUID=1111-2222" "$DV_STATE/fstab")" = 1 ] && [ "$(grep -c "mkfs.xfs" "$DV_STATE/calls.log")" = 1 ]
 }
-check "TASK-65#3 다시 돌려도 포맷·fstab 줄을 더하지 않는다" t_dv_rerun
+check "TASK-65#3 TASK-98#3 다시 돌려도 포맷·fstab 줄을 더하지 않는다" t_dv_rerun
 t_dv_guard() {
   dv_run 2 1
   grep -qx "RequiresMountsFor=$DV_STATE/data" <<<"$(dv_dropin)" && grep -qx "ExecStartPre=/usr/bin/mountpoint -q $DV_STATE/data" <<<"$(dv_dropin)" \
@@ -251,11 +251,11 @@ check "TASK-65#4 node-ready.sh 는 실행 가능하고 bash 문법이 맞다" sh
 t_nr_ok() { nr_run 0 "done" 1; [ "$NR_RC" = 0 ] && grep -q "0123abc" <<<"$NR_OUT" && dv_called "cloud-init status --wait"; }
 check "TASK-65#4 cloud-init done + 끝 표식 → 준비됨(0)" t_nr_ok
 t_nr_error() { nr_run 1 error 1; [ "$NR_RC" != 0 ] && grep -q "cloud-init" <<<"$NR_OUT" && dv_called "cloud-init status --long"; }
-check "TASK-65#4 cloud-init error → 실패 + status --long 을 보인다" t_nr_error
+check "TASK-65#4 TASK-98#3 cloud-init error → 실패 + status --long 을 보인다" t_nr_error
 t_nr_degraded() { nr_run 2 degraded 1; [ "$NR_RC" != 0 ]; }
 check "TASK-65#4 cloud-init degraded(복구된 오류도) → 실패" t_nr_degraded
 t_nr_no_marker() { nr_run 0 "done" 0; [ "$NR_RC" != 0 ] && grep -q "bootstrap.done" <<<"$NR_OUT"; }
-check "TASK-65#4 cloud-init 은 done 이어도 user_data 끝 표식이 없으면 실패" t_nr_no_marker
+check "TASK-65#4 TASK-98#3 cloud-init 은 done 이어도 user_data 끝 표식이 없으면 실패" t_nr_no_marker
 if command -v shellcheck >/dev/null 2>&1; then
   check "TASK-65#4 node-ready.sh shellcheck" shellcheck "$NR"
 fi

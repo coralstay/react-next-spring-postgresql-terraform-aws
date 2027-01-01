@@ -241,14 +241,14 @@ t_remote_rollback() {
   [ "$(cat "$FAKE_STATE/running_tag")" = tag-old ] && [ "$(cat "$d/current_tag")" = tag-old ] &&
     has_text "rolled back to tag-old" && has_text "fake api logs"
 }
-check "TASK-17#1 remote-deploy: 헬스 실패면 이전 태그로 롤백하고 실패 종료" t_remote_rollback
+check "TASK-17#1 TASK-98#3 remote-deploy: 헬스 실패면 이전 태그로 롤백하고 실패 종료" t_remote_rollback
 t_remote_first_fail() {
   reset_fake
   local d; d="$(remote_dir first)"
   run_capture remote_deploy "$d" tag-bad FAKE_BAD_TAG=tag-bad
   [ "$RC" != 0 ] && [ ! -e "$d/current_tag" ] && has_text "no previous tag"
 }
-check "TASK-17#1 remote-deploy: 이전 태그가 없으면 롤백 없이 실패" t_remote_first_fail
+check "TASK-17#1 TASK-98#3 remote-deploy: 이전 태그가 없으면 롤백 없이 실패" t_remote_first_fail
 
 t_compose_config() {  # ---- 11
   local d="$TMP/compose"; mkdir -p "$d"

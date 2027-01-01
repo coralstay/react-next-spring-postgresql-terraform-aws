@@ -19,11 +19,11 @@ WAIT_TIMEOUT="${WAIT_TIMEOUT:-1800}"
 
 rc=0
 out="$(timeout "$WAIT_TIMEOUT" cloud-init status --wait 2>&1)" || rc=$?
-if [ "$rc" -ne 0 ] || ! grep -q '^status: done' <<<"$out"; then
+if [[ "$rc" -ne 0 ]] || ! grep -q '^status: done' <<<"$out"; then
   echo "ERROR: cloud-init 이 성공으로 끝나지 않았다(rc=$rc): $out" >&2
   cloud-init status --long >&2 || true
   echo "로그: /var/log/cloud-init-output.log" >&2
   exit 1
 fi
-[ -f "$MARKER" ] || { echo "ERROR: user_data 가 끝까지 돌지 않았다($MARKER 없음) — /var/log/cloud-init-output.log" >&2; exit 1; }
+[[ -f "$MARKER" ]] || { echo "ERROR: user_data 가 끝까지 돌지 않았다($MARKER 없음) — /var/log/cloud-init-output.log" >&2; exit 1; }
 echo "ready: $(cat "$MARKER")"

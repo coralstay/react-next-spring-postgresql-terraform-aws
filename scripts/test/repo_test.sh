@@ -386,6 +386,34 @@ check "TASK-97#3 make -n: 바꾼 변수를 펼치는 타깃 9 개에 정의 안 
 check "TASK-97#2 refactor-gap.md MK-3 은 격차 없음·후보 없음이고, 단위 표에 S6 이 남지 않았다" \
   bash -c 'export LC_ALL=C; g=docs/refactor-gap.md
     grep -qE "^[|] MK-3 [|] 격차 없음.*[|] 없음 [|]$" "$g" && ! grep -qE "^[|] S6 [|]" "$g"'
+# TASK-98 SH-14: 시험은 [ … ] 대신 [[ … ]] — S7 단위가 끝낸 경로만 본다(단위가 끝날 때마다 BRACKETS_DONE 을 늘린다)
+BRACKETS_DONE=(deploy infra scripts/ci)
+single_brackets() {  # <파일…> — 주석 아닌 줄의 '[ ' 시험을 출력하고 있으면 1  # ---- 8
+  grep -nHE '(^|[;&|({!]|then|do|[[:space:]])\[ ' "$@" | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' && return 1
+  return 0
+}
+t98_brackets() {
+  local files=() d; for d in "${BRACKETS_DONE[@]}"; do mapfile -t -O "${#files[@]}" files < <(git ls-files "$d/*.sh"); done
+  [ "${#files[@]}" -ge 6 ] || { echo "끝낸 경로의 *.sh 를 못 뽑았다: ${#files[@]}"; return 1; }
+  single_brackets "${files[@]}"
+}
+check "TASK-98#1 deploy/·infra/·scripts/ci/ 의 *.sh 는 [ … ] 시험을 쓰지 않는다" t98_brackets
+t98_bites() {  # 역방향: 줄 머리·if·&& 뒤·함수 몸의 [ 는 걸고 [[ · 주석 · 배열 첨자는 통과
+  local d; d="$(mktemp -d)"
+  printf '%s\n' '[ -f x ] || exit 1' >"$d/a.sh"
+  printf '%s\n' 'if [ "$a" = 1 ]; then :; fi' >"$d/b.sh"
+  printf '%s\n' 'true && [ -n "$b" ]' >"$d/c.sh"
+  printf '%s\n' 'f() { [ -b "$1" ]; }' >"$d/e.sh"
+  printf '%s\n' '[[ -f x ]] || exit 1' '  # [ 는 주석이다' 'a[1]=x; echo "${a[ 1 ]}"' >"$d/ok.sh"
+  local f; for f in a b c e; do single_brackets "$d/$f.sh" >/dev/null && { echo "못 잡았다: $(cat "$d/$f.sh")"; rm -rf "$d"; return 1; }; done
+  single_brackets "$d/ok.sh" || { echo "[[ · 주석 · 배열 첨자를 걸었다"; rm -rf "$d"; return 1; }
+  rm -rf "$d"
+}
+check "TASK-98#1 검사는 줄 머리·if·&& 뒤·함수 몸의 [ … ] 를 잡고 [[ … ]] · 주석 · 배열 첨자는 통과시킨다(역방향 사본)" t98_bites
+# shellcheck disable=SC2016 # $g 는 bash -c 안에서 풀린다
+check "TASK-98#2 refactor-gap.md SH-14 후보 칸과 단위 표에 S7-1 이 남지 않았다" \
+  bash -c 'export LC_ALL=C; g=docs/refactor-gap.md
+    grep -qE "^[|] SH-14 [|] [0-9]+ .*[|] S7-2, " "$g" && ! grep -qE "^[|] SH-14 [|].*[|] [^|]*S7-1[^|]* [|]$" "$g" && ! grep -qE "^[|] S7-1 [|]" "$g"'
 
 echo "repo tests: ${passes} passed, ${failures} failed"
 [ "$failures" -eq 0 ]
@@ -421,3 +449,8 @@ echo "repo tests: ${passes} passed, ${failures} failed"
 #   설명: 이름만 바꾼 것이 동작을 바꾸지 않았는지 make -n 으로 본다 — 바꾼 변수를 펼치는 타깃 9 개 모두에서 --warn-undefined-variables 가
 #   정의 안 된 변수(옛 이름을 한 곳 남긴 경우 빈 문자열로 펼쳐진다)를 알리지 않고, 세 변수를 모두 덮는 타깃 셋의 명령 줄은 바꾸기 전 출력과
 #   글자까지 같다. 경고 글이 번역되지 않게 LC_ALL=C 로 돌린다. 실제로 돌리지는 않는다(레시피에 $(MAKE)·+ 가 없다).
+# 8 single_brackets(TASK-98)
+#   설명: bash 시험은 [ … ] 대신 [[ … ]] 를 쓴다(관례 SH-14). 격차 문서 M-4 와 같은 줄 grep 으로, 줄 머리·; & | ( { ! 뒤·then·do·빈칸 뒤의 '[ ' 를
+#   시험으로 보고 주석 줄은 뺀다. S7 단위가 끝낸 경로(BRACKETS_DONE)만 본다 — 남은 경로는 단위가 끝날 때 목록에 더한다.
+#   한계: sh -c·ssh·원격 명령 문자열 안의 '[ '(POSIX sh 라 [[ 로 못 바꾼다)도 잡는다 — 그런 줄이 끝낸 경로에 생기면 이 검사를 좁힌다.
+#   줄 끝 주석 안의 '[ ', 여러 줄 문자열 안의 '[ ' 도 시험으로 센다(어림 검사).
