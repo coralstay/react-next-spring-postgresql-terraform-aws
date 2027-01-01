@@ -1,7 +1,7 @@
 ---
-id: DRAFT-31
+id: TASK-143
 title: '[리팩토링] S11-3 셸·Make — 실행 스크립트 함수 설명(k-v)·설명 검사'
-status: Draft
+status: To Do
 assignee: []
 created_date: '2026-12-31T17:06:00Z'
 updated_date: '2026-12-31T17:22:00Z'
