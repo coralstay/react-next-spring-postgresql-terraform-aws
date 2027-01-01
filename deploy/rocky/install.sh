@@ -198,7 +198,7 @@ log "podman.socket 사용자 소켓: /run/user/$uid/podman/podman.sock ($TARGET_
 
 cat >/etc/profile.d/rocky-podman.sh <<'EOF'  # ---- 23
 # deploy/rocky/install.sh 가 쓴다(TASK-64#5). root 가 아닌 사용자는 rootless Podman 사용자 소켓을 Docker API 로 쓴다.
-if [[ "$(id -u)" != 0 ]]; then
+if [ "$(id -u)" != 0 ]; then  # POSIX sh — /etc/profile 을 읽는 모든 셸이 읽는다, [[ 를 쓰지 않는다
   export DOCKER_HOST=unix:///run/user/$(id -u)/podman/podman.sock
   export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/run/user/$(id -u)/podman/podman.sock
   export TESTCONTAINERS_RYUK_CONTAINER_PRIVILEGED=true

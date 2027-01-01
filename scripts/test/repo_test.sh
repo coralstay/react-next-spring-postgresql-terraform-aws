@@ -388,8 +388,8 @@ check "TASK-97#2 refactor-gap.md MK-3 은 격차 없음·후보 없음이고, �
     grep -qE "^[|] MK-3 [|] 격차 없음.*[|] 없음 [|]$" "$g" && ! grep -qE "^[|] S6 [|]" "$g"'
 # TASK-98 SH-14: 시험은 [ … ] 대신 [[ … ]] — S7 단위가 끝낸 경로만 본다(단위가 끝날 때마다 BRACKETS_DONE 을 늘린다)
 BRACKETS_DONE=(deploy infra scripts/ci)
-single_brackets() {  # <파일…> — 주석 아닌 줄의 '[ ' 시험을 출력하고 있으면 1  # ---- 8
-  grep -nHE '(^|[;&|({!]|then|do|[[:space:]])\[ ' "$@" | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' && return 1
+single_brackets() {  # <파일…> — 주석 아닌 줄의 '[ ' 시험을 출력하고 있으면 1(끝에 '# POSIX sh' 를 단 줄은 뺀다)  # ---- 8
+  grep -nHE '(^|[;&|({!]|then|do|[[:space:]])\[ ' "$@" | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' | grep -v '# POSIX sh' && return 1
   return 0
 }
 t98_brackets() {
@@ -404,12 +404,13 @@ t98_bites() {  # 역방향: 줄 머리·if·&& 뒤·함수 몸의 [ 는 걸고 [
   printf '%s\n' 'if [ "$a" = 1 ]; then :; fi' >"$d/b.sh"
   printf '%s\n' 'true && [ -n "$b" ]' >"$d/c.sh"
   printf '%s\n' 'f() { [ -b "$1" ]; }' >"$d/e.sh"
-  printf '%s\n' '[[ -f x ]] || exit 1' '  # [ 는 주석이다' 'a[1]=x; echo "${a[ 1 ]}"' >"$d/ok.sh"
-  local f; for f in a b c e; do single_brackets "$d/$f.sh" >/dev/null && { echo "못 잡았다: $(cat "$d/$f.sh")"; rm -rf "$d"; return 1; }; done
-  single_brackets "$d/ok.sh" || { echo "[[ · 주석 · 배열 첨자를 걸었다"; rm -rf "$d"; return 1; }
+  printf '%s\n' 'for x in y; do [ -d "$x" ]; done' >"$d/g.sh"; printf '%s\n' '! [ -e x ] || :' >"$d/h.sh"
+  printf '%s\n' '[[ -f x ]] || exit 1' '  # [ 는 주석이다' 'if [ -n "$HOME" ]; then  # POSIX sh — profile.d 조각' 'a[1]=x; echo "${a[ 1 ]}"' >"$d/ok.sh"
+  local f; for f in a b c e g h; do single_brackets "$d/$f.sh" >/dev/null && { echo "못 잡았다: $(cat "$d/$f.sh")"; rm -rf "$d"; return 1; }; done
+  single_brackets "$d/ok.sh" || { echo "[[ · 주석 · 배열 첨자 · POSIX sh 표식 줄을 걸었다"; rm -rf "$d"; return 1; }
   rm -rf "$d"
 }
-check "TASK-98#1 검사는 줄 머리·if·&& 뒤·함수 몸의 [ … ] 를 잡고 [[ … ]] · 주석 · 배열 첨자는 통과시킨다(역방향 사본)" t98_bites
+check "TASK-98#1 검사는 줄 머리·if·&&·do·! 뒤·함수 몸의 [ … ] 를 잡고 [[ … ]] · 주석 · 배열 첨자 · POSIX sh 표식 줄은 통과시킨다(역방향 사본)" t98_bites
 # shellcheck disable=SC2016 # $g 는 bash -c 안에서 풀린다
 check "TASK-98#2 refactor-gap.md SH-14 후보 칸과 단위 표에 S7-1 이 남지 않았다" \
   bash -c 'export LC_ALL=C; g=docs/refactor-gap.md
@@ -452,5 +453,10 @@ echo "repo tests: ${passes} passed, ${failures} failed"
 # 8 single_brackets(TASK-98)
 #   설명: bash 시험은 [ … ] 대신 [[ … ]] 를 쓴다(관례 SH-14). 격차 문서 M-4 와 같은 줄 grep 으로, 줄 머리·; & | ( { ! 뒤·then·do·빈칸 뒤의 '[ ' 를
 #   시험으로 보고 주석 줄은 뺀다. S7 단위가 끝낸 경로(BRACKETS_DONE)만 본다 — 남은 경로는 단위가 끝날 때 목록에 더한다.
-#   한계: sh -c·ssh·원격 명령 문자열 안의 '[ '(POSIX sh 라 [[ 로 못 바꾼다)도 잡는다 — 그런 줄이 끝낸 경로에 생기면 이 검사를 좁힌다.
+#   POSIX sh 로 읽히는 조각(heredoc 으로 쓰는 /etc/profile.d 파일 같은)은 [ … ] 를 남기고 줄 끝에 '# POSIX sh' 를 단다 — 그 줄은 뺀다
+#   (지금 deploy/rocky/install.sh 의 rocky-podman.sh 한 줄).
+#   한계: sh -c·ssh·원격 명령 문자열 안의 '[ '(POSIX sh 라 [[ 로 못 바꾼다)도 표식이 없으면 잡는다 — 그런 줄이 끝낸 경로에 생기면 표식을 단다.
 #   줄 끝 주석 안의 '[ ', 여러 줄 문자열 안의 '[ ' 도 시험으로 센다(어림 검사).
+#   동작(TASK-98#3): 바꾼 줄은 표식 단 검사가 돌린다. 다만 data-volume.sh 의 is_block([[ -b ]])은 테스트가 가짜 블록 장치 대신 [ -e ] 로 바꿔치기해
+#   돌지 않는다. [[ 의 -lt·-ge 는 양쪽을 산술로 푼다 — install.sh 의 cur(sysctl 값, set -e)·start($(( )) 값)·remote-deploy 의 HEALTH_TIMEOUT(기본 240,
+#   deploy-backend.sh 는 넘기지 않는다)은 숫자라 [ 와 같다.
