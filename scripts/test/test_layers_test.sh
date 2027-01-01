@@ -641,6 +641,8 @@ check "TASK-95#D1 make test(VM) 녹색 기록이 노트에 있다" card_notes 95
 check "TASK-95#D2 독립 리뷰 지적 반영 기록이 노트에 있다" card_notes 95 "독립 리뷰 서브에이전트 지적 반영"
 check "TASK-96#D1 make test(VM) 녹색 기록이 노트에 있다" card_notes 96 "make test(VM) all tests passed"
 check "TASK-96#D2 독립 리뷰 지적 반영 기록이 노트에 있다" card_notes 96 "독립 리뷰 서브에이전트 지적 반영"
+check "TASK-97#D1 make test(VM) 녹색 기록이 노트에 있다" card_notes 97 "make test(VM) all tests passed"
+check "TASK-97#D2 독립 리뷰 지적 반영 기록이 노트에 있다" card_notes 97 "독립 리뷰 서브에이전트 지적 반영"
 
 echo "test-layers: $passes passed, $failures failed"
 [ "$failures" -eq 0 ]
