@@ -388,8 +388,20 @@ check "TASK-97#2 refactor-gap.md MK-3 은 격차 없음·후보 없음이고, �
     grep -qE "^[|] MK-3 [|] 격차 없음.*[|] 없음 [|]$" "$g" && ! grep -qE "^[|] S6 [|]" "$g"'
 # TASK-98 SH-14: 시험은 [ … ] 대신 [[ … ]] — S7 단위가 끝낸 경로만 본다(단위가 끝날 때마다 BRACKETS_DONE 을 늘린다)
 BRACKETS_DONE=('deploy/*.sh' 'infra/*.sh' 'scripts/ci/*.sh' 'scripts/_*.sh')  # git pathspec — S7-1(TASK-98) · S7-2(TASK-99)
-single_brackets() {  # <파일…> — 주석 아닌 줄의 '[ ' 시험을 출력하고 있으면 1(끝에 '# POSIX sh' 를 단 줄은 뺀다)  # ---- 8
-  grep -nHE '(^|[;&|({!]|then|do|[[:space:]])\[ ' "$@" | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' | grep -v '# POSIX sh' && return 1
+# heredoc_lines <code|body> <파일…> — heredoc 본문 밖(code)이나 안(body)의 줄을 '파일:줄:내용' 으로 낸다(<<< 는 heredoc 이 아니다)
+heredoc_lines() {
+  local want="$1"; shift
+  awk -v want="$want" '
+    FNR == 1 { term = "" }
+    term != "" { t = $0; if (strip) sub(/^\t+/, "", t); if (t == term) term = ""; else if (want == "body") print FILENAME ":" FNR ":" $0; next }
+    want == "code" { print FILENAME ":" FNR ":" $0 }
+    match($0, "<<-?[[:space:]]*[\"\047]?[A-Za-z_][A-Za-z0-9_]*") && substr($0, RSTART - 1, 1) != "<" {
+      h = substr($0, RSTART, RLENGTH); strip = (h ~ /^<<-/); sub(/^<<-?[[:space:]]*/, "", h); gsub(/[\"\047]/, "", h); term = h
+    }' "$@"
+}
+single_brackets() {  # <파일…> — heredoc 본문 밖, 주석 아닌 줄의 '[ ' 시험을 출력하고 있으면 1(끝에 '# POSIX sh' 를 단 줄은 뺀다)  # ---- 8
+  heredoc_lines code "$@" | grep -E '^[^:]+:[0-9]+:(.*([;&|({!]|then|do|[[:space:]]))?\[ ' \
+    | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' | grep -v '# POSIX sh' && return 1
   return 0
 }
 t98_brackets() {
@@ -398,13 +410,29 @@ t98_brackets() {
   single_brackets "${files[@]}"
 }
 check "TASK-98#1 TASK-99#1 deploy/·infra/·scripts/ci/·scripts/_*.sh 는 [ … ] 시험을 쓰지 않는다(원격 문자열 줄은 # POSIX sh 표식)" t98_brackets
-t99_lib() {  # 끝낸 목록에 라이브러리 6 파일이 다 들어가고, 남은 [ 는 표식 단 원격 문자열 줄뿐이다
-  local n; n="$(git ls-files 'scripts/_*.sh' | wc -l | tr -d ' ')"
-  [ "$n" -ge 6 ] || { echo "scripts/_*.sh 가 $n 개뿐이다"; return 1; }
-  n="$(grep -hE '(^|[;&|({!]|then|do|[[:space:]])\[ ' scripts/_*.sh | grep -vE '^[[:space:]]*#' | grep -c '# POSIX sh')"
+t99_remote() {  # VM 으로 보내는 것(heredoc 본문·vm_ssh·sh -c·cmd= 문자열)에 [[ 가 없고, 표식 단 원격 문자열 줄이 남아 있다
+  local files=() n; mapfile -t files < <(git ls-files 'scripts/_*.sh')
+  [ "${#files[@]}" -ge 6 ] || { echo "scripts/_*.sh 가 ${#files[@]} 개뿐이다"; return 1; }
+  heredoc_lines body "${files[@]}" | grep -F '[[ ' && { echo "heredoc 본문(VM 으로 보내는 스크립트)에 [[ 가 있다"; return 1; }
+  heredoc_lines code "${files[@]}" | grep -E '(vm_ssh|sh -c) [^|&;]*\[\[ |^[^:]+:[0-9]+:[[:space:]]*cmd="[^"]*\[\[ ' \
+    && { echo "원격 문자열에 [[ 가 있다"; return 1; }
+  n="$(grep -c '# POSIX sh' "${files[@]}" | awk -F: '{ s += $2 } END { print s }')"
   [ "$n" -ge 5 ] || { echo "표식 단 원격 문자열 줄이 $n 개뿐이다(5 기대)"; return 1; }
 }
-check "TASK-99#1 scripts/_*.sh 6 파일이 검사 안에 있고, 원격 명령 문자열 5 줄은 # POSIX sh 로 남겼다" t99_lib
+check "TASK-99#1 scripts/_*.sh 의 원격 문자열·VM 으로 보내는 heredoc 은 POSIX [ … ] 를 지키고(표식 5 줄), [[ 로 바뀌지 않았다" t99_remote
+t99_heredoc_bites() {  # 역방향: heredoc 본문의 [ 는 넘기고 끝 줄 뒤의 [ 는 잡는다. 본문의 [[ · cmd= 의 [[ 는 t99_remote 가 잡는다
+  local d; d="$(mktemp -d)"
+  printf '%s\n' 'cat <<EOF' '[ -f x ] || exit 1' 'EOF' 'a=1' >"$d/ok.sh"
+  printf '%s\n' "cat <<'EOF'" '[ -f x ]' 'EOF' '[ -f y ] || :' >"$d/bad.sh"
+  printf '%s\n' 'x="$(cat <<<"$y")"' '[ -f z ] || :' >"$d/str.sh"
+  printf '%s\n' 'cat <<EOF' '[[ -f x ]]' 'EOF' 'cmd="[[ -f y ]]"' >"$d/dbl.sh"
+  single_brackets "$d/ok.sh" || { echo "heredoc 본문을 걸었다"; rm -rf "$d"; return 1; }
+  single_brackets "$d/bad.sh" >/dev/null && { echo "heredoc 끝 뒤의 [ 를 못 잡았다"; rm -rf "$d"; return 1; }
+  single_brackets "$d/str.sh" >/dev/null && { echo "<<< 를 heredoc 으로 봤다"; rm -rf "$d"; return 1; }
+  [ "$(heredoc_lines body "$d/dbl.sh" | grep -cF '[[ ')" = 1 ] || { echo "본문의 [[ 를 못 찾았다"; rm -rf "$d"; return 1; }
+  rm -rf "$d"
+}
+check "TASK-99#1 heredoc 판정은 본문만 넘기고 끝 줄 뒤·<<< 뒤는 시험으로 본다(역방향 사본)" t99_heredoc_bites
 t98_bites() {  # 역방향: 줄 머리·if·&& 뒤·함수 몸의 [ 는 걸고 [[ · 주석 · 배열 첨자는 통과
   local d; d="$(mktemp -d)"
   printf '%s\n' '[ -f x ] || exit 1' >"$d/a.sh"
@@ -467,6 +495,9 @@ echo "repo tests: ${passes} passed, ${failures} failed"
 #   POSIX sh 로 읽히는 조각(heredoc 으로 쓰는 /etc/profile.d 파일 같은)은 [ … ] 를 남기고 줄 끝에 '# POSIX sh' 를 단다 — 그 줄은 뺀다
 #   (지금 deploy/rocky/install.sh 의 rocky-podman.sh 한 줄).
 #   한계: sh -c·ssh·원격 명령 문자열 안의 '[ '(POSIX sh 라 [[ 로 못 바꾼다)도 표식이 없으면 잡는다 — 그런 줄이 끝낸 경로에 생기면 표식을 단다.
+#   TASK-99: heredoc 본문(VM 으로 보내는 스크립트·써 넣는 파일)은 이 스크립트가 돌리는 시험이 아니라 넘긴다 — 본문에 표식을 달면 보내는 글이
+#   바뀌기 때문이다. 대신 t99_remote 가 scripts/_*.sh 의 본문·vm_ssh·sh -c·cmd= 줄에 [[ 가 없는지 본다. heredoc 은 한 줄에 하나만 안다.
+#   따옴표 바로 뒤의 '[ '(vm_ssh "[ … ]", printf '[ … ]')는 정규식이 보지 않는다 — 원격 문자열이라 그대로 맞다.
 #   줄 끝 주석 안의 '[ ', 여러 줄 문자열 안의 '[ ' 도 시험으로 센다(어림 검사).
 #   동작(TASK-98#3): 바꾼 줄은 표식 단 검사가 돌린다. 다만 data-volume.sh 의 is_block([[ -b ]])은 테스트가 가짜 블록 장치 대신 [ -e ] 로 바꿔치기해
 #   돌지 않는다. [[ 의 -lt·-ge 는 양쪽을 산술로 푼다 — install.sh 의 cur(sysctl 값, set -e)·start($(( )) 값)·remote-deploy 의 HEALTH_TIMEOUT(기본 240,

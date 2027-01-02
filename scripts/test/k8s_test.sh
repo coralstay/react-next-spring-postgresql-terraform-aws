@@ -412,6 +412,17 @@ t_stop_if_running() {
   rc_is 0 && called "sudo -n $FAKE/bin/k3s-killall.sh" && has_text "k3s" && has_text "멈췄다" && has_text "make test"
 }
 check "TASK-36#6 TASK-99#3 k3s 가 떠 있으면 k3s-killall 로 멈추고 그 사실을 출력한다" t_stop_if_running
+t99_mac_stop() {  # 맥 분기: VM 에 보내는 문자열이 POSIX [ -x '…' ] 이고, STOPPED·FAILED 로 갈린다
+  local d out stub; d="$(mktemp -d "$TMP/t99.XXXX")"
+  stub='source scripts/_k8s.sh; f="$1"; ans="$2"; vm_on_mac() { true; }; vm_state() { echo started; }; vm_verify_identity() { true; }
+    vm_ssh() { printf "%s\n" "$1" >"$f"; sh -n -c "$1" && echo "$ans"; }; k8s_stop_if_running "make test"'
+  out="$(K3S_BIN=/usr/local/bin/k3s bash -c "$stub" _ "$d/cmd" STOPPED 2>&1)" || { echo "STOPPED 인데 실패: $out"; return 1; }
+  case "$out" in *멈췄다*) ;; *) echo "멈췄다 없음: $out"; return 1 ;; esac
+  grep -qF "if [ -x '/usr/local/bin/k3s' ] && { systemctl is-active --quiet k3s" "$d/cmd" || { echo "명령: $(cat "$d/cmd")"; return 1; }
+  K3S_BIN=/usr/local/bin/k3s bash -c "$stub" _ "$d/cmd" FAILED >/dev/null 2>&1 && { echo "FAILED 인데 통과"; return 1; }
+  return 0
+}
+check "TASK-36#6 TASK-99#3 맥: VM 의 k3s 를 POSIX 문자열로 확인해 STOPPED 면 알리고 FAILED 면 실패한다" t99_mac_stop
 t_stop_if_running_shims() {
   fake_reset; k3s_state stopped; : >"$FAKE_STATE/shims"
   run_capture k8s_run ./scripts/k8s.sh stop-if-running "make test"

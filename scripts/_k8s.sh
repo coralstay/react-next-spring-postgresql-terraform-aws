@@ -152,7 +152,7 @@ k8s_stop_if_running() {
   if vm_on_mac; then  # ---- 12
     [[ "$(vm_state)" = started ]] || return 0
     vm_verify_identity || k8s_die "우리 VM 인지 확인하지 못해 k3s 가 떠 있는지 볼 수 없다 — $who 를 하지 않는다(TASK-69#B1)"
-    cmd="if [ -x $(vm_q "$K3S_BIN") ] && { systemctl is-active --quiet k3s || pgrep -f $(vm_q "$K3S_SHIM_PATTERN") >/dev/null; }; then sudo -n $(vm_q "$K3S_KILLALL") >/dev/null && echo STOPPED || echo FAILED; fi"  # POSIX sh — ssh 원격 문자열
+    cmd="if [ -x $(vm_q "$K3S_BIN") ] && { systemctl is-active --quiet k3s || pgrep -f $(vm_q "$K3S_SHIM_PATTERN") >/dev/null; }; then sudo -n $(vm_q "$K3S_KILLALL") >/dev/null && echo STOPPED || echo FAILED; fi"  # POSIX sh
     out="$(vm_ssh "$cmd")" \
       || k8s_die "VM 의 k3s 상태를 확인하지 못했다(ssh $VM_SSH_HOST) — $who 를 하지 않는다"
     case "$out" in

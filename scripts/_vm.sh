@@ -317,7 +317,7 @@ VM_SYNC_EXCLUDES=(
 VM_OVERLAY_DIRS=(frontend/node_modules backend/build backend/.gradle)  # ---- 18
 
 vm_repo_is_virtiofs() {  # ---- 19
-  vm_ssh "[ \"\$(findmnt -n -o FSTYPE -M $(vm_q "$VM_GUEST_REPO"))\" = virtiofs ]" 2>/dev/null
+  vm_ssh "[ \"\$(findmnt -n -o FSTYPE -M $(vm_q "$VM_GUEST_REPO"))\" = virtiofs ]" 2>/dev/null  # POSIX sh
 }
 
 vm_check_share_unbound() {  # ---- 20
@@ -327,16 +327,17 @@ vm_check_share_unbound() {  # ---- 20
   공유 안에서 저장소를 고를 수 없다 — 저장소 폴더 하나만 공유한다) — 이번에는 rsync 로 맞춘다.
   해결(한 번, 다시 돌려도 된다): ssh $VM_SSH_HOST $VM_REINSTALL_CMD"
   fi
-  cmd="[ ! -e $(vm_q "$VM_GUEST_REPO") ] || [ -w $(vm_q "$VM_GUEST_REPO") ]"  # POSIX sh — ssh 원격 문자열
+  cmd="[ ! -e $(vm_q "$VM_GUEST_REPO") ] || [ -w $(vm_q "$VM_GUEST_REPO") ]"  # POSIX sh
   vm_ssh "$cmd" 2>/dev/null \
     || vm_die "VM $VM_GUEST_REPO 를 $VM_USER 가 쓸 수 없다(공유가 빠진 뒤 root 소유 마운트 지점만 남았다?) — rsync 로 맞출 수 없다.
   해결(한 번, 다시 돌려도 된다): ssh $VM_SSH_HOST $VM_REINSTALL_CMD"
 }
 
 vm_check_overlays() {  # ---- 21
-  local missing d dirs=""
+  local missing d dirs="" cmd
   for d in "${VM_OVERLAY_DIRS[@]}"; do dirs+=" $(vm_q "$d")"; done
-  missing="$(vm_ssh "cd $(vm_q "$VM_GUEST_REPO") && for d in$dirs; do [ -d \"\${d%%/*}\" ] || continue; mountpoint -q \"\$d\" || echo \"\$d\"; done" 2>/dev/null || true)"  # POSIX sh
+  cmd="cd $(vm_q "$VM_GUEST_REPO") && for d in$dirs; do [ -d \"\${d%%/*}\" ] || continue; mountpoint -q \"\$d\" || echo \"\$d\"; done"  # POSIX sh
+  missing="$(vm_ssh "$cmd" 2>/dev/null || true)"
   [[ -z "$missing" ]] && return 0
   vm_warn "VM $VM_GUEST_REPO 는 VirtioFS 공유인데 VM 로컬 bind 덮기가 없다: $(printf '%s' "$missing" | tr '\n' ' ')
   — 맥의 node_modules(darwin 네이티브 모듈)·backend 빌드 산출물을 VM 이 그대로 쓰게 된다(공유를 VM 을 만든 뒤에 붙였을 때).
@@ -405,7 +406,7 @@ setsid bash -lc $(vm_q "$cmd") 9>&- &
 c=\$!
 trap 'kill -TERM -- -\$c 2>/dev/null; exit 130' INT TERM HUP
 while kill -0 "\$c" 2>/dev/null; do
-  if [[ "\$(ps -o ppid= -p \$\$ | tr -d ' ')" != "\$pp" ]]; then
+  if [ "\$(ps -o ppid= -p \$\$ | tr -d ' ')" != "\$pp" ]; then
     kill -TERM -- -"\$c" 2>/dev/null; sleep 10; kill -KILL -- -"\$c" 2>/dev/null; exit 129
   fi
   sleep 2
@@ -546,7 +547,7 @@ vm_authorize_add_script() {
   cat <<'EOF'
 umask 077; mkdir -p ~/.ssh && touch "$f" || exit 1
 if has_key "$t" "$b" "$f"; then echo "PRESENT(이미 있다)"; exit 0; fi
-if [ -s "$f" ] && [ -n "$(tail -c 1 "$f")" ]; then printf '\n' >>"$f" || exit 1; fi  # POSIX sh — VM 으로 보내는 스크립트
+if [ -s "$f" ] && [ -n "$(tail -c 1 "$f")" ]; then printf '\n' >>"$f" || exit 1; fi
 printf '%s\n' "$line" >>"$f" && echo "ADDED(더했다)"
 EOF
 }
@@ -557,7 +558,7 @@ vm_authorize_drop_script() {
   printf 'nt=%s; nb=%s; ot=%s; ob=%s\n' "$(vm_q "$(vm_key_field 1 "$1")")" "$(vm_q "$(vm_key_field 2 "$1")")" \
     "$(vm_q "$(vm_key_field 1 "$2")")" "$(vm_q "$(vm_key_field 2 "$2")")"
   cat <<'EOF'
-[[ -f "$f" ]] || { echo "authorized_keys 가 없다 — 바꾸지 않는다" >&2; exit 1; }
+[ -f "$f" ] || { echo "authorized_keys 가 없다 — 바꾸지 않는다" >&2; exit 1; }
 tmp="$f.vm-authorize.$$"
 awk -v t="$ot" -v b="$ob" '{ l = $0; sub(/\r$/, "", l); split(l, a) } a[1] == t && a[2] == b { next } { print }' "$f" >"$tmp" || { rm -f "$tmp"; exit 1; }
 has_key "$nt" "$nb" "$tmp" || { rm -f "$tmp"; echo "지운 결과에 새 키 줄이 없다 — authorized_keys 를 바꾸지 않는다" >&2; exit 1; }
