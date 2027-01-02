@@ -40,19 +40,19 @@ sonar_warn() { echo "WARNING: [sonar] $*" >&2; }
 sonar_die() { echo "ERROR: [sonar] $*" >&2; exit 1; }
 
 sonar_cli() {  # ---- 3
-  if [ -n "${SONAR_CONTAINER_CLI:-}" ]; then echo "$SONAR_CONTAINER_CLI"; return; fi
+  if [[ -n "${SONAR_CONTAINER_CLI:-}" ]]; then echo "$SONAR_CONTAINER_CLI"; return; fi
   if command -v podman >/dev/null 2>&1; then echo podman; elif command -v docker >/dev/null 2>&1; then echo docker; fi
 }
 
 sonar_compose() {
   local cli; cli="$(sonar_cli)"
-  [ -n "$cli" ] || sonar_die "컨테이너 런타임(podman·docker)이 없다 — Rocky 개발 VM 안에서 돈다(맥이면 make sonar-* 가 VM 으로 보낸다)"
+  [[ -n "$cli" ]] || sonar_die "컨테이너 런타임(podman·docker)이 없다 — Rocky 개발 VM 안에서 돈다(맥이면 make sonar-* 가 VM 으로 보낸다)"
   "$cli" compose -p "$SONAR_PROJECT" -f "$SONAR_COMPOSE_FILE" "$@"
 }
 
 sonar_ids_by_label() {  # ---- 4
   local cli l f=(); cli="$(sonar_cli)"
-  [ -n "$cli" ] || return 0
+  [[ -n "$cli" ]] || return 0
   for l in "$@"; do f+=(--filter "label=$l"); done
   "$cli" ps -q "${f[@]}"
 }
@@ -60,7 +60,7 @@ sonar_ids_by_label() {  # ---- 4
 sonar_running() {
   local ids
   ids="$(sonar_ids_by_label "com.docker.compose.project=$SONAR_PROJECT")" || return 2
-  [ -n "$ids" ]
+  [[ -n "$ids" ]]
 }
 
 # shellcheck disable=SC2034 # scripts/sonar.sh 가 쓴다
@@ -74,13 +74,13 @@ sonar_wait_up() {
   sonar_log "기동 대기: $SONAR_HOST_URL/api/system/status 가 UP 이 될 때까지(최대 ${SONAR_WAIT_TIMEOUT}초)"
   while :; do
     st="$(sonar_status_value)"
-    [ "$st" = UP ] && return 0
-    if [ -z "$(sonar_ids_by_label "com.docker.compose.service=sonarqube" "com.docker.compose.project=$SONAR_PROJECT")" ]; then  # ---- 6
+    [[ "$st" = UP ]] && return 0
+    if [[ -z "$(sonar_ids_by_label "com.docker.compose.service=sonarqube" "com.docker.compose.project=$SONAR_PROJECT")" ]]; then  # ---- 6
       sonar_die "SonarQube 컨테이너가 기동 중에 멈췄다.
   로그: $(sonar_cli) logs ${SONAR_PROJECT}-sonarqube-1 | tail -50
   흔한 원인: vm.max_map_count 가 낮다(Elasticsearch 부트스트랩 검사) — sudo /usr/local/sbin/rocky-install.sh --profile dev … 로 install.sh dev 를 다시 돌린다"
     fi
-    if [ "$(date +%s)" -ge "$deadline" ]; then
+    if [[ "$(date +%s)" -ge "$deadline" ]]; then
       sonar_die "SonarQube 가 ${SONAR_WAIT_TIMEOUT}초 안에 UP 이 되지 않았다(마지막 상태: ${st:-응답 없음}).
   로그: $(sonar_cli) logs ${SONAR_PROJECT}-sonarqube-1 | tail -50 (Elasticsearch 오류면 vm.max_map_count — install.sh dev 를 다시 돌린다)"
     fi
@@ -99,34 +99,34 @@ sonar_preflight() {
     reasons+=("k3s 가 실행 중이다 — 5GB VM 에서 SonarQube(약 $(vm_budget sonar-rss) MiB)와 k3s 를 같이 띄우지 않는다.
      해결: make k8s-stop 으로 멈춘 뒤 다시(k3s-killall — pod 까지 멈추고 데이터는 남는다. 쓰고 나서 make sonar-down → make k8s-up)")
   fi
-  if [ "${SONAR_LOCK_HELD:-0}" != 1 ]; then
+  if [[ "${SONAR_LOCK_HELD:-0}" != 1 ]]; then
     flock -n -E 75 "$VM_LOCK_FILE" true 2>/dev/null || rc=$?
-    if [ "$rc" = 75 ]; then
+    if [[ "$rc" = 75 ]]; then
       reasons+=("make test(또는 다른 VM 실행)가 돌고 있다(잠금 $VM_LOCK_FILE) — 테스트(Testcontainers)와 SonarQube 를 같이 띄우지 않는다.
      해결: 끝날 때까지 기다린 뒤 다시. 남은 프로세스 보기: ps -eo pid,etime,args --forest")
-    elif [ "$rc" != 0 ]; then
+    elif [[ "$rc" != 0 ]]; then
       reasons+=("make test 잠금($VM_LOCK_FILE)을 확인하지 못했다(flock 종료 코드 $rc) — 테스트가 도는지 모른 채 띄우지 않는다.
      해결: 잠금 파일·디렉터리 권한을 확인한다(ls -l $VM_LOCK_FILE)")
     fi
   fi
   tc="$({ sonar_ids_by_label org.testcontainers=true || true; } | awk 'NF' | wc -l | tr -d ' ')"
-  if [ "$tc" -gt 0 ]; then
+  if [[ "$tc" -gt 0 ]]; then
     reasons+=("Testcontainers 컨테이너 ${tc}개가 실행 중이다(label org.testcontainers=true — make test·test-integration).
      해결: 테스트가 끝나길 기다린다. 남은 컨테이너라면: $(sonar_cli) rm -f \$($(sonar_cli) ps -q --filter label=org.testcontainers=true)")
   fi
-  if [ "${1:-}" != --no-mem ]; then
+  if [[ "${1:-}" != --no-mem ]]; then
     min="$(vm_budget sonar)"
     avail_kb="$(awk '/^MemAvailable:/ { print $2 }' "${SONAR_MEMINFO:-/proc/meminfo}" 2>/dev/null || true)"
-    if [ -n "$min" ] && [[ "$avail_kb" =~ ^[0-9]+$ ]]; then
+    if [[ -n "$min" ]] && [[ "$avail_kb" =~ ^[0-9]+$ ]]; then
       avail=$((avail_kb / 1024))
       sonar_log "VM 사용 가능 메모리 ${avail} MiB (SonarQube 기동 최소 ${min} MiB, budgets.txt sonar)"
-      if [ "$avail" -lt "$min" ]; then
+      if [[ "$avail" -lt "$min" ]]; then
         reasons+=("VM 사용 가능 메모리 ${avail} MiB < ${min} MiB(budgets.txt sonar) — 띄우면 OOM 으로 죽거나 VM 이 스왑 없이 멈춘다.
      해결: 다른 컨테이너·프로세스를 내린다(podman ps, make k8s-stop). 그래도 모자라면 VM 을 다시 켠다(make vm-stop → make vm-start)")
       fi
     fi
   fi
-  if [ "${#reasons[@]}" -gt 0 ]; then
+  if [[ "${#reasons[@]}" -gt 0 ]]; then
     echo "ERROR: [sonar] 사전 검사 실패 — SonarQube 는 단독으로만 띄운다(TASK-67 B1):" >&2
     local r; for r in "${reasons[@]}"; do echo "  - $r" >&2; done
     return 1
@@ -136,16 +136,16 @@ sonar_preflight() {
 sonar_refuse_if_running() {
   local who="${1:-이 명령}" rc=0 ids
   if vm_on_mac; then
-    [ "$(vm_state)" = started ] || return 0  # ---- 8
+    [[ "$(vm_state)" = started ]] || return 0  # ---- 8
     # scripts/e2e.sh 는 사전 검사 없이 부른다 — 다른 VM 의 podman ps 를 믿지 않는다(TASK-69#B1)
     vm_verify_identity || sonar_die "우리 VM 인지 확인하지 못해 SonarQube 가 떠 있는지 볼 수 없다 — $who 를 하지 않는다(TASK-69#B1)"
     ids="$(vm_ssh podman ps -q --filter "label=com.docker.compose.project=$SONAR_PROJECT" 2>/dev/null)" || rc=2
-    [ "$rc" = 0 ] && { [ -n "$ids" ] || rc=1; }
+    [[ "$rc" = 0 ]] && { [[ -n "$ids" ]] || rc=1; }
   else
     sonar_running || rc=$?
   fi
-  [ "$rc" = 1 ] && return 0
-  [ "$rc" = 2 ] && sonar_die "SonarQube($SONAR_PROJECT)가 떠 있는지 확인하지 못했다(podman ps 실패) — $who 를 하지 않는다(TASK-67 B1).
+  [[ "$rc" = 1 ]] && return 0
+  [[ "$rc" = 2 ]] && sonar_die "SonarQube($SONAR_PROJECT)가 떠 있는지 확인하지 못했다(podman ps 실패) — $who 를 하지 않는다(TASK-67 B1).
   해결: podman ps 오류를 고친 뒤 다시(VM 안: systemctl --user status podman.socket)"
   sonar_die "SonarQube($SONAR_PROJECT)가 떠 있다(약 $(vm_budget sonar-rss) MiB) — $who 와 같이 띄우지 않는다(5GB VM, TASK-67 B1).
   해결: make sonar-down 뒤 다시 (분석 이력은 남는다)"
@@ -159,7 +159,7 @@ sonar_api() {
 }
 sonar_valid() { sonar_api GET /api/authentication/validate "$1" 2>/dev/null | jq -e '.valid == true' >/dev/null 2>&1; }
 sonar_random_password() { local r; r="$(head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')"; printf '%s-Aa1' "${r:0:32}"; }  # ---- 10
-sonar_mask() { [ "${GITHUB_ACTIONS:-}" = true ] && echo "::add-mask::$1"; return 0; }
+sonar_mask() { [[ "${GITHUB_ACTIONS:-}" = true ]] && echo "::add-mask::$1"; return 0; }
 sonar_write_secret() { (umask 077; printf '%s' "$2" >"$1.tmp") && mv "$1.tmp" "$1" && chmod 600 "$1"; }
 sonar_change_admin() {
   sonar_api POST /api/users/change_password "admin:$1" "login=admin" "previousPassword=$1" "password=$2" >/dev/null
@@ -169,7 +169,7 @@ sonar_ensure_credentials() {
   local d="$SONAR_CONFIG_DIR" pwf tokf pw tok name
   pwf="$d/admin-password"; tokf="$d/token"
   (umask 077; mkdir -p "$d"); chmod 700 "$d"
-  if [ -s "$pwf" ]; then
+  if [[ -s "$pwf" ]]; then
     pw="$(cat "$pwf")"
     if ! sonar_valid "admin:$pw"; then
       sonar_valid "admin:admin" || sonar_die "저장된 관리자 비밀번호($pwf)가 맞지 않는다(UI 에서 바꿨다?).
@@ -187,10 +187,10 @@ sonar_ensure_credentials() {
   fi
   sonar_mask "$pw"
   tok="$(cat "$tokf" 2>/dev/null || true)"
-  if [ -z "$tok" ] || ! sonar_valid "$tok:"; then
+  if [[ -z "$tok" ]] || ! sonar_valid "$tok:"; then
     name="board-analysis-$(date +%Y%m%d%H%M%S)"
     tok="$(sonar_api POST /api/user_tokens/generate "admin:$pw" "name=$name" "type=GLOBAL_ANALYSIS_TOKEN" | jq -r '.token // empty')" || true
-    [ -n "$tok" ] || sonar_die "분석 토큰을 만들지 못했다(/api/user_tokens/generate)"
+    [[ -n "$tok" ]] || sonar_die "분석 토큰을 만들지 못했다(/api/user_tokens/generate)"
     sonar_write_secret "$tokf" "$tok"
     sonar_log "분석 토큰($name, GLOBAL_ANALYSIS_TOKEN)을 만들었다($tokf, 0600 — 출력하지 않는다)"
   fi
@@ -199,7 +199,7 @@ sonar_ensure_credentials() {
 }
 
 sonar_token() {  # ---- 13
-  if [ -n "${SONAR_TOKEN:-}" ]; then printf '%s' "$SONAR_TOKEN"; return 0; fi
+  if [[ -n "${SONAR_TOKEN:-}" ]]; then printf '%s' "$SONAR_TOKEN"; return 0; fi
   cat "$SONAR_CONFIG_DIR/token" 2>/dev/null || true
 }
 
@@ -226,7 +226,7 @@ sonar_ci_gates() {
     if ! sonar_api GET "/api/qualitygates/show?name=$g" "admin:$pw" >/dev/null 2>&1; then
       sonar_api POST /api/qualitygates/create "admin:$pw" "name=$g" >/dev/null || sonar_die "품질 게이트 $g 를 만들지 못했다"
       while read -r gg m op e; do
-        [ "$gg" = "$g" ] || continue
+        [[ "$gg" = "$g" ]] || continue
         sonar_api POST /api/qualitygates/create_condition "admin:$pw" "gateName=$g" "metric=$m" "op=$op" "error=$e" >/dev/null \
           || sonar_die "품질 게이트 $g 조건($m $op $e)을 만들지 못했다"
       done <<<"$SONAR_CI_GATE_CONDITIONS"

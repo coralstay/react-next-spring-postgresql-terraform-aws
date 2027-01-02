@@ -16,7 +16,7 @@ export ROOT
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 log() { echo "==> $*" >&2; }
-is_dry_run() { [ "${DRY_RUN:-0}" = 1 ]; }
+is_dry_run() { [[ "${DRY_RUN:-0}" = 1 ]]; }
 
 quote_args() {  # ---- 1
   local out="" a
@@ -40,15 +40,15 @@ run() {  # ---- 2
 
 require_vars() {  # ---- 3
   local v missing=()
-  for v in "$@"; do [ -n "${!v:-}" ] || missing+=("$v"); done
-  [ "${#missing[@]}" -eq 0 ] || die "필요한 환경변수가 없다: ${missing[*]} (로컬: make 타깃이 scripts/tf-outputs.sh 로 채운다, CI: 리포 variables)"
+  for v in "$@"; do [[ -n "${!v:-}" ]] || missing+=("$v"); done
+  [[ "${#missing[@]}" -eq 0 ]] || die "필요한 환경변수가 없다: ${missing[*]} (로컬: make 타깃이 scripts/tf-outputs.sh 로 채운다, CI: 리포 variables)"
 }
 
 resolve_image_tag() {  # ---- 4
-  if [ -n "${IMAGE_TAG:-}" ]; then
+  if [[ -n "${IMAGE_TAG:-}" ]]; then
     :
   else
-    if [ "${ALLOW_DIRTY:-0}" != 1 ] && [ -n "$(git -C "$ROOT" status --porcelain --untracked-files=no)" ]; then
+    if [[ "${ALLOW_DIRTY:-0}" != 1 ]] && [[ -n "$(git -C "$ROOT" status --porcelain --untracked-files=no)" ]]; then
       die "커밋 안 된 변경이 있다. 이미지 태그(git sha)가 내용과 달라지니 커밋하거나 ALLOW_DIRTY=1 / IMAGE_TAG 를 준다"
     fi
     IMAGE_TAG="$(git -C "$ROOT" rev-parse --short=12 HEAD)"

@@ -387,17 +387,24 @@ check "TASK-97#2 refactor-gap.md MK-3 은 격차 없음·후보 없음이고, �
   bash -c 'export LC_ALL=C; g=docs/refactor-gap.md
     grep -qE "^[|] MK-3 [|] 격차 없음.*[|] 없음 [|]$" "$g" && ! grep -qE "^[|] S6 [|]" "$g"'
 # TASK-98 SH-14: 시험은 [ … ] 대신 [[ … ]] — S7 단위가 끝낸 경로만 본다(단위가 끝날 때마다 BRACKETS_DONE 을 늘린다)
-BRACKETS_DONE=(deploy infra scripts/ci)
+BRACKETS_DONE=('deploy/*.sh' 'infra/*.sh' 'scripts/ci/*.sh' 'scripts/_*.sh')  # git pathspec — S7-1(TASK-98) · S7-2(TASK-99)
 single_brackets() {  # <파일…> — 주석 아닌 줄의 '[ ' 시험을 출력하고 있으면 1(끝에 '# POSIX sh' 를 단 줄은 뺀다)  # ---- 8
   grep -nHE '(^|[;&|({!]|then|do|[[:space:]])\[ ' "$@" | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' | grep -v '# POSIX sh' && return 1
   return 0
 }
 t98_brackets() {
-  local files=() d; for d in "${BRACKETS_DONE[@]}"; do mapfile -t -O "${#files[@]}" files < <(git ls-files "$d/*.sh"); done
-  [ "${#files[@]}" -ge 6 ] || { echo "끝낸 경로의 *.sh 를 못 뽑았다: ${#files[@]}"; return 1; }
+  local files=() d; for d in "${BRACKETS_DONE[@]}"; do mapfile -t -O "${#files[@]}" files < <(git ls-files "$d"); done
+  [ "${#files[@]}" -ge 12 ] || { echo "끝낸 경로의 *.sh 를 못 뽑았다: ${#files[@]}"; return 1; }
   single_brackets "${files[@]}"
 }
-check "TASK-98#1 deploy/·infra/·scripts/ci/ 의 *.sh 는 [ … ] 시험을 쓰지 않는다" t98_brackets
+check "TASK-98#1 TASK-99#1 deploy/·infra/·scripts/ci/·scripts/_*.sh 는 [ … ] 시험을 쓰지 않는다(원격 문자열 줄은 # POSIX sh 표식)" t98_brackets
+t99_lib() {  # 끝낸 목록에 라이브러리 6 파일이 다 들어가고, 남은 [ 는 표식 단 원격 문자열 줄뿐이다
+  local n; n="$(git ls-files 'scripts/_*.sh' | wc -l | tr -d ' ')"
+  [ "$n" -ge 6 ] || { echo "scripts/_*.sh 가 $n 개뿐이다"; return 1; }
+  n="$(grep -hE '(^|[;&|({!]|then|do|[[:space:]])\[ ' scripts/_*.sh | grep -vE '^[[:space:]]*#' | grep -c '# POSIX sh')"
+  [ "$n" -ge 5 ] || { echo "표식 단 원격 문자열 줄이 $n 개뿐이다(5 기대)"; return 1; }
+}
+check "TASK-99#1 scripts/_*.sh 6 파일이 검사 안에 있고, 원격 명령 문자열 5 줄은 # POSIX sh 로 남겼다" t99_lib
 t98_bites() {  # 역방향: 줄 머리·if·&& 뒤·함수 몸의 [ 는 걸고 [[ · 주석 · 배열 첨자는 통과
   local d; d="$(mktemp -d)"
   printf '%s\n' '[ -f x ] || exit 1' >"$d/a.sh"
@@ -414,7 +421,11 @@ check "TASK-98#1 검사는 줄 머리·if·&&·do·! 뒤·함수 몸의 [ … ] 
 # shellcheck disable=SC2016 # $g 는 bash -c 안에서 풀린다
 check "TASK-98#2 refactor-gap.md SH-14 후보 칸과 단위 표에 S7-1 이 남지 않았다" \
   bash -c 'export LC_ALL=C; g=docs/refactor-gap.md
-    grep -qE "^[|] SH-14 [|] [0-9]+ .*[|] S7-2, " "$g" && ! grep -qE "^[|] SH-14 [|].*[|] [^|]*S7-1[^|]* [|]$" "$g" && ! grep -qE "^[|] S7-1 [|]" "$g"'
+    grep -qE "^[|] SH-14 [|] [0-9]+ " "$g" && ! grep -qE "^[|] SH-14 [|].*[|] [^|]*S7-1[^|]* [|]$" "$g" && ! grep -qE "^[|] S7-1 [|]" "$g"'
+# shellcheck disable=SC2016 # $g 는 bash -c 안에서 풀린다
+check "TASK-99#2 refactor-gap.md SH-14 후보 칸과 단위 표에 S7-2 가 남지 않았다" \
+  bash -c 'export LC_ALL=C; g=docs/refactor-gap.md
+    grep -qE "^[|] SH-14 [|] [0-9]+ .*[|] S7-3, " "$g" && ! grep -qE "^[|] SH-14 [|].*[|] [^|]*S7-2[^|]* [|]$" "$g" && ! grep -qE "^[|] S7-2 [|]" "$g"'
 
 echo "repo tests: ${passes} passed, ${failures} failed"
 [ "$failures" -eq 0 ]

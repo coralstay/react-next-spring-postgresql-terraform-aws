@@ -49,7 +49,7 @@ k8s_known_profiles() { awk '$1 == "profile" { print $2 }' "$K8S_BUDGETS_FILE"; }
 k8s_parse_profiles() { printf '%s\n' "$*" | tr ',' ' ' | tr -s ' ' '\n' | awk 'NF && !seen[$0]++' | tr '\n' ' ' | sed 's/ $//'; }  # ---- 3
 
 k8s_state() {  # ---- 4
-  [ -x "$K3S_BIN" ] || { echo absent; return 0; }
+  [[ -x "$K3S_BIN" ]] || { echo absent; return 0; }
   if systemctl is-active --quiet k3s 2>/dev/null; then echo running; else echo stopped; fi
 }
 
@@ -66,8 +66,8 @@ k8s_write_kubeconfig() {
 }
 
 k8s_active_profiles() {  # ---- 6
-  [ "$(k8s_state)" = running ] || return 0
-  [ -f "$K8S_KUBECONFIG" ] || k8s_write_kubeconfig
+  [[ "$(k8s_state)" = running ]] || return 0
+  [[ -f "$K8S_KUBECONFIG" ]] || k8s_write_kubeconfig
   kcr get deployment,statefulset,job -A -l board.dev/profile \
     -o 'jsonpath={range .items[*]}{.metadata.labels.board\.dev/profile}{"\n"}{end}' | awk 'NF && !seen[$0]++' | tr '\n' ' ' | sed 's/ $//'
 }
@@ -77,27 +77,27 @@ k8s_meminfo_mib() { awk -v k="$1:" '$1 == k { printf "%d", $2 / 1024; exit }' "$
 k8s_preflight() {
   local profiles=("$@") reasons=() total avail min limit overhead tc_ids tc_count p b sum=0 detail="" unknown=() active need=0 need_detail=""
   vm_preflight || return 1
-  [ -f "$K8S_BUDGETS_FILE" ] || k8s_die "예산 파일이 없다: $K8S_BUDGETS_FILE"
+  [[ -f "$K8S_BUDGETS_FILE" ]] || k8s_die "예산 파일이 없다: $K8S_BUDGETS_FILE"
   min="$(k8s_budget vm-min)"; limit="$(k8s_budget limit)"; overhead="$(k8s_budget k3s-server)"
-  [ -n "$min" ] && [ -n "$limit" ] && [ -n "$overhead" ] || k8s_die "예산 파일에 vm-min·limit·k3s-server 가 없다: $K8S_BUDGETS_FILE"
+  [[ -n "$min" ]] && [[ -n "$limit" ]] && [[ -n "$overhead" ]] || k8s_die "예산 파일에 vm-min·limit·k3s-server 가 없다: $K8S_BUDGETS_FILE"
 
   total="$(k8s_meminfo_mib MemTotal)"; avail="$(k8s_meminfo_mib MemAvailable)"  # ---- 7
   if ! [[ "$total" =~ ^[0-9]+$ ]] || ! [[ "$avail" =~ ^[0-9]+$ ]]; then
     reasons+=("VM 메모리를 읽지 못했다($K8S_MEMINFO) — 메모리를 모른 채 띄우지 않는다.
      해결: 개발 VM 안에서 실행한다(맥이면 make k8s-* 가 VM 으로 보낸다)")
   else
-    if [ "$total" -lt "$min" ]; then
+    if [[ "$total" -lt "$min" ]]; then
       reasons+=("VM 메모리 ${total}MiB < ${min}MiB(vm-min) — VM 이 5GB 로 만들어지지 않았다(k3s 서버 + 프로필이 들어가지 않는다).
      해결: make vm-stop 뒤 UTM 에서 메모리를 5120MiB 로 고치거나 VM 을 다시 만든다(README 로컬 개발 환경)")
     fi
     active=" $(k8s_active_profiles) "
-    [ "$(k8s_state)" = running ] || { need=$overhead; need_detail="k3s 서버 $overhead"; }
+    [[ "$(k8s_state)" = running ]] || { need=$overhead; need_detail="k3s 서버 $overhead"; }
     for p in "${profiles[@]}"; do
       case "$active" in *" $p "*) continue ;; esac
-      b="$(k8s_profile_budget "$p")"; [ -n "$b" ] || continue
+      b="$(k8s_profile_budget "$p")"; [[ -n "$b" ]] || continue
       need=$((need + b)); need_detail+="${need_detail:+ + }$p $b"
     done
-    if [ "$avail" -lt "$need" ]; then
+    if [[ "$avail" -lt "$need" ]]; then
       reasons+=("VM 사용 가능 메모리(MemAvailable) ${avail}MiB < 필요 ${need}MiB(${need_detail}) — 띄우면 OOM 으로 죽거나 VM 이 스왑 없이 멈춘다.
      해결: VM 안의 다른 것을 내린다 — 남은 gradle 데몬(cd backend && ./gradlew --stop), 컨테이너(podman ps), 그래도 모자라면 make vm-stop → make vm-start")
     fi
@@ -108,7 +108,7 @@ k8s_preflight() {
      해결: podman ps 오류를 고친다(Podman 사용자 소켓: systemctl --user status podman.socket)")
   else
     tc_count="$(printf '%s\n' "$tc_ids" | awk 'NF' | wc -l | tr -d ' ')"
-    if [ "$tc_count" -gt 0 ]; then
+    if [[ "$tc_count" -gt 0 ]]; then
       reasons+=("Testcontainers 컨테이너 ${tc_count}개가 실행 중이다(label org.testcontainers=true — make test·test-integration). 5GB VM 에서 테스트와 k3s 를 같이 띄우지 않는다.
      해결: 테스트가 끝나길 기다린다. 남은 컨테이너라면: podman rm -f \$(podman ps -q --filter label=org.testcontainers=true)")
     fi
@@ -121,16 +121,16 @@ k8s_preflight() {
 
   for p in "${profiles[@]}"; do  # ---- 10
     b="$(k8s_profile_budget "$p")"
-    if [ -z "$b" ]; then unknown+=("$p"); continue; fi
+    if [[ -z "$b" ]]; then unknown+=("$p"); continue; fi
     sum=$((sum + b)); detail+="${detail:+ + }$p $b"
   done
-  if [ "${#unknown[@]}" -gt 0 ]; then
+  if [[ "${#unknown[@]}" -gt 0 ]]; then
     reasons+=("예산이 없는 프로필: ${unknown[*]} (켤 수 있는 프로필: $(k8s_known_profiles | tr '\n' ' ' | sed 's/ $//')).
      해결: 이름을 고치거나, 새 프로필이면 $K8S_BUDGETS_FILE 에 예산을 적고 deploy/k8s/profiles/<이름>/ 을 만든다.")
   fi
   k8s_log "메모리 예산: ${detail:-(없음)} = ${sum} MiB / 상한 ${limit} MiB (k3s 서버 ${overhead} MiB 별도, VM ${total:-?} MiB · 사용 가능 ${avail:-?} MiB)"
-  if [ "$sum" -gt "$limit" ]; then
-    if [ "${FORCE:-0}" = 1 ]; then
+  if [[ "$sum" -gt "$limit" ]]; then
+    if [[ "${FORCE:-0}" = 1 ]]; then
       echo "WARNING: 프로필 예산 합계 ${sum} MiB 가 상한 ${limit} MiB 를 넘는데 FORCE=1 이라 진행한다 — OOM·스왑으로 느려질 수 있다." >&2
     else
       reasons+=("프로필 예산 합계 ${sum} MiB (${detail}) > 상한 ${limit} MiB.
@@ -138,7 +138,7 @@ k8s_preflight() {
     fi
   fi
 
-  if [ "${#reasons[@]}" -gt 0 ]; then
+  if [[ "${#reasons[@]}" -gt 0 ]]; then
     echo "ERROR: k8s 사전 검사 실패 — k3s 를 띄우거나 쓰지 않는다:" >&2
     local r; for r in "${reasons[@]}"; do echo "  - $r" >&2; done
     return 1
@@ -148,11 +148,12 @@ k8s_preflight() {
 k8s_stop() { sudo -n "$K3S_KILLALL" >/dev/null; }  # ---- 11
 
 k8s_stop_if_running() {
-  local who="${1:-이 명령}" out
+  local who="${1:-이 명령}" out cmd
   if vm_on_mac; then  # ---- 12
-    [ "$(vm_state)" = started ] || return 0
+    [[ "$(vm_state)" = started ]] || return 0
     vm_verify_identity || k8s_die "우리 VM 인지 확인하지 못해 k3s 가 떠 있는지 볼 수 없다 — $who 를 하지 않는다(TASK-69#B1)"
-    out="$(vm_ssh "if [ -x $(vm_q "$K3S_BIN") ] && { systemctl is-active --quiet k3s || pgrep -f $(vm_q "$K3S_SHIM_PATTERN") >/dev/null; }; then sudo -n $(vm_q "$K3S_KILLALL") >/dev/null && echo STOPPED || echo FAILED; fi")" \
+    cmd="if [ -x $(vm_q "$K3S_BIN") ] && { systemctl is-active --quiet k3s || pgrep -f $(vm_q "$K3S_SHIM_PATTERN") >/dev/null; }; then sudo -n $(vm_q "$K3S_KILLALL") >/dev/null && echo STOPPED || echo FAILED; fi"  # POSIX sh — ssh 원격 문자열
+    out="$(vm_ssh "$cmd")" \
       || k8s_die "VM 의 k3s 상태를 확인하지 못했다(ssh $VM_SSH_HOST) — $who 를 하지 않는다"
     case "$out" in
       *STOPPED*) ;;
@@ -160,8 +161,8 @@ k8s_stop_if_running() {
       *) return 0 ;;
     esac
   else
-    [ -x "$K3S_BIN" ] || return 0
-    [ "$(k8s_state)" = running ] || k8s_leftover_pods || return 0
+    [[ -x "$K3S_BIN" ]] || return 0
+    [[ "$(k8s_state)" = running ]] || k8s_leftover_pods || return 0
     k8s_stop || k8s_die "k3s 를 멈추지 못했다(sudo -n $K3S_KILLALL) — k3s 를 띄운 채 $who 를 하지 않는다.
   해결: make k8s-stop (또는 VM 안에서 sudo $K3S_KILLALL)"
   fi
@@ -186,7 +187,7 @@ k8s_secs() { case "$1" in *m) echo $(( ${1%m} * 60 )) ;; *s) echo "${1%s}" ;; *)
 
 kcr() {
   local errf rc n=0 delay="$K8S_API_RETRY_DELAY" in="" use_in=0 last a i ti=-1 deadline=0 rem
-  if [ "${1:-}" = --stdin ]; then shift; use_in=1; in="$(cat)"; fi
+  if [[ "${1:-}" = --stdin ]]; then shift; use_in=1; in="$(cat)"; fi
   local args=("$@")
   case " $* " in *" rollout status "* | *" wait "*)  # ---- 15
     for i in "${!args[@]}"; do
@@ -196,22 +197,22 @@ kcr() {
   esac
   errf="$(mktemp "${TMPDIR:-/tmp}/k8s-kc-err.XXXXXX")"
   while :; do
-    if [ "$ti" -ge 0 ] && [ "$n" -gt 0 ]; then
+    if [[ "$ti" -ge 0 ]] && [[ "$n" -gt 0 ]]; then
       rem=$(( deadline - $(date +%s) ))
-      if [ "$rem" -lt 1 ]; then rm -f "$errf"; k8s_api_die "kubectl ${*:1:3} 의 ${args[$ti]#--timeout=} 마감이 일시 오류를 다시 하는 사이 지났다" "$last"; fi
+      if [[ "$rem" -lt 1 ]]; then rm -f "$errf"; k8s_api_die "kubectl ${*:1:3} 의 ${args[$ti]#--timeout=} 마감이 일시 오류를 다시 하는 사이 지났다" "$last"; fi
       args[ti]="--timeout=${rem}s"
     fi
     set -- "${args[@]}"
     rc=0
-    if [ "$use_in" = 1 ]; then
+    if [[ "$use_in" = 1 ]]; then
       printf '%s\n' "$in" | kc "$@" 2>"$errf" || rc=$?
     else
       kc "$@" 2>"$errf" || rc=$?
     fi
     cat "$errf" >&2
-    { [ "$rc" != 0 ] && grep -Eq "$K8S_API_TRANSIENT" "$errf"; } || break
+    { [[ "$rc" != 0 ]] && grep -Eq "$K8S_API_TRANSIENT" "$errf"; } || break
     last="$(tail -n 2 "$errf" | tr '\n' ' ')"
-    if [ "$n" -ge "$K8S_API_RETRIES" ]; then
+    if [[ "$n" -ge "$K8S_API_RETRIES" ]]; then
       rm -f "$errf"
       k8s_api_die "kubectl ${*:1:3} 이 일시 오류로 $((n + 1))번 실패했다" "$last"
     fi

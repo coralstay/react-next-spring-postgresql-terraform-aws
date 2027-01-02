@@ -40,14 +40,14 @@ hosts_fix_cmd() {  # ---- 2
 
 hosts_check() {
   local ip="$1" cur
-  [ -n "$ip" ] || { echo "==> [hosts] VM IP 를 몰라 맥 /etc/hosts 의 $BOARD_HOST 를 확인하지 못했다(make vm-status)" >&2; return 1; }
+  [[ -n "$ip" ]] || { echo "==> [hosts] VM IP 를 몰라 맥 /etc/hosts 의 $BOARD_HOST 를 확인하지 못했다(make vm-status)" >&2; return 1; }
   hosts_ip_ok "$ip" || { echo "==> [hosts] VM IP '$ip' 가 IPv4 형식이 아니다 — 수정 명령을 만들지 않는다(make vm-status 로 IP 를 본다)" >&2; return 1; }
   cur="$(hosts_board_ip)"
-  if [ "$cur" = "$ip" ]; then
+  if [[ "$cur" = "$ip" ]]; then
     echo "==> 맥 브라우저: http://$BOARD_HOST ($HOSTS_FILE: $BOARD_HOST → $ip)" >&2
     return 0
   fi
-  if [ -z "$cur" ]; then
+  if [[ -z "$cur" ]]; then
     echo "==> [hosts] 맥 $HOSTS_FILE 에 $BOARD_HOST 가 없다 — 브라우저로 http://$BOARD_HOST 에 가려면 한 번 직접 넣는다(VM IP $ip)." >&2
   else
     echo "==> [hosts] 맥 $HOSTS_FILE 의 $BOARD_HOST 가 $cur 를 가리키는데 VM IP 는 $ip 다(VM IP 가 바뀌었다) — 직접 고친다." >&2

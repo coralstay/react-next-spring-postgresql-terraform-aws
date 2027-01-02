@@ -411,7 +411,7 @@ t_stop_if_running() {
   run_capture k8s_run ./scripts/k8s.sh stop-if-running "make test"
   rc_is 0 && called "sudo -n $FAKE/bin/k3s-killall.sh" && has_text "k3s" && has_text "멈췄다" && has_text "make test"
 }
-check "TASK-36#6 k3s 가 떠 있으면 k3s-killall 로 멈추고 그 사실을 출력한다" t_stop_if_running
+check "TASK-36#6 TASK-99#3 k3s 가 떠 있으면 k3s-killall 로 멈추고 그 사실을 출력한다" t_stop_if_running
 t_stop_if_running_shims() {
   fake_reset; k3s_state stopped; : >"$FAKE_STATE/shims"
   run_capture k8s_run ./scripts/k8s.sh stop-if-running "make test"

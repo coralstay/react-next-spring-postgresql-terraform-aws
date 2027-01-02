@@ -342,7 +342,7 @@ t_b1_mem() {
   fake_meminfo 3500000
   rc_is 1 && has_text "1464 MiB" && has_text "$(budget sonar) MiB" && has_text "해결" && not_called "compose -p board-sonar -f $ROOT/$C up"
 }
-check "TASK-67#2 TASK-67#B1 VM 사용 가능 메모리(MemAvailable) < budgets.txt sonar 면 실패" t_b1_mem
+check "TASK-67#2 TASK-67#B1 TASK-99#3 VM 사용 가능 메모리(MemAvailable) < budgets.txt sonar 면 실패" t_b1_mem
 t_b1_all_reasons() {
   fake_reset; fake_meminfo 1500000
   run_capture sonar_run FAKE_K3S=1 FAKE_TC=tc1 "$S" up

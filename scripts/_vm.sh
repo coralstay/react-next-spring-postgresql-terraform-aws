@@ -81,24 +81,24 @@ vm_warn() { echo "WARNING: $*" >&2; }
 vm_err() { echo "ERROR: $*" >&2; }
 vm_die() { vm_err "$@"; exit 1; }
 
-if [ "${#VM_HOSTNAME}" -gt 63 ] || ! [[ "$VM_HOSTNAME" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?$ ]]; then  # ---- 7
+if [[ "${#VM_HOSTNAME}" -gt 63 ]] || ! [[ "$VM_HOSTNAME" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?$ ]]; then  # ---- 7
   vm_die "게스트 hostname '$VM_HOSTNAME'(${#VM_HOSTNAME}자)을 쓸 수 없다 — 63자 이내 영소문자·숫자·하이픈이어야 한다. VM_SERVICE 를 줄인다"
 fi
 
 vm_host_os() { echo "${VM_HOST_OS:-$(uname -s)}"; }
-vm_on_mac() { [ "$(vm_host_os)" = Darwin ] && [ "${VM_PROXY:-1}" != 0 ]; }  # ---- 8
+vm_on_mac() { [[ "$(vm_host_os)" = Darwin ]] && [[ "${VM_PROXY:-1}" != 0 ]]; }  # ---- 8
 
 vm_budget() { awk -v k="$1" '$1 == k { print $2; exit }' "$VM_BUDGETS_FILE" 2>/dev/null; }
 
 vm_share_dir() {  # ---- 9
-  if [ -n "${VM_SHARE_DIR:-}" ]; then echo "$VM_SHARE_DIR"; return; fi
+  if [[ -n "${VM_SHARE_DIR:-}" ]]; then echo "$VM_SHARE_DIR"; return; fi
   cat "$VM_CACHE_DIR/share-dir" 2>/dev/null || echo "$VM_ROOT"
 }
 
 vm_state() {  # ---- 10
   local s
-  [ -x "$UTMCTL" ] || { echo absent; return 0; }
-  if s="$("$UTMCTL" status --hide "$VM_NAME" 2>/dev/null)" && [ -n "$s" ]; then
+  [[ -x "$UTMCTL" ]] || { echo absent; return 0; }
+  if s="$("$UTMCTL" status --hide "$VM_NAME" 2>/dev/null)" && [[ -n "$s" ]]; then
     printf '%s\n' "$s" | tr -d '[:space:]'
   else
     echo absent
@@ -111,7 +111,7 @@ vm_state() {  # ---- 10
 vm_ip() {
   local ip
   ip="$("$UTMCTL" ip-address --hide "$VM_NAME" 2>/dev/null | grep -Eo '^[0-9]+(\.[0-9]+){3}$' | head -n1 || true)"
-  if [ -z "$ip" ] && [ -r "$VM_DHCP_LEASES" ]; then
+  if [[ -z "$ip" ]] && [[ -r "$VM_DHCP_LEASES" ]]; then
     ip="$(awk -v n="$VM_HOSTNAME" '
       /^\{/ { name = ""; ip = ""; lease = "" }
       /^[[:space:]]*name=/ { sub(/^[[:space:]]*name=/, ""); name = $0 }
@@ -137,7 +137,7 @@ vm_retry_agent() {
     rc=0
     { "$@" 2>&1 1>&3 3>&- | tee "$errf" >&2; rc="${PIPESTATUS[0]}"; } 3>&1 || true
     head="$(grep -v '^\*\*' "$errf" | head -n 4)"
-    if [ "$rc" = 255 ] && [ "$n" -lt "$VM_SSH_RETRIES" ] && grep -qF "communication with agent failed" <<<"$head" \
+    if [[ "$rc" = 255 ]] && [[ "$n" -lt "$VM_SSH_RETRIES" ]] && grep -qF "communication with agent failed" <<<"$head" \
       && grep -qF "Permission denied (publickey" <<<"$head" && ! grep -qF "agent refused operation" "$errf"; then
       n=$((n + 1))
       vm_warn "enclave-ssh-queue agent 응답이 끊겨 인증하지 못했다(원격 명령은 돌지 않았다) — ${VM_SSH_RETRY_DELAY}초 뒤 다시 ($n/$VM_SSH_RETRIES)"
@@ -155,17 +155,17 @@ vm_agent_key_problem() {  # ---- 12
   pub="$(vm_tilde "$VM_SSH_PUBKEY")"; sock="$(vm_tilde "$VM_SSH_AGENT")"
   fix="  해결: enclave-ssh-queue(EnclaveSSHQueue 앱)를 연다(agent 가 돌아야 한다) · 앱에 그 키(기본 ai-sign-claude-code)가 있고 공개키를 $pub 로 내보냈는지 본다 ·
         agent 소켓이 \"$sock\" 인지 본다(다르면 VM_SSH_AGENT=\"<소켓>\" — 경로에 빈칸이 있으면 따옴표, 다른 키는 VM_SSH_PUBKEY=\"<공개키>\")"
-  if [ ! -f "$VM_SSH_PUBKEY" ]; then
+  if [[ ! -f "$VM_SSH_PUBKEY" ]]; then
     printf '공개키 %s 가 없다(VM_SSH_PUBKEY) — 개인키는 enclave-ssh-queue(Secure Enclave)에 있고, ssh 는 이 공개키로 agent 의 키를 고른다.\n%s\n' "$pub" "$fix"
     return 1
   fi
   fp="$(ssh-keygen -lf "$VM_SSH_PUBKEY" 2>/dev/null | awk '{ print $2 }')"
-  if [ -z "$fp" ]; then
+  if [[ -z "$fp" ]]; then
     printf '공개키 %s 를 읽지 못했다(ssh-keygen -lf) — 공개키 한 줄(ecdsa-sha2-nistp256 AAAA… 같은)이어야 한다.\n%s\n' "$pub" "$fix"
     return 1
   fi
   list="$(SSH_AUTH_SOCK="$VM_SSH_AGENT" ssh-add -l 2>&1)" || rc=$?
-  if [ "$rc" -ge 2 ]; then
+  if [[ "$rc" -ge 2 ]]; then
     printf 'agent 소켓 %s 에 닿지 못했다(ssh-add -l: %s) — enclave-ssh-queue agent 가 꺼져 있거나 소켓 경로가 다르다.\n%s\n' "$sock" "$(printf '%s' "$list" | head -n1)" "$fix"
     return 1
   fi
@@ -177,7 +177,7 @@ vm_agent_key_problem() {  # ---- 12
 
 VM_AGENT_KEY_OK=0  # ---- 13
 vm_check_agent_key() {
-  [ "$VM_AGENT_KEY_OK" = 1 ] && return 0
+  [[ "$VM_AGENT_KEY_OK" = 1 ]] && return 0
   local msg
   if msg="$(vm_agent_key_problem)"; then VM_AGENT_KEY_OK=1; return 0; fi
   vm_err "VM 접속 키를 확인하지 못해 VM 명령을 돌리지 않는다(TASK-70#B1): $msg"
@@ -188,16 +188,16 @@ vm_check_agent_key() {
 # 보므로 둘이 어긋나면 확인이 맞아도 ssh 는 다른 키·agent 를 쓴다
 VM_SSH_CONFIG_OK=0
 vm_check_ssh_config() {  # ---- 14
-  [ "$VM_SSH_CONFIG_OK" = 1 ] && return 0
+  [[ "$VM_SSH_CONFIG_OK" = 1 ]] && return 0
   local g agent files f ok=0
   g="$(ssh -G "$VM_SSH_HOST" 2>/dev/null || true)"
   agent="$(awk '$1 == "identityagent" { sub(/^identityagent /, ""); print; exit }' <<<"$g")"
   files="$(awk '$1 == "identityfile" { sub(/^identityfile /, ""); print }' <<<"$g")"
   while IFS= read -r f; do
-    [ -n "$f" ] || continue
-    [ "${f/#\~/$HOME}" = "$VM_SSH_PUBKEY" ] && ok=1
+    [[ -n "$f" ]] || continue
+    [[ "${f/#\~/$HOME}" = "$VM_SSH_PUBKEY" ]] && ok=1
   done <<<"$files"
-  if [ "$ok" = 1 ] && [ "${agent/#\~/$HOME}" = "$VM_SSH_AGENT" ]; then VM_SSH_CONFIG_OK=1; return 0; fi
+  if [[ "$ok" = 1 ]] && [[ "${agent/#\~/$HOME}" = "$VM_SSH_AGENT" ]]; then VM_SSH_CONFIG_OK=1; return 0; fi
   vm_err "ssh 가 쓰는 설정(ssh -G $VM_SSH_HOST, $(vm_tilde "$VM_SSH_CONFIG_FILE"))이 확인한 키와 다르다 — 이대로면 ssh 가 다른 키·agent 를 쓴다. VM 명령을 돌리지 않는다.
   identityagent \"${agent:-(없음)}\" (기대 \"$VM_SSH_AGENT\")
   identityfile $(printf '%s' "${files:-(없음)}" | tr '\n' ' ')(기대 $(vm_tilde "$VM_SSH_PUBKEY"))
@@ -209,7 +209,7 @@ vm_check_ssh_config() {  # ---- 14
 # vm-start 자신도 이 안내를 쓰고, 키·부팅이 원인이면 vm-start 로 고쳐지지 않는다. 키는 vm_check_agent_key 와 같은 기준으로 본다(TASK-70#2)
 vm_ssh_fail_hint() {
   local err="$1" key=0 msg
-  [ -n "$err" ] && printf '  ssh 오류: %s\n' "$(printf '%s' "$err" | tr '\n' ' ')"
+  [[ -n "$err" ]] && printf '  ssh 오류: %s\n' "$(printf '%s' "$err" | tr '\n' ' ')"
   if ! msg="$(vm_agent_key_problem)"; then
     printf '  %s\n' "$msg"; key=1
   else
@@ -228,7 +228,7 @@ vm_ssh_fail_hint() {
     *"Connection refused"* | *"timed out"* | *"No route to host"* | *"Host is down"* | *"Could not resolve"* | *"Connection reset"* | *"Connection closed"*)
       printf '  VM 이 아직 부팅 중이면 잠시 뒤 다시. 재부팅으로 IP 가 바뀌었다면 ./scripts/vm.sh ssh-config 가 %s 의 IP 를 다시 쓴다(지금 IP: make vm-status)\n' \
         "$(vm_tilde "$VM_SSH_CONFIG_FILE")" ;;
-    *) [ "$key" = 1 ] || printf '  직접 확인: ssh -v %s hostname\n' "$VM_SSH_HOST" ;;
+    *) [[ "$key" = 1 ]] || printf '  직접 확인: ssh -v %s hostname\n' "$VM_SSH_HOST" ;;
   esac
 }
 
@@ -243,12 +243,12 @@ vm_verify_identity() {
   got="$(vm_ssh hostname 2>"$errf")" || got=""
   err="$(tail -n 3 "$errf")"; rm -f "$errf"
   got="$(printf '%s' "$got" | tr -d '[:space:]')"; got="${got%%.*}"
-  if [ -z "$got" ]; then
+  if [[ -z "$got" ]]; then
     vm_err "ssh $VM_SSH_HOST 로 게스트 hostname 을 읽지 못했다 — 우리 VM('$VM_NAME', hostname $VM_HOSTNAME)인지 확인할 수 없어 VM 안 명령을 돌리지 않는다.
 $(vm_ssh_fail_hint "$err")"
     return 1
   fi
-  if [ "$got" != "$VM_HOSTNAME" ]; then
+  if [[ "$got" != "$VM_HOSTNAME" ]]; then
     vm_err "ssh $VM_SSH_HOST 가 다른 VM 에 닿았다: 기대 hostname $VM_HOSTNAME, 실제 $got — VM 안 명령을 돌리지 않는다.
   같은 IP·DHCP 이름을 받은 다른 VM 이 켜져 있거나 IP 가 바뀌었다. 해결: UTM 에서 '$VM_NAME' 이 켜져 있는지 보고 make vm-start (IP 를 다시 읽는다)"
     return 1
@@ -266,7 +266,7 @@ vm_mac_free_mib() {  # ---- 16
 
 vm_not_running_msg() {
   local state="$1"
-  if [ "$state" = absent ]; then
+  if [[ "$state" = absent ]]; then
     echo "VM '$VM_NAME' 이 없다(UTM). 해결: make vm-create (README 로컬 개발 환경)"
   else
     echo "VM '$VM_NAME' 이 켜져 있지 않다(상태: $state). 사전 검사는 VM 을 스스로 켜지 않는다 — 메모리(8GB 맥에서 5GB)를 쓰는 일이라 직접 켠다.
@@ -278,7 +278,7 @@ vm_preflight() {
   vm_on_mac || return 0
   local state kb vm_mib min mac_mib mac_min
   state="$(vm_state)"
-  if [ "$state" != started ]; then
+  if [[ "$state" != started ]]; then
     vm_err "$(vm_not_running_msg "$state")"
     return 1
   fi
@@ -292,10 +292,10 @@ vm_preflight() {
   min="$(vm_budget vm-min)"; mac_min="$(vm_budget mac-free-min)"
   mac_mib="$(vm_mac_free_mib)"
   vm_log "VM 메모리 ${vm_mib} MiB (최소 ${min:-?}) · 맥 여유 메모리 ${mac_mib:-?} MiB (경고 기준 ${mac_min:-?})"
-  if [ -n "$mac_mib" ] && [ -n "$mac_min" ] && [ "$mac_mib" -lt "$mac_min" ]; then
+  if [[ -n "$mac_mib" ]] && [[ -n "$mac_min" ]] && [[ "$mac_mib" -lt "$mac_min" ]]; then
     vm_warn "맥 여유 메모리 ${mac_mib} MiB < ${mac_min} MiB — 맥 쪽 앱(브라우저·IDE)을 줄이지 않으면 스왑으로 느려진다."
   fi
-  if [ -n "$min" ] && [ "$vm_mib" -lt "$min" ]; then
+  if [[ -n "$min" ]] && [[ "$vm_mib" -lt "$min" ]]; then
     vm_err "VM 메모리 ${vm_mib} MiB < ${min} MiB(vm-min) — VM 이 5GB(${VM_MEMORY_MIB}MiB)로 만들어지지 않았다.
   해결: UTM 에서 $VM_NAME 을 끄고(make vm-stop) 메모리를 ${VM_MEMORY_MIB}MiB 로 고치거나, 다시 만든다(README 다시 만들기)"
     return 1
@@ -321,12 +321,14 @@ vm_repo_is_virtiofs() {  # ---- 19
 }
 
 vm_check_share_unbound() {  # ---- 20
+  local cmd
   if vm_ssh "mountpoint -q $(vm_q "$VM_GUEST_SHARE_STAGE")" 2>/dev/null; then
     vm_warn "VM $VM_GUEST_SHARE_STAGE 에 VirtioFS 공유가 붙어 있는데 $VM_GUEST_REPO 로 bind 되지 않았다(VM 을 만든 뒤 공유를 붙였거나,
   공유 안에서 저장소를 고를 수 없다 — 저장소 폴더 하나만 공유한다) — 이번에는 rsync 로 맞춘다.
   해결(한 번, 다시 돌려도 된다): ssh $VM_SSH_HOST $VM_REINSTALL_CMD"
   fi
-  vm_ssh "[ ! -e $(vm_q "$VM_GUEST_REPO") ] || [ -w $(vm_q "$VM_GUEST_REPO") ]" 2>/dev/null \
+  cmd="[ ! -e $(vm_q "$VM_GUEST_REPO") ] || [ -w $(vm_q "$VM_GUEST_REPO") ]"  # POSIX sh — ssh 원격 문자열
+  vm_ssh "$cmd" 2>/dev/null \
     || vm_die "VM $VM_GUEST_REPO 를 $VM_USER 가 쓸 수 없다(공유가 빠진 뒤 root 소유 마운트 지점만 남았다?) — rsync 로 맞출 수 없다.
   해결(한 번, 다시 돌려도 된다): ssh $VM_SSH_HOST $VM_REINSTALL_CMD"
 }
@@ -334,8 +336,8 @@ vm_check_share_unbound() {  # ---- 20
 vm_check_overlays() {  # ---- 21
   local missing d dirs=""
   for d in "${VM_OVERLAY_DIRS[@]}"; do dirs+=" $(vm_q "$d")"; done
-  missing="$(vm_ssh "cd $(vm_q "$VM_GUEST_REPO") && for d in$dirs; do [ -d \"\${d%%/*}\" ] || continue; mountpoint -q \"\$d\" || echo \"\$d\"; done" 2>/dev/null || true)"
-  [ -z "$missing" ] && return 0
+  missing="$(vm_ssh "cd $(vm_q "$VM_GUEST_REPO") && for d in$dirs; do [ -d \"\${d%%/*}\" ] || continue; mountpoint -q \"\$d\" || echo \"\$d\"; done" 2>/dev/null || true)"  # POSIX sh
+  [[ -z "$missing" ]] && return 0
   vm_warn "VM $VM_GUEST_REPO 는 VirtioFS 공유인데 VM 로컬 bind 덮기가 없다: $(printf '%s' "$missing" | tr '\n' ' ')
   — 맥의 node_modules(darwin 네이티브 모듈)·backend 빌드 산출물을 VM 이 그대로 쓰게 된다(공유를 VM 을 만든 뒤에 붙였을 때).
   해결(한 번, 다시 돌려도 된다): ssh $VM_SSH_HOST $VM_REINSTALL_CMD"
@@ -366,13 +368,13 @@ vm_check_lock() {  # ---- 23
 }
 
 vm_prepare_worktree() {  # ---- 24
-  local here="$1" share="$2" mode="${3:-rsync}" gd_raw gd cd_raw common
-  [ -f "$here/.git" ] || return 0
+  local here="$1" share="$2" mode="${3:-rsync}" gd_raw gd cd_raw common cmd
+  [[ -f "$here/.git" ]] || return 0
   gd_raw="$(sed -n 's/^gitdir: //p' "$here/.git" | head -n1)"
-  [ -n "$gd_raw" ] || vm_die "$here/.git 파일에 gitdir: 줄이 없다(git worktree 가 아니다?)"
+  [[ -n "$gd_raw" ]] || vm_die "$here/.git 파일에 gitdir: 줄이 없다(git worktree 가 아니다?)"
   case "$gd_raw" in /*) ;; *) gd_raw="$here/$gd_raw" ;; esac
   gd="$(cd "$gd_raw" 2>/dev/null && pwd -P)" || vm_die "git worktree 의 git 디렉터리($gd_raw)가 없다 — 맥에서 git worktree repair 로 고친다"
-  if [ -f "$gd/commondir" ]; then
+  if [[ -f "$gd/commondir" ]]; then
     cd_raw="$(head -n1 "$gd/commondir")"
     case "$cd_raw" in /*) ;; *) cd_raw="$gd/$cd_raw" ;; esac
     common="$(cd "$cd_raw" 2>/dev/null && pwd -P)" || vm_die "git worktree 의 공통 .git($cd_raw)이 없다"
@@ -385,9 +387,10 @@ vm_prepare_worktree() {  # ---- 24
   해결: 공유 디렉터리 안 저장소($share)의 worktree 에서 실행하거나, 저장소 본체에서 실행한다" ;;
   esac
   vm_log "git worktree: VM 에 $share → $VM_GUEST_REPO 링크(.git 파일의 맥 절대 경로를 VM 안에서도 읽게)"
-  vm_ssh sudo -n sh -c "$(vm_q "{ [ -L $(vm_q "$share") ] || [ ! -e $(vm_q "$share") ]; } && mkdir -p $(vm_q "$(dirname "$share")") && ln -sfn $(vm_q "$VM_GUEST_REPO") $(vm_q "$share")")" \
+  cmd="{ [ -L $(vm_q "$share") ] || [ ! -e $(vm_q "$share") ]; } && mkdir -p $(vm_q "$(dirname "$share")") && ln -sfn $(vm_q "$VM_GUEST_REPO") $(vm_q "$share")"  # POSIX sh
+  vm_ssh sudo -n sh -c "$(vm_q "$cmd")" \
     || vm_die "VM 에 $share → $VM_GUEST_REPO 링크를 만들지 못했다(VM 안 같은 경로에 실제 디렉터리가 있거나 VM 안 무비밀번호 관리자 권한이 없다)"
-  [ "$mode" = virtiofs ] && return 0
+  [[ "$mode" = virtiofs ]] && return 0
   vm_sync_repo "$common" "$VM_GUEST_REPO${common#"$share"}"
 }
 
@@ -402,7 +405,7 @@ setsid bash -lc $(vm_q "$cmd") 9>&- &
 c=\$!
 trap 'kill -TERM -- -\$c 2>/dev/null; exit 130' INT TERM HUP
 while kill -0 "\$c" 2>/dev/null; do
-  if [ "\$(ps -o ppid= -p \$\$ | tr -d ' ')" != "\$pp" ]; then
+  if [[ "\$(ps -o ppid= -p \$\$ | tr -d ' ')" != "\$pp" ]]; then
     kill -TERM -- -"\$c" 2>/dev/null; sleep 10; kill -KILL -- -"\$c" 2>/dev/null; exit 129
   fi
   sleep 2
@@ -418,7 +421,7 @@ vm_proxy_if_mac() {
   share="$(cd "$(vm_share_dir)" 2>/dev/null && pwd -P || true)"
   here="$(cd "$VM_ROOT" && pwd -P)"
   case "$here/" in
-    "$share"/*) [ -n "$share" ] || vm_die "VM 공유 디렉터리($(vm_share_dir))가 없다 — README 다시 만들기"; rel="${here#"$share"}" ;;
+    "$share"/*) [[ -n "$share" ]] || vm_die "VM 공유 디렉터리($(vm_share_dir))가 없다 — README 다시 만들기"; rel="${here#"$share"}" ;;
     *) vm_die "이 저장소($here)가 VM 공유 디렉터리(${share:-$(vm_share_dir)}) 밖에 있다 — VM 안에서 볼 수 없다.
   해결: 공유 디렉터리 안의 저장소에서 실행하거나, VM 을 이 저장소로 다시 만든다(README 다시 만들기)" ;;
   esac
@@ -433,7 +436,7 @@ vm_proxy_if_mac() {
     vm_prepare_worktree "$here" "$share"
     vm_sync_repo "$here" "$dir"
   fi
-  [ -t 0 ] && [ -t 1 ] && tty=(-t)
+  [[ -t 0 ]] && [[ -t 1 ]] && tty=(-t)
   vm_log "맥에는 컨테이너 런타임이 없다 — VM '$VM_NAME' 안에서 돈다: ssh $VM_SSH_HOST 'cd $dir && $*'"
   vm_retry_agent ssh "${tty[@]}" -o BatchMode=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=4 -o ForwardAgent=no "$VM_SSH_HOST" "$(vm_remote_script "$dir" "$*")" || rc=$?
   exit "$rc"
@@ -463,7 +466,7 @@ Host $VM_SSH_HOST
   ServerAliveInterval 30
 EOF
   chmod 600 "$tmp"; mv "$tmp" "$VM_SSH_CONFIG_FILE"
-  if [ ! -e "$cfg" ]; then
+  if [[ ! -e "$cfg" ]]; then
     printf '%s\n' "$inc_line" >"$cfg"; chmod 600 "$cfg"
     vm_log "$cfg 를 만들었다(Include 한 줄)"
   elif ! grep -qxF "$inc_line" "$cfg"; then
@@ -480,8 +483,8 @@ vm_wait_ip() {
   deadline=$(( $(date +%s) + VM_WAIT_TIMEOUT ))
   while :; do
     ip="$(vm_ip)"
-    [ -z "$ip" ] || { printf '%s' "$ip"; return 0; }
-    [ "$(date +%s)" -lt "$deadline" ] || return 1
+    [[ -z "$ip" ]] || { printf '%s' "$ip"; return 0; }
+    [[ "$(date +%s)" -lt "$deadline" ]] || return 1
     sleep 2
   done
 }
@@ -490,8 +493,8 @@ vm_start_checked() {  # ---- 26
   local deadline
   "$UTMCTL" start --hide "$VM_NAME" || true
   deadline=$(( $(date +%s) + ${VM_START_TIMEOUT:-60} ))
-  until [ "$(vm_state)" = started ]; do
-    [ "$(date +%s)" -lt "$deadline" ] || vm_die "VM '$VM_NAME' 이 켜지지 않았다(상태: $(vm_state)). 위 utmctl 오류와 UTM 창의 메시지를 본다"
+  until [[ "$(vm_state)" = started ]]; do
+    [[ "$(date +%s)" -lt "$deadline" ]] || vm_die "VM '$VM_NAME' 이 켜지지 않았다(상태: $(vm_state)). 위 utmctl 오류와 UTM 창의 메시지를 본다"
     sleep 2
   done
 }
@@ -503,7 +506,7 @@ vm_wait_ssh() {
   errf="$(mktemp "${TMPDIR:-/tmp}/vm-ssh-err.XXXXXX")"
   while :; do
     vm_ssh true 2>"$errf" && { rc=0; break; }
-    [ "$(date +%s)" -lt "$deadline" ] || break
+    [[ "$(date +%s)" -lt "$deadline" ]] || break
     sleep 3
   done
   VM_SSH_ERR="$(tail -n 3 "$errf")"; rm -f "$errf"
@@ -543,7 +546,7 @@ vm_authorize_add_script() {
   cat <<'EOF'
 umask 077; mkdir -p ~/.ssh && touch "$f" || exit 1
 if has_key "$t" "$b" "$f"; then echo "PRESENT(이미 있다)"; exit 0; fi
-if [ -s "$f" ] && [ -n "$(tail -c 1 "$f")" ]; then printf '\n' >>"$f" || exit 1; fi
+if [ -s "$f" ] && [ -n "$(tail -c 1 "$f")" ]; then printf '\n' >>"$f" || exit 1; fi  # POSIX sh — VM 으로 보내는 스크립트
 printf '%s\n' "$line" >>"$f" && echo "ADDED(더했다)"
 EOF
 }
@@ -554,7 +557,7 @@ vm_authorize_drop_script() {
   printf 'nt=%s; nb=%s; ot=%s; ob=%s\n' "$(vm_q "$(vm_key_field 1 "$1")")" "$(vm_q "$(vm_key_field 2 "$1")")" \
     "$(vm_q "$(vm_key_field 1 "$2")")" "$(vm_q "$(vm_key_field 2 "$2")")"
   cat <<'EOF'
-[ -f "$f" ] || { echo "authorized_keys 가 없다 — 바꾸지 않는다" >&2; exit 1; }
+[[ -f "$f" ]] || { echo "authorized_keys 가 없다 — 바꾸지 않는다" >&2; exit 1; }
 tmp="$f.vm-authorize.$$"
 awk -v t="$ot" -v b="$ob" '{ l = $0; sub(/\r$/, "", l); split(l, a) } a[1] == t && a[2] == b { next } { print }' "$f" >"$tmp" || { rm -f "$tmp"; exit 1; }
 has_key "$nt" "$nb" "$tmp" || { rm -f "$tmp"; echo "지운 결과에 새 키 줄이 없다 — authorized_keys 를 바꾸지 않는다" >&2; exit 1; }
@@ -566,8 +569,8 @@ EOF
 vm_sha256() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1; }
 
 vm_qemu_img() {
-  if [ -n "${VM_QEMU_IMG:-}" ]; then
-    [ -x "$VM_QEMU_IMG" ] && { echo "$VM_QEMU_IMG"; return 0; }
+  if [[ -n "${VM_QEMU_IMG:-}" ]]; then
+    [[ -x "$VM_QEMU_IMG" ]] && { echo "$VM_QEMU_IMG"; return 0; }
     return 1
   fi
   command -v qemu-img
@@ -581,17 +584,17 @@ vm_fetch_image() {
     grep -qF "= $VM_IMAGE_SHA256" <<<"$sums" \
       || vm_die "Rocky CHECKSUM($VM_IMAGE_URL.CHECKSUM)에 고정 sha256($VM_IMAGE_SHA256)이 없다 — 이미지 고정값을 확인한다"
   else
-    [ -f "$file" ] || vm_die "Rocky CHECKSUM 을 받지 못했다(네트워크): $VM_IMAGE_URL.CHECKSUM"
+    [[ -f "$file" ]] || vm_die "Rocky CHECKSUM 을 받지 못했다(네트워크): $VM_IMAGE_URL.CHECKSUM"
     vm_warn "Rocky CHECKSUM 을 받지 못해 캐시 이미지를 고정 sha256 으로만 확인한다"
   fi
-  if [ ! -f "$file" ]; then
+  if [[ ! -f "$file" ]]; then
     vm_log "이미지 받기: $VM_IMAGE_URL → $file"
     curl -fL --retry 3 -o "$file.part" "$VM_IMAGE_URL" || curl -fL --retry 3 -o "$file.part" "$(vm_vault_url)" \
       || { rm -f "$file.part"; vm_die "이미지를 받지 못했다: $VM_IMAGE_URL"; }
     mv "$file.part" "$file"
   fi
   local got; got="$(vm_sha256 "$file")"
-  if [ "$got" != "$VM_IMAGE_SHA256" ]; then
+  if [[ "$got" != "$VM_IMAGE_SHA256" ]]; then
     rm -f "$file"
     vm_die "이미지 sha256 이 고정값과 다르다(받은 $got, 고정 $VM_IMAGE_SHA256) — 지웠다. 다시 make vm-create"
   fi
@@ -636,14 +639,14 @@ EOF
 
 vm_is_tty() {  # ---- 32
   case "${VM_ASSUME_TTY:-}" in 1) return 0 ;; 0) return 1 ;; esac
-  [ -t 0 ] && [ -t 1 ]
+  [[ -t 0 ]] && [[ -t 1 ]]
 }
 
 vm_create() {
-  [ "$(vm_host_os)" = Darwin ] || vm_die "make vm-create 는 macOS(UTM)에서만 돈다"
-  [ -x "$UTMCTL" ] || vm_die "UTM 이 없다($UTMCTL). UTM 을 설치한다(https://mac.getutm.app)"
+  [[ "$(vm_host_os)" = Darwin ]] || vm_die "make vm-create 는 macOS(UTM)에서만 돈다"
+  [[ -x "$UTMCTL" ]] || vm_die "UTM 이 없다($UTMCTL). UTM 을 설치한다(https://mac.getutm.app)"
   local state; state="$(vm_state)"
-  if [ "$state" != absent ]; then
+  if [[ "$state" != absent ]]; then
     vm_die "VM '$VM_NAME' 이 이미 있다(상태: $state) — 만들지 않는다.
   켜기: make vm-start · 상태: make vm-status
   다시 만들기: UTM 에서 '$VM_NAME' 을 삭제한 뒤(VM 안 데이터가 모두 지워진다) make vm-create (README 로컬 개발 환경의 다시 만들기)"
@@ -682,11 +685,11 @@ EOF
   vm_log "cloud-init 완료 대기(설치 로그: VM 안 /var/log/cloud-init-output.log)"
   local ci_rc=0
   vm_ssh sudo -n timeout "$VM_CLOUD_INIT_TIMEOUT" cloud-init status --wait >/dev/null || ci_rc=$?  # ---- 34
-  if [ "$ci_rc" = 124 ]; then
+  if [[ "$ci_rc" = 124 ]]; then
     vm_ssh sudo -n cloud-init status --long >&2 || true
     vm_die "cloud-init 이 $((VM_CLOUD_INIT_TIMEOUT / 60))분 안에 끝나지 않았다(시간 초과) — VM 안 /var/log/cloud-init-output.log 에서 멈춘 단계를 본다.
   아직 설치 중이면 ssh $VM_SSH_HOST 'sudo cloud-init status --wait' 로 이어서 기다릴 수 있다. 실패면 고친 뒤 다시 만든다(README 다시 만들기)"
-  elif [ "$ci_rc" != 0 ]; then
+  elif [[ "$ci_rc" != 0 ]]; then
     vm_ssh sudo -n cloud-init status --long >&2 || true
     vm_die "cloud-init 이 실패했다 — 위 상태와 VM 안 /var/log/cloud-init-output.log 를 본다. 고친 뒤 다시 만든다(README 다시 만들기)"
   fi

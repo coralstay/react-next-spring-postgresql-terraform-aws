@@ -685,7 +685,7 @@ t96_overlay_cmd() {  # VM 에 보내는 덮기 확인 명령: 배열 원소마�
   case "$out" in *"frontend/node_modules backend/.gradle"*) ;; *) echo "빠진 디렉터리: $out"; return 1 ;; esac
   case "$out" in *"backend/build"*) echo "마운트된 backend/build 를 냈다: $out"; return 1 ;; esac
 }
-check "TASK-96#1 VirtioFS 덮기 확인: 디렉터리 배열을 하나씩 따옴표 쳐 VM 명령에 넣고, VM 의 sh 에서 마운트가 빠진 것만 낸다" t96_overlay_cmd
+check "TASK-96#1 TASK-99#3 VirtioFS 덮기 확인: 디렉터리 배열을 하나씩 따옴표 쳐 VM 명령에 넣고, VM 의 sh 에서 마운트가 빠진 것만 낸다" t96_overlay_cmd
 t_proxy_share_unbound() {
   fake_reset; echo started >"$FAKE_STATE/vm"
   run_capture vm_run FAKE_STAGE_MOUNTED=1 ./scripts/test.sh  # ---- 40
@@ -701,7 +701,7 @@ t_proxy_repo_ro() {
     && has_text "sudo /usr/local/sbin/rocky-install.sh --profile dev --user rocky --share-tag share --share-path /repo" \
     && not_called "rsync" && not_called "make test"
 }
-check "TASK-64#1 /repo 를 쓸 수 없으면(공유가 빠진 뒤 root 소유) rsync 전에 install.sh 재실행 명령을 안내하고 실패한다" t_proxy_repo_ro
+check "TASK-64#1 TASK-99#3 /repo 를 쓸 수 없으면(공유가 빠진 뒤 root 소유) rsync 전에 install.sh 재실행 명령을 안내하고 실패한다" t_proxy_repo_ro
 t_proxy_lock_busy() {
   fake_reset; echo started >"$FAKE_STATE/vm"
   run_capture vm_run FAKE_LOCK_BUSY=1 ./scripts/test.sh  # ---- 42
@@ -749,7 +749,7 @@ t_proxy_git_worktree() {
   run_capture vm_run VM_SHARE_DIR="$sh" "$wt/scripts/test.sh"
   rc_is 1 && has_text "worktree" && has_text "$other/.git" && not_called "rsync" && not_called "make test"
 }
-check "TASK-64#5 git worktree(.git 파일의 맥 절대 gitdir): VM 에 맥 경로 → /repo 링크 + 공통 .git 동기화, 공유 밖 공통 .git 은 거부" t_proxy_git_worktree
+check "TASK-64#5 TASK-99#3 git worktree(.git 파일의 맥 절대 gitdir): VM 에 맥 경로 → /repo 링크 + 공통 .git 동기화, 공유 밖 공통 .git 은 거부" t_proxy_git_worktree
 if command -v flock >/dev/null 2>&1 && command -v setsid >/dev/null 2>&1; then  # ---- 48
   rs() { VM_LOCK_FILE="$TMP/rlock" bash -c 'source scripts/_vm.sh; vm_remote_script "$1" "$2"' _ "$@"; }
   t_remote_rc() {
@@ -1218,7 +1218,7 @@ t70_auth_add() {
   [ -n "$after" ] || { echo "추가 뒤 BatchMode hostname 확인이 없다"; calls; return 1; }
   grep -qF 'if has_key "$t" "$b" "$f"; then echo "PRESENT' "$FAKE_STATE/calls.log" || { echo "이미 있으면 더하지 않는(멱등) 검사가 원격 스크립트에 없다"; calls; return 1; }  # ---- 79
 }
-check "TASK-70#4 authorize: 새 키가 거부되면 옛 키(ssh -o IdentitiesOnly=yes -i <옛 키>, 대화형)로 공개키를 없을 때만 더하고, BatchMode 로 다시 확인한다" t70_auth_add
+check "TASK-70#4 TASK-99#3 authorize: 새 키가 거부되면 옛 키(ssh -o IdentitiesOnly=yes -i <옛 키>, 대화형)로 공개키를 없을 때만 더하고, BatchMode 로 다시 확인한다" t70_auth_add
 t70_auth_no_tty() {
   fake_reset; echo started >"$FAKE_STATE/vm"; old_key
   run_capture vm_run FAKE_VM_IP=192.168.64.7 FAKE_NEWKEY_DENIED=1 VM_ASSUME_TTY=0 ./scripts/vm.sh authorize

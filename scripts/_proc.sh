@@ -36,10 +36,10 @@ _proc_alive() { kill -0 -- "-$1" 2>/dev/null; }
 
 proc_stop() {
   local pgid="$1" timeout="${2:-$PROC_STOP_TIMEOUT}" waited=0
-  [ -n "$pgid" ] || return 0
+  [[ -n "$pgid" ]] || return 0
   if _proc_alive "$pgid"; then
     kill -TERM -- "-$pgid" 2>/dev/null || true
-    while _proc_alive "$pgid" && [ "$waited" -lt $((timeout * 5)) ]; do  # ---- 2
+    while _proc_alive "$pgid" && [[ "$waited" -lt $((timeout * 5)) ]]; do  # ---- 2
       sleep 0.2
       waited=$((waited + 1))
     done
@@ -51,14 +51,14 @@ proc_stop() {
   fi
   wait "$pgid" 2>/dev/null || true  # ---- 3
   local keep=() p
-  for p in "${PROC_PIDS[@]:-}"; do [ -z "$p" ] || [ "$p" = "$pgid" ] || keep+=("$p"); done
-  if [ "${#keep[@]}" -gt 0 ]; then PROC_PIDS=("${keep[@]}"); else PROC_PIDS=(); fi
+  for p in "${PROC_PIDS[@]:-}"; do [[ -z "$p" ]] || [[ "$p" = "$pgid" ]] || keep+=("$p"); done
+  if [[ "${#keep[@]}" -gt 0 ]]; then PROC_PIDS=("${keep[@]}"); else PROC_PIDS=(); fi
 }
 
 proc_stop_all() {
   local pgid
   for pgid in "${PROC_PIDS[@]:-}"; do
-    [ -z "$pgid" ] || proc_stop "$pgid" "${1:-$PROC_STOP_TIMEOUT}"
+    [[ -z "$pgid" ]] || proc_stop "$pgid" "${1:-$PROC_STOP_TIMEOUT}"
   done
 }
 
@@ -68,20 +68,20 @@ proc_record() {
   local file="$1" pgid
   : >"$file"
   for pgid in "${PROC_PIDS[@]:-}"; do
-    if [ -z "$pgid" ] || ! _proc_alive "$pgid"; then continue; fi
+    if [[ -z "$pgid" ]] || ! _proc_alive "$pgid"; then continue; fi
     printf '%s|%s\n' "$pgid" "$(_proc_started_at "$pgid")" >>"$file"
   done
 }
 
 proc_stop_recorded() {
   local file="$1" timeout="${2:-$PROC_STOP_TIMEOUT}" pgid started now
-  [ -f "$file" ] || return 0
+  [[ -f "$file" ]] || return 0
   while IFS='|' read -r pgid started; do
     [[ "$pgid" =~ ^[0-9]+$ ]] || continue
     now="$(_proc_started_at "$pgid")"
-    if [ -z "$now" ]; then
+    if [[ -z "$now" ]]; then
       continue
-    elif [ "$now" != "$started" ]; then
+    elif [[ "$now" != "$started" ]]; then
       _proc_log "PID $pgid 는 기록과 시작 시각이 달라(다른 프로세스가 재사용) 건너뛴다"
     else
       _proc_log "이전 실행이 남긴 프로세스 그룹 $pgid 정리"
