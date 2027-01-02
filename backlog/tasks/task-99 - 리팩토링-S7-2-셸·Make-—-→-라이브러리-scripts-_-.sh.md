@@ -1,10 +1,10 @@
 ---
 id: TASK-99
 title: '[리팩토링] S7-2 셸·Make — [ ] → [[ ]] 라이브러리 scripts/_*.sh'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-28T06:44:00Z'
-updated_date: '2026-12-28T06:44:00Z'
+updated_date: '2027-01-02T07:08:00Z'
 labels:
   - quality
   - refactor
